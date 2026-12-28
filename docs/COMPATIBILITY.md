@@ -151,6 +151,11 @@ device keeps working with Macs from the first public build on, or each says why
   `f` has the keyboard and still takes ⇧Return as a new line (at most 4,000 of each), else
   `{"dropped":f}`, after which the device forgets what it typed. Nothing of the field's text, app or kind
   goes to the device. Every field optional; a later generation says 2 and goes only to a host that says so.
+  Generation 2 (branch ios-suggestions, 2026-12-27): `{"after":a,"backspaces":b,"text":t,"otherwise":o}`, device → host, only to
+  a host whose list says `dictatedBreaks` 2 or more: a correction by the device's own keyboard, typed only while the text before
+  the cursor ends with `a`, which the device typed there (at most 200 characters, `b` never more than they are); else `o` alone is
+  typed (what the person pressed) and `{"dropped":0}` answers. The host reads those characters to compare them, and keeps, logs and
+  sends nothing of them; it holds other input 0.3 s at most meanwhile. A host of generation 1 is never sent one.
 - Stats for Nerds (kind 58, MacStats.swift, docs/stats-plan.md; branch stats-nerds), once a public build carries it: the
   hello's `stats` and the window list's `stats` (1: the device shows the Mac's figures; the host sends them); a device's
   kind 58 goes only to a host whose list says `stats` 1 or more, `{}` to subscribe its connection and `{"stop":true}` to
@@ -204,7 +209,11 @@ device keeps working with Macs from the first public build on, or each says why
   alone. Never a field's text, name, place or app. The window list's `textFocus` (1, in a locked Mac's list too): the host
   says taps and reads a device's kind 64; left out by every host before, to which a device sends none. Device → host:
   `{"stop":true}` (its switch off) and `{}` (on again), which a connection starts as; anything else, or past 4 KB, changes
-  nothing. A later generation says 2 in both places.
+  nothing. A later generation says 2 in both places. The window list's `textFocus` 2 (branch ios-suggestions, 2026-12-27): a
+  device may ask `{"places":true}`, which a host of 1 reads as `{}`; each ask says all of it anew. Only to a connection that asked,
+  kind 64 then says `place`, "text", "search", "code" or "closed" (a word a device does not know is a place it corrects nothing in),
+  never beside `secure`, and `empty` true while nothing is written in a "text" place. The hello's `textFocus` stays 1: the ask is
+  what opts in. Still never a field's text, name or app.
 - Start on the Virtual Desktop (DesktopDisplays.swift; branch start-on-virtual), once a public build carries it: the hello's
   `desktopStart` (1: the device's own switch is on as it connects; left out while it is off, and on a connection a running
   session moves to) and the window list's `desktopStart` (1: this host starts such a device on the Virtual Desktop when

@@ -1160,8 +1160,19 @@ final class StreamClient: ObservableObject {
     /// Whether this session's Mac says where taps land in text fields (`WindowList.textFocus`, kind 64): 1 from a Mac that
     /// does, nil from one before it, whose Keyboard for Text Fields shows dimmed. Cleared with the session. And whether
     /// this connection's Mac was told to stop looking (TextFieldKeyboard.ask); each connection starts on.
-    @Published var hostTextFocus: Int?
+    @Published var hostTextFocus: Int? {
+        didSet {
+            guard hostTextFocus != oldValue else { return }
+            if hostTextFocus == nil { macTextFocus = nil }
+            onTextField?(textPlace)
+        }
+    }
+    /// The Mac's last word on its text fields (kind 64), for a stream screen that opens after it.
+    var macTextFocus: TextFocus?
+    var textPlace: TextFieldEvent { .mac(saysPlaces: TextFocus.hostSaysPlaces(hostTextFocus), focus: macTextFocus) }
     var textFocusStopped = false
+    /// And whether it was asked for the kind of place (SystemSuggestions.asksPlaces); each connection starts with none.
+    var textFocusPlaces = false
     var macStats: (figures: MacStats, at: TimeInterval)?
     var keyframeAsks = 0
     @Published var hostProtocol: Int?
@@ -3784,7 +3795,9 @@ final class StreamClient: ObservableObject {
         // And what this device takes: the new connection starts with everything.
         takesSaid = .everything
         updateTakes()
-        // Keyboard for Text Fields: likewise, a connection starts on, so a switch that is off is said again.
+        // Keyboard for Text Fields: likewise, a connection starts on, so a switch that is off is said again; so is the ask
+        // for the kind of place.
+        textFocusPlaces = false
         textFocusStopped = false
         updateTextFocusAsk()
         // The Mac sends its menus only to a connection that asked, and answers a request on the
@@ -4813,6 +4826,7 @@ final class StreamClient: ObservableObject {
         takesSaid = .everything
         hostTextFocus = nil
         textFocusStopped = false
+        textFocusPlaces = false
         macStats = nil
         keyframeAsks = 0
         hostPinch = nil
@@ -5494,6 +5508,7 @@ final class StreamClient: ObservableObject {
     /// (kind 56): whether the Mac answers, a message behind the input on its way, and the Mac's answers.
     var dictatedBreakLink: DictatedBreakLink {
         DictatedBreakLink(macAnswers: { [weak self] in (self?.hostDictatedBreaks ?? 0) >= DictatedBreak.generation },
+                          macChecks: { [weak self] in SystemSuggestions.macChecks(self?.hostDictatedBreaks) },
                           send: { [weak self] in self?.sendAfterInput(.dictatedBreak, Wire.encode($0)) },
                           listen: { [weak self] in self?.dictatedBreakReceived = $0 })
     }

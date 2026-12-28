@@ -307,6 +307,8 @@ check(up(400, CGRect(x: 300, y: 330, width: 320, height: 339)) == 0, "a small ke
 check(up(400, keys(330, foot: 560)) == 0, "nor one that ends over the picture's foot")
 check(up(400, keys(330, width: 800)) == up(400), "one drawn narrower than the pane, beside the cover's camera, does")
 check(L.clearance >= 20 && L.clearance <= 60, "room for the rest of the field and a line under it")
+// iOS's suggestions over the keyboard, 44 pt more of it (Autocorrect and Suggestions), coming and going under a tapped field.
+check(up(400, keys(330 - 44)) == up(400) + 44 && up(100, keys(330 - 44)) == 0 && up(570, keys(330 - 44)) == 661 - 330 + 44, "a keyboard taller by the suggestions: up by as much, where the field needs it")
 for tapped in stride(from: 0.0, through: 579, by: 7) { for top in stride(from: 90.0, through: 660, by: 19) {
     let y = up(tapped, keys(top))
     if y < 0 || y > 661 - top + 1 || (y > 0 && 82 + tapped - y > top) { check(false, "a tap at \(tapped) with the keyboard at \(top): \(y)") }

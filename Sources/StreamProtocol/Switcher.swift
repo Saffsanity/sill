@@ -259,14 +259,15 @@ public struct WindowList: Codable {
     /// ask after a dictated line break's ⇧Return with whether that field takes it as a new line, and types a
     /// correction across such a break only while that field still has the keyboard. Nil from every host before
     /// it, to which a device sends no kind 56: its dictated line breaks go as ⇧Return, and no correction crosses
-    /// one. Set after the initializer, as `keyRepeat`.
+    /// one. 2 (`DictatedBreak.checkedGeneration`): it also takes a checked correction from the device's own keyboard, which
+    /// it types only while the text before the cursor ends as the device says. Set after the initializer, as `keyRepeat`.
     public var dictatedBreaks: Int?
 
     /// Whether this host says where a device's taps land in text fields (kind 64, TextFocus.swift): 1
     /// (`TextFocus.generation`) sends a device that takes it the state and its own taps in a field, and reads the device's
     /// `TextFocusAsk`. In every list, a locked Mac's too (nothing of it is sent while locked). Nil from every host before
     /// it: a device sends it no kind 64, and shows its Keyboard for Text Fields dimmed. Set after the initializer, as
-    /// `keyRepeat`.
+    /// `keyRepeat`. 2 (`TextFocus.placesGeneration`): it also says the kind of place to a device that asks.
     public var textFocus: Int?
 
     /// Whether this host says when its apps were last used and last updated (kind 63, AppDates.swift): 1

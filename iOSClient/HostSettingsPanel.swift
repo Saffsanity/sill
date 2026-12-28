@@ -201,6 +201,8 @@ struct HostSettingsPanel: View {
     /// This device's Keyboard for Text Fields (TextFieldKeyboard): off unless turned on, read by the stream screen at each
     /// tap; a change tells the Mac to go on looking or to stop.
     @AppStorage(TextFieldKeyboard.key) private var textFieldKeyboard = TextFieldKeyboard.defaultOn
+    /// This device's Autocorrect and Suggestions (SystemSuggestions): off unless turned on.
+    @AppStorage(SystemSuggestions.key) private var systemSuggestions = SystemSuggestions.defaultOn
     /// This iPhone's Hide Thumbnails While Typing (PhoneKeyboardLift.switchKey): off unless turned on, read by
     /// the stream screen held upright while the keyboard is up, never sent; offered on an iPhone alone.
     @AppStorage(PhoneKeyboardLift.switchKey) private var hideThumbnailsWhileTyping = PhoneKeyboardLift.defaultOn
@@ -1332,6 +1334,7 @@ struct HostSettingsPanel: View {
         case .gestures: return AnyView(gesturesRows)
         case .pinch: return AnyView(pinchRows)
         case .textFields: return AnyView(textFieldsRow)
+        case .suggestions: return AnyView(suggestionsRow)
         case .hideThumbnails: return AnyView(hideThumbnailsRow)
         case .clipboard: return AnyView(clipboardRows)
         case .keys: return AnyView(keys)
@@ -2095,6 +2098,25 @@ struct HostSettingsPanel: View {
         }
         if !offered { Footnote(text: TextFieldKeyboard.Copy.olderMac(mac: mac), warning: true) }
         Footnote(text: TextFieldKeyboard.Copy.footnote(mac: mac), top: offered ? 6 : 0)
+    }
+
+    /// Autocorrect and Suggestions (SystemSuggestions). A Mac that does not say the kind of place has it all the same, with a
+    /// line that says what that means.
+    @ViewBuilder private var suggestionsRow: some View {
+        let knows = TextFocus.hostSaysPlaces(client.hostTextFocus)
+        Rows {
+            Toggle(isOn: $systemSuggestions) {
+                Text(SystemSuggestions.Copy.title).foregroundStyle(Palette.text)
+            }
+            .padding(.vertical, 6)          // two lines on the Duo's cover and at larger text
+            .rowFrame()
+            .onChange(of: systemSuggestions) { _, _ in
+                client.updateTextFocusAsk()
+                client.onTextField?(.suggestionsSwitched)
+            }
+        }
+        if !knows { Footnote(text: SystemSuggestions.Copy.olderMac(mac: mac), warning: true) }
+        Footnote(text: SystemSuggestions.Copy.footnote(mac: mac, device: device), top: knows ? 6 : 0)
     }
 
     /// Hide Thumbnails While Typing (PhoneKeyboardLift): the thumbnails' row of an iPhone held upright while the keyboard

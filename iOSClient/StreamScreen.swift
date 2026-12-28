@@ -806,6 +806,7 @@ struct StreamScreen: View {
             client.onCaretMayMove = { [weak proxy] in proxy?.caretMayHaveMoved() }
             // Keyboard for Text Fields: the Mac's text fields and the person's clicks, for the keyboard.
             client.onTextField = { [weak proxy] in proxy?.textFields.took($0) }
+            proxy.textFields.took(client.textPlace)
             proxy.textFields.fullScreen = chromeHidden
             // A fresh connection starts on the Desktop (the client asks for it as soon as the host
             // reports nothing streaming), so the drawer stays closed until the user opens it.
