@@ -187,6 +187,8 @@ public struct WindowList: Codable {
     /// locked, and by every host before; an older device skips it and picks the Desktop, which leaves the Mac where it is, as
     /// it did. Set after the initializer, as `keyRepeat`.
     public var desktopReturns: Bool?
+    /// The host can serve the Mac's right-hand menu bar items on demand.
+    public var menuBarExtras: Bool?
     /// This Mac shows nothing of itself to devices (the host's LockPolicy, docs/locked-mac-plan.md): its
     /// screen is locked, or another user, the login window or nobody is on its console. True, with no
     /// windows and no `clipboard` in the list, while the host streams a placeholder (a black frame) and

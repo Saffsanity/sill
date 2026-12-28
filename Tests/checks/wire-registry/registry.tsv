@@ -71,8 +71,8 @@ kind	48	microphone	main	main	gated: list.microphone
 kind	49	fileTransfer	0.7.0	main	gated: list.files, hello.files
 kind	50	cursorKind	0.7.0	main	skipped
 kind	51	unlockTyping	main	main	gated: list.unlockTyping
-held	52	-	held	#486 (the Mac's menu bar items), asked on 2026-12-15 to move here from 48	
-held	53	-	held	#486 (the Mac's menu bar items), asked on 2026-12-15 to move here from 49	
+kind	52	menuBarExtraRequest	claimed	#486 codex/ipad-menu-bar	gated: list.menuBarExtras
+kind	53	menuBarExtraReply	claimed	#486 codex/ipad-menu-bar	answer: only to the device that asked with kind 52
 kind	54	bringToDesktop	main	main	gated: list.desktopPick
 kind	55	gamepad	main	main	gated: list.gamepads, hello.gamepads
 kind	56	dictatedBreak	main	main	gated: list.dictatedBreaks; from a host only in answer
@@ -447,6 +447,18 @@ field	MacStats.macOS	String?	main	main	skipped
 field	MacStats.model	String?	main	main	skipped
 field	MacStats.sent	Int?	main	main	skipped
 field	MacStats.skipped	Int?	main	main	skipped
+field	MenuBarExtra.bundleID	String?	claimed	#486 codex/ipad-menu-bar	skipped
+field	MenuBarExtra.id	UUID	claimed	#486 codex/ipad-menu-bar	skipped
+field	MenuBarExtra.name	String	claimed	#486 codex/ipad-menu-bar	skipped
+field	MenuBarExtraCommand.enabled	Bool	claimed	#486 codex/ipad-menu-bar	skipped
+field	MenuBarExtraCommand.id	UUID	claimed	#486 codex/ipad-menu-bar	skipped
+field	MenuBarExtraCommand.mark	String?	claimed	#486 codex/ipad-menu-bar	skipped
+field	MenuBarExtraCommand.submenu	Bool	claimed	#486 codex/ipad-menu-bar	skipped
+field	MenuBarExtraCommand.title	String	claimed	#486 codex/ipad-menu-bar	skipped
+field	MenuBarExtraReply.content	Content	claimed	#486 codex/ipad-menu-bar	skipped
+field	MenuBarExtraReply.token	UUID	claimed	#486 codex/ipad-menu-bar	skipped
+field	MenuBarExtraRequest.action	Action	claimed	#486 codex/ipad-menu-bar	skipped
+field	MenuBarExtraRequest.token	UUID	claimed	#486 codex/ipad-menu-bar	skipped
 field	MicrophoneFormat.claim	Bool?	main	main	skipped
 field	MicrophoneFormat.format	AudioFormat	main	main	skipped
 field	MicrophoneFormat.pause	String?	main	main	skipped
@@ -599,6 +611,7 @@ field	WindowList.lockOnSills	Bool?	main	main	skipped
 field	WindowList.locked	Bool?	0.6.0	main	skipped
 field	WindowList.macBattery	MacBattery?	main	main	skipped
 field	WindowList.macName	String	0.3.0	main	floor
+field	WindowList.menuBarExtras	Bool?	claimed	#486 codex/ipad-menu-bar	skipped
 field	WindowList.microphone	Int?	main	main	skipped
 field	WindowList.nativeTouch	Int?	main	main	skipped
 field	WindowList.offConsole	Bool?	0.6.0	main	skipped
@@ -623,6 +636,17 @@ case	InputEvent.scroll	(x: Double, y: Double, dx: Double, dy: Double)	0.3.0	main
 case	InputEvent.scrollGesture	(ScrollPhase, x: Double, y: Double, reversed: Bool? = nil)	0.3.0	main	floor
 case	InputEvent.specialKey	(name: String, modifiers: UInt64)	main	main	gated: list.specialKeys
 case	InputEvent.text	(String)	0.3.0	main	floor
+case	MenuBarExtraReply.Content.desktopOpened	(canReturn: Bool, opened: Bool)	claimed	#486 codex/ipad-menu-bar	born with its enum
+case	MenuBarExtraReply.Content.desktopRequired		claimed	#486 codex/ipad-menu-bar	born with its enum
+case	MenuBarExtraReply.Content.done		claimed	#486 codex/ipad-menu-bar	born with its enum
+case	MenuBarExtraReply.Content.extras	([MenuBarExtra])	claimed	#486 codex/ipad-menu-bar	born with its enum
+case	MenuBarExtraReply.Content.menu	([MenuBarExtraCommand])	claimed	#486 codex/ipad-menu-bar	born with its enum
+case	MenuBarExtraReply.Content.unavailable	(String)	claimed	#486 codex/ipad-menu-bar	born with its enum
+case	MenuBarExtraRequest.Action.list		claimed	#486 codex/ipad-menu-bar	born with its enum
+case	MenuBarExtraRequest.Action.menu	(UUID)	claimed	#486 codex/ipad-menu-bar	born with its enum
+case	MenuBarExtraRequest.Action.openOnDesktop	(UUID)	claimed	#486 codex/ipad-menu-bar	born with its enum
+case	MenuBarExtraRequest.Action.press	(UUID)	claimed	#486 codex/ipad-menu-bar	born with its enum
+case	MenuBarExtraRequest.Action.returnToSource		claimed	#486 codex/ipad-menu-bar	born with its enum
 case	PadStatus.State.full		main	main	born with its enum
 case	PadStatus.State.locked		main	main	born with its enum
 case	PadStatus.State.notReady		main	main	born with its enum

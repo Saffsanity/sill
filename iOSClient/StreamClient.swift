@@ -331,6 +331,11 @@ final class StreamClient: ObservableObject {
     /// This connection's menus: the Mac's top level (the streamed app's menu bar), the menus this
     /// device asked for and waits on, and the choices it sent. Reset on every tear-down.
     @Published private(set) var menus = MacMenuState()
+    @Published private(set) var hostHasMenuBarExtras = false
+    @Published private(set) var menuBarCanReturn = false
+    @Published private(set) var menuBarDesktopNotice: String?
+    private var menuBarRequest: (request: MenuBarExtraRequest, finish: (MenuBarExtraReply.Content) -> Void)?
+    private var menuBarTimeout: Task<Void, Never>?
     /// Each opened menu's completion, by its key, until `menus` settles it: exactly once.
     private var menuCompletions: [Int: (MacMenuState.Content) -> Void] = [:]
     private var menuKey = 0
@@ -4916,6 +4921,11 @@ final class StreamClient: ObservableObject {
         // Nor its menus: an open one says "Not connected.", the button goes, and the iPad's bar
         // loses the Mac's menus at its next rebuild.
         resetMenus()
+        menuBarTimeout?.cancel()
+        menuBarRequest = nil
+        hostHasMenuBarExtras = false
+        menuBarCanReturn = false
+        menuBarDesktopNotice = nil
         // Nor its microphone: the recording stops, nothing more is sent.
         microphoneSessionEnded()
         // Nor its sound: the engine stops, and the next session's floor and cover start afresh.
@@ -4953,6 +4963,47 @@ final class StreamClient: ObservableObject {
 
     // MARK: - Client → host
 
+    func requestMenuBarExtra(_ action: MenuBarExtraRequest.Action,
+                             finish: @escaping (MenuBarExtraReply.Content) -> Void) {
+        guard connected, hostHasMenuBarExtras else {
+            finish(.unavailable("This Mac does not offer Menu Bar access."))
+            return
+        }
+        guard menuBarRequest == nil else {
+            finish(.unavailable("A menu bar request is already in progress."))
+            return
+        }
+        switch action {
+        case .press, .openOnDesktop, .returnToSource: onCaretMayMove?()
+        case .list, .menu: break
+        }
+        let request = MenuBarExtraRequest(action: action)
+        noteAction()
+        menuBarRequest = (request, finish)
+        menuBarTimeout = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(8))
+            guard !Task.isCancelled else { return }
+            self?.receiveMenuBarExtra(MenuBarExtraReply(token: request.token,
+                                                       content: .unavailable("The Mac did not answer. Try again.")))
+        }
+        sendAfterInput(.menuBarExtraRequest, Wire.encode(request))
+    }
+
+    private func receiveMenuBarExtra(_ reply: MenuBarExtraReply) {
+        guard let request = menuBarRequest, request.request.token == reply.token else { return }
+        menuBarRequest = nil
+        menuBarTimeout?.cancel()
+        menuBarTimeout = nil
+        if case let .desktopOpened(canReturn, opened) = reply.content {
+            menuBarCanReturn = canReturn
+            menuBarDesktopNotice = opened ? nil : "Tap the item’s icon on the Mac desktop to open it."
+        } else if case .returnToSource = request.request.action, case .done = reply.content {
+            menuBarCanReturn = false
+            menuBarDesktopNotice = nil
+        }
+        request.finish(reply.content)
+    }
+
     /// A window's thumbnail tapped: brought to the Desktop shown with Bring Windows to the Desktop on (kind 54), else
     /// picked to stream by itself, as always.
     func pick(window id: UInt32) {
@@ -4989,6 +5040,8 @@ final class StreamClient: ObservableObject {
         }
         noteAction()
         choicesSent += 1
+        menuBarCanReturn = false
+        menuBarDesktopNotice = nil
         desktopStepSentFrom = (hostDesktopDisplay, Date())
         keepDesktopStep(hold)
         sendAfterInput(.nextDisplay, Data())
@@ -5970,6 +6023,12 @@ final class StreamClient: ObservableObject {
                 // Under Settings only what changed (`underSettings`).
                 if !self.underSettings || self.windows != list.windows { self.windows = list.windows }
                 if !self.underSettings || self.active != list.active { self.active = list.active }
+                let extras = list.menuBarExtras == true
+                if self.hostHasMenuBarExtras != extras { self.hostHasMenuBarExtras = extras }
+                if list.active != .desktop {
+                    if self.menuBarCanReturn { self.menuBarCanReturn = false }
+                    if self.menuBarDesktopNotice != nil { self.menuBarDesktopNotice = nil }
+                }
                 // Forget thumbnails for windows that are gone.
                 let live = Set(list.windows.map(\.id))
                 if !self.underSettings || !self.thumbnails.keys.allSatisfy(live.contains) {
@@ -6194,6 +6253,13 @@ final class StreamClient: ObservableObject {
                 // A replaced connection's answer must not settle, or describe, the next one's menus.
                 guard self.connection === from else { return }
                 self.receiveMenus(menu)
+            }
+        case .menuBarExtraReply:
+            guard let reply = Wire.decode(MenuBarExtraReply.self, from: data) else { return }
+            let from = connection
+            DispatchQueue.main.async {
+                guard self.connection === from else { return }
+                self.receiveMenuBarExtra(reply)
             }
         default:
             break // client → host kinds, and anything a newer host invents

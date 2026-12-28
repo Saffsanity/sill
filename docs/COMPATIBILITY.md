@@ -177,6 +177,13 @@ device keeps working with Macs from the first public build on, or each says why
   not known. A JSON past 16 KB is dropped whole. A host takes each step once and in order, one device's test at a time, and ends
   the test at padding it did not ask for or past its limit (100 MB, 5 MB for a device away from home); it never closes the
   connection for it. A later step an older host does not know is ignored, so a later device must not wait for its answer for good.
+- The Mac's menu bar items (kinds 52 and 53, MenuBarExtras.swift; pull request #486), once a public build carries them: the
+  window list's `menuBarExtras`, `true` or left out (by every host before, and by a synthetic one). A device sends kind 52
+  only to a host whose list says so, JSON `token` (a UUID) and `action`, one of `list`, `menu`, `press`, `openOnDesktop` (each
+  of these three with an ID the host gave that connection) and `returnToSource`. The host answers with kind 53, to the device
+  that asked alone, the same `token` and `content`: `extras`, `menu`, `desktopRequired`, `desktopOpened`, `done` or
+  `unavailable` with its words, which is also the answer while the Mac is locked. Both sides decode a closed set of cases, so
+  a later action or answer goes only to a peer that said it takes it. Older readers map both kinds to `.unknown` and skip them.
 - When the Mac's apps were last used and updated (kind 63, AppDates.swift; branch apps-favorites), once a public build carries it:
   the window list's `appDates` (1), left out by every host before and while the Mac is locked; a device's kind 63, JSON
   `{"of":"used"}` or `{"of":"updated"}`, only to a host whose list says 1 or more, and only while its Apps list is open and
@@ -370,7 +377,7 @@ device keeps working with Macs from the first public build on, or each says why
   `main`), and its check fails the source that has one without its line, a second line for one number or name, a held number
   made a case, a field retyped or renamed, a required field added to a message that shipped, a case added without its gate,
   and anything that was on main and is gone: such a line says `never`, and its number or name is not used again. The numbers
-  held for work being built are lines there too (29 to 31, 33 and 35 to 42, 52 and 53, 59, 60 and 61); the list in
+  held for work being built are lines there too (29 to 31, 33 and 35 to 42, 59, 60 and 61); the list in
   StreamMessage.swift stays for the reader of that file and is not what is checked. And what the first public build does
   with all of it is compiled, not only argued: `Tests/checks/wire-floor` keeps Sill 0.3.0's own readers (`floor.swift`, the
   tag's types, never edited) and gives them each of that build's messages as this build writes it with every registered

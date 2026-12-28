@@ -61,7 +61,7 @@ enum MacTrust {
         // The person's own hand on that Mac's picture: what they pick, press, type, draw and set there, on a
         // controller too, and a correction of what they typed.
         case .selectSource, .launchApp, .bringToDesktop, .nextDisplay, .windowCommand, .input, .pen, .touches, .gesture, .gamepad,
-             .dictatedBreak, .fetchMenu, .pressMenuItem, .changeSettings, .pairingWanted:
+             .dictatedBreak, .fetchMenu, .pressMenuItem, .menuBarExtraRequest, .changeSettings, .pairingWanted:
             return .any
         // What the session itself needs: who this device is (its version and model, never its name), the size it
         // shows the picture at, whether it keeps up, a picture that has to start again, the Mac's own figures, whether its text fields bring up the keyboard here, a
@@ -78,7 +78,7 @@ enum MacTrust {
             return .proven
         // Pairing has a connection of its own; the rest only a Mac sends.
         case .pairRequest, .pairResult, .parameterSets, .frame, .windowList, .thumbnail, .appIcon, .appList, .pong, .tick,
-             .cursorShape, .cursorKind, .hostSettings, .macInfo, .goodbye, .macMenu, .macPointer, .audio, .unknown:
+             .cursorShape, .cursorKind, .hostSettings, .macInfo, .goodbye, .macMenu, .menuBarExtraReply, .macPointer, .audio, .unknown:
             return .never
         }
     }
@@ -88,7 +88,7 @@ enum MacTrust {
         switch kind {
         // The picture, its sound, its pointer and what the switcher and the menus show: shown, played, never kept.
         case .parameterSets, .frame, .audio, .windowList, .thumbnail, .appIcon, .appList, .appDates, .cursorShape, .cursorKind,
-             .macPointer, .macMenu, .macStats, .textFocus, .connectionTest, .pong, .tick:
+             .macPointer, .macMenu, .menuBarExtraReply, .macStats, .textFocus, .connectionTest, .pong, .tick:
             return .any
         // Its settings (read through `heard`), who it says it is (believed only when the connection's own key signed
         // it), its goodbye, and its answers about this device's controllers and dictated line breaks.
@@ -100,8 +100,8 @@ enum MacTrust {
             return .proven
         // Pairing has a connection of its own; the rest only a device sends.
         case .pairRequest, .pairResult, .deviceTakes, .selectSource, .launchApp, .bringToDesktop, .nextDisplay, .windowCommand, .input,
-             .pen, .touches, .gesture, .fetchMenu, .pressMenuItem, .changeSettings, .pairingWanted, .hello, .viewport, .ping,
-             .clientStats, .keyframeRequest, .microphone, .unknown:
+             .pen, .touches, .gesture, .fetchMenu, .pressMenuItem, .menuBarExtraRequest, .changeSettings, .pairingWanted, .hello, .viewport,
+             .ping, .clientStats, .keyframeRequest, .microphone, .unknown:
             return .never
         }
     }

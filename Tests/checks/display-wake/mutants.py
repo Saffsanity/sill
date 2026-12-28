@@ -32,6 +32,7 @@ MUTANTS = {
     "M13 an app opened does not count": (LAUNCH, ""),
     "M14 a window's button does not count": ("            case .windowCommand: return .windowButton\n", ""),
     "M15 a menu item chosen does not count": ("            case .pressMenuItem: return .menuItem\n", ""),
+    "M88 a menu bar item asked for does not count": ("            case .menuBarExtraRequest: return .menuItem\n", ""),
     "M16 a gesture does not count": ("            case .gesture: return .gesture\n", ""),
     "M17 the viewport counts": (LAUNCH, "            case .viewport: return .input\n" + LAUNCH),
     "M18 a settings change counts": (LAUNCH, "            case .changeSettings: return .input\n" + LAUNCH),

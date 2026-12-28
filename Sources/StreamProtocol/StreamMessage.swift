@@ -152,7 +152,6 @@ public enum StreamMessageKind: UInt8 {
     // (Tests/checks/wire-registry/registry.tsv), which is what is checked: this list is for the reader.
     //   29–31, 33, 35–42  pull request #66 (Sill Viewer, with #72 and #73). #158 writes 33 too
     //                     (`editableFocus`): for #158 and #66 to settle
-    //   52, 53    pull request #486 (the Mac's menu bar items)
     //   57        native touch (`touches`, a case below; 51: unlockTyping, above; 54: bringToDesktop, 55: gamepad and 56: dictatedBreak, below)
     //   58        Stats for Nerds (`macStats`, a case above since branch stats-nerds)
     //   59        held (Trackpad Only, pull request #558, which must move off 51; until Noah has answered it)
@@ -177,6 +176,12 @@ public enum StreamMessageKind: UInt8 {
     case fileTransfer = 49   // both ways: JSON FileTransfer — a transfer's offer, answer, acknowledgements, each
                              // file's SHA-256, its result, a cancel, and a device's pick of the Mac's files; only
                              // where kind 34 may go (FilePolicy)
+    // The Mac's menu bar items (MenuBarExtras.swift, pull request #486), 52 and 53: written with 48 and 49, which the
+    // microphone and files hold. Older readers map them to `.unknown` and skip them.
+    case menuBarExtraRequest = 52 // device → host: JSON MenuBarExtraRequest — the items, one's menu, a command pressed, or an
+                             // item opened on the Desktop. Only to a host whose window list says `menuBarExtras`; refused
+                             // while the Mac is locked. A person at the device (DisplayWake), as kind 25 is
+    case menuBarExtraReply = 53 // host → device: JSON MenuBarExtraReply, only in answer to one, to the device that asked
     // Bring Windows to the Desktop (DesktopPick.swift; Noah, 2026-12-15), after #506's claim of 51 and #486's of 52 and 53.
     case bringToDesktop = 54 // device → host: JSON BringToDesktop — a window's thumbnail or an app from the Apps list, brought
                              // to the Desktop this device shows (moved there, in front, filling it with `fill`) in place

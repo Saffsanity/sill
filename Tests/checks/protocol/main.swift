@@ -370,9 +370,9 @@ check("kind 28 is gesture (trackpad gestures), 29 unknown (#66's, skipped), 43 a
       header(28)?.kind == .gesture && header(29)?.kind == .unknown && header(43)?.kind == .audio && header(44)?.kind == .keyframeRequest)
 check("kind 32 is the clipboard; 29, 30, 31 and 33 unknown (skipped)",
       header(32)?.kind == .clipboard && [29, 30, 31, 33].allSatisfy { header(UInt8($0))?.kind == .unknown })
-check("kind 45 is pen (the Pencil), 46 the camera, 47 the Desktop's next display, 50 cursorKind, 51 unlockTyping, 52 unknown",
+check("kind 45 is pen (the Pencil), 46 the camera, 47 the Desktop's next display, 50 cursorKind, 51 unlockTyping",
       header(45)?.kind == .pen && header(46)?.kind == .camera && header(47)?.kind == .nextDisplay
-      && header(50)?.kind == .cursorKind && header(51)?.kind == .unlockTyping && header(52)?.kind == .unknown)
+      && header(50)?.kind == .cursorKind && header(51)?.kind == .unlockTyping)
 check("kinds 16 and 17 unchanged", header(16)?.kind == .hostSettings && header(17)?.kind == .changeSettings)
 check("kind 57 is native touch's (touches), 58 Stats for Nerds' (macStats); 59 unknown (skipped); the Mac's figures within a host's cap",
       header(58)?.kind == .macStats && header(57)?.kind == .touches && header(59)?.kind == .unknown
@@ -385,6 +385,31 @@ check("kind 62 is the Connection Test's; 61 unknown (skipped); its JSON and a pi
       && ConnectionTestWire.maxJSON < ConnectionTest.Limits.piece)
 check("kind 63 is the apps' dates (appDates), 65 what a device takes (deviceTakes); 66 unknown (skipped)",
       header(63)?.kind == .appDates && header(65)?.kind == .deviceTakes && header(66)?.kind == .unknown)
+check("kinds 52 and 53 are the Mac's menu bar items', request and reply; 48 and 49 the microphone's and files'",
+      header(52)?.kind == .menuBarExtraRequest && header(53)?.kind == .menuBarExtraReply
+      && header(48)?.kind == .microphone && header(49)?.kind == .fileTransfer)
+let statusItem = UUID()
+let statusRequest = MenuBarExtraRequest(action: .openOnDesktop(statusItem))
+let decodedStatusRequest = Wire.decode(MenuBarExtraRequest.self, from: Wire.encode(statusRequest))
+if case .openOnDesktop(let decodedID)? = decodedStatusRequest?.action {
+    check("status item open carries the original request token and item ID",
+          decodedStatusRequest?.token == statusRequest.token && decodedID == statusItem)
+} else {
+    check("status item open request round trips", false)
+}
+let statusReply = MenuBarExtraReply(token: statusRequest.token, content: .desktopOpened(canReturn: true, opened: true))
+let decodedStatusReply = Wire.decode(MenuBarExtraReply.self, from: Wire.encode(statusReply))
+if case .desktopOpened(true, true)? = decodedStatusReply?.content {
+    check("status item reply identifies its request and can offer a return", decodedStatusReply?.token == statusRequest.token)
+} else {
+    check("status item reply round trips", false)
+}
+var menuBarCatalog = WindowList(macName: "Mac", windows: [], active: .desktop)
+check("older window catalogs omit the menu bar capability",
+      Wire.decode(WindowList.self, from: Wire.encode(menuBarCatalog))?.menuBarExtras == nil)
+menuBarCatalog.menuBarExtras = true
+check("new window catalogs advertise menu bar access",
+      Wire.decode(WindowList.self, from: Wire.encode(menuBarCatalog))?.menuBarExtras == true)
 check("caps: 1 MiB client, 4 KiB pairing, 32 MiB frames, 4 MiB other",
       StreamMessage.maxClientPayload == 1_048_576 && StreamMessage.maxPairingPayload == 4096
       && StreamMessage.maxFramePayload == 33_554_432 && StreamMessage.maxOtherHostPayload == 4_194_304)

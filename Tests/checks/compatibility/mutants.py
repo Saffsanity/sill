@@ -204,7 +204,8 @@ MUTANTS = [
     ("frame rates: a Mac's own list offered whole", "HostSettings.swift", "return maxFPS.filter(takes.contains)", "return offered ?? maxFPSBefore080"),
     ("frame rates: the key never sent", "HostSettings.swift", "    public var frameRates: [Int]?\n", "    public var frameRates: [Int]? { get { nil } set {} }\n"),
     # Bring Windows to the Desktop (DesktopPick): kind 54, the list's and the hello's desktopPick, kind 54's payload.
-    ("kind 54 as 52 (#486's)", "StreamMessage.swift", "case bringToDesktop = 54", "case bringToDesktop = 52"),
+    ("kind 54 as 250", "StreamMessage.swift", "case bringToDesktop = 54", "case bringToDesktop = 250"),
+    ("kind 52 as 250", "StreamMessage.swift", "case menuBarExtraRequest = 52", "case menuBarExtraRequest = 250"),
     ("desktopPick not on the wire", "Switcher.swift", "    public var desktopPick: Int?\n", "    public var desktopPick: Int? { get { nil } set {} }\n"),
     ("the hello's desktopPick not on the wire", "Compatibility.swift", "    public var desktopPick: Int?\n",
      "    public var desktopPick: Int? { get { nil } set {} }\n"),

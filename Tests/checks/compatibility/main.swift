@@ -452,8 +452,8 @@ check(decodedOld != nil && decodedOld?.pencil == nil, "an older host's list deco
 check(Wire.decode(WindowList.self, from: Wire.encode(withPencil))?.pencil == 1 && Wire.decode(WindowList.self, from: Wire.encode(withPencil))?.gestures == 1,
       "pencil round-trips, beside gestures")
 check(StreamMessageKind.pen.rawValue == 45 && StreamMessageKind(rawValue: 45) == .pen, "kind 45 is pen")
-check([52].allSatisfy { StreamMessageKind(rawValue: $0) == nil } && StreamMessageKind(rawValue: 46) == .camera,
-      "52 not this build's; 46 is the camera's, 48 the microphone's, 49 files' (set-070-b)")
+check(StreamMessageKind(rawValue: 46) == .camera && StreamMessageKind(rawValue: 48) == .microphone && StreamMessageKind(rawValue: 49) == .fileTransfer,
+      "46 is the camera's, 48 the microphone's, 49 files' (set-070-b)")
 check(StreamMessageKind.unlockTyping.rawValue == 51 && StreamMessageKind(rawValue: 51) == .unlockTyping, "kind 51 is unlockTyping")
 // The window list's `unlockTyping` (UnlockTyping): left out when nil, round-trips, and an older host's list
 // decodes without it.
@@ -960,7 +960,7 @@ check(Wire.decode(ReaderOf173.self, from: Wire.encode(records)).map { $0.desktop
 // hello's. Additive: an older host's list decodes with it nil (a device then sends no kind 54), an older reader skips the
 // key, an older host maps kind 54 to `.unknown` and skips it, and an older host reads the hello without it.
 check(StreamMessageKind.bringToDesktop.rawValue == 54 && StreamMessageKind(rawValue: 54) == .bringToDesktop, "kind 54 is bringToDesktop")
-check([52, 53].allSatisfy { StreamMessageKind(rawValue: $0) == nil }, "52 and 53 (#486's claims) not this build's (51 is the unlock's, 55 the game controllers')")
+check(StreamMessageKind.menuBarExtraRequest.rawValue == 52 && StreamMessageKind.menuBarExtraReply.rawValue == 53, "52 and 53 are the menu bar items' (#486)")
 var brings = records
 brings.desktopPick = DesktopPick.generation
 check(DesktopPick.generation == 1 && json(brings).contains(#""desktopPick":1"#) && !json(records).contains("desktopPick"),
