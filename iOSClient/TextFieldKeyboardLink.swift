@@ -141,6 +141,9 @@ struct TextFieldInView: ViewModifier {
     @ObservedObject private var keyboard = KeyboardFrameMonitor.shared
     /// The pane on the screen: the moved picture's place without the move.
     @State private var pane = CGRect.zero
+    /// How far this pane is moved, for the views in it that take touches: they moved up with it, and take none in the rows
+    /// that left the pane (TextFieldLift.takesTouch).
+    @State private var moved = TextFieldLift.Moved()
 
     init(_ link: TextFieldKeyboardLink) { self.link = link }
 
@@ -150,9 +153,13 @@ struct TextFieldInView: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .environment(\.movedPane, moved)
+            .transformEnvironment(\.trackpadFollow) { $0.pane = moved }
             .offset(y: -lift)
             .animation(.easeOut(duration: 0.25), value: link.tapped)
             .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { pane = $0 }
+            // Where the moved views lie in the model, not where the motion has them: UIKit hit-tests by the first.
+            .onChange(of: lift, initial: true) { _, now in moved.up(by: now) }
     }
 }
 

@@ -393,13 +393,13 @@ do {
     check(back == standard, "they move no other knob")
 }
 
-// The Virtual Desktop's wait (Noah, 2026-11-29: "a choice in Settings of 5 or 30 seconds, with 5 as the default";
-// HostConfig.virtualDesktopWait, Settings › Displays' Keep it after no device shows it), the Mac's alone like the dark's: 5 s
-// in `standard` and `app`, the two waits' seconds, named in the log's line both ways, kept by `validated`, set by a HostConfig
+// The Virtual Desktop's wait (Noah, 2026-11-29: "a choice in Settings of 5 or 30 seconds"; HostConfig.virtualDesktopWait,
+// Settings › Displays' Keep it after your device disconnects), the Mac's alone like the dark's: 30 s in `app` (Noah,
+// 2026-12-26), 5 s in `standard` (the CLI's lines as they were), the two waits' seconds, named in the log's line both ways, kept by `validated`, set by a HostConfig
 // made with it, never moved by a device's change at home or away, and moving no other knob.
 do {
-    check(standard.virtualDesktopWait == .short && HostConfig.app.virtualDesktopWait == .short,
-          "standard and app: the Virtual Desktop kept 5 s after no device shows it")
+    check(HostConfig.app.virtualDesktopWait == .long && standard.virtualDesktopWait == .short,
+          "app (Sill.app): the Virtual Desktop kept 30 s once its devices are gone; standard (the CLI): 5 s")
     eq(HostConfig.VirtualDesktopWait.allCases.map(\.rawValue), [5, 30], "the two waits, in seconds (the CLI's --virtual-desktop-wait=5|30, the saved value)")
     eq(HostConfig.VirtualDesktopWait.allCases.map(\.seconds), [5.0, 30.0], "and as the rule's seconds")
     var long = standard
@@ -439,6 +439,18 @@ do {
     check(back == standard, "it moves no other knob")
 }
 
+// Follow apps in full screen (HostConfig.followsFullScreenApps): on in `standard` and `app`; named in the log's line both ways,
+// kept by `validated`, and the Mac's alone: no device's change moves it.
+do {
+    check(standard.followsFullScreenApps && HostConfig.app.followsFullScreenApps, "standard and app: Follow apps in full screen on")
+    var off = standard
+    off.followsFullScreenApps = false
+    eq(standard.changes(to: off), "follow apps in full screen on → off", "changes: Follow apps in full screen")
+    eq(off.changes(to: standard), "follow apps in full screen off → on", "changes: and back")
+    check(!off.validated().followsFullScreenApps && standard.validated().followsFullScreenApps, "validated keeps it either way")
+    check(!off.applying(HostSettingsChange(maxFPS: 60)).followsFullScreenApps && !off.applyingAway(HostSettingsChange(maxFPS: 60)).followsFullScreenApps, "a device's change leaves it")
+}
+
 // HDR (HostConfig.hdr): off in `standard` and `app`; named both ways; reported to every
 // device; set from a paired session alone, home or away, as the Virtual Desktop, on only where this Mac can, off always,
 // and to one of its three words alone; moving no other knob.
@@ -465,6 +477,16 @@ do {
     check(standard.applying(change("pq")) == pq && standard.applyingAway(change("pq")) == pq && pq.applying(change("off")) == standard
           && pq.applying(HostSettingsChange(maxFPS: 60)).hdr == .pq, "it moves no other knob, and a change without it leaves it")
     check(standard.applying(change("hlg")) == standard && pq.applying(change("hlg")) == standard, "HLG, which no Mac offers, from a test build's device: SDR")
+}
+
+// Native Touch (HostConfig.nativeTouch): on in Sill.app alone (Noah, 2026-12-26), the Mac's alone, and named as it changes.
+do {
+    check(!standard.nativeTouch && HostConfig.app.nativeTouch, "Native Touch: on in Sill.app, off in the CLI, which can make no touchscreen")
+    var off = HostConfig.app
+    off.nativeTouch = false
+    check(!off.validated().nativeTouch && HostConfig.app.validated().nativeTouch, "Native Touch: validated keeps it either way")
+    check(HostConfig.app.changes(to: off) == "native touch on → off" && off.changes(to: .app) == "native touch off → on", "Native Touch: its change named: \(HostConfig.app.changes(to: off))")
+    check(!off.applying(HostSettingsChange(maxFPS: 60, sendAudio: true)).nativeTouch, "Native Touch: a device's change leaves it")
 }
 
 // Fill the Picture (issue #518; HostConfig.fillPicture): on in `standard` and `app`, and in a HostConfig made without it;
@@ -538,6 +560,29 @@ do {
     var back = short
     back.lockWait = .long
     check(back == standard, "it moves no other knob")
+}
+
+// Remove the Virtual Desktop when no device shows it (Noah, 2026-12-24: "a toggle that is off by default, meaning it gets the
+// new behavior"; HostConfig.virtualDesktopOnlyWhileShown), the Mac's alone like its wait: off in `standard` and `app`, named in
+// the log's line both ways, kept by `validated`, never moved by a device's change, and moving no other knob.
+do {
+    check(!standard.virtualDesktopOnlyWhileShown && !HostConfig.app.virtualDesktopOnlyWhileShown, "standard and app: the Virtual Desktop stays while its device is connected")
+    var only = standard
+    only.virtualDesktopOnlyWhileShown = true
+    eq(standard.changes(to: only), "virtual desktop removed when no device shows it off → on", "changes: the switch on")
+    eq(only.changes(to: standard), "virtual desktop removed when no device shows it on → off", "changes: and off")
+    check(only.validated().virtualDesktopOnlyWhileShown && !standard.validated().virtualDesktopOnlyWhileShown, "validated keeps it either way")
+    for on in [true, false] {
+        var change = HostSettingsChange(token: 1, maxFPS: 60, virtualDisplay: true)
+        change.virtualDesktop = on
+        change.virtualDesktopApps = on
+        check(only.applying(change).virtualDesktopOnlyWhileShown && only.applyingAway(change).virtualDesktopOnlyWhileShown
+              && !standard.applying(change).virtualDesktopOnlyWhileShown && !standard.applyingAway(change).virtualDesktopOnlyWhileShown,
+              "a device's change never moves it, at home or away (\(on))")
+    }
+    check(only != standard, "a change of it alone is a change")
+    only.virtualDesktopOnlyWhileShown = false
+    check(only == standard, "it moves no other knob")
 }
 
 // A Mac with no screen's display (PR #200, issues #61 and #298), the Mac's alone: on in `standard` and `app` (Noah on #61: a
@@ -790,7 +835,8 @@ do {
           "a device's change never moves them, at home or away")
 }
 // Sill.app's defaults (HostConfig.app, which its HostSettings registers): the CLI's with the virtual
-// display and Send Audio on (Noah, 2026-10-27); the CLI keeps both off unless --virtual-display and
+// display and Send Audio on (Noah, 2026-10-27), Native Touch on and the Virtual Desktop's wait 30 s (2026-12-26); the CLI keeps
+// the first two off unless --virtual-display and
 // --audio.
 do {
     let app = HostConfig.app
@@ -798,12 +844,14 @@ do {
     check(!standard.sendAudio, "standard (the CLI): Send Audio off")
     check(app.virtualDisplay, "app (Sill.app): the virtual display on")
     check(app.sendAudio, "app (Sill.app): Send Audio on")
-    var sameButTheTwo = app
-    sameButTheTwo.virtualDisplay = standard.virtualDisplay
-    sameButTheTwo.sendAudio = standard.sendAudio
-    check(sameButTheTwo == standard, "app is standard but for the virtual display and Send Audio")
+    var sameButTheFour = app
+    sameButTheFour.virtualDisplay = standard.virtualDisplay
+    sameButTheFour.sendAudio = standard.sendAudio
+    sameButTheFour.nativeTouch = standard.nativeTouch
+    sameButTheFour.virtualDesktopWait = standard.virtualDesktopWait
+    check(sameButTheFour == standard, "app is standard but for the virtual display, Send Audio, Native Touch and the Virtual Desktop's wait")
     check(app.validated() == app, "app is valid as it is")
-    eq(standard.changes(to: app), "virtual display off → on, send audio off → on", "changes: the two knobs that differ")
+    eq(standard.changes(to: app), "virtual display off → on, send audio off → on, native touch off → on, virtual desktop kept after no device shows it 5 → 30 s", "changes: the four knobs that differ")
 }
 
 // Send Audio after an update (issue #419): an update keeps what its user had. Coming from 0.5.x (the

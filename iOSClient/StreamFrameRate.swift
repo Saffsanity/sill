@@ -52,11 +52,11 @@ enum StreamFrameRate {
 
     // MARK: The words
 
-    static let awayTitle = "High Frame Rate Away"
+    static let awayTitle = String(localized: "High Frame Rate Away")
 
     /// Under the switch: what it asks for, and what still holds it.
     static func awayFootnote(device: String) -> String {
-        "Away from home, this \(device) asks for up to 120 fps instead of 60. Your Mac’s Frame Rate and Low Power Mode still hold it."
+        String(localized: "Away from home, this \(device) asks for up to 120 fps instead of 60. Your Mac’s Frame Rate and Low Power Mode still hold it.")
     }
 
     /// Under that, the warning: what it costs in data and in steadiness. Orange with its sign while the switch is on (the
@@ -64,12 +64,12 @@ enum StreamFrameRate {
     /// the encoder aims for that quality's bits at the stream's rate and is held to them in every second, so the two
     /// figures are the most the picture takes in an hour, and a still picture takes far less.
     static func awayWarning(bitrate: Int?) -> String {
-        var data = "Uses up to twice the data, which counts toward a phone plan"
+        var data = String(localized: "Uses up to twice the data, which counts toward a phone plan.")
         if let bitrate, bitrate > 0 {
-            let quality = QualityPreset(rawValue: bitrate).map { "\($0.name) quality" } ?? QualityPreset.name(forBitrate: bitrate)
-            data += ": \(gigabytesAnHour(bitrate, fps: 120)) GB an hour instead of \(gigabytesAnHour(bitrate, fps: 60)) at \(quality)"
+            let quality = QualityPreset(rawValue: bitrate).map { String(localized: "\($0.name) quality") } ?? QualityPreset.name(forBitrate: bitrate)
+            data = String(localized: "Uses up to twice the data, which counts toward a phone plan: \(gigabytesAnHour(bitrate, fps: 120)) GB an hour instead of \(gigabytesAnHour(bitrate, fps: 60)) at \(quality).")
         }
-        return data + ". On a slow or unsteady connection, the picture can stutter or lag more than at 60 fps."
+        return data + sentenceGap + String(localized: "On a slow or unsteady connection, the picture can stutter or lag more than at 60 fps.")
     }
 
     /// What an hour of a quality's picture takes at most, in gigabytes (10^9 bytes, as a phone's plan counts them), to a
@@ -79,4 +79,9 @@ enum StreamFrameRate {
         let tenths = Int((bytes / 1e8).rounded())
         return tenths % 10 == 0 ? "\(tenths / 10)" : "\(tenths / 10).\(tenths % 10)"
     }
+}
+
+/// Between two sentences joined into one footnote: a space in English, none in Chinese and Japanese.
+private var sentenceGap: String {
+    String(localized: "SentenceGap", defaultValue: " ", comment: "Between two sentences joined into one footnote: a space in English; empty in Chinese.")
 }
