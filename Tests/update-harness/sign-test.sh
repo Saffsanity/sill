@@ -436,6 +436,35 @@ nightly_zip nightly "$(git -C "$scratch" rev-parse "v0.6.1^{commit}")" "$out/nas
 (cd "$out/nassets" && shasum -a 256 Sill.zip > Sill.zip.sha256)
 GH_STANDIN_ASSETS="$out/nassets" expect fail "N10 e: an app with SillChannel is never signed as a release" with_y signs v0.6.1 --source "$scratch" --key-file "$out/key" --zip "$out/nassets/Sill.zip" --yes
 grep -q "a release is never signed from one" "$out/last.log" || { echo "  FAIL: N10 e's words"; cat "$out/last.log"; failures=$((failures + 1)); }
+# The post-quantum update key (docs/post-quantum-plan.md, step 5): with one in the tag's trust, a release is signed with both
+# keys or not at all, and the file for it goes up before the manifest. Test keys made here, in files, never the keychain.
+expect ok "pq: a throwaway post-quantum key in a file" "$sign" --new-pq-key --pq-key-file "$out/pqkey"
+pqpub="$(sed -n 's/^public key \([A-Za-z0-9+\/=]*\) .*/\1/p' "$out/last.log")"
+[ "${#pqpub}" = 2604 ] && [ "$(stat -f %Lp "$out/pqkey")" = 600 ] && grep -q "releaseQuantumKeys" "$out/last.log" && echo "  ok: pq: its public key, its place and mode 0600" \
+    || { echo "  FAIL: pq: the new key's words or mode (${#pqpub} characters)"; failures=$((failures + 1)); }
+expect fail "pq: a second key never overwrites the first" "$sign" --new-pq-key --pq-key-file "$out/pqkey"
+expect ok "pq: another throwaway key" "$sign" --new-pq-key --pq-key-file "$out/pqother"
+python3 -I - "$scratch/Sources/SillMenuBar/UpdateManifest.swift" "$pqpub" <<'PY'
+import re, sys
+p, key = sys.argv[1:3]
+s = open(p).read()
+s, n = re.subn(r"static let releaseQuantumKeys: \[String\] = \[.*\]", 'static let releaseQuantumKeys: [String] = ["' + key + '"]', s)
+assert n == 1
+open(p, "w").write(s)
+PY
+retag "a post-quantum key"
+expect fail "pq: a key the signer's trust doesn't have yet" with_y signs v0.6.1 "${src[@]}" --replace
+grep -q "trusts something other than what you read" "$out/last.log" || { echo "  FAIL: pq: the refusal's words"; cat "$out/last.log"; failures=$((failures + 1)); }
+expect ok "pq: the signer installed from the checkout that carries it" "$sign" --install-signer --source "$scratch" --yes
+rm -f "$out/assets/Sill.zip.manifest" "$out/assets/Sill.zip.manifest-pq"
+expect fail "pq: another post-quantum key than the Sill's" with_y signs v0.6.1 "${src[@]}" --pq-key-file "$out/pqother"
+grep -q "isn't one v0.6.1's Sill has: nothing signed" "$out/last.log" || { echo "  FAIL: pq: the words for another key"; cat "$out/last.log"; failures=$((failures + 1)); }
+[ ! -e "$out/assets/Sill.zip.manifest" ] && [ ! -e "$out/assets/Sill.zip.manifest-pq" ] && echo "  ok: pq: neither file went up" || { echo "  FAIL: pq: a file went up"; failures=$((failures + 1)); }
+expect ok "pq: signed with both keys" with_y signs v0.6.1 "${src[@]}" --pq-key-file "$out/pqkey"
+[ "$(grep '^uploaded ' "$out/gh.log" | tail -2 | tr '\n' ' ')" = "uploaded Sill.zip.manifest-pq uploaded Sill.zip.manifest " ] && echo "  ok: pq: its file goes up first" \
+    || { echo "  FAIL: pq: the order of the uploads"; grep '^uploaded ' "$out/gh.log" | tail -2; failures=$((failures + 1)); }
+expect ok "pq: the uploaded signature is the uploaded manifest's" "$out/signer/update-manifest" verify-pq "$out/assets/Sill.zip.manifest-pq" --manifest "$out/assets/Sill.zip.manifest" --key "$pqpub"
+expect fail "pq: …and no other file's" "$out/signer/update-manifest" verify-pq "$out/assets/Sill.zip.manifest-pq" --manifest "$out/assets/Sill.zip.sha256" --key "$pqpub"
 # F1: a signer without the hardened runtime (an older install) is refused.
 cp "$out/signer/update-manifest" "$out/plain-signer"
 codesign -s - -f "$out/plain-signer" 2> /dev/null
