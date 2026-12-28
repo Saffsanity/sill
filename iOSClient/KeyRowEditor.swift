@@ -68,7 +68,7 @@ struct KeyRowEditor: View {
     }
     private var slot: KeyRowLayout.Slot { isDuo ? picked ?? current : current }
     private var screen: KeyRowCopy.Screen {
-        isDuo ? (slot == .phone ? .front : .inner) : slot == .phone ? .iPhone : .iPad
+        isDuo ? (slot == .phone ? .outer : .inner) : slot == .phone ? .iPhone : .iPad
     }
     private func rowWidth(_ slot: KeyRowLayout.Slot) -> Double {
         if isDuo { return KeyRowLayout.rowWidth(screen: KeyRowLayout.duoScreen(slot)) }
@@ -255,7 +255,7 @@ struct KeyRowEditor: View {
                 box {
                     line(KeyRowCopy.duoScreen) {
                         Picker(KeyRowCopy.duoScreen, selection: Binding(get: { slot }, set: { picked = $0; chosen = nil })) {
-                            Text(KeyRowCopy.front).tag(KeyRowLayout.Slot.phone)
+                            Text(KeyRowCopy.outer).tag(KeyRowLayout.Slot.phone)
                             Text(KeyRowCopy.inner).tag(KeyRowLayout.Slot.halves)
                         }
                     }
@@ -299,7 +299,7 @@ struct KeyRowEditor: View {
                 }
                 if isDuo {
                     RowLine()
-                    button(KeyRowCopy.carry(to: slot == .phone ? .inner : .front), Palette.accent) { carry(layout) }
+                    button(KeyRowCopy.carry(to: slot == .phone ? .inner : .outer), Palette.accent) { carry(layout) }
                 }
                 RowLine()
                 button(KeyRowCopy.reset, .red) {
@@ -343,7 +343,7 @@ struct KeyRowEditor: View {
     private func carry(_ layout: KeyRowLayout) {
         let other: KeyRowLayout.Slot = slot == .phone ? .halves : .phone
         store.set(layout.carried(across: KeyRowLayout.across(rowWidth(other)), keyboard: other == .halves, hidden: here(other).hides), for: other)
-        say(KeyRowCopy.carried(to: other == .phone ? .front : .inner))
+        say(KeyRowCopy.carried(to: other == .phone ? .outer : .inner))
     }
 
     // MARK: The card: Pinned, then each page

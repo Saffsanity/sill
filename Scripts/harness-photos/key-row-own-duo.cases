@@ -6,7 +6,7 @@ same-cover-all        -SillLayout 466x678 -SillHinge closed --pose=closed-uprigh
 same-inner            -SillLayout 669x951 -SillHinge flat -SillSound on -SillActive desktop
 same-inner-functions  -SillLayout 669x951 -SillHinge flat -SillSound on -SillActive desktop -Sill.functionKeys 1 -SillKeyScroll functions
 same-laptop           -SillLayout 669x951 -SillHinge half --pose=laptop -SillSound on -SillActive desktop
-# The front screen: a preset, its second page, pinned on the left, two Wide ones pinned.
+# The outer screen (the argument still says front): a preset, its second page, pinned on the left, two Wide ones pinned.
 cover-code-1          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSound on -SillKeyRowPreset code
 cover-code-2          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSound on -SillKeyRowPreset code -SillKeyScroll 2
 cover-av-left         -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSound on -SillKeyRowPreset av,left,wide
