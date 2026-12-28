@@ -2776,7 +2776,7 @@ struct HostSettingsPanel: View {
             return SettingsSearch.about(title(setting, mac: mac), in: note, titles: ["Send Audio", "Mute"])
         case .camera: return [cameraNote]
         case .cameraMirror: return [CameraPolicy.Copy.mirrorFootnote(mac: mac)]
-        case .microphone: if case .shown(_, let footnote) = client.microphoneRow { return [SettingsSearch.naming(client.macName, in: footnote)] } else { return [] }
+        case .microphone: if case .shown(_, let footnote) = client.microphoneRow(mac: mac) { return [footnote] } else { return [] }
         case .touchMode: return [TouchMode.footnote(mac: mac, device: device, native: TouchMode.offersNative(client.hostNativeTouch))]
             + (TouchMode.offersNative(client.hostNativeTouch) ? [TouchMode.whenTouchesStop] : [])
         case .trackpadSpeed: return [TrackpadSpeed.footnote(device: device, isiOSAppOnMac: Self.onAMac)]

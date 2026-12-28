@@ -11,7 +11,7 @@ by it, and was not marked. No rule about letters can tell the two apart ("Paste 
 whose Mac's name stands between two marks, characters of Unicode's private use (`HostSettingsPanel.entries`, `SettingsSearch.naming`).
 What stands between the marks is the Mac's name and nothing else is; they are taken out before anything is drawn or read aloud
 (`SettingsSearch.shown`). It holds in any language, since it goes by the place and not by the words around it. Two sentences took the name
-from elsewhere: the recording's now takes the panel's, and the microphone's, which StreamClient writes, still goes by letters.
+from elsewhere, the recording's and the microphone's (which StreamClient writes): both take the panel's now. Nothing goes by letters any more.
 
 Also: a stop in the Mac's name ("Mac Jr.") no longer ends a note's sentence.
 

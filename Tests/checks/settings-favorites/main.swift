@@ -270,8 +270,6 @@ check("the word marked in the settings' names, not in the Mac's", marked("Virtua
       && marked("A Desktop of its own on \(desktop)’s Desktop", "desktop") == ["Desktop", "Desktop"])
 check("the marks round it are never read", SettingsSearch.shown("Paste on \(desktop) Right Away") == "Paste on Desktop Right Away" && named.hits("paste").first?.entry.shown == "Paste on Desktop"
       && SettingsSearch.shown("Mute") == "Mute" && SettingsSearch.words("on \(desktop)’s") == ["on", "desktop", "s"])
-check("a name in a sentence made elsewhere, by its letters, where they stand as a name", SettingsSearch.naming("Desk", in: "Virtual Desktop on Desk’s display, by Desk")
-      == "Virtual Desktop on \(SettingsSearch.naming("Desk"))’s display, by \(SettingsSearch.naming("Desk"))" && SettingsSearch.naming("", in: "Mute") == "Mute")
 let jr = SettingsSearch.naming("Mac Jr. No. 2")
 check("a stop in the Mac's name ends no sentence", SettingsSearch.sentences("Shows \(jr) here. And on \(jr). Then on.") == ["Shows \(jr) here.", "And on \(jr).", "Then on."])
 check("cut within the name, what is left of it is still the name's", SettingsSearch.names(in: "2\(jr.last!) and").count == 1 && SettingsSearch.names(in: "on \(jr.dropLast(3))").count == 1
@@ -393,7 +391,7 @@ check("the Mac's name goes into the words with its marks, by the very functions 
       part(panel, "    private func entries(_ settings: [SettingsMenus.Setting]) -> [SettingsSearch.Entry] {").contains("        var named = self\n        named.macInWords = SettingsSearch.naming(mac)\n        return settings.map(named.entry)\n")
       && panel.contains("    private var mac: String { macInWords ?? (client.macName.isEmpty") && times(panel, "macInWords = ") == 1
       && !part(panel, "    private func notes(_ setting: SettingsMenus.Setting) -> [String] {").contains("mac: client.macName")
-      && panel.contains("[SettingsSearch.naming(client.macName, in: footnote)]") && !part(panel, "    private var recordingNote: String {").contains(": client.macName,")
+      && panel.contains("client.microphoneRow(mac: mac) { return [footnote] }") && !part(panel, "    private var recordingNote: String {").contains(": client.macName,")
       && !views.contains("Text(entry.title") && views.contains("Copy.always($0.entry.shown)"))
 check("a row that has the Mac's name in its own is marked as the search knows it", found.contains("MarkedText(text: sought.named[text] ?? text, typed: sought.typed)")
       && found.contains("($0.entry.shown, $0.entry.title)"))

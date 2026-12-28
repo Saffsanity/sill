@@ -132,21 +132,6 @@ struct SettingsSearch {
     /// called "Desktop" was taken out of "Virtual Desktop", which was then found by neither word nor marked.
     static func naming(_ mac: String) -> String { "\(opens)\(mac)\(closes)" }
 
-    /// The same for a sentence that was made elsewhere with the name already in it: round each place it stands as a name, not where it
-    /// is letters of a longer word (a Mac called "M" is not in "Mute").
-    static func naming(_ mac: String, in text: String) -> String {
-        guard !mac.isEmpty else { return text }
-        var out = "", at = text.startIndex
-        for name in text.ranges(of: mac) {
-            let before = name.lowerBound > text.startIndex ? text[text.index(before: name.lowerBound)] : " "
-            let after = name.upperBound < text.endIndex ? text[name.upperBound] : " "
-            guard !(before.isLetter || before.isNumber), !(after.isLetter || after.isNumber) else { continue }
-            out += text[at..<name.lowerBound] + naming(mac)
-            at = name.upperBound
-        }
-        return out + text[at...]
-    }
-
     /// Those words as a person reads them.
     static func shown(_ text: some StringProtocol) -> String { String(text.filter { $0 != opens && $0 != closes }) }
 
