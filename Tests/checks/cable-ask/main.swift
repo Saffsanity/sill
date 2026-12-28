@@ -122,9 +122,11 @@ check("a device that waits: click Allow, or unlock first, and another answer fol
 let old = wire(A.waiting(unlocked: true, waits: false, mac: mac))
 check("a device from before: no waiting, a reason it does not know and words to show", old.waiting == nil && !old.ok && !PairResult.knownReasons.contains(old.reason!)
       && old.unknownReasonMessage == "Click Allow on Mac mini, then tap Mac mini again.")
+/// Its fields on the wire: their order there is not the same from one encoding to the next.
+func fields(_ r: PairResult) -> NSDictionary? { (try? JSONSerialization.jsonObject(with: Wire.encode(r))) as? NSDictionary }
 let oldLocked = wire(A.waiting(unlocked: false, waits: false, mac: mac))
 check("a device from before, this Mac locked: the answer it always had", oldLocked.reason == "locked" && oldLocked.message == nil && oldLocked.waiting == nil
-      && String(decoding: Wire.encode(PairResult(ok: false, reason: PairResult.locked)), as: UTF8.self) == String(decoding: Wire.encode(A.waiting(unlocked: false, waits: false, mac: mac)), as: UTF8.self))
+      && fields(PairResult(ok: false, reason: PairResult.locked)) == fields(A.waiting(unlocked: false, waits: false, mac: mac)))
 let no = wire(A.declined(pause: false, mac: mac, kind: "iPad")), paused = wire(A.declined(pause: true, mac: mac, kind: "iPhone"))
 check("Don't Allow: declined, with words for a device from before", reads(no) == .declined(later: false) && no.unknownReasonMessage == "Mac mini didn\u{2019}t allow this iPad. To ask again, unplug it and plug it back in."
       && !no.ok && no.waiting == nil)
