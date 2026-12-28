@@ -61,12 +61,10 @@ enum MacPanelCalls {
         return (false, said.isEmpty ? "no app has an Apple menu" : said.joined(separator: "; "))
     }
 
-    /// The Apple menu's items: the first of the bar's (MenuReader).
+    /// The Apple menu's items: the first of the bar's (MenuReader). Never Sill's own (AppElement): nil then, and the next app is asked.
     private static func appleMenu(_ pid: pid_t) -> [AXUIElement]? {
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, timeout)
         var bar: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(app, kAXMenuBarAttribute as CFString, &bar) == .success, let bar, CFGetTypeID(bar) == AXUIElementGetTypeID(),
+        guard let app = AppElement.of(pid, timeout: timeout), AXUIElementCopyAttributeValue(app, kAXMenuBarAttribute as CFString, &bar) == .success, let bar, CFGetTypeID(bar) == AXUIElementGetTypeID(),
               let apple = children(bar as! AXUIElement)?.first, let menu = children(apple)?.first else { return nil }
         return children(menu)
     }

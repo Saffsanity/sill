@@ -37,3 +37,8 @@ Looked at and left: IOHIDPostEvent for ⌥⌘esc (deprecated, and it would be a 
 icon on the display that shows (on 27 the icons are MenuBarAgent's, and what it says to Accessibility could not be read here).
 
 What was verified and what only Noah's Mac can show: the pull request's description.
+
+**2026-12-28: the Apple menu is read through `AppElement`.** Main has it since #764, where every app's Accessibility element in the host is made by
+`AppElement.of`, never for Sill itself, and `own-app` fails any other maker. This branch stands on `key-row-join`, from before #764, so
+`AppElement.swift`, `OwnApp.swift` and `SillItself.swift` are here exactly as on main (the same files, so the merge finds nothing to settle);
+their other uses, their check and their lines in docs/LAYOUT.md come with main.
