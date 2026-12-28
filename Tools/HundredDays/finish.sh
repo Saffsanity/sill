@@ -32,6 +32,8 @@
 #     --repo DIR     a clone of Saffsanity/sill    (~/Downloads/sill)
 #     --as-of DATE   make it as on another day     (today, in New York)
 #     --draft        only the 1080p copy: quick, to look at
+#     --review       only one 1080p film of each ending, in full quality, with its stills and every check of the picture; with
+#                    --hdr it is the HDR one (Sill-100-days-HDR-1080p.mp4), and nothing ordinary is drawn. No kit
 #     --offline      use the facts already read
 #     --facts-only   read the facts, say what they would change in the film and whether every name still fits; make and change nothing
 #     --with-gaps    go on although a number could not be read; the film then leaves it out
@@ -50,14 +52,14 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 KIT=on REEL=$HOME/Downloads/wt-reelrenderer
 HAND=$HOME/Downloads/sill-handoff
 OUT=$HAND/video-100-days WORK=$HAND/next/video-100-days-2/work REPO=$HOME/Downloads/sill
-STATS=windows DAYS=glow NAMES=on CREDITS=merged WITHOUT= SUPPORTERS= SPONSORS= ASOF= DRAFT= OFFLINE= FRESH= ENDING=both FACTSONLY= GAPS= HDR= REST=643 PEAK=1000 SPREAD= GRADED=
+STATS=windows DAYS=glow NAMES=on CREDITS=merged WITHOUT= SUPPORTERS= SPONSORS= ASOF= DRAFT= OFFLINE= FRESH= ENDING=both FACTSONLY= GAPS= HDR= REST=643 PEAK=1000 SPREAD= GRADED= REVIEW=
 while [ $# -gt 0 ]; do
   case $1 in
     --kit) KIT=$2; shift ;; --reel) REEL=$2; shift ;;
     --stats) STATS=$2; shift ;; --days) DAYS=$2; shift ;; --names) NAMES=$2; shift ;; --credits) CREDITS=$2; shift ;; --without) WITHOUT=$2; shift ;; --ending) ENDING=$2; shift ;;
     --supporters) SUPPORTERS=$2; shift ;; --sponsors) SPONSORS=$2; shift ;;
     --out) OUT=$2; shift ;; --work) WORK=$2; shift ;; --repo) REPO=$2; shift ;; --as-of) ASOF=$2; shift ;;
-    --draft) DRAFT=1 ;; --offline) OFFLINE=1 ;; --facts-only) FACTSONLY=1 ;; --with-gaps) GAPS=1 ;; --hdr) HDR=1 ;; --hdr-rest) REST=$2; shift ;; --hdr-peak) PEAK=$2; shift ;; --hdr-spread) SPREAD=$2; shift ;; --hdr-grade) GRADED=$2; shift ;; --fresh) FRESH=1 ;;
+    --draft) DRAFT=1 ;; --review) REVIEW=1 ;; --offline) OFFLINE=1 ;; --facts-only) FACTSONLY=1 ;; --with-gaps) GAPS=1 ;; --hdr) HDR=1 ;; --hdr-rest) REST=$2; shift ;; --hdr-peak) PEAK=$2; shift ;; --hdr-spread) SPREAD=$2; shift ;; --hdr-grade) GRADED=$2; shift ;; --fresh) FRESH=1 ;;
     -h|--help) awk 'NR>1&&!/^#/{exit} NR>1' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "finish.sh: unknown option $1 (--help)" >&2; exit 2 ;;
   esac; shift
@@ -66,7 +68,7 @@ case $STATS in windows|apps|keys|none) ;; *) echo "--stats is windows, apps, key
 case $DAYS in glow|frame|light) ;; *) echo "--days is glow, frame or light" >&2; exit 2 ;; esac
 case $ENDING in blue|plain) ENDINGS=$ENDING ;; both) ENDINGS="blue plain" ;; *) echo "--ending is blue, plain or both" >&2; exit 2 ;; esac
 case $KIT in on|off) ;; *) echo "--kit is on or off" >&2; exit 2 ;; esac
-[ -z "$DRAFT$FACTSONLY" ] || KIT=off
+[ -z "$DRAFT$FACTSONLY$REVIEW" ] || KIT=off
 REEL=$REEL/.build/release/ReelRenderer
 [ $KIT = off ] || [ -x "$REEL" ] || { echo "no ReelRenderer at $REEL: build it (swift build -c release), or --kit off" >&2; exit 2; }
 case $SUPPORTERS in *[!0-9]*) echo "--supporters is a number" >&2; exit 2 ;; esac
@@ -147,7 +149,7 @@ piece() { # scale megabits first last file ending [more options for the frames]
     && mv "$t" "$5" || { echo "piece $3 to $4 failed:" >&2; tail -5 "$5.log" >&2; return 1; }
 }
 film() { # scale megabits file ending [options for HDR]
-  local dir=$WORK/pieces/$KEY-x$1${5:+-hdr-$REST-$PEAK${SPREAD:+-$SPREAD}} list=() i n=0 pids=() t0=$SECONDS FRAMES; mkdir -p "$dir"; FRAMES=$(host about --ending "$4" | sed -E 's/.*"frames":([0-9]+).*/\1/')
+  local dir=$WORK/pieces/$KEY-x$1${5:+-hdr-$REST-$PEAK${SPREAD:+-$SPREAD}}${REVIEW:+-review} list=() i n=0 pids=() t0=$SECONDS FRAMES; mkdir -p "$dir"; FRAMES=$(host about --ending "$4" | sed -E 's/.*"frames":([0-9]+).*/\1/')
   name() { local last=$(($1 + 300)); [ $last -gt "$SHARED" ] && echo "$dir/$(printf %05d "$1")-$2.mp4" || echo "$dir/$(printf %05d "$1").mp4"; }
   for ((i = 0; i < FRAMES; i += 300)); do list+=("$(name "$i" "$4")"); done
   say "drawing $FRAMES frames at $((1080 * $1))p in ${#list[@]} pieces, the $4 ending${5:+, in HDR}"
@@ -160,11 +162,24 @@ film() { # scale megabits file ending [options for HDR]
   host join "$3" "$WORK/score-$4.wav" "${list[@]}" --title "$(sed -n 's/.*"title-of-the-film": "\(.*\)",/\1/p' "$HERE/words.json")"
   host verify "$3" --ending "$4"
 }
+# The brightest whole frame goes into the file with the light no pixel passes: some screens decide by them how far to go.
+light() { GRADE="--hdr-rest $REST --hdr-peak $PEAK${SPREAD:+ --hdr-spread $SPREAD}"; [ -n "${FRAME:-}" ] || FRAME=$(host light --every 4 $GRADE | tail -1 | cut -d, -f2); say "HDR: the brightest whole frame is $FRAME nits"; }
 FOUND=
 [ -z "$GRADED" ] || read -r REST PEAK SPREAD <<< "$(host grade --hdr-grade "$GRADED")"; [ -n "$PEAK" ] || { echo "--hdr-grade is distinct" >&2; exit 2; }
 for e in $ENDINGS; do
   # The first ending asked for has the plain names; the other one says which it is.
   SELF=$NAME; [ "$e" = "${ENDINGS%% *}" ] && [ "$ENDING" != plain ] || SELF=$NAME-$e
+  if [ -n "$REVIEW" ]; then
+    room 900
+    if [ -n "$HDR" ]; then light; FROM=$OUT/$SELF-HDR-1080p.mp4; film 1 20 "$FROM" "$e" "--hdr --light $PEAK,$FRAME $GRADE"
+    else GRADE=; FROM=$OUT/$SELF-1080p.mp4; film 1 24 "$FROM" "$e"; fi
+    host compare "$FROM" 12.5 31 48.5 64 72 85 $(host beats --ending "$e" | awk '{print $NF}') --ending "$e" $GRADE
+    host motion "$FROM" --ending "$e" || FOUND="$FOUND motion-$e"
+    host pops "$FROM" --ending "$e" || FOUND="$FOUND pops-$e"
+    STILLS=$OUT/stills${SELF#"$NAME"}; rm -rf "${STILLS:?}"; host grab "$FROM" "$STILLS" $(host beats --ending "$e") --type jpg --prefix still
+    host sheet "$OUT/contact-sheet${SELF#"$NAME"}.jpg" 5 480 "$STILLS"/*.jpg
+    continue
+  fi
   if [ -z "$DRAFT" ]; then
     room 3400
     film 2 68 "$OUT/$SELF-4K.mp4" "$e"
@@ -180,8 +195,7 @@ for e in $ENDINGS; do
 
   if [ -n "$HDR" ] && [ -z "$DRAFT" ]; then
     room 1800
-    # The brightest whole frame goes into the file with the light no pixel passes: some screens decide by them how far to go.
-    GRADE="--hdr-rest $REST --hdr-peak $PEAK${SPREAD:+ --hdr-spread $SPREAD}"; [ -n "${FRAME:-}" ] || FRAME=$(host light --every 4 $GRADE | tail -1 | cut -d, -f2); say "HDR: the brightest whole frame is $FRAME nits"
+    light
     film 2 66 "$OUT/$SELF-HDR-4K.mp4" "$e" "--hdr --light $PEAK,$FRAME $GRADE"
     host compare "$OUT/$SELF-HDR-4K.mp4" 12.5 31 48.5 64 72 85 $(host beats --ending "$e" | awk '{print $NF}') --scale 2 --ending "$e" $GRADE
     host motion "$OUT/$SELF-HDR-4K.mp4" --ending "$e" || FOUND="$FOUND HDR-motion-$e"

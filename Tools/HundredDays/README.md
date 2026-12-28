@@ -7,6 +7,7 @@ Everything in it is made here from the repository's own history. Run it on anoth
 ```
 Tools/HundredDays/finish.sh          # the whole film, 4K and small copy, stills, thumbnail, captions, description
 Tools/HundredDays/finish.sh --draft  # the 1080p copy only, to look at
+Tools/HundredDays/finish.sh --review --hdr --hdr-grade distinct  # one 1080p film of each ending in HDR, checked, with stills; without --hdr the ordinary picture
 Tools/HundredDays/finish.sh --facts-only  # read the numbers and names now, say what they would change; make nothing
 Tools/HundredDays/finish.sh --help   # how the numbers and the days are shown, names on or off, another day, other folders
 ```
