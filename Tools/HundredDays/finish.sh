@@ -170,7 +170,7 @@ for e in $ENDINGS; do
   # The first ending asked for has the plain names; the other one says which it is.
   SELF=$NAME; [ "$e" = "${ENDINGS%% *}" ] && [ "$ENDING" != plain ] || SELF=$NAME-$e
   if [ -n "$REVIEW" ]; then
-    room 900
+    [ "$e" = "${ENDINGS%% *}" ] && room 400 || room 200       # about 120 MB of pieces and a film as large; the other ending draws its last pieces only
     if [ -n "$HDR" ]; then light; FROM=$OUT/$SELF-HDR-1080p.mp4; film 1 20 "$FROM" "$e" "--hdr --light $PEAK,$FRAME $GRADE"
     else GRADE=; FROM=$OUT/$SELF-1080p.mp4; film 1 24 "$FROM" "$e"; fi
     host compare "$FROM" 12.5 31 48.5 64 72 85 $(host beats --ending "$e" | awk '{print $NF}') --ending "$e" $GRADE
