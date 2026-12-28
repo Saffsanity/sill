@@ -19,10 +19,10 @@ check("no flag: the app starts", TP.mode(["Sill"]), .app)
 check("the flag as the program's name is no flag", TP.mode(["--pair-code"]), .app)
 check("--pair-code: the command, with its QR code", TP.mode(["Sill", "--pair-code"]), .pair(qr: true))
 check("--pair-code --no-qr: without it", TP.mode(["Sill", "--pair-code", "--no-qr"]), .pair(qr: false))
-check("--no-qr alone starts the app", TP.mode(["Sill", "--no-qr"]), .app)
+check("--no-qr alone is not the command (AppArgument refuses it)", TP.mode(["Sill", "--no-qr"]), .app)
 check("--pair-code --help: its help", TP.mode(["Sill", "--pair-code", "--help"]), .help)
 check("-h before the flag: its help", TP.mode(["Sill", "-h", "--pair-code"]), .help)
-check("--help alone starts the app as before", TP.mode(["Sill", "--help"]), .app)
+check("--help alone is not the command (AppArgument prints its list)", TP.mode(["Sill", "--help"]), .app)
 check("the app's own arguments with no flag", TP.mode(["Sill", "--synthetic", "-SillLogFile", "/tmp/x"]), .app)
 
 // The messages.
