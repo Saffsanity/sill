@@ -49,8 +49,9 @@ import StreamProtocol
 ///   Mac. An unlock before the visit's first session does not count. Off, or with darkening off (no unlock is told), the
 ///   lock is main's.
 /// - **Quitting** (`quit`): nothing locks from then on (a quit is this Mac's own user, a logout or an update's
-///   restart); a wait under way says so. A crash or a force quit leaves no wait behind: a new launch starts with none,
-///   and locks only after a departure it saw itself (the person who opens Sill again is usually at the Mac).
+///   restart); a wait under way says so. A force quit leaves no wait behind: a new launch starts with none,
+///   and locks only after a departure it saw itself (the person who opens Sill again is usually at the Mac). A Sill that
+///   opened itself again, stuck or crashed, takes over the lock the one before owed (`takeOver`): nobody opened it.
 /// - **Only Sill.app itself acts** (`locksForReal`). The CLI, the bare SillMenuBar binary and every test host decide
 ///   the same and act on nothing: ScreenLocker's dry run says what it would do.
 ///

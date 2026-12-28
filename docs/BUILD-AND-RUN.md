@@ -518,6 +518,11 @@ no agent (its `--mcp` says so and exits 1, and it opens no socket). The bare bin
 in the log), and `SILL_TEST_AGENT_ANSWER=allow|look|no` is what the person answers (anything else: no answer, 45 s).
 `/usr/local/bin/python3 -I Scripts/agent-check/live.py OUT [allow|lock|look|no|silent|door|all]` runs the gate against
 `.build/release/SillMenuBar` (about 2 minutes); `Tests/checks/agent-link/run.sh` runs both ends with no host.
+After a crash Sill.app starts its own program once as `Sill --after-crash …` (seven arguments only a Sill writes:
+CrashReopenPolicy.Asked), which opens Sill again, or says in Sill.log why not, and ends
+(docs/steps/2026-12-27-reopen-after-crash.md). Never start it by hand: it opens Sill. The bare binary and the CLI neither
+do this nor take the argument (the bare binary ends at once), and `-SillReopenWhenStuck NO` turns it off for a run together with the stuck
+Sill's. There is no test hook: `Tests/checks/crash-reopen` runs the handler and that short run for real, in processes of its own.
 Pairing at home, headless: `SillHost --synthetic --pairing` (the bare app's
 home door always speaks TLS, as Sill.app's does) with `SILL_TEST_REMOTE_DIR`,
 `SILL_TEST_NO_ROUTER=1`, `SILL_TEST_SOFTWARE_ENCODER=1` and
