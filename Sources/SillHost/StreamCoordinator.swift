@@ -4576,16 +4576,23 @@ package final class StreamCoordinator {
         // Locked during that look (LockPolicy refused kind 47 only as it was read on arrival): no step.
         guard active == .desktop, !switching, !shuttingDown, !lockReading.locked,
               let next = catalog.chooseNextDesktopDisplay() else { return }
+        await showDesktop(on: next, previous: previous, why: "asked by \(who)")
+    }
+
+    /// The Desktop on `next`, which the catalog has chosen already; `previous` is the choice before it, to go back to if `next`
+    /// does not stream. Whether it streams.
+    @discardableResult
+    private func showDesktop(on next: DesktopDisplays.Display, previous: String?, why: String) async -> Bool {
         let candidates = catalog.desktopCandidates
         let name = Self.displayName(next)
-        print("Desktop: display \(DesktopDisplays.number(of: next.id, in: candidates) ?? 0) of \(candidates.count) (\(name)), asked by \(who).")
+        print("Desktop: display \(DesktopDisplays.number(of: next.id, in: candidates) ?? 0) of \(candidates.count) (\(name)), \(why).")
         Stats.shared.bump("desk.next")
         // Darken this Mac's screen (rule 15, renewed): a step, and Sill's warp of the pointer to its stop below, can let
         // macOS show the pointer over the black; once the step is done, its hide is made again (nothing unless Sill has
         // the pointer hidden; a test host's step, which warps nothing, too).
         defer { darken.stepped() }
         await select(.desktop)
-        guard !shuttingDown else { return }
+        guard !shuttingDown else { return false }
         let streamed = active == .desktop
         catalog.chooseDesktopDisplay(DesktopDisplays.afterStep(stepped: next.uuid, previous: previous, streamed: streamed))
         if !streamed {
@@ -4593,9 +4600,10 @@ package final class StreamCoordinator {
             // than staying black where the button can no longer step from.
             print("Desktop: \(name) did not stream; back to the display it was on.")
             await select(.desktop)
-            return
+            return false
         }
         arrived(onStop: next.uuid)
+        return true
     }
 
     /// The Desktop streams on the stop a device stepped to, or started on (`uuid`): the Virtual Desktop is that device's
@@ -8872,7 +8880,8 @@ package final class StreamCoordinator {
     // App, the keys that are a shortcut of macOS's, and what a device looks at after a folder or an address opened.
 
     private var macKeysOffered: [String]? {
-        MacKeyPolicy.offered(identity: filesIdentity, appKit: appKitLoop || synthetic, shortcuts: target.shortcutsByDevices)
+        MacKeyPolicy.offered(identity: filesIdentity, appKit: appKitLoop || synthetic, shortcuts: target.shortcutsByDevices,
+                             macOS: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
     }
 
     private func startMacKeys() {
@@ -8899,6 +8908,10 @@ package final class StreamCoordinator {
         macKeys.pressHotKey = { [weak self] key in
             guard let self else { return MacKeyPolicy.No(.failed) }
             return self.macKeyHotKey(key)
+        }
+        macKeys.openPanel = { [weak self] key, device in
+            guard let self else { return .failure(MacKeyPolicy.No(.failed)) }
+            return await self.macKeyPanel(key, for: device)
         }
         macKeys.opened = { [weak self] pid, device in if let pid { await self?.follow(pid, for: device) } }
         macKeys.onStayAwake = { [weak self] device in self?.status.update { $0.stayAwake = device } }
@@ -9003,7 +9016,7 @@ package final class StreamCoordinator {
         }
     }
 
-    /// Stage Manager, Quick Note, Notification Center and Control Center, by the shortcut each has on this Mac now
+    /// Stage Manager and Quick Note, by the shortcut each has on this Mac now
     /// (MacKeyPolicy.HotKeys), posted as a gesture's is, fn with it. macOS drops what Sill posts without Accessibility.
     private func macKeyHotKey(_ key: MacKey) -> MacKeyPolicy.No? {
         if synthetic { print("Test key: would press \(MacKeyPolicy.name(key))'s shortcut."); return nil }
@@ -9011,6 +9024,65 @@ package final class StreamCoordinator {
         guard let found = MacKeyPolicy.HotKeys.pick(key, from: SymbolicHotKeys.read(MacKeyPolicy.HotKeys.ids(key))) else { return MacKeyPolicy.No(.noKeys) }
         injector.chord(keyCode: found.keyCode, flags: found.modifiers & GestureChords.deviceIndependentBits)
         return nil
+    }
+
+    /// Force Quit's window, Notification Center, Control Center, Game Overlay and Ask Siri (MacPanel): opened by the shortcut it has
+    /// on this Mac now, or Force Quit in the Apple menu, and done only once a window of it is on screen. macOS opens it on the
+    /// display of the app in front, which need not be the one the device looks at: the Desktop's picture goes there then.
+    private func macKeyPanel(_ key: MacKey, for device: String) async -> Result<String?, MacKeyPolicy.No> {
+        if synthetic { print("Test key: would open \(MacKeyPolicy.name(key))."); return .success(nil) }
+        guard AXIsProcessTrusted() else { return .failure(MacKeyPolicy.No(.noAccess, MacKeyPolicy.HotKeys.noAccessForMenus)) }
+        await switchOver()
+        guard lockAllowed.actsOnWindows, !switching else { return .failure(MacKeyPolicy.No(lockReading.locked ? .locked : .busy)) }
+        var pressed = "", shortcut: HotKey?
+        if key != .forceQuit {
+            let ids = MacKeyPolicy.HotKeys.ids(key)
+            guard let found = MacKeyPolicy.HotKeys.pick(key, from: SymbolicHotKeys.read(ids)) else { return .failure(MacKeyPolicy.No(.noKeys)) }
+            shortcut = found
+            pressed = "macOS's shortcut (\(GestureChords.describe(keyCode: found.keyCode, flags: found.modifiers)))"
+        }
+        // The app in front, then Finder, which always runs. Never Sill's own menu.
+        let front = Self.activePID(trustAppKit: appKitLoop)
+        let result = await MacPanelWatch(look: { await MacKeyAway.run { MacPanelCalls.look() } }).run(key) {
+            if let shortcut {
+                self.injector.chord(keyCode: shortcut.keyCode, flags: shortcut.modifiers & GestureChords.deviceIndependentBits)
+                return nil
+            }
+            let menu = await MacKeyAway.run { MacPanelCalls.forceQuit(([front] + [MacPanelCalls.finder()]).compactMap { $0 }.filter { $0 != getpid() }) }
+            pressed = menu.how
+            if !menu.pressed { print("Key from \(device): \(MacKeyPolicy.name(key)), nothing pressed: \(menu.how).") }
+            return menu.pressed ? nil : MacKeyPolicy.No(.failed)
+        }
+        let seen: MacPanelWatch.Seen
+        switch result {
+        case .success(let s): seen = s
+        case .failure(let no): return .failure(no)
+        }
+        let watched = active == .desktop ? catalog.desktopStop.map { "the device looks at \(Self.displayName($0))" } ?? "no display is known" : "the Desktop does not stream"
+        var place = MacPanel.Place.elsewhere
+        switch seen.end {
+        case .opened(let window): place = await showPanel(window.frame, of: key, for: device)
+        case .closed(let window): place = panelPlace(window.frame)
+        case .refused, .nothing: place = active == .desktop ? .inPicture : .oneWindow
+        }
+        print(MacPanel.line(key, pressed: pressed, seen, watched: watched, place, device: device))
+        return MacPanel.answer(key, seen.end, place)
+    }
+
+    private func panelPlace(_ window: CGRect) -> MacPanel.Place {
+        guard active == .desktop else { return .oneWindow }
+        guard let stop = catalog.desktopStop else { return .elsewhere }
+        return MacPanel.on(stop.frame, window, displays: catalog.desktopCandidates.map(\.frame)) ? .inPicture : .elsewhere
+    }
+
+    /// Where a key's window opened, and on the Desktop the picture taken to its display, as a step of the Desktop button would.
+    private func showPanel(_ window: CGRect, of key: MacKey, for device: String) async -> MacPanel.Place {
+        let place = panelPlace(window), stops = catalog.desktopCandidates
+        guard place == .elsewhere, !catalog.mainOnly, !switching, !goingBack, !shuttingDown,
+              let at = MacKeyPolicy.Windows.home(of: window, in: stops.map(\.frame)), stops[at].id != catalog.desktopDisplayID else { return place }
+        let previous = catalog.desktopDisplayUUID
+        catalog.chooseDesktopDisplay(stops[at].uuid)
+        return await showDesktop(on: stops[at], previous: previous, why: "where \(MacKeyPolicy.name(key)) opened for \(device)") ? .followed : .elsewhere
     }
 
     /// A device's input as `GestureChords` weighs it: whether it can close a view a gesture opened.

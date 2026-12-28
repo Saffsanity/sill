@@ -38,7 +38,7 @@ struct MacMics: Equatable, Sendable {
 
 /// The keys of the devices' key rows that this Mac does itself (kind 67): takes each ask, judges it (MacKeyPolicy.refusal,
 /// when it comes and again when its turn does), has it done and answers that device. Main actor, the coordinator's. What
-/// moves a window or an app is the coordinator's own (`moveWindow`, `switchApp`, `pressHotKey`, `opened`).
+/// moves a window or an app is the coordinator's own (`moveWindow`, `switchApp`, `pressHotKey`, `openPanel`, `opened`).
 ///
 /// A press is a line in the log when it is taken and one when it ends, so that whatever stands still names its key. One that
 /// the Mac has not done within the key's time (MacKeyPolicy.within) is answered as that; it goes on, is not begun a second time
@@ -64,8 +64,10 @@ final class MacKeyHub {
     var moveWindow: (MacKey) async -> No? = { _ in No(.unknown) }
     /// These two with the device's name, for the log's line of what streams then.
     var switchApp: (String) async -> No? = { _ in No(.unknown) }
-    /// Stage Manager, Quick Note, Notification Center, Control Center.
+    /// Stage Manager, Quick Note.
     var pressHotKey: (MacKey) -> No? = { _ in No(.unknown) }
+    /// MacPanel's keys, for the device of this name: done once the Mac shows it, with what there is to say of where.
+    var openPanel: (MacKey, String) async -> Result<String?, No> = { _, _ in .failure(No(.unknown)) }
     var opened: (Int32?, String) async -> Void = { _, _ in }
     /// Stay Awake turned on from a device (its name) or off (nil), for the Mac's menu.
     var onStayAwake: (String?) -> Void = { _ in }
@@ -116,7 +118,7 @@ final class MacKeyHub {
         switch key {
         // Slow ones, each by itself: nothing else waits for them.
         case .shortcut where ask.look != true: run(ask, by: id, name: name)
-        case .shortcut, .pickColor, .ejectDisks, .open:
+        case .shortcut, .pickColor, .ejectDisks, .open, .forceQuit, .notificationCenter, .controlCenter, .gameOverlay, .askSiri:
             Task { await self.answer(ask, key, by: id, name: name) }
         default:
             let before = turn
@@ -285,7 +287,13 @@ final class MacKeyHub {
         case .switchApp: failed = await inTime(key, for: name) { await self.switchApp(name) }
         // One name for the four: two at once would move one window to two places.
         case .leftHalf, .rightHalf, .fill, .nextDisplay: failed = await inTime(key, "move a window", for: name) { await self.moveWindow(key) }
-        case .stageManager, .quickNote, .notificationCenter, .controlCenter: failed = pressHotKey(key)
+        case .stageManager, .quickNote: failed = pressHotKey(key)
+        // One name for the five: a second one while the first is looked for would take the first one's window for its own.
+        case .forceQuit, .notificationCenter, .controlCenter, .gameOverlay, .askSiri:
+            switch await inTime(key, "open something of macOS's", for: name, { await self.openPanel(key, name) }) {
+            case .success(let words): a.say = words
+            case .failure(let why): failed = why
+            }
         case .open:
             guard let place = MacPlace.read(ask.with) else { failed = No(.notThat); break }
             switch await inTime(key, MacOpening.errand(place), for: name, { await self.doer.open(place) }) {

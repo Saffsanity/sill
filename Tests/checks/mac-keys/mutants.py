@@ -23,6 +23,7 @@ def watch_memory(most_kb=2_000_000):
 threading.Thread(target=watch_memory, daemon=True).start()
 W, P, H = "Sources/StreamProtocol/MacKeys.swift", "Sources/SillHost/MacKeyPolicy.swift", "Sources/SillHost/MacKeyHub.swift"
 C, L, A = "Sources/SillHost/CommandRun.swift", "iOSClient/MacKeyLink.swift", "Sources/SillHost/MacKeyAway.swift"
+N = "Sources/SillHost/MacPanel.swift"
 M = [
     # The wire
     ("kind 67 as 251", "Sources/StreamProtocol/StreamMessage.swift", "    case macKey = 67", "    case macKey = 251"),
@@ -54,7 +55,7 @@ M = [
     ("a color picked in the dark", P, "if key == .pickColor, dark { return .dark }", ""),
     ("a speaker that plays aloud in the dark", P, "if key == .soundOutput, dark, silenced { return .dark }", ""),
     ("Shortcut offered with its switch off", P, "case .shortcut: return shortcuts\n", "case .shortcut: return true\n"),
-    ("the picker offered without the app", P, "case .pickColor, .stageManager, .quickNote, .notificationCenter, .controlCenter: return appKit", "case .pickColor, .stageManager, .quickNote, .notificationCenter, .controlCenter: return true"),
+    ("the picker offered without the app", P, "case .pickColor, .stageManager, .quickNote, .notificationCenter, .controlCenter, .forceQuit: return appKit", "case .pickColor, .stageManager, .quickNote, .notificationCenter, .controlCenter, .forceQuit: return true"),
     ("offered where no device can pair", P, "guard identity else { return nil }", ""),
     ("a toggle always flipped", P, "ask.on ?? !now", "!now"),
     # Windows
@@ -91,6 +92,47 @@ M = [
     ("what macOS comes with in place of what is set", P, "(table ?? defaults)[$0]", "defaults[$0]"),
     ("fn left out", P, "190: HotKey(enabled: true, keyCode: 12, modifiers: 0x80_0000)", "190: HotKey(enabled: true, keyCode: 12, modifiers: 0)"),
     ("Quick Note told to be Stage Manager", P, 'case (.noKeys, .quickNote): return "The shortcut for Quick Note is off.', 'case (.noKeys, .open): return "The shortcut for Quick Note is off.'),
+    # What macOS shows for a key
+    ("Ask Siri on a macOS without it", P, "case .askSiri: return appKit && macOS >= 27", "case .askSiri: return appKit"),
+    ("Game Overlay on a macOS without it", P, "case .gameOverlay: return appKit && macOS >= 26", "case .gameOverlay: return appKit"),
+    ("Siri's shortcut is the game's", P, "case .askSiri: return [261]", "case .askSiri: return [260]"),
+    ("Force Quit by a shortcut macOS drops", P, "            default: return []\n", "            case .forceQuit: return [0]\n            default: return []\n"),
+    ("a game not asked for", P, "Game Overlay only opens while you’re playing a game on your Mac.", "Game Overlay didn’t open on your Mac."),
+    ("a time too short for the looks", P, ".askSiri: return 9", ".askSiri: return 4"),
+    ("any program's window", N, "guard let owner = owner(key), window.owner == owner else { return false }", "guard owner(key) != nil else { return false }"),
+    ("a notification is Notification Center", N, "guard key == .notificationCenter else { return true }", "return true"),
+    ("one under the windows is Notification Center", N, "window.layer > 0 && displays", "displays"),
+    ("one that came is not seen", N, "return .opened(new) }", "return nil }"),
+    ("one that went is not seen", N, "return .closed(gone) }", "return nil }"),
+    ("closed as another came", N, "if let gone = was.first, isThere.isEmpty {", "if let gone = was.first {"),
+    ("macOS's no not heard", N, "return .refused(said) }", "return nil }"),
+    ("an old notice heard", N, "one.owner == notices && !before.contains { $0.id == one.id }", "one.owner == notices"),
+    ("a notice for any key", N, "if key == .askSiri, let said", "if let said"),
+    ("there at once is open", N, "over || key == .forceQuit {", "true {"),
+    ("Force Quit's window waited for though there", N, "over || key == .forceQuit {", "over {"),
+    ("never said that nothing came", N, "return over ? .nothing : nil", "return nil"),
+    ("nothing said at the first look", N, "return over ? .nothing : nil", "return .nothing"),
+    ("on any display it touches", N, "displays[home] == display { return true }", "!displays[home].isNull { return true }"),
+    ("one over every display is on one", N, "return !shared.isNull && shared.width", "return false && shared.width"),
+    ("one in the picture told", N, "case .inPicture: return .success(nil)", 'case .inPicture: return .success("\\(name) is open.")'),
+    ("closed out of sight not told", N, "place == .inPicture ? nil :", "true ? nil :"),
+    ("macOS's no is done", N, "case .refused: return .failure(No(.failed, \"Your Mac says Siri isn’t available right now. It might still be getting ready, so try again in a few minutes.\"))", "case .refused: return .success(nil)"),
+    ("nothing seen is done", N, "case .nothing: return .failure(key == .gameOverlay ? No(.nothing) : No(.failed))", "case .nothing: return .success(nil)"),
+    ("the game's own words left out", N, "key == .gameOverlay ? No(.nothing) : No(.failed)", "No(.failed)"),
+    ("the app in front quit at once", N, "item.modifiers == 2 &&", "(item.modifiers ?? 0) & 2 != 0 &&"),
+    ("no modifiers asked", N, "item.modifiers == 2 &&", ""),
+    ("a grey item pressed", N, " && item.enabled != false }", " }"),
+    ("esc by its key alone", N, " || item.glyph == 27 || item.char == \"\\u{1b}\" }", " }"),
+    ("any item with option", N, "isEscape(item) && item.modifiers", "item.modifiers"),
+    ("no look before the press", N, "let before = await look().windows\n", "let before: [MacPanel.Window] = []\n"),
+    ("looked for though not pressed", N, "if let no = await press() { return .failure(no) }", "_ = await press()"),
+    ("looks without a pause", N, "            await pause(Self.every)\n", ""),
+    ("looks half as long", N, "static let looks = 25", "static let looks = 12"),
+    ("another app's window in the log", N, "!one.owner.isEmpty && !before", "!before"),
+    ("a key macOS does itself done at once", H, "case .stageManager, .quickNote: failed = pressHotKey(key)", "case .stageManager, .quickNote, .controlCenter: failed = pressHotKey(key)"),
+    ("two of macOS's own at once", H, "inTime(key, \"open something of macOS's\", for: name", "inTime(key, for: name"),
+    ("what there is to say left out", H, "case .success(let words): a.say = words", "case .success: break"),
+    ("macOS's own wait their turn", H, ".open, .forceQuit, .notificationCenter, .controlCenter, .gameOverlay, .askSiri:\n            Task {", ".open:\n            Task {"),
     # Disks, apps, shortcuts, colors
     ("a server ejected", P, "&& $0.local && (", "&& ("),
     ("a disk inside the Mac ejected", P, "$0.internal == false)", "$0.internal != nil)"),
@@ -180,7 +222,7 @@ M = [
     ("a color given twelve seconds", L, "case .pickColor: return nil", "case .pickColor: return 12"),
 ]
 # The sources calls.py reads: each change must be a fault to it (nothing is compiled).
-D, S = calls.DOER, calls.COORDINATOR
+D, S, K = calls.DOER, calls.COORDINATOR, calls.PANELS
 T = [
     ("a folder opened by NSWorkspace", D, "{ await opening.open(place) }", "{ .success(NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: \"/\") ? 1 : nil) }"),
     ("awake on the main thread", D, "assertion = await MacKeyAway.run { Calls.keepAwake() }", "assertion = Calls.keepAwake()"),
@@ -191,15 +233,20 @@ T = [
     ("a window moved on the main thread", S, ": await MacKeyAway.run { MacKeyWindows.move(which, key, areas: areas) }", ": MacKeyWindows.move(which, key, areas: areas)"),
     ("Sill's own window moved off it", S, "let why = which.pid == getpid() ? MacKeyWindows.move(which, key, areas: areas) : await", "let why = await"),
     ("Switch App on the main thread", S, "guard pid == getpid() ? Self.bringForward(pid: pid) : await MacKeyAway.run({ Self.bringForward(pid: pid) }) else", "guard activate(pid: pid) else"),
+    ("the window list on the main thread", S, "look: { await MacKeyAway.run { MacPanelCalls.look() } }", "look: { MacPanelCalls.look() }"),
+    ("the Apple menu on the main thread", S, "let menu = await MacKeyAway.run { MacPanelCalls.forceQuit(", "let menu = ({ $0() }) { MacPanelCalls.forceQuit("),
+    ("an item pressed without its rule", K, "guard MacPanel.isForceQuit(raw) else { continue }", "guard MacPanel.isEscape(raw) else { continue }"),
+    ("a second item pressed", K, "return (true, \"Force Quit in \\(who)\") }", "AXUIElementPerformAction(items[0], kAXPressAction as CFString); return (true, \"Force Quit in \\(who)\") }"),
+    ("a window's title read", K, "info[kCGWindowLayer as String] as? Int ?? 0", "info[kCGWindowName as String] as? Int ?? 0"),
 ]
 
 
 def read_mutants(root):
-    text = {f: open(os.path.join(root, f)).read() for f in (D, S)}
+    text = {f: open(os.path.join(root, f)).read() for f in (D, S, K)}
     caught = 0
     for name, f, old, new in T:
         if text[f].count(old) != 1: print(f"NOT APPLIED {name}: pattern found {text[f].count(old)} times"); continue
-        hit = calls.faults(*({**text, f: text[f].replace(old, new)}[x] for x in (D, S)))
+        hit = calls.faults(*({**text, f: text[f].replace(old, new)}[x] for x in (D, S, K)))
         caught += bool(hit)
         print(f"{'caught' if hit else 'MISSED'} {name}{': ' + hit[0][:110] if hit else ''}", flush=True)
     return caught
