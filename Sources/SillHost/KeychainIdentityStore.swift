@@ -36,6 +36,8 @@ import Security
 ///   login keychain another process could plant one, as it could the key: no worse than there, for both keys must hold.
 ///   Beside it, account `quantum-note`: the P-256 fingerprint it was made beside, so that a key gone from here is not made
 ///   again by itself (QuantumKeyPolicy).
+/// - Pair over the USB cable without asking: the same, account `cable-pairing` (CableAsk.Record): on only with that
+///   signature, else off.
 ///
 /// **No migration from the login keychain — by design (the security review, 2026-09-27).** An
 /// earlier draft copied a Mac's existing legacy items into the data-protection keychain on the first
@@ -72,6 +74,7 @@ package final class KeychainIdentityStore: IdentityStore {
     static let requirePairingAccount = "require-pairing"
     static let quantumAccount = "quantum-key"
     static let quantumNoteAccount = "quantum-note"
+    static let cablePairingAccount = "cable-pairing"
 
     /// The data-protection access group, or nil for the legacy login keychain. Immutable.
     let accessGroup: String?
@@ -204,6 +207,14 @@ package final class KeychainIdentityStore: IdentityStore {
     /// The data-protection keychain's items are this device's alone; the login keychain is a file that a restore or Migration
     /// Assistant carries to another Mac, where a Secure Enclave's key would be of no use.
     package var staysOnThisMac: Bool { dataProtection }
+
+    package func loadCablePairing() throws -> Data? {
+        try read(Self.cablePairingAccount)
+    }
+
+    package func saveCablePairing(_ record: Data) throws {
+        try write(record, account: Self.cablePairingAccount, label: "\(Self.label) (cable pairing)")
+    }
 
     // MARK: Generic passwords
 

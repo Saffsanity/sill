@@ -171,7 +171,7 @@ final class OwnFieldBoard: ObservableObject {
             let new = Window(windowScene: scene)
             new.windowLevel = .alert + 1
             new.backgroundColor = .clear
-            let host = UIHostingController(rootView: OwnFieldKeysView(board: self, typing: keys))
+            let host = UIHostingController(rootView: OwnFieldKeysView(board: self, typing: keys).runsAtFullRate())
             host.safeAreaRegions = []
             host.view.backgroundColor = .clear
             new.rootViewController = host
@@ -179,7 +179,7 @@ final class OwnFieldBoard: ObservableObject {
             window = new
             new.frame = place.ground
             new.isHidden = false
-            UIView.animate(withDuration: 0.15) { new.alpha = 1 }
+            move(0.15) { new.alpha = 1 }
             #if DEBUG
             runLaunchArgument()
             #endif
@@ -193,17 +193,24 @@ final class OwnFieldBoard: ObservableObject {
         timer = nil
         typing.rest()
         if let lifted {
-            UIView.animate(withDuration: 0.2) { lifted.transform = .identity }
+            move(0.2) { lifted.transform = .identity }
             self.lifted = nil
         }
         guard let going = window else { return }
         window = nil
         keys.gone()
         going.isUserInteractionEnabled = false
-        UIView.animate(withDuration: 0.15, animations: { going.alpha = 0 }) { _ in
+        move(0.15) { going.alpha = 0 } ended: {
             going.isHidden = true
             going.rootViewController = nil
         }
+    }
+
+    /// UIKit's own hand, for what is UIKit's: the keys' window, an alert's box. The screen is asked for its full rate as it begins,
+    /// which lasts past its end (FullRatePolicy.linger).
+    private func move(_ seconds: Double, _ change: @escaping () -> Void, ended: @escaping () -> Void = {}) {
+        Moves.moved()
+        UIView.animate(withDuration: seconds, animations: change) { _ in ended() }
     }
 
     /// What the keys would cover of the field makes way: at once, and once the screen it is on has settled (a sheet rising, rows
@@ -225,7 +232,7 @@ final class OwnFieldBoard: ObservableObject {
             let up = OwnField.lift(top: drawn.minY - was, foot: drawn.maxY - was, keys: keysTop, least: least)
             guard up != -was else { return }
             lifted = box
-            UIView.animate(withDuration: 0.25) { box.transform = CGAffineTransform(translationX: 0, y: -up) }
+            move(0.25) { box.transform = CGAffineTransform(translationX: 0, y: -up) }
             return
         }
         // Rows: scrolled until the field shows.
@@ -236,6 +243,7 @@ final class OwnFieldBoard: ObservableObject {
         let up = OwnField.lift(top: drawn.minY, foot: drawn.maxY, keys: keysTop, least: rows.convert(rows.bounds, to: window).minY + 8)
         let most = max(rows.contentOffset.y, rows.contentSize.height + rows.adjustedContentInset.bottom - rows.bounds.height)
         guard up > 0 else { return }
+        Moves.moved()
         rows.setContentOffset(CGPoint(x: rows.contentOffset.x, y: min(most, rows.contentOffset.y + up)), animated: true)
     }
 
@@ -405,7 +413,7 @@ private struct OwnFieldKeysView: View {
         if let place = board.place {
             ZStack(alignment: .topLeading) {
                 Color.black
-                LaptopKeyboardView(typing: typing, width: place.keys.width, latched: board.latched, locked: board.locked, legends: board.look.legends,
+                LaptopKeyboardView(typing: typing, width: place.keys.width, keyHeight: place.keyHeight, latched: board.latched, locked: board.locked, legends: board.look.legends,
                                    functionTap: board.look.functionTap, link: typing.link, above: place.keys.minY - place.ground.minY,
                                    hidesTouches: board.situation.field == .secret)
                     .offset(x: place.keys.minX - place.ground.minX, y: place.keys.minY - place.ground.minY)
@@ -476,11 +484,12 @@ struct ConnectFields: ViewModifier {
     }
 
     private func place(_ geo: GeometryProxy) -> OwnField.Place? {
-        let fold = DuoPosture.read(geo, duoEnvironment).asLaptop(LaptopFlat.on(laptopKeyboard: laptopKeyboardOn, whenFlat: laptopFlatOn), in: geo.size)
-            .info(in: geo.size).horizontalBand
+        let posture = DuoPosture.read(geo, duoEnvironment).asLaptop(LaptopFlat.on(laptopKeyboard: laptopKeyboardOn, whenFlat: laptopFlatOn), in: geo.size)
+        let fold = LaptopScreen.place(geo.size, fold: posture.info(in: geo.size))
         let takes = LaptopKeyboard.Situation(switchOn: laptopKeyboardOn, folded: fold != nil, hardwareKeyboard: hardware.attached).takesPlace
         guard takes, let fold else { return nil }
-        return OwnField.Place(screen: geo.frame(in: .global), fold: fold, sides: PortraitMetrics.regular.padSide, strip: false, keysOnly: false)
+        let sizes = PortraitMetrics.regular
+        return OwnField.Place(screen: geo.frame(in: .global), fold: fold, sides: sizes.padSide, below: sizes.rowGap + sizes.padBottom, strip: false, keysOnly: false)
     }
 }
 

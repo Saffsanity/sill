@@ -4406,6 +4406,124 @@
         }
       }
     },
+    "%@ didn’t allow this %@. It can ask again in a few minutes." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ hat dieses %2$@ nicht erlaubt. In einigen Minuten kann es erneut fragen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ didn’t allow this %2$@. It can ask again in a few minutes."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ no ha permitido este %2$@. Podrá volver a preguntar dentro de unos minutos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ n’a pas autorisé cet %2$@. Il pourra redemander dans quelques minutes."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@はこの%2$@を許可しませんでした。数分後にもう一度確認できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@에서 이 %2$@을(를) 허용하지 않았습니다. 몇 분 후에 다시 요청할 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ não permitiu este %2$@. Ele poderá pedir de novo em alguns minutos."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ 未允许这台 %2$@。几分钟后可以再次请求。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ 未允許這台 %2$@。幾分鐘後可以再次詢問。"
+          }
+        }
+      }
+    },
+    "%@ didn’t allow this %@. To ask again, unplug it and plug it back in." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ hat dieses %2$@ nicht erlaubt. Um erneut zu fragen, trenne es vom Kabel und schließe es wieder an."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ didn’t allow this %2$@. To ask again, unplug it and plug it back in."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ no ha permitido este %2$@. Para volver a preguntar, desconéctalo y conéctalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ n’a pas autorisé cet %2$@. Pour redemander, débranchez-le puis rebranchez-le."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@はこの%2$@を許可しませんでした。もう一度確認するには、ケーブルを抜いて差し直してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@에서 이 %2$@을(를) 허용하지 않았습니다. 다시 요청하려면 케이블을 뺐다가 다시 연결하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ não permitiu este %2$@. Para pedir de novo, desconecte-o e conecte-o outra vez."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ 未允许这台 %2$@。要再次请求，请拔下线缆后重新插上。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ 未允許這台 %2$@。若要再次詢問，請拔下連接線再重新接上。"
+          }
+        }
+      }
+    },
     "%@ didn’t answer at %@. If your home’s internet address changed, connect at home once to update it, or add an address name on the Mac." : {
       "localizations" : {
         "de" : {
@@ -5485,6 +5603,65 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ 的金鑰與這台 %2$@ 配對時不同。點一下它以重新配對。"
+          }
+        }
+      }
+    },
+    "%@ has an older Sill that can’t tell where you’re typing, so this is on for passwords, Terminal, and code too. Update Sill on %@ to fix that." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ hat ein älteres Sill, das nicht erkennt, wo du schreibst. Deshalb ist dies auch bei Passwörtern, im Terminal und in Code an. Aktualisiere Sill auf %2$@, um das zu beheben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ has an older Sill that can’t tell where you’re typing, so this is on for passwords, Terminal, and code too. Update Sill on %2$@ to fix that."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ tiene un Sill más antiguo que no sabe dónde escribes, así que esto también actúa en contraseñas, en Terminal y en código. Actualiza Sill en %2$@ para solucionarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ a une version plus ancienne de Sill qui ne sait pas où vous écrivez : cette option agit donc aussi dans les mots de passe, Terminal et le code. Mettez à jour Sill sur %2$@ pour y remédier."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@のSillは古く、どこに入力しているかを判別できないため、パスワード、ターミナル、コードでも働きます。解決するには、%2$@のSillをアップデートしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@의 Sill이 이전 버전이어서 어디에 입력하는지 알 수 없으므로 암호, 터미널, 코드에서도 동작합니다. 해결하려면 %2$@의 Sill을 업데이트하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ tem um Sill mais antigo que não sabe onde você está digitando, então isto também funciona em senhas, no Terminal e em código. Atualize o Sill em %2$@ para resolver."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ 上的 Sill 较旧，无法判断你在哪里输入，因此在密码、“终端”和代码中也会启用。请在 %2$@ 上更新 Sill 以解决此问题。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ 上的 Sill 版本較舊，無法判斷你在哪裡輸入，因此在密碼、「終端機」和程式碼中也會啟用。請更新 %2$@ 上的 Sill 以解決此問題。"
           }
         }
       }
@@ -10739,6 +10916,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%1$@，第 %2$lld 步，共 %3$lld 步"
+          }
+        }
+      }
+    },
+    "%@, suggestion" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, Vorschlag"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, sugerencia"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, suggestion"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@、候補"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, 제안"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, sugestão"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@，建议"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@，建議"
           }
         }
       }
@@ -19236,54 +19465,54 @@
         }
       }
     },
-    "Asks about the part of the screen you pick." : {
+    "Asks Siri about the part of the screen you pick. Your Mac needs Siri AI turned on." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Fragt nach dem Teil des Bildschirms, den du auswählst."
+            "value" : "Fragt Siri nach dem Teil des Bildschirms, den du auswählst. Auf deinem Mac muss Siri AI eingeschaltet sein."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Pregunta por la parte de la pantalla que elijas."
+            "value" : "Pregunta a Siri por la parte de la pantalla que elijas. Tu Mac necesita tener Siri AI activado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Pose une question sur la partie de l’écran que vous choisissez."
+            "value" : "Interroge Siri sur la partie de l’écran que vous choisissez. Siri AI doit être activé sur votre Mac."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "画面の選んだ部分についてSiriに質問します。"
+            "value" : "選んだ画面の部分についてSiriに質問します。MacでSiri AIをオンにしておく必要があります。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "화면에서 선택한 부분에 대해 물어봅니다."
+            "value" : "선택한 화면 영역에 관해 Siri에게 물어봅니다. Mac에서 Siri AI가 켜져 있어야 합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Pergunta sobre a parte da tela que você escolher."
+            "value" : "Pergunta à Siri sobre a parte da tela que você escolher. A Siri AI precisa estar ativada no seu Mac."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "就你在屏幕上选取的部分提问。"
+            "value" : "就你所选的屏幕区域询问 Siri。Mac 需要打开 Siri AI。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "就你在螢幕上選擇的部分提問。"
+            "value" : "針對你選取的螢幕區域詢問 Siri。Mac 需要開啟 Siri AI。"
           }
         }
       }
@@ -19440,6 +19669,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "在 %lld fps 下，串流會得到「畫質」位元率的兩倍。"
+          }
+        }
+      }
+    },
+    "Autocorrect and Suggestions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Autokorrektur und Vorschläge"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Autocorrección y sugerencias"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Correction automatique et suggestions"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "自動修正と入力候補"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "자동 수정 및 제안"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Correção Automática e Sugestões"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "自动纠正与建议"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "自動修正與建議"
           }
         }
       }
@@ -22691,6 +22972,65 @@
         }
       }
     },
+    "Can’t see %@’s screen? Connect this %@ to it with a cable, then click Allow on the Mac through Screen Sharing." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Du siehst den Bildschirm von %1$@ nicht? Verbinde dieses %2$@ per Kabel damit und klicke dann über die Bildschirmfreigabe auf dem Mac auf „Erlauben“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Can’t see %1$@’s screen? Connect this %2$@ to it with a cable, then click Allow on the Mac through Screen Sharing."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "¿No ves la pantalla de %1$@? Conecta este %2$@ a él con un cable y haz clic en “Permitir” en el Mac a través de Compartir Pantalla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Vous ne voyez pas l’écran de %1$@ ? Connectez-y cet %2$@ avec un câble, puis cliquez sur « Autoriser » sur le Mac via Partage d’écran."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@の画面が見えない場合は、この%2$@をケーブルでつなぎ、画面共有を使ってMacで「許可」をクリックしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@의 화면이 보이지 않습니까? 이 %2$@을(를) 케이블로 연결한 다음, 화면 공유를 통해 Mac에서 ‘허용’을 클릭하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Não consegue ver a tela de %1$@? Conecte este %2$@ a ele com um cabo e clique em “Permitir” no Mac pelo Compartilhamento de Tela."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "看不到 %1$@ 的屏幕？用线缆把这台 %2$@ 连到它，然后通过屏幕共享在 Mac 上点按“允许”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "看不到 %1$@ 的螢幕？用連接線把這台 %2$@ 連到它，然後透過螢幕共享在 Mac 上按一下「允許」。"
+          }
+        }
+      }
+    },
     "Caps Lock" : {
       "localizations" : {
         "de" : {
@@ -23870,6 +24210,65 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "按一下「在系統設定中允許」：macOS 會先詢問一次，接著打開「隱私權與安全性」，請在「從其他App貼上」中將 Sill 設為「允許」。從裝置按「貼上」傳來的內容仍會送達。"
+          }
+        }
+      }
+    },
+    "Click Allow on %@ to pair this %@." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Klicke auf %1$@ auf „Erlauben“, um dieses %2$@ zu koppeln."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Click Allow on %1$@ to pair this %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Haz clic en “Permitir” en %1$@ para enlazar este %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cliquez sur « Autoriser » sur %1$@ pour jumeler cet %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "この%2$@をペアリングするには、%1$@で「許可」をクリックしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 %2$@을(를) 페어링하려면 %1$@에서 ‘허용’을 클릭하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Clique em “Permitir” em %1$@ para emparelhar este %2$@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "请在 %1$@ 上点按“允许”以配对这台 %2$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "請在 %1$@ 上按一下「允許」以配對這台 %2$@。"
           }
         }
       }
@@ -26065,6 +26464,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "控制項"
+          }
+        }
+      }
+    },
+    "Controls Above the Keys" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Bedienelemente über den Tasten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Controles sobre las teclas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Commandes au-dessus des touches"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "キーの上のコントロール"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "키 위의 제어기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Controles Acima das Teclas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "按键上方的控制"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "按鍵上方的控制項"
           }
         }
       }
@@ -36367,6 +36818,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "輸入時隱藏縮覽圖"
+          }
+        }
+      }
+    },
+    "Hide suggestions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Vorschläge ausblenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ocultar sugerencias"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Masquer les suggestions"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "候補を隠す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "제안 가리기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ocultar sugestões"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "隐藏建议"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "隱藏建議"
           }
         }
       }
@@ -51197,110 +51700,6 @@
         }
       }
     },
-    "Opens Control Center." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Öffnet das Kontrollzentrum."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Abre el centro de control."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Ouvre le centre de contrôle."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "コントロールセンターを開きます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "제어 센터를 엽니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Abre a Central de Controle."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "打开“控制中心”。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "打開「控制中心」。"
-          }
-        }
-      }
-    },
-    "Opens Notification Center." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Öffnet die Mitteilungszentrale."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Abre el centro de notificaciones."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Ouvre le centre de notifications."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "通知センターを開きます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "알림 센터를 엽니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Abre a Central de Notificações."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "打开“通知中心”。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "打開「通知中心」。"
-          }
-        }
-      }
-    },
     "Opens Sill’s page in the Settings app, where you choose its language. If Language isn’t there, first add a second language in the Settings app under General › Language & Region." : {
       "localizations" : {
         "de" : {
@@ -51821,54 +52220,54 @@
         }
       }
     },
-    "Opens the Mac’s Game Overlay." : {
+    "Opens the Mac’s Game Overlay. It only works while you’re playing a game on your Mac." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Öffnet die Spielüberlagerung des Mac."
+            "value" : "Öffnet das Spiel-Overlay des Mac. Das geht nur, während du auf deinem Mac ein Spiel spielst."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Abre la superposición de juego del Mac."
+            "value" : "Abre la superposición de juego del Mac. Solo funciona mientras juegas a un juego en tu Mac."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Ouvre l’incrustation dans les jeux du Mac."
+            "value" : "Ouvre l’incrustation dans les jeux du Mac. Cela ne fonctionne que lorsque vous jouez à un jeu sur votre Mac."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Macのゲームオーバーレイを開きます。"
+            "value" : "Macのゲームオーバーレイを開きます。Macでゲームをプレイしているときだけ使えます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Mac의 게임 오버레이를 엽니다."
+            "value" : "Mac의 게임 오버레이를 엽니다. Mac에서 게임을 하는 동안에만 작동합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Abre a sobreposição de jogo do Mac."
+            "value" : "Abre a Sobreposição de Jogo do Mac. Só funciona enquanto você joga no seu Mac."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "打开 Mac 的游戏叠层。"
+            "value" : "打开 Mac 的游戏叠层。仅当你在 Mac 上玩游戏时可用。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "打開 Mac 的遊戲覆疊。"
+            "value" : "打開 Mac 的「遊戲覆疊」。只有在你用 Mac 玩遊戲時才能使用。"
           }
         }
       }
@@ -53472,6 +53871,58 @@
         }
       }
     },
+    "Paired with %@ over the cable. Tap it to connect." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Über das Kabel mit %@ gekoppelt. Tippe darauf, um zu verbinden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Enlazado con %@ por el cable. Tócalo para conectar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Jumelé avec %@ par le câble. Touchez-le pour vous connecter."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ケーブルで%@とペアリングしました。タップして接続してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "케이블로 %@와(과) 페어링되었습니다. 연결하려면 탭하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Emparelhado com %@ pelo cabo. Toque nele para conectar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "已通过线缆与 %@ 配对。轻点它以连接。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "已透過連接線與 %@ 配對。點一下它以連線。"
+          }
+        }
+      }
+    },
     "Paired with %@." : {
       "localizations" : {
         "de" : {
@@ -53936,6 +54387,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "將這台 %@ 與 Mac 配對，以便在外時連上 Mac。"
+          }
+        }
+      }
+    },
+    "Pairs when you click Allow on %@, then connects." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Koppelt, wenn du auf %@ auf „Erlauben“ klickst, und verbindet dann."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Se enlaza cuando haces clic en “Permitir” en %@ y luego se conecta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Se jumelle quand vous cliquez sur « Autoriser » sur %@, puis se connecte."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@で「許可」をクリックするとペアリングし、そのあと接続します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@에서 ‘허용’을 클릭하면 페어링한 다음 연결합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Emparelha quando você clica em “Permitir” em %@ e depois conecta."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在 %@ 上点按“允许”后配对，然后连接。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在 %@ 上按一下「允許」後配對，然後連線。"
           }
         }
       }
@@ -58159,6 +58662,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "跳到網址列。"
+          }
+        }
+      }
+    },
+    "Puts your apps, open windows, menus, mic, camera, and settings right above the keys, so you don’t have to put the keyboard away to get to them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Bringt deine Apps, offenen Fenster, Menüs, Mikrofon, Kamera und Einstellungen direkt über die Tasten, damit du die Tastatur dafür nicht wegräumen musst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pone tus apps, ventanas abiertas, menús, micro, cámara y ajustes justo encima de las teclas, para que no tengas que quitar el teclado para llegar a ellos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Place vos apps, fenêtres ouvertes, menus, micro, caméra et réglages juste au-dessus des touches, pour que vous n’ayez pas à ranger le clavier pour y accéder."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "App、開いているウインドウ、メニュー、マイク、カメラ、設定をキーのすぐ上に並べます。キーボードをしまわなくても使えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "앱, 열려 있는 윈도우, 메뉴, 마이크, 카메라, 설정을 키 바로 위에 놓아, 키보드를 치우지 않고도 사용할 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Coloca seus apps, janelas abertas, menus, microfone, câmera e ajustes logo acima das teclas, para você não precisar guardar o teclado para chegar a eles."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "将你的 App、打开的窗口、菜单、麦克风、相机和设置直接放在按键上方，无需收起键盘即可使用。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "將你的 App、打開的視窗、選單、麥克風、相機和設定直接放在按鍵上方，不必收起鍵盤即可使用。"
           }
         }
       }
@@ -66472,6 +67027,58 @@
         }
       }
     },
+    "Show the iPad’s keyboard" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tastatur des iPad einblenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mostrar el teclado del iPad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Afficher le clavier de l’iPad"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPadのキーボードを表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPad의 키보드 보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mostrar o teclado do iPad"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "显示 iPad 的键盘"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "顯示 iPad 的鍵盤"
+          }
+        }
+      }
+    },
     "Show the iPhone’s keyboard" : {
       "localizations" : {
         "de" : {
@@ -67622,6 +68229,110 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "顯示 Sill %@ 新增的內容。"
+          }
+        }
+      }
+    },
+    "Shows your Mac’s Wi-Fi, sound and other controls. Press it again to close them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Zeigt WLAN, Ton und andere Steuerelemente deines Mac. Drücke noch einmal, um sie zu schließen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Muestra el Wi-Fi, el sonido y otros controles de tu Mac. Púlsala otra vez para cerrarlos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Affiche le Wi-Fi, le son et d’autres commandes de votre Mac. Appuyez de nouveau pour les fermer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "MacのWi-Fi、サウンド、その他のコントロールを表示します。もう一度押すと閉じます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac의 Wi-Fi, 사운드 및 기타 제어 항목을 표시합니다. 다시 누르면 닫힙니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mostra o Wi-Fi, o som e outros controles do seu Mac. Pressione de novo para fechar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "显示 Mac 的 Wi-Fi、声音和其他控制项。再按一次即可关闭。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "顯示 Mac 的 Wi-Fi、聲音和其他控制項目。再按一次即可關閉。"
+          }
+        }
+      }
+    },
+    "Shows your Mac’s notifications and widgets. Press it again to close them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Zeigt die Mitteilungen und Widgets deines Mac. Drücke noch einmal, um sie zu schließen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Muestra las notificaciones y los widgets de tu Mac. Púlsala otra vez para cerrarlos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Affiche les notifications et les widgets de votre Mac. Appuyez de nouveau pour les fermer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Macの通知とウィジェットを表示します。もう一度押すと閉じます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac의 알림과 위젯을 표시합니다. 다시 누르면 닫힙니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mostra as notificações e os widgets do seu Mac. Pressione de novo para fechar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "显示 Mac 的通知和小组件。再按一次即可关闭。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "顯示 Mac 的通知和小工具。再按一次即可關閉。"
           }
         }
       }
@@ -72932,6 +73643,58 @@
         }
       }
     },
+    "Suggestions work now. The word list is %lld%% done, so less common words may still be missing." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Die Vorschläge funktionieren jetzt. Die Wortliste ist zu %lld %% fertig, seltenere Wörter können also noch fehlen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Las sugerencias ya funcionan. La lista de palabras está al %lld %%, así que aún pueden faltar palabras menos comunes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Les suggestions fonctionnent maintenant. La liste de mots est prête à %lld %%, des mots moins courants peuvent donc encore manquer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "候補が使えるようになりました。単語リストは%lld%%まで完了していて、あまり使われない単語はまだないことがあります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이제 제안을 사용할 수 있습니다. 단어 목록이 %lld%% 완료되어, 자주 쓰지 않는 단어는 아직 없을 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "As sugestões já funcionam. A lista de palavras está %lld%% pronta, então palavras menos comuns ainda podem faltar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "建议现在可以使用了。词库已完成 %lld%%，不太常见的单词可能还没有。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "建議現在可以使用了。詞庫已完成 %lld%%，較少見的單字可能還沒有。"
+          }
+        }
+      }
+    },
     "Sun Rays" : {
       "localizations" : {
         "de" : {
@@ -73292,6 +74055,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "在按鍵上滑動即可輸入整個單字，就像在 iOS 鍵盤上一樣。目前僅支援英文，可在文字欄位中使用，但絕不會用於密碼。不是你想要的單字？點一下按鍵上方的其他單字，或按一下刪除鍵將其收回。"
+          }
+        }
+      }
+    },
+    "Swipe across the keys to type a whole word. It’s English only for now, and it works in text fields but never in passwords. Not the word you wanted? Tap another one above the keys, or press delete once to take it back." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Streiche über die Tasten, um ein ganzes Wort zu schreiben. Vorerst gibt es das nur auf Englisch, und es funktioniert in Textfeldern, aber nie in Passwörtern. Nicht das gewünschte Wort? Tippe über den Tasten auf ein anderes, oder drücke einmal die Löschtaste, um es zurückzunehmen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Desliza el dedo por las teclas para escribir una palabra entera. De momento solo está en inglés, y funciona en los campos de texto, pero nunca en las contraseñas. ¿No es la palabra que querías? Toca otra encima de las teclas o pulsa borrar una vez para quitarla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Glissez sur les touches pour saisir un mot entier. C’est en anglais seulement pour l’instant, et cela marche dans les champs de texte, mais jamais dans les mots de passe. Ce n’est pas le mot voulu ? Touchez-en un autre au-dessus des touches, ou appuyez une fois sur la touche Supprimer pour l’annuler."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "キーの上をスワイプして単語をまるごと入力できます。今のところ英語だけで、テキストフィールドで使えますが、パスワードでは使えません。違う単語になったときは、キーの上に出る別の候補をタップするか、削除キーを1回押すと取り消せます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "키 위를 쓸어넘겨 단어 전체를 입력합니다. 지금은 영어만 지원하며, 텍스트 필드에서는 작동하지만 암호에서는 작동하지 않습니다. 원하는 단어가 아니면 키 위에 있는 다른 단어를 탭하거나 삭제 키를 한 번 눌러 취소하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Deslize pelas teclas para digitar uma palavra inteira. Por enquanto, só em inglês, e funciona em campos de texto, mas nunca em senhas. Não é a palavra que você queria? Toque em outra acima das teclas ou pressione a tecla de apagar uma vez para desfazer."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在按键上滑动即可输入整个单词。目前仅支持英文，可在文本栏中使用，但绝不会用于密码。不是你想要的单词？轻点按键上方的其他单词，或按一次删除键将其撤回。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在按鍵上滑動即可輸入整個單字。目前僅支援英文，可在文字欄位中使用，但絕不會用於密碼。不是你想要的單字？點一下按鍵上方的其他單字，或按一下刪除鍵將其收回。"
           }
         }
       }
@@ -82767,6 +83582,162 @@
         }
       }
     },
+    "This iPad has no English dictionary yet, so there are no words to suggest." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dieses iPad hat noch kein englisches Wörterbuch, also gibt es keine Wörter, die es vorschlagen kann."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este iPad aún no tiene un diccionario de inglés, así que no hay palabras que sugerir."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cet iPad n’a pas encore de dictionnaire anglais, il n’y a donc aucun mot à suggérer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このiPadにはまだ英語の辞書がないため、候補に出す単語がありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 iPad에는 아직 영어 사전이 없어서 제안할 단어가 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este iPad ainda não tem um dicionário de inglês, então não há palavras para sugerir."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 iPad 还没有英文词典，因此没有可建议的单词。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這台 iPad 還沒有英文字典，因此沒有可建議的單字。"
+          }
+        }
+      }
+    },
+    "This iPad has no English dictionary yet, so there are no words to swipe." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dieses iPad hat noch kein englisches Wörterbuch, daher gibt es keine Wörter zum Streichen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este iPad aún no tiene un diccionario de inglés, así que no hay palabras que escribir deslizando."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cet iPad n’a pas encore de dictionnaire anglais, il n’y a donc aucun mot à saisir par glissement."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このiPadにはまだ英語の辞書がないため、なぞり入力できる単語がありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 iPad에는 아직 영어 사전이 없어 쓸어넘겨 입력할 단어가 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este iPad ainda não tem um dicionário de inglês, então não há palavras para digitar deslizando."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 iPad 还没有英文词典，所以没有可滑行键入的单词。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這台 iPad 還沒有英文字典，所以沒有可滑動輸入的單字。"
+          }
+        }
+      }
+    },
+    "This iPhone has no English dictionary yet, so there are no words to suggest." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dieses iPhone hat noch kein englisches Wörterbuch, also gibt es keine Wörter, die es vorschlagen kann."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este iPhone aún no tiene un diccionario de inglés, así que no hay palabras que sugerir."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cet iPhone n’a pas encore de dictionnaire anglais, il n’y a donc aucun mot à suggérer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このiPhoneにはまだ英語の辞書がないため、候補に出す単語がありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 iPhone에는 아직 영어 사전이 없어서 제안할 단어가 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este iPhone ainda não tem um dicionário de inglês, então não há palavras para sugerir."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这部 iPhone 还没有英文词典，因此没有可建议的单词。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這支 iPhone 還沒有英文字典，因此沒有可建議的單字。"
+          }
+        }
+      }
+    },
     "This iPhone has no English dictionary yet, so there are no words to swipe." : {
       "localizations" : {
         "de" : {
@@ -83029,6 +84000,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "在觸控式軌跡板上或串流畫面上用三指。"
+          }
+        }
+      }
+    },
+    "Three words show up above the keys while you type in a text field. Tap one to finish your word or fix a typo, and press delete once if you want your own letters back. Nothing changes unless you tap. It’s English only for now." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Beim Tippen in einem Textfeld erscheinen drei Wörter über den Tasten. Tippe auf eines, um dein Wort zu beenden oder einen Tippfehler zu beheben, und drücke einmal die Löschtaste, wenn du deine eigenen Buchstaben zurückhaben möchtest. Ohne dein Tippen ändert sich nichts. Vorerst nur auf Englisch."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Al escribir en un campo de texto, aparecen tres palabras encima de las teclas. Toca una para terminar la palabra o corregir un error, y pulsa borrar una vez si quieres recuperar tus propias letras. Nada cambia si no tocas una. De momento, solo en inglés."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Trois mots s’affichent au-dessus des touches quand vous écrivez dans un champ de texte. Touchez-en un pour terminer votre mot ou corriger une faute de frappe, et appuyez une fois sur la touche d’effacement pour retrouver vos propres lettres. Rien ne change tant que vous n’en touchez pas un. En anglais seulement pour l’instant."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "テキストフィールドで入力していると、キーの上に単語が3つ表示されます。タップすると、単語の残りを入力したり、打ち間違いを直したりできます。自分が打った文字に戻すには、deleteキーを1回押します。タップしない限り、何も変わりません。今のところ英語のみです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "텍스트 필드에 입력하는 동안 키 위에 단어 세 개가 나타납니다. 하나를 탭하면 단어를 완성하거나 오타를 고칠 수 있고, 삭제 키를 한 번 누르면 직접 입력한 글자로 돌아갑니다. 탭하지 않으면 아무것도 바뀌지 않습니다. 지금은 영어만 지원합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Três palavras aparecem acima das teclas enquanto você digita em um campo de texto. Toque em uma para terminar a palavra ou corrigir um erro de digitação e pressione apagar uma vez se quiser suas próprias letras de volta. Nada muda se você não tocar. Por enquanto, só em inglês."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在文本栏中输入时，按键上方会显示三个单词。轻点其中一个可补全单词或改正错字；如果想恢复自己输入的字母，按一次删除键即可。只要你不轻点，就不会有任何改动。目前仅支持英文。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在文字欄位中輸入時，按鍵上方會顯示三個單字。點一下其中一個可補完單字或修正錯字；如果想恢復自己輸入的字母，按一次刪除鍵即可。只要你不點，就不會有任何更動。目前僅支援英文。"
           }
         }
       }
@@ -86507,6 +87530,65 @@
         }
       }
     },
+    "Unlock %@ to pair this %@." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Entsperre %1$@, um dieses %2$@ zu koppeln."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Unlock %1$@ to pair this %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Desbloquea %1$@ para enlazar este %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Déverrouillez %1$@ pour jumeler cet %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "この%2$@をペアリングするには、%1$@のロックを解除してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 %2$@을(를) 페어링하려면 %1$@을(를) 잠금 해제하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Desbloqueie %1$@ para emparelhar este %2$@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "请解锁 %1$@ 以配对这台 %2$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "解鎖 %1$@ 以配對這台 %2$@。"
+          }
+        }
+      }
+    },
     "Unlock %@ with %@" : {
       "localizations" : {
         "de" : {
@@ -89850,6 +90932,58 @@
         }
       }
     },
+    "When your iPad is held upright, Laptop Keyboard takes its place." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Hältst du dein iPad hochkant, tritt die Laptop-Tastatur an ihre Stelle."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Con el iPad en vertical, el Teclado de portátil ocupa su lugar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Quand vous tenez votre iPad à la verticale, Clavier d’ordinateur prend sa place."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPadを縦向きに持っているときは、代わりに「ノート型キーボード」が使われます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPad를 세로로 들고 있으면 노트북 키보드가 그 자리를 대신합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Com o iPad na vertical, o Teclado de Notebook fica no lugar dele."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "竖着拿 iPad 时，由“笔记本键盘”代替它。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "直拿 iPad 時，由「筆電鍵盤」代替它。"
+          }
+        }
+      }
+    },
     "When your iPhone is folded like a laptop, Laptop Keyboard takes its place." : {
       "localizations" : {
         "de" : {
@@ -91064,6 +92198,58 @@
         }
       }
     },
+    "With Laptop Keyboard on and your iPad held upright, it always waits for that tap." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ist die Laptop-Tastatur eingeschaltet und hältst du dein iPad hochkant, wartet sie immer auf dieses Tippen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Con el Teclado de portátil activado y el iPad en vertical, siempre espera a ese toque."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Si Clavier d’ordinateur est activé et que vous tenez votre iPad à la verticale, il attend toujours ce toucher."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "「ノート型キーボード」がオンで、iPadを縦向きに持っているときは、常にそのタップを待ちます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "노트북 키보드가 켜져 있고 iPad를 세로로 들고 있으면 항상 그 탭을 기다립니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Com o Teclado de Notebook ativado e o iPad na vertical, ele sempre espera por esse toque."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "打开“笔记本键盘”并竖着拿 iPad 时，它始终等待那次轻点。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "開啟「筆電鍵盤」並直拿 iPad 時，它一律等待那次點一下。"
+          }
+        }
+      }
+    },
     "With Laptop Keyboard on and your iPhone folded like a laptop, it always waits for that tap." : {
       "localizations" : {
         "de" : {
@@ -91430,6 +92616,58 @@
         }
       }
     },
+    "With your iPad held upright, the lower half is a Mac keyboard and a trackpad together. Touch and hold its keyboard key for the iPad’s own: emoji, dictation and other languages." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Hältst du dein iPad hochkant, zeigt die untere Hälfte eine Mac-Tastatur und ein Trackpad zugleich. Halte darauf die Tastatur-Taste gedrückt, um die des iPad zu öffnen: Emojis, Diktat und andere Sprachen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Con el iPad en vertical, la mitad inferior es a la vez un teclado de Mac y un trackpad. Mantén pulsada su tecla de teclado para abrir el del iPad: emojis, dictado y otros idiomas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Quand vous tenez votre iPad à la verticale, la moitié inférieure réunit un clavier de Mac et un trackpad. Touchez longuement sa touche clavier pour celui de l’iPad : emoji, dictée et autres langues."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPadを縦向きに持つと、下半分がMacのキーボードとトラックパッドになります。そのキーボードのキーを長押しすると、絵文字、音声入力、ほかの言語が使えるiPad自体のキーボードが表示されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPad를 세로로 들면 아래쪽 절반이 Mac 키보드와 트랙패드가 됩니다. 그 안의 키보드 키를 길게 터치하면 이모티콘, 받아쓰기, 다른 언어를 쓸 수 있는 iPad 자체 키보드가 나타납니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Com o iPad na vertical, a metade de baixo é um teclado de Mac e um trackpad juntos. Mantenha pressionada a tecla de teclado dele para abrir o do iPad: emoji, ditado e outros idiomas."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "竖着拿 iPad 时，下半部分就是 Mac 键盘加触控板。按住其中的键盘键可打开 iPad 自己的键盘：表情符号、听写和其他语言。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "直拿 iPad 時，下半部就是 Mac 鍵盤加觸控式軌跡板。按住其中的鍵盤鍵可打開 iPad 自己的鍵盤：表情符號、聽寫和其他語言。"
+          }
+        }
+      }
+    },
     "With your iPhone folded like a laptop, the lower half is a Mac keyboard and a trackpad together. Touch and hold its keyboard key for the iPhone’s own: emoji, dictation and other languages." : {
       "localizations" : {
         "de" : {
@@ -91637,6 +92875,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Wi‑Fi %lld"
+          }
+        }
+      }
+    },
+    "Word Suggestions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Wortvorschläge"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sugerencias de palabras"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Suggestions de mots"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "単語の候補"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "단어 제안"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sugestões de Palavras"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "单词建议"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "單字建議"
           }
         }
       }
@@ -91949,6 +93239,65 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "你會在這台 %@ 上聽到所串流內容的聲音。"
+          }
+        }
+      }
+    },
+    "Your %@’s keyboard suggests words and fixes typos when you type on %@, just like in your other apps. You’ll see a word change on %@ right after you type it, and the keyboard gets a little taller. It stays off for passwords, search boxes, Terminal, and code, and with a keyboard connected." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Die Tastatur deines %1$@ schlägt Wörter vor und korrigiert Tippfehler, wenn du auf %2$@ schreibst, genau wie in deinen anderen Apps. Ein Wort ändert sich auf %3$@, kurz nachdem du es getippt hast, und die Tastatur wird etwas höher. Bei Passwörtern, Suchfeldern, Terminal und Code sowie mit angeschlossener Tastatur bleibt das aus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your %1$@’s keyboard suggests words and fixes typos when you type on %2$@, just like in your other apps. You’ll see a word change on %3$@ right after you type it, and the keyboard gets a little taller. It stays off for passwords, search boxes, Terminal, and code, and with a keyboard connected."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "El teclado de tu %1$@ sugiere palabras y corrige erratas cuando escribes en %2$@, igual que en tus otras apps. Verás cambiar una palabra en %3$@ justo después de escribirla, y el teclado es un poco más alto. No actúa en contraseñas, campos de búsqueda, Terminal ni código, ni con un teclado conectado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Le clavier de votre %1$@ suggère des mots et corrige les fautes de frappe quand vous écrivez sur %2$@, comme dans vos autres apps. Un mot peut changer sur %3$@ juste après sa saisie, et le clavier est un peu plus haut. Inactif pour les mots de passe, les champs de recherche, Terminal et le code, ainsi qu’avec un clavier connecté."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@で入力するとき、ほかのAppと同じように、お使いの%1$@のキーボードが単語の候補を表示し、入力ミスを修正します。入力した直後に%3$@上の単語が変わることがあり、キーボードは少し高くなります。パスワード、検索欄、ターミナル、コードの入力中と、キーボードの接続中は働きません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@에서 입력할 때 다른 앱에서처럼 사용자의 %1$@ 키보드가 단어를 제안하고 오타를 수정합니다. 입력한 직후 %3$@에서 단어가 바뀌는 것을 볼 수 있으며, 키보드가 조금 더 높아집니다. 암호, 검색 필드, 터미널, 코드에서와 키보드가 연결되어 있을 때는 동작하지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O teclado do seu %1$@ sugere palavras e corrige erros de digitação quando você escreve em %2$@, como nos seus outros apps. Você verá uma palavra mudar em %3$@ logo depois de digitá-la, e o teclado fica um pouco mais alto. Não funciona em senhas, campos de busca, no Terminal nem em código, nem com um teclado conectado."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在 %2$@ 上输入时，你的 %1$@ 键盘会像在其他 App 中一样建议字词并纠正错字。字词输入后，你会看到它在 %3$@ 上随即改变，键盘也会稍微变高。输入密码、使用搜索栏、“终端”或编写代码时，以及连接了键盘时不适用。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在 %2$@ 上輸入時，你的 %1$@ 鍵盤會像在其他 App 中一樣建議字詞並修正錯字。字詞輸入後，你會看到它在 %3$@ 上隨即改變，鍵盤也會稍微變高。輸入密碼、使用搜尋欄位、「終端機」或撰寫程式碼時，以及連接了鍵盤時不適用。"
           }
         }
       }
@@ -94301,6 +95650,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "方向鍵"
+          }
+        }
+      }
+    },
+    "autocorrect" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Autokorrektur"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "autocorrección"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "correction automatique"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "自動修正"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "자동 수정"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "correção automática"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "自动纠正"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "自動修正"
           }
         }
       }

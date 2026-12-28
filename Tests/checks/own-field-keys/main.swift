@@ -341,18 +341,30 @@ do {
 do {
     // The Duo half folded: the fold from 455.5 to 495.5, as iOS gives it, the picture's pane 8 points over it.
     let screen = CGRect(x: 0, y: 0, width: 669, height: 951), fold = CGRect(x: 0, y: 455.5, width: 669, height: 40)
-    let plain = O.Place(screen: screen, fold: fold, sides: 14, strip: false, keysOnly: false)
+    let plain = O.Place(screen: screen, fold: fold, sides: 14, below: 32, strip: false, keysOnly: false)
     check(plain.keys == CGRect(x: 14, y: 503, width: 641, height: K.height), "under the fold, as over the stream: \(plain.keys)")
     check(plain.ground == CGRect(x: 0, y: 496, width: 669, height: 455), "and all under them: \(plain.ground)")
-    let strip = O.Place(screen: screen, fold: fold, sides: 14, strip: true, keysOnly: true)
+    let strip = O.Place(screen: screen, fold: fold, sides: 14, below: 32, strip: true, keysOnly: true)
     let crease = CreaseStrip.Place(line: fold.midY, width: 669, sides: 14, pictureFoot: 447)
     check(strip.keys.minY == crease.keysTop && strip.keys.size == plain.keys.size, "under the strip of controls: \(strip.keys)")
     check(strip.ground.minY == crease.touch.maxY && strip.ground.minY >= crease.strip.maxY, "which stays whole and keeps its fingers: \(strip.ground)")
     check(strip.ground.maxY == strip.keys.maxY + 5, "the keys alone with the Apps list, the trackpad in view")
-    check(O.Place(screen: screen, fold: fold, sides: 14, strip: true, trial: .init("down4"), keysOnly: true).keys.minY == strip.keys.minY + 4, "moved as the strip is for a try")
-    let moved = O.Place(screen: screen.offsetBy(dx: 30, dy: 20), fold: fold, sides: 14, strip: false, keysOnly: false)
+    check(O.Place(screen: screen, fold: fold, sides: 14, below: 32, strip: true, trial: .init("down4"), keysOnly: true).keys.minY == strip.keys.minY + 4, "moved as the strip is for a try")
+    let moved = O.Place(screen: screen.offsetBy(dx: 30, dy: 20), fold: fold, sides: 14, below: 32, strip: false, keysOnly: false)
     check(moved.keys == plain.keys.offsetBy(dx: 30, dy: 20) && moved.ground == plain.ground.offsetBy(dx: 30, dy: 20), "wherever the screen is in its window")
-    for place in [plain, strip, moved] { check(place.ground.contains(place.keys), "the keys on their ground") }
+    for place in [plain, strip, moved] { check(place.ground.contains(place.keys) && place.keyHeight == K.keyHeight, "the keys on their ground, the Duo's size") }
+    // On iPads held upright, where a crease would be (LaptopScreen.place): the same place, the keys as large as over the stream.
+    for (width, height, line, tall) in [(CGFloat(744), CGFloat(1089), CGFloat(545), CGFloat(45)), (834, 1166, 583, 51), (1032, 1332, 666, 56)] {
+        let ipad = CGRect(x: 0, y: 24, width: width, height: height), room = CGRect(x: 0, y: line, width: width, height: 40)
+        let bare = O.Place(screen: ipad, fold: room, sides: 14, below: 32, strip: false, keysOnly: false)
+        let under = O.Place(screen: ipad, fold: room, sides: 14, below: 32, strip: true, keysOnly: true)
+        check(bare.keyHeight == K.keyHeight(width: width - 28, room: height - line - 47 - 32), "\(width): as over the stream: \(bare.keyHeight)")
+        check(bare.keyHeight == tall && under.keyHeight == tall, "\(width): \(tall) tall: \(bare.keyHeight), \(under.keyHeight)")
+        check(bare.keys == CGRect(x: 14, y: 24 + line + 47, width: width - 28, height: K.height(keys: tall)), "\(width): \(bare.keys)")
+        check(bare.ground == CGRect(x: 0, y: 24 + line + 40, width: width, height: height - line - 40), "\(width): all under them: \(bare.ground)")
+        check(under.keys.minY == 24 + CreaseStrip.Place(line: room.midY, width: width, sides: 14, pictureFoot: line - 8).keysTop, "\(width): under the strip")
+        check(under.ground.maxY == under.keys.maxY + 5, "\(width): the trackpad in view with the Apps list")
+    }
 }
 // What makes way: only as far as it takes, never past the top.
 check(O.lift(top: 300, foot: 480, keys: 496, least: 60) == 0, "clear already")
@@ -374,9 +386,13 @@ check(!glue.contains("sendInput") && !glue.contains("sendFromKeyRow") && !glue.c
 check(upright.contains("send: { event in OwnFieldBoard.shared.fromStream(event) { client.sendFromKeyRow($0) } },"), "the stream's own keys ask whose they are")
 check(upright.contains("systemKeyboard: keyboardShown || ownFields.situation.systemShows,"), "Sill's keyboard makes way for iOS's in a field")
 check(upright.contains("let overBend = OwnField.listOverBend(keys: laptopKeyboard, field: ownFields.situation)"), "the Apps list's place")
-check(stream.contains(".modifier(OwnFieldPlace(screen: ownFieldScreen(geo, fold: layout == .portrait ? posed.info(in: geo.size).horizontalBand : nil)))"), "the stream screen says where the keys go")
+check(stream.contains(".modifier(OwnFieldPlace(screen: ownFieldScreen(geo, fold: layout == .portrait ? LaptopScreen.place(geo.size, fold: posed.info(in: geo.size)) : nil)))"), "the stream screen says where the keys go")
 check(stream.contains("keysOnly: keyboardTakers.subtracting([.drawer]).isEmpty)"), "the trackpad in view with the Apps list alone")
 check(source("ContentView.swift").contains(".modifier(ConnectFields())"), "and the connect screen")
+check(glue.contains("let fold = LaptopScreen.place(geo.size, fold: posture.info(in: geo.size))"), "which an iPad has too")
+check(glue.contains("keyHeight: place.keyHeight,"), "the keys drawn as large as their place")
+let trials = source("TrialsPage.swift")
+check(trials.contains(".modifier(ClearOfKeyboard(top: ownFields.top))"), "a test build's Trials end above the keys")
 let panel = source("HostSettingsPanel.swift")
 check(panel.contains("private var keysTop: CGFloat? { ownFields.top ?? keyboardTop }") && panel.components(separatedBy: ": ownFields.top))").count == 4, "Settings' rows end above the keys")
 // Every text field of Sill's own is met before it gets the cursor; the three in alerts cannot be, and are met as they get it.
@@ -390,7 +406,7 @@ for file in files {
         if !(line.contains(".typedOnLaptopKeyboard()") || (n + 1 < lines.count && lines[n + 1].contains(".typedOnLaptopKeyboard()"))) { bare.append(file) }
     }
 }
-check(fields == 12, "\(fields) text fields in the app, 12 known")
+check(fields == 13, "\(fields) text fields in the app, 13 known")
 check(bare == ["ContentView.swift", "ContentView.swift", "UnlockChip.swift"], "without .typedOnLaptopKeyboard(): \(bare)")
 
 print("own-field-keys: \(checks) checks, \(failures) failed")

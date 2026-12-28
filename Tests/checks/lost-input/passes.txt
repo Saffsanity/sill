@@ -34,6 +34,7 @@ guard let r = Wire.decode(FetchMenu.self, from: message.payload) else { return }
 guard let ask = AppDatesAsk.read(message.payload), !lockReading.locked, !arrived.locked else { return }  ## not input: the Apps list’s dates
 
 @ StreamCoordinator.swift @ private func dictatedBreak(
+if b.isChecked { return checkedCorrection(b, from: connection) }  ## handed on: looked at when its turn comes, and the device told where it goes nowhere
 for event in b.events { deliver(event, in: rect, from: device) } | return  ## delivered
 
 @ StreamCoordinator.swift @ private func refusedWhileLocked(
@@ -46,6 +47,8 @@ if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { heldInput.appe
 if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { heldInput.append(.pen(pen, rect, device)); return }  ## held until the app is in front, then releaseHeldInput
 
 @ StreamCoordinator.swift @ private func releaseHeldInput(
+if nowhere || gone(ObjectIdentifier(connection)) || lockReading.locked || currentSourceRect() == nil { dropChecked(connection); continue }  ## counted there, in.correction.dropped, and the device is told: its letters stay as they were
+return lookThenType(b, from: connection)  ## handed on; the rest is held anew behind it until its look is over
 2× else { Stats.shared.bump(gone(device) ? "in.revoked" : lockReading.locked ? "in.locked" : "in.away") } | continue  ## counted there
 
 @ StreamCoordinator.swift @ private func raiseIfInteracting(

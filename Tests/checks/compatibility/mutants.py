@@ -256,9 +256,9 @@ MUTANTS = [
     ("a password's field that takes no text", "TextFocus.swift", "        self.secure = editable && secure\n", "        self.secure = secure\n"),
     ("a tap where no text goes", "TextFocus.swift", "        self.tap = editable && tap ? true : nil", "        self.tap = tap ? true : nil"),
     ("a tap said as false", "TextFocus.swift", "        self.tap = editable && tap ? true : nil", "        self.tap = editable && tap"),
-    ("the state of a tap a tap", "TextFocus.swift", "    public var state: TextFocus { TextFocus(editable: editable, secure: secure) }", "    public var state: TextFocus { self }"),
-    ("a tap forgets the password", "TextFocus.swift", "    public var tapped: TextFocus { TextFocus(editable: editable, secure: secure, tap: true) }",
-     "    public var tapped: TextFocus { TextFocus(editable: editable, tap: true) }"),
+    ("the state of a tap a tap", "TextFocus.swift", "    public var state: TextFocus { TextFocus(editable: editable, secure: secure, place: place, empty: empty == true) }", "    public var state: TextFocus { self }"),
+    ("a tap forgets the password", "TextFocus.swift", "    public var tapped: TextFocus { TextFocus(editable: editable, secure: secure, tap: true, place: place, empty: empty == true) }",
+     "    public var tapped: TextFocus { TextFocus(editable: editable, tap: true, place: place, empty: empty == true) }"),
     ("a message without secure refused", "TextFocus.swift", "try c.decodeIfPresent(Bool.self, forKey: .secure) ?? false", "try c.decode(Bool.self, forKey: .secure)"),
     ("a message without a tap refused", "TextFocus.swift", "try c.decodeIfPresent(Bool.self, forKey: .tap) ?? false", "try c.decode(Bool.self, forKey: .tap)"),
     ("the tap never read", "TextFocus.swift", "try c.decodeIfPresent(Bool.self, forKey: .tap) ?? false", "false"),
@@ -266,7 +266,7 @@ MUTANTS = [
     ("a later host taken for an older one", "TextFocus.swift", "{ (listTextFocus ?? 0) >= generation }", "{ listTextFocus == generation }"),
     ("text focus' stop read as on", "TextFocus.swift", "        return ask.stop != true\n", "        return true\n"),
     ("text focus' ask's cap ignored", "TextFocus.swift", "guard payload.count <= maxPayload, let ask", "guard let ask"),
-    ("text focus' stop of false sent", "TextFocus.swift", "{ self.stop = stop == true ? true : nil }", "{ self.stop = stop }"),
+    ("text focus' stop of false sent", "TextFocus.swift", "        self.stop = stop == true ? true : nil\n", "        self.stop = stop\n"),
 ]
 caught = 0
 for name, file, old, new in MUTANTS:

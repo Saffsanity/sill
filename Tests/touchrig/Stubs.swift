@@ -59,3 +59,14 @@ final class TextFieldKeyboardLink {
     func keyboard(up: Bool, by cause: TextFieldKeyboard.Cause) {}
 }
 #endif
+
+#if SUGGESTIONS
+/// The app's SystemSuggestionsLink (Autocorrect and Suggestions), as InputOverlay.swift asks it: off, as on a fresh install.
+final class SystemSuggestionsLink {
+    let wanted = SystemSuggestions.Traits.bare
+    let empty = false
+    init(_ proxy: InputOverlayProxy) {}
+    func typed() {}
+    func follow() {}
+}
+#endif

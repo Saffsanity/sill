@@ -782,15 +782,15 @@ struct StreamScreen: View {
             }
             #endif
             .modifier(FullScreenSystem(hidden: hidden))
-            // Laptop Keyboard is the keyboard of the laptop pose: nothing brings iOS's over it by itself. Not as Full Screen
+            // Laptop Keyboard is the keyboard of the laptop pose, and of an iPad upright (LaptopScreen): nothing brings iOS's over it by itself. Not as Full Screen
             // has it, so that Full Screen's end, which puts a keyboard back, knows it already.
-            .modifier(LaptopKeyboardPlace(overlay: overlay, folded: layout == .portrait && posed.info(in: geo.size).horizontalBand != nil,
+            .modifier(LaptopKeyboardPlace(overlay: overlay, folded: layout == .portrait && LaptopScreen.place(geo.size, fold: posed.info(in: geo.size)) != nil,
                                           controlsHidden: hidden, controller: TouchPadDebug.shows(client.touchPadShown),
                                           swipeAsks: { client.swipeAsksTextFocus = $0; client.updateTextFocusAsk() },
                                           note: { [weak client] in client?.noteForMac($0) }))
             // And of Sill's own text fields over this screen (OwnField): where its keys go then: over the keys' own place with
             // the Apps list, which lies over the picture, and down to the screen's foot with anything else.
-            .modifier(OwnFieldPlace(screen: ownFieldScreen(geo, fold: layout == .portrait ? posed.info(in: geo.size).horizontalBand : nil)))
+            .modifier(OwnFieldPlace(screen: ownFieldScreen(geo, fold: layout == .portrait ? LaptopScreen.place(geo.size, fold: posed.info(in: geo.size)) : nil)))
             .environment(\.largerPictureOffered, offersLarger)
             // Whether the Mac takes a pinch, for every trackpad on this screen (TrackpadView: Pinch's Zoom on ‹Mac›).
             .environment(\.macTakesPinch, PinchRouting.macTakes(client.hostPinch))
@@ -845,9 +845,13 @@ struct StreamScreen: View {
             // goes out: the input view sends what is still composed, then forgets what was typed, which
             // dictation and an input method may revise (#138).
             let proxy = overlay
-            client.onCaretMayMove = { [weak proxy] in proxy?.caretMayHaveMoved() }
+            client.onCaretMayMove = { [weak proxy] in
+                proxy?.caretMayHaveMoved()
+                proxy?.textFields.personMoves()     // Word Suggestions forgets the word being tapped
+            }
             // Keyboard for Text Fields: the Mac's text fields and the person's clicks, for the keyboard.
             client.onTextField = { [weak proxy] in proxy?.textFields.took($0) }
+            proxy.textFields.took(client.textPlace)
             proxy.textFields.fullScreen = chromeHidden
             // A fresh connection starts on the Desktop (the client asks for it as soon as the host
             // reports nothing streaming), so the drawer stays closed until the user opens it.
@@ -1565,14 +1569,16 @@ struct StreamScreen: View {
         return takers
     }
 
-    /// What this screen says of Laptop Keyboard for Sill's own text fields (OwnFieldPlace): `fold`, the bend it stands under.
+    /// What this screen says of Laptop Keyboard for Sill's own text fields (OwnFieldPlace): `fold`, the bend it stands under, or
+    /// where an iPad's would be.
     private func ownFieldScreen(_ geo: GeometryProxy, fold: CGRect?) -> OwnFieldBoard.Screen {
         let takes = LaptopKeyboard.Situation(switchOn: laptopKeyboardOn, folded: fold != nil, hardwareKeyboard: hardwareKeyboards.attached,
                                              controller: TouchPadDebug.shows(client.touchPadShown)).takesPlace
         guard takes, let fold else { return OwnFieldBoard.Screen() }
-        let macTakes = SpecialKey.macTakes(client.hostSpecialKeys)
+        let macTakes = SpecialKey.macTakes(client.hostSpecialKeys), sizes = PortraitMetrics.regular
         return OwnFieldBoard.Screen(
-            place: OwnField.Place(screen: geo.frame(in: .global), fold: fold, sides: PortraitMetrics.regular.padSide, strip: creaseStripOn, trial: .now,
+            place: OwnField.Place(screen: geo.frame(in: .global), fold: fold, sides: sizes.padSide, below: sizes.rowGap + sizes.padBottom,
+                                  strip: creaseStripOn, trial: .now,
                                   keysOnly: keyboardTakers.subtracting([.drawer]).isEmpty),
             legends: LaptopKeyboard.Legends(mac: client.hostKeyLegends),
             functionTap: FunctionKey.presses(macTakes: macTakes, standard: UserDefaults.standard.bool(forKey: FunctionKey.standardKey)).tap,
@@ -2186,7 +2192,8 @@ struct StreamScreen: View {
             landscape(bar: .compact, width: size.width, fold: posture.info(in: size), screen: size, hidden: hidden,
                       room: room, preview: preview, side: side, discTop: discTop, beside: beside)
         case .innerPortrait:
-            portrait(duo, metrics: .regular, hidden: hidden, room: room, preview: preview)
+            portrait(duo, metrics: .regular, hidden: hidden, room: room, preview: preview,
+                     laptopPlace: hidden ? nil : LaptopScreen.place(size, fold: posture.info(in: size)))
         case .outerPortrait:
             portrait(duo, metrics: DuoLayout.phoneArrangement ? .phone : .compact, largerKeyboard: largerKeyboard,
                      hidden: hidden, room: room, preview: preview, cover: cover)
@@ -2829,7 +2836,7 @@ struct StreamScreen: View {
     /// `largerKeyboard`: Larger Picture's keyboard on a phone (see `body`), nil otherwise. `hidden`, `room`,
     /// `preview`: full screen's, as `landscape`'s.
     private func portrait(_ duo: DuoLayout, metrics: PortraitMetrics, largerKeyboard: CGFloat? = nil, hidden: Bool = false,
-                          room: CGRect = .zero, preview: Bool = false, cover: (PhonePortraitLayout.Column, CGFloat)? = nil) -> some View {
+                          room: CGRect = .zero, preview: Bool = false, cover: (PhonePortraitLayout.Column, CGFloat)? = nil, laptopPlace: CGRect? = nil) -> some View {
         PortraitStreamScreen(client: client, metrics: metrics, drawerOpen: $drawerOpen,
                              drawerSearchPending: $drawerSearchPending,
                              keyboardShown: $keyboardShown,
@@ -2844,7 +2851,7 @@ struct StreamScreen: View {
                              largerKeyboard: largerKeyboard,
                              cover: cover?.0, coverScreen: cover?.1 ?? 0,
                              zoom: zoom,
-                             hidden: hidden, room: room, aaInBar: aaInBar, preview: preview, tour: tour != nil,
+                             hidden: hidden, room: room, aaInBar: aaInBar, preview: preview, tour: tour != nil, laptopPlace: laptopPlace,
                              chromeTransition: chromeTransition,
                              showChrome: { showChrome(by: "an assistive technology") },
                              openSettingsAt: { openSettings(at: $0) })

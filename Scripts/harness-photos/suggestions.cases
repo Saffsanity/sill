@@ -1,0 +1,11 @@
+# Autocorrect and Suggestions on an iPhone and on the iPads (iOS 27.3), the simulator's own screen: iOS's keyboard with its
+# suggestions, without them as the place turns to code, and with them again; the rows, the picture and a field at its foot over it.
+#   Scripts/harness-photos.sh Scripts/harness-photos/suggestions.cases --device iphone|ipad-mini|ipad-pro --wait 5 --sheet
+settings                -SillLayout device -SillSettings 1 -SillSettingsScroll suggestions
+text                    -SillLayout device -SillHardwareKeyboard 0 -SillTextField place-text@2 -Sill.textFieldKeyboard 1 -Sill.systemSuggestions 1 --log --wait=6
+code                    -SillLayout device -SillHardwareKeyboard 0 -SillTextField 'place-text@2;place-code@4' -Sill.textFieldKeyboard 1 -Sill.systemSuggestions 1 --log --wait=7
+back                    -SillLayout device -SillHardwareKeyboard 0 -SillTextField 'place-text@2;place-code@4;place-text@6' -Sill.textFieldKeyboard 1 -Sill.systemSuggestions 1 --log --wait=9
+password                -SillLayout device -SillHardwareKeyboard 0 -SillTextField place-password@2 -Sill.textFieldKeyboard 1 -Sill.systemSuggestions 1 --log --wait=6
+larger                  -SillLayout device -SillHardwareKeyboard 0 -SillTextField place-text@2 -Sill.largerPicture 1 -SillPictureFill 1 -Sill.textFieldKeyboard 1 -Sill.systemSuggestions 1 --log --wait=6
+tucked                  -SillLayout device -SillHardwareKeyboard 0 -SillTextField place-text@2 -Sill.hideThumbnailsWhileTyping 1 -Sill.textFieldKeyboard 1 -Sill.systemSuggestions 1 --log --wait=6
+attached                -SillLayout device -SillHardwareKeyboard 1 -SillTextField 'place-text@2;button@3' -Sill.textFieldKeyboard 1 -Sill.systemSuggestions 1 --log --wait=6

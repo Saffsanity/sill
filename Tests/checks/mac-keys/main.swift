@@ -20,7 +20,7 @@ func data(_ s: String) -> Data { Data(s.utf8) }
 
 check(MacKey.allCases.map(\.rawValue) == ["shortcut", "soundOutput", "muteMic", "switchApp", "leftHalf", "rightHalf", "fill", "nextDisplay",
                                           "open", "stayAwake", "ejectDisks", "pickColor", "sleep", "stageManager",
-                                          "quickNote", "notificationCenter", "controlCenter"], "the names, which never change")
+                                          "quickNote", "notificationCenter", "controlCenter", "forceQuit", "gameOverlay", "askSiri", "darkMode"], "the names, which never change")
 check(Why.allCases.map(\.rawValue) == ["unknown", "notPaired", "locked", "off", "busy", "noAccess", "notThat", "gone", "nothing", "stays", "dark",
                                        "noKeys", "cancelled", "failed", "waiting"], "the reasons, which never change")
 check(MacKey.allCases.filter(\.isToggle) == [.muteMic, .stayAwake], "the two toggles")
@@ -98,10 +98,12 @@ check(!MacKey.fill.offered(by: nil) && !MacKey.fill.offered(by: []) && MacKey.fi
 // MARK: - Whose press counts
 
 let all = MacKey.allCases.map(\.rawValue)
-check(P.offered(identity: true, appKit: true, shortcuts: true) == all, "Sill for Mac offers all of them")
-check(P.offered(identity: true, appKit: true, shortcuts: false) == all.filter { $0 != "shortcut" }, "all but Shortcut with its switch off")
-check(P.offered(identity: true, appKit: false, shortcuts: true) == all.filter { !["pickColor", "stageManager", "quickNote", "notificationCenter", "controlCenter"].contains($0) }, "five need the app")
-check(P.offered(identity: false, appKit: true, shortcuts: true) == nil, "none where no device can pair")
+check(P.offered(identity: true, appKit: true, shortcuts: true, macOS: 27, darkMode: true) == all, "Sill for Mac offers all of them")
+check(P.offered(identity: true, appKit: true, shortcuts: false, macOS: 27, darkMode: true) == all.filter { $0 != "shortcut" }, "all but Shortcut with its switch off")
+check(P.offered(identity: true, appKit: false, shortcuts: true, macOS: 27, darkMode: true) == all.filter { !["pickColor", "stageManager", "quickNote", "notificationCenter", "controlCenter", "forceQuit", "gameOverlay", "askSiri", "darkMode"].contains($0) }, "nine need the app")
+check(P.offered(identity: true, appKit: true, shortcuts: true, macOS: 28, darkMode: false) == all.filter { $0 != "darkMode" }, "no Dark Mode on a macOS without the call for it")
+check([26, 25].map { v in all.filter { !P.offered(identity: true, appKit: true, shortcuts: true, macOS: v, darkMode: true)!.contains($0) } } == [["askSiri"], ["gameOverlay", "askSiri"]], "no Ask Siri before macOS 27, no Game Overlay before 26")
+check(P.offered(identity: false, appKit: true, shortcuts: true, macOS: 27, darkMode: true) == nil, "none where no device can pair")
 func refusal(_ ask: MacKeyAsk, offered: [String]? = all, paired: Bool = true, locked: Bool = false, shortcuts: Bool = true, recent: Int = 0, dark: Bool = false,
              silenced: Bool = false) -> Why? {
     P.refusal(ask, offered: offered, paired: paired, locked: locked, shortcuts: shortcuts, recent: recent, dark: dark, silenced: silenced)
@@ -117,7 +119,7 @@ for key in MacKey.allCases { for look in [nil, true, false] as [Bool?] {
     check(refusal(ask, dark: true, silenced: true) == ([.pickColor, .soundOutput].contains(key) && look != true ? .dark : nil), "\(key), the speakers silenced too")
 } }
 check(refusal(MacKeyAsk(key: "fold", n: 1)) == .unknown, "a key of later is not known")
-check(refusal(MacKeyAsk(key: "shortcut", n: 1), offered: P.offered(identity: true, appKit: true, shortcuts: false), shortcuts: false) == .off, "the switch off is said as that")
+check(refusal(MacKeyAsk(key: "shortcut", n: 1), offered: P.offered(identity: true, appKit: true, shortcuts: false, macOS: 27, darkMode: true), shortcuts: false) == .off, "the switch off is said as that")
 check(P.turned(MacKeyAsk(key: "muteMic", n: 1), from: false) && !P.turned(MacKeyAsk(key: "muteMic", n: 1), from: true)
       && P.turned(MacKeyAsk(key: "muteMic", n: 1, on: true), from: true) && !P.turned(MacKeyAsk(key: "muteMic", n: 1, on: false), from: false), "a toggle: as said, else the other way")
 
@@ -233,7 +235,9 @@ check(P.code(red: 0.2, green: 0.4, blue: 1) == "#3366FF" && P.code(red: -1, gree
 
 let fn: UInt64 = 0x80_0000
 func hot(_ keyCode: UInt16, _ modifiers: UInt64 = 0x80_0000, on: Bool = true) -> HotKey { HotKey(enabled: on, keyCode: keyCode, modifiers: modifiers) }
-check(MacKey.allCases.filter { !P.HotKeys.ids($0).isEmpty }.map(\.rawValue) == ["stageManager", "quickNote", "notificationCenter", "controlCenter"], "the four of them")
+check(MacKey.allCases.filter { !P.HotKeys.ids($0).isEmpty }.map(\.rawValue) == ["stageManager", "quickNote", "notificationCenter", "controlCenter", "gameOverlay", "askSiri"], "the six of them: Force Quit has none, for macOS drops a posted one")
+check(P.HotKeys.pick(.gameOverlay, from: nil) == hot(53, 0x10_0000) && P.HotKeys.pick(.askSiri, from: nil) == hot(22, 0x12_0000), "⌘esc and ⇧⌘6")
+check(P.HotKeys.pick(.askSiri, from: [260: hot(1), 261: hot(2)]) == hot(2) && P.HotKeys.pick(.gameOverlay, from: [260: hot(1), 261: hot(2)]) == hot(1), "each its own, as set on this Mac")
 let shipped: [Int: HotKey] = [222: hot(65535, 0, on: true), 190: hot(12), 163: hot(65535, 0, on: false), 211: hot(8), 212: hot(45)]
 check(P.HotKeys.pick(.quickNote, from: shipped) == hot(12) && P.HotKeys.pick(.controlCenter, from: shipped) == hot(8) && P.HotKeys.pick(.notificationCenter, from: shipped) == hot(45), "fn Q, fn C and fn N, as macOS comes")
 check(P.HotKeys.pick(.stageManager, from: shipped) == nil, "Stage Manager has none until one is set")
@@ -245,8 +249,127 @@ check(P.HotKeys.pick(.quickNote, from: [:]) == nil, "nor one macOS does not know
 check(P.HotKeys.pick(.quickNote, from: nil) == hot(12) && P.HotKeys.pick(.controlCenter, from: nil) == hot(8) && P.HotKeys.pick(.notificationCenter, from: nil) == hot(45)
       && P.HotKeys.pick(.stageManager, from: nil) == nil, "a Mac that does not say: what macOS comes with")
 check(P.HotKeys.pick(.fill, from: shipped) == nil, "no other key has one")
-let noKeys = [MacKey.stageManager, .quickNote, .notificationCenter, .controlCenter].map { P.words(.noKeys, $0)! }
-check(Set(noKeys).count == 4 && zip(["Stage Manager", "Quick Note", "Notification Center", "Control Center"], noKeys).allSatisfy { $1.contains($0) }, "each says which it is: \(noKeys)")
+let noKeys = [MacKey.stageManager, .quickNote, .notificationCenter, .controlCenter, .gameOverlay, .askSiri].map { P.words(.noKeys, $0)! }
+check(Set(noKeys).count == 6 && zip(["Stage Manager", "Quick Note", "Notification Center", "Control Center", "Game Overlay", "Siri"], noKeys).allSatisfy { $1.contains($0) }, "each says which it is: \(noKeys)")
+
+// MARK: - What macOS shows for a key, by its windows
+
+typealias W = MacPanel.Window
+let beside = CGRect(x: -1920, y: 176, width: 1920, height: 1080), main = CGRect(x: 0, y: 0, width: 2560, height: 1440), sills = CGRect(x: -979, y: -436, width: 979, height: 612)
+let screens = [main, beside, sills]
+func win(_ id: UInt32, _ owner: String, _ frame: CGRect = CGRect(x: 100, y: 100, width: 400, height: 500), level: Int = 101) -> W { W(id: id, owner: owner, layer: level, frame: frame) }
+// As macOS 27.3 had them on Noah's Mac: widgets on the desktop, Notification Center as big as its display.
+let widget = win(69, "NotificationCenter", CGRect(x: 2192, y: 218, width: 360, height: 360), level: -2_147_483_601), alert = win(80, "NotificationCenter", CGRect(x: 2200, y: 40, width: 360, height: 90), level: 23)
+let center = win(47, "NotificationCenter", main, level: 23), menuBar = win(5, "", CGRect(x: 0, y: 0, width: 2560, height: 30), level: 24), desk = [widget, menuBar]
+func end(_ key: MacKey, _ before: [W], _ now: [W], over: Bool = false) -> MacPanel.End? { MacPanel.end(key, before: before, now: now, displays: screens, over: over) }
+check(MacPanel.keys.allSatisfy { MacPanel.owner($0) != nil } && MacKey.allCases.filter { MacPanel.owner($0) != nil }.count == 5, "five open something of macOS's")
+let volume = win(8, "ControlCenter", CGRect(x: 2200, y: 40, width: 300, height: 80))
+check(end(.controlCenter, desk, desk + [volume], over: true) == .nothing && end(.controlCenter, desk + [volume, win(9, "ControlCenter")], desk + [volume]) == .closed(win(9, "ControlCenter")), "a volume's picture is not Control Center")
+let owners: [MacKey: String] = [.forceQuit: "loginwindow", .controlCenter: "ControlCenter", .gameOverlay: "GameOverlayUI", .askSiri: "screencapture"]
+for (key, owner) in owners {
+    let own = win(9, owner)
+    check(end(key, desk, desk + [own]) == .opened(own), "\(key): its window came")
+    check(end(key, desk, desk + [win(9, "Sill")]) == nil && end(key, desk, desk + [win(9, "")]) == nil, "\(key): another program's window is none")
+    check(end(key, desk, desk) == nil && end(key, desk, desk, over: true) == .nothing, "\(key): nothing came, said only at the end")
+    check(end(key, desk + [own], desk) == .closed(own) && end(key, desk + [own, win(12, owner)], desk + [win(12, owner)]) == .closed(own), "\(key): the press closed it, whatever else of that program stays")
+    check(end(key, desk + [own], desk + [win(10, owner)]) == .opened(win(10, owner)), "\(key): one in place of another")
+    check(end(key, desk + [own], desk + [own], over: true) == .opened(own), "\(key): there all along is open")
+    check(end(key, desk + [own], desk + [own]) == (key == .forceQuit ? .opened(own) : nil), "\(key): still there, so its closing is waited for, but for Force Quit's")
+}
+check(end(.notificationCenter, desk, desk + [center]) == .opened(center) && end(.notificationCenter, desk + [center], desk) == .closed(center), "Notification Center came, and went")
+check(end(.notificationCenter, desk, desk + [alert], over: true) == .nothing, "a notification is not Notification Center")
+check(end(.notificationCenter, [], [win(70, "NotificationCenter", main, level: -5)], over: true) == .nothing, "nor is anything under the windows")
+let notice = win(30, "SystemUIServer")
+check(end(.askSiri, desk, desk + [notice]) == .refused(notice), "macOS says Siri is unavailable")
+check(end(.askSiri, desk + [notice], desk + [notice]) == nil && end(.askSiri, desk + [notice], desk + [win(31, "SystemUIServer")]) == .refused(win(31, "SystemUIServer")), "a notice from before is not this press's")
+check(end(.askSiri, desk, desk + [notice, win(9, "screencapture")]) == .opened(win(9, "screencapture")), "a selection that came is one")
+check(end(.gameOverlay, desk, desk + [notice], over: true) == .nothing, "that notice is Siri's alone")
+
+// Control Center on 2026-12-27 at 20:44:06, a margin around it that hangs over the display beside: on Sill's display, not on the main one.
+let hanging = CGRect(x: -480, y: -436, width: 656, height: 934)
+check(MacPanel.on(sills, hanging, displays: screens) && !MacPanel.on(main, hanging, displays: screens) && !MacPanel.on(beside, hanging, displays: screens), "where most of it is")
+check(MacPanel.on(main, CGRect(x: -1920, y: 0, width: 4480, height: 1440), displays: [beside, main]), "one that covers every display is on each")
+// The same window on the display that is NOT where most of it lies: only "it covers it" can say yes there (a mutant that took
+// that rule out was missed, 2026-12-28). And one whose home is the main display but that covers half of the one beside: no.
+check(MacPanel.on(beside, CGRect(x: -1920, y: 0, width: 4480, height: 1440), displays: [beside, main]), "one that covers every display is on the smaller one too")
+check(!MacPanel.on(beside, CGRect(x: -960, y: 0, width: 3520, height: 1440), displays: [beside, main]), "one that covers half of a display that is not its home is not on it")
+check(!MacPanel.on(main, CGRect(x: 9000, y: 0, width: 10, height: 10), displays: screens), "one on no display is on none")
+
+func said(_ key: MacKey, _ e: MacPanel.End, _ p: MacPanel.Place) -> String? {
+    switch MacPanel.answer(key, e, p) {
+    case .success(let words): return words
+    case .failure(let no): return "no: " + (no.say ?? P.words(no.why, key) ?? "")
+    }
+}
+for key in MacPanel.keys {
+    let name = MacPanel.said(key), w = win(1, "x")
+    check(said(key, .opened(w), .inPicture) == nil && said(key, .closed(w), .inPicture) == nil, "\(key): what is in the picture needs no words")
+    let places = [MacPanel.Place.followed, .elsewhere, .oneWindow].map { said(key, .opened(w), $0) ?? "" }
+    check(Set(places).count == 3 && places.allSatisfy { $0.hasPrefix(name) && $0.count <= MacKeyAnswer.maxSay && $0.hasSuffix(".") && !$0.contains("'") }, "\(key): where it is: \(places)")
+    check(said(key, .closed(w), .elsewhere) == "\(name) is closed now." && said(key, .closed(w), .oneWindow) == "\(name) is closed now.", "\(key): closed where nobody sees it")
+    let not = said(key, .nothing, .inPicture) ?? ""
+    check(not.hasPrefix("no: ") && not.contains(key == .askSiri ? "Siri" : P.name(key)), "\(key): not seen is not done: \(not)")
+}
+check(Set(MacPanel.keys.map { said($0, .nothing, .inPicture) }).count == 5, "each says it of itself")
+check(said(.gameOverlay, .nothing, .inPicture)?.contains("playing a game") == true, "Game Overlay says when it opens")
+check(said(.askSiri, .refused(notice), .inPicture)?.contains("isn’t available") == true, "macOS's own no is passed on")
+
+// Force Quit's item, by the shortcut beside it.
+func item(_ modifiers: Int?, key: Int? = 53, glyph: Int? = nil, char: String? = nil, on: Bool? = true) -> Bool { MacPanel.isForceQuit(RawMenuItem(enabled: on, char: char, modifiers: modifiers, virtualKey: key, glyph: glyph)) }
+check(item(2) && item(2, key: nil, glyph: 27) && item(2, key: nil, char: "\u{1b}") && item(2, on: nil), "⌥⌘esc, however the app says esc")
+check(!item(3) && !item(3, glyph: 27), "never the one with Shift, which quits the app in front at once")
+check(![nil, 0, 1, 4, 6, 8, 10].contains { item($0) }, "nor any other")
+check(!item(2, key: 12, char: "Q") && !item(2, key: nil) && !item(2, on: false), "nor another key's, nor one that is grey")
+
+// The log's line.
+let openedLine = MacPanel.line(.controlCenter, pressed: "macOS's shortcut (key 8, fn)", .init(end: .opened(win(23755, "ControlCenter", hanging)), after: 0.2), watched: "the device looks at LEN P24q-20", .followed, device: "iPhone")
+check(openedLine == "Key from iPhone: Control Center, pressed macOS's shortcut (key 8, fn); opened, ControlCenter window 23755 level 101 at -480,-436 656×934, after 0.2 s; the device looks at LEN P24q-20, the picture went there.", openedLine)
+let nothingLine = MacPanel.line(.gameOverlay, pressed: "x", .init(end: .nothing, after: 2.5, came: [notice]), watched: "y", .inPicture, device: "iPhone")
+check(nothingLine.contains("nothing of GameOverlayUI seen; new meanwhile: SystemUIServer window 30 level 101 at 100,100 400×500, after 2.5 s"), nothingLine)
+
+// The looks around a press, with a made-up Mac.
+final class Screen: @unchecked Sendable {
+    var looks = 0, pressedAt: Int?, paused = 0.0
+    /// The windows at the n-th look after the press.
+    var after: (Int) -> [W] = { _ in desk }
+    var before = desk
+    func now() -> [W] { looks += 1; return pressedAt.map { after(looks - $0) } ?? before }
+}
+@MainActor func watched(_ key: MacKey, before: [W] = desk, no: MacKeyPolicy.No? = nil, _ after: @escaping (Int) -> [W]) async -> (Result<MacPanelWatch.Seen, MacKeyPolicy.No>, Screen) {
+    let s = Screen(); s.after = after; s.before = before
+    let watch = MacPanelWatch(look: { (s.now(), screens) }, pause: { s.paused += $0 })
+    return (await watch.run(key) { s.pressedAt = s.looks; return no }, s)
+}
+/// A made-up Mac's look: it turns `after` so many looks from the call, or never.
+@MainActor final class Look { var dark: Bool, turnsAfter: Int?, looks = 0, askedFor: [Bool] = []; init(_ dark: Bool, _ after: Int?) { self.dark = dark; turnsAfter = after }
+    func now() -> Bool { looks += 1; if let n = turnsAfter, let to = askedFor.last, looks > n + 1 { dark = to }; return dark }
+    func asked(_ dark: Bool) { askedFor.append(dark) } }
+@MainActor func appearanceChecks() async {
+    for dark in [true, false] {
+        let mac = Look(dark, 3)
+        let end = await MacAppearance(isDark: { mac.now() }, set: { await mac.asked($0) }, pause: { _ in }).flip()
+        check(end.no == nil && mac.askedFor == [!dark] && mac.dark == !dark && mac.looks == 5, "asked for the other look once, and waited until the Mac has it")
+        check(end.line == "Dark Mode: SLSSetAppearanceThemeLegacy asked for \(dark ? "light" : "dark"), and the Mac is \(dark ? "light" : "dark") after 0.3 s.", end.line)
+        let deaf = Look(dark, nil)
+        var paused = 0.0
+        let not = await MacAppearance(isDark: { deaf.now() }, set: { await deaf.asked($0) }, pause: { s in await MainActor.run { paused += s } }).flip()
+        check(not.no?.why == .failed && deaf.askedFor == [!dark] && paused > 2 && paused + 1 < P.within(.darkMode), "a Mac that stays as it is: not done, in time")
+        check(not.line.contains("still \(dark ? "dark" : "light")") && not.line.contains(MacAppearance.name) && not.line.contains("docs/PRIVATE-CALLS.md"), not.line)
+    }
+    check(MacAppearance.missing(macOS: "28.0") == "Dark Mode: macOS 28.0 has no SLSSetAppearanceThemeLegacy, so no device is offered the Dark Mode key. It needs a new way (docs/PRIVATE-CALLS.md).", "a macOS without it")
+}
+@MainActor func panelChecks() async {
+    let mine = win(9, "ControlCenter")
+    var (got, s) = await watched(.controlCenter) { $0 < 3 ? desk : desk + [mine] }
+    check((try? got.get()).map { $0.end == .opened(mine) && abs($0.after - 0.3) < 0.001 && $0.came == [mine] } == true && s.looks == 4, "looked before, then until it came")
+    (got, s) = await watched(.controlCenter, before: desk + [mine]) { $0 < 5 ? desk + [mine] : desk }
+    check((try? got.get())?.end == .closed(mine), "looked until it went")
+    (got, s) = await watched(.gameOverlay) { _ in desk + [win(4, ""), notice] }
+    check((try? got.get()).map { $0.end == .nothing && $0.came == [notice] } == true && s.looks == MacPanelWatch.looks + 1, "nothing: looked to the end, and what else of macOS's came is told, no other app's")
+    check(s.paused >= 2 && s.paused <= 3 && s.paused + 6 < P.within(.gameOverlay) + 1, "about two and a half seconds, well inside the key's time")
+    (got, s) = await watched(.forceQuit, no: MacKeyPolicy.No(.failed)) { _ in desk }
+    check(got == .failure(MacKeyPolicy.No(.failed)) && s.looks == 1, "not pressed: nothing to look for")
+}
 
 // MARK: - Words
 
@@ -286,6 +409,7 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     func hold(_ what: String) async { if never.contains(what) { await withCheckedContinuation { held.append((what, $0)) } } }
     func answer(_ what: String) { let mine = held.filter { $0.0 == what }; held.removeAll { $0.0 == what }; never.remove(what); mine.forEach { $0.1.resume() } }
     var opens: Result<Int32?, No> = .success(42)
+    let folders = MacFolderMemory()
     func pause() async { if slow > 0 { try? await Task.sleep(for: .seconds(slow)) } }
     func shortcuts() async -> Result<[MacKeyAnswer.Item], No> { did.append("list"); await pause(); return .success(many) }
     func run(shortcut id: String) async -> No? { did.append("run \(id.prefix(4))"); await pause(); return runEnds }
@@ -297,6 +421,8 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     func eject() async -> Result<(gone: [String], busy: [String]), No> { did.append("eject"); await hold("eject"); await pause(); return .success(disks) }
     func pickColor() async -> Result<String, No> { did.append("pick"); await pause(); return pick }
     func canSleep() async -> Bool { sleeps }
+    var switchesAppearance = true, appearance: No?
+    func switchAppearance() async -> No? { did.append("appearance"); await hold("appearance"); return appearance }
     func sleep() { did.append("sleep") }
     func open(_ place: MacPlace) async -> Result<Int32?, No> { did.append("open \(place)"); await hold("open"); return opens }
     func quit() { did.append("quit") }
@@ -313,7 +439,9 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     var sent: [(to: ObjectIdentifier, answer: MacKeyAnswer)] = []
     var log: [String] = []
     var awake: [String?] = []
+    var panels: [MacKey: Result<String?, MacKeyPolicy.No>] = [:]
     var opened: [Int32?] = []
+    var folderOut: [Bool] = []
     var n = 0
     /// Every rig stays until the end: what one started may still be on its way.
     static var kept: [Rig] = []
@@ -328,7 +456,9 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
         hub.moveWindow = { [unowned self] in mac.did.append("move \($0.rawValue)"); await mac.hold("move"); return $0 == .nextDisplay ? MacKeyPolicy.No(.nothing) : nil }
         hub.switchApp = { [unowned self] _ in mac.did.append("switch"); return nil }
         hub.pressHotKey = { [unowned self] key in mac.did.append("press \(key.rawValue)"); return key == .stageManager ? MacKeyPolicy.No(.noKeys) : nil }
+        hub.openPanel = { [unowned self] key, device in mac.did.append("open \(key.rawValue) for \(device)"); await mac.hold("panel"); return panels[key] ?? .success(nil) }
         hub.opened = { [unowned self] pid, _ in opened.append(pid) }
+        hub.onFolderOut = { [unowned self] in folderOut.append($0) }
         hub.onStayAwake = { [unowned self] in awake.append($0) }
         hub.sleepsAfter = 0.05
         hub.shortcutAnswersAfter = 0.2
@@ -399,6 +529,17 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     r.mac.answer("awake"); await r.until { r.hub.awakeBy != nil }
     check(r.hub.awakeBy == "iPhone" && r.awake == ["iPhone"] && Set(r.sent.filter { $0.answer == MacKeyAnswer(key: "stayAwake", on: true) }.map(\.to)) == [r.a, r.b], "on in the end, and both hear of it")
 
+    // One of macOS's own things at a time, whatever the key; a second press while it is looked for is answered at once.
+    r = Rig()
+    r.hub.within = { _ in 0.3 }
+    r.mac.never = ["panel"]
+    let panel = r.ask("controlCenter")
+    await r.until { r.mac.holds == 1 }
+    x = await r.answer(r.ask("notificationCenter")); check(x?.why == "busy" && r.mac.did == ["open controlCenter for iPhone"], "a second one while the first is looked for")
+    x = await r.answer(r.ask("leftHalf")); check(x?.done == true && !r.sent.contains { $0.answer.n == panel }, "no other key waits for it")
+    x = await r.answer(panel); check(x?.why == "waiting", "and its wait has an end")
+    r.mac.answer("panel"); await r.until { r.hub.out.isEmpty }; check(r.hub.out.isEmpty, "none left out")
+
     // The disks.
     r = Rig()
     r.hub.within = { _ in 0.2 }
@@ -440,6 +581,14 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     check(MacOpening.errand(.folder("/")) != MacOpening.errand(.web(URL(string: "https://a.b")!)), "a folder and an address do not wait for each other")
     check(P.folderNotOpened.count <= MacKeyAnswer.maxSay && P.folderNotOpened.hasSuffix(".") && !P.folderNotOpened.contains("'"), "its words fit")
 
+    // How it ended, told for a folder alone, by its whole path, and only once the command has.
+    var saw: [String] = []
+    for (place, folder, package, ended) in [(MacPlace.folder("~/Desktop/"), true, false, CommandRun.End.exited(0)), (.folder("/usr"), true, false, .exited(1)), (.folder("/usr"), true, false, .stopped),
+                                            (.folder("/gone"), false, false, .exited(0)), (.folder("/An.app"), true, true, .exited(0)), (.web(URL(string: "https://a.b")!), true, false, .exited(0))] {
+        _ = await opening(Calls(), folder: folder, package: package, end: ended).open(place) { path, end in saw.append("\(path) \(end)") }
+    }
+    check(saw == ["\(NSHomeDirectory())/Desktop exited(0)", "/usr exited(1)", "/usr stopped"], "what became of a folder: \(saw)")
+
     // Whichever step macOS holds, for good: the main actor goes on, and the errand is answered in its time.
     for held in ["folder", "package", "command", "shower"] {
         calls = Calls()
@@ -479,7 +628,82 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     check(errands.out.isEmpty, "and none is left")
 }
 
+// MARK: Documents, Desktop and Downloads: what Sill saw last, for Settings › Permissions (MacFolders)
+
+@MainActor func folderChecks() async {
+    typealias F = MacFolders
+    let home = "/Users/a"
+    // Which of the three a path is, by the path alone.
+    let paths: [(String, F.Folder?)] = [("/Users/a/Documents", .documents), ("/Users/a/Documents/Taxes/2026", .documents), ("/Users/a/Desktop", .desktop), ("/Users/a/Downloads/x", .downloads),
+                                        ("/users/a/documents", .documents), ("/Users/a/Documents Old", nil), ("/Users/a/Pictures/Documents", nil), ("/Users/a", nil), ("/Users/b/Documents", nil),
+                                        ("/Volumes/Stick/Users/a/Desktop", nil), ("/", nil)]
+    for (path, folder) in paths { check(F.folder(of: path, home: home) == folder, "\(path) is \(String(describing: folder))") }
+    for folder in F.Folder.allCases {
+        guard case .folder(let typed) = folder.place else { check(false, "a folder's place"); continue }
+        check(F.folder(of: MacOpening.full(typed)) == folder && MacOpening.errand(folder.place) == MacOpening.folderErrand, "\(folder.name): the button opens the folder of its own line, as the key does")
+    }
+    // What moves each, and only it: an open that worked, one that did not, and nothing else.
+    for folder in F.Folder.allCases {
+        let path = "\(home)/\(folder.name)/In It"
+        for before in [nil, F.Seen.opened, .failed] {
+            var start = F()
+            if let before { start.saw(path, .exited(before == .opened ? 0 : 1), home: home) }
+            check(start.last == (before.map { [folder: $0] } ?? [:]), "\(folder) \(String(describing: before))")
+            for (end, after) in [(CommandRun.End.exited(0), F.Seen.opened), (.exited(1), .failed), (.exited(-15), .failed), (.stopped, before), (.noStart, before)] as [(CommandRun.End, F.Seen?)] {
+                var f = start; f.saw(path, end, home: home)
+                check(f.last == (after.map { [folder: $0] } ?? [:]), "\(folder), \(String(describing: before)) before, \(end): \(f.last)")
+                check(F(kept: f.kept) == f, "kept as it was")
+            }
+            var f = start; f.saw("/usr", .exited(1), home: home); check(f == start, "another folder says nothing of the three")
+        }
+    }
+    check(F(kept: nil) == F() && F(kept: "x") == F() && F(kept: ["documents": "opened", "movies": "opened", "desktop": "asked", "downloads": 1]).kept == ["documents": "opened"], "what is not known is left out")
+
+    // The words of each.
+    let f = F(kept: ["documents": "opened", "desktop": "failed"])
+    check(f.line(.documents) == F.Line(words: "Opened last time", mark: .good, button: nil), "one that opened")
+    check(f.line(.desktop) == F.Line(words: "Didn’t open last time", mark: .warning, button: "Try Again"), "one that did not")
+    check(f.line(.downloads) == F.Line(words: "Not opened yet", mark: .none, button: "Allow…"), "one that nobody opened")
+    check(f.explanation.hasSuffix(" If one didn’t open, check that it’s on for Sill in Privacy & Security › Files & Folders.") && !F().explanation.contains("didn’t") && F().explanation.hasSuffix("."), "where to look, once one did not open")
+    check(P.folderNotOpened.contains("System Settings › \(F.place).") && F.openSettings == "Open System Settings…", "the device's words and the row's button name one place")
+    check(F.title == "Documents, Desktop, and Downloads" && !(F.title + f.explanation).contains("'"), "its title")
+
+    // Kept across launches, written only when something changed, and nothing opened by looking.
+    var written: [[String: String]] = [], told: [F] = []
+    let memory = MacFolderMemory(kept: ["downloads": "opened"]) { written.append($0) }
+    memory.changed = { told.append($0) }
+    check(memory.now.line(.downloads).mark == .good && written.isEmpty && told.isEmpty, "as the last launch left it, and nothing written for a look")
+    let desktop = MacOpening.full("~/Desktop")
+    memory.saw(desktop, .exited(0)); memory.saw(desktop, .exited(0)); memory.saw(desktop, .stopped); memory.saw("/usr", .exited(1))
+    check(written == [["downloads": "opened", "desktop": "opened"]] && told == [memory.now], "written and told once: \(written)")
+    check(MacFolderMemory(kept: written.last).now == memory.now, "the next launch reads it")
+
+    // The row's buttons: the key's own way of opening, away from the main thread and with its end.
+    let r = Rig()
+    check(r.mac.did.isEmpty && r.hub.folders === r.mac.folders, "a hub that starts opens nothing")
+    await r.hub.openHere(.desktop)
+    check(r.mac.did == ["open \(MacPlace.folder("~/Desktop"))"] && r.folderOut == [true, false] && r.sent.isEmpty && r.opened.isEmpty, "Allow… opens that folder at the Mac, and no device hears of it: \(r.mac.did)")
+    check(r.log == ["Key from this Mac's Settings: Open, taken.", "Key from this Mac's Settings: Open, done."], "two lines: \(r.log)")
+    _ = await r.answer(r.ask("open", with: "getsill.app"))
+    check(r.folderOut == [true, false], "an address by itself is no folder")
+    r.hub.within = { _ in 0.1 }
+    r.mac.never = ["open"]
+    await r.hub.openHere(.documents)
+    check(r.folderOut == [true, false, true] && r.log.last == "Key from this Mac's Settings: Open, not done (waiting).", "while macOS asks, no other is begun: \(r.log.last ?? "")")
+    await r.hub.openHere(.downloads)
+    let x = await r.answer(r.ask("open", with: "~/Downloads"))
+    check(r.mac.did.count == 3 && x?.why == "busy" && r.log.contains("Key from this Mac's Settings: Open, not done (busy)."), "neither from Settings nor from a device")
+    _ = await r.answer(r.ask("open", with: "getsill.app"))
+    check(r.folderOut == [true, false, true], "an address is no folder")
+    r.mac.answer("open"); await r.until { r.folderOut.count == 4 }; await r.settle()
+    check(r.folderOut == [true, false, true, false] && r.log.contains { $0.hasPrefix("Key from this Mac's Settings: Open, done in the end, ") }, "answered: the others can be begun again")
+    r.mac.opens = .failure(MacKeyPolicy.No(.failed, P.folderNotOpened)); await r.hub.openHere(.documents)
+    check(r.log.last == "Key from this Mac's Settings: Open, not done (failed).", "one that did not open")
+    r.hub.quit(); let did = r.mac.did.count; await r.hub.openHere(.documents); check(r.mac.did.count == did, "Sill quits: nothing is begun")
+}
+
 @MainActor func hubChecks() async {
+    await folderChecks()
     var r = Rig()
     var x = await r.answer(r.ask("soundOutput"))
     check(x?.done == true && x?.say == "out 1" && r.mac.did == ["out"] && r.sent.count == 1 && r.sent[0].to == r.a, "a press is done once and answered to that device alone")
@@ -489,12 +713,20 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     x = await r.answer(r.ask("nextDisplay")); check(x?.done == false && x?.why == "nothing" && x?.say == P.words(.nothing, .nextDisplay), "one that could not be done says why, in words")
     x = await r.answer(r.ask("switchApp")); check(x?.done == true && r.mac.did.last == "switch", "Switch App")
     x = await r.answer(r.ask("stageManager")); check(x?.why == "noKeys" && r.mac.did.last == "press stageManager", "Stage Manager without a shortcut")
-    for key in ["quickNote", "notificationCenter", "controlCenter"] {
-        x = await r.answer(r.ask(key)); check(x?.done == true && x?.say == nil && r.mac.did.last == "press \(key)", "\(key) by its shortcut")
+    x = await r.answer(r.ask("quickNote")); check(x?.done == true && x?.say == nil && r.mac.did.last == "press quickNote", "Quick Note by its shortcut")
+    r.panels = [.controlCenter: .success("It is over there."), .gameOverlay: .failure(MacKeyPolicy.No(.nothing)), .askSiri: .failure(MacKeyPolicy.No(.failed, "Not now."))]
+    for key in MacPanel.keys {
+        x = await r.answer(r.ask(key.rawValue))
+        let not = key == .gameOverlay || key == .askSiri
+        check(x?.done == !not && r.mac.did.last == "open \(key.rawValue) for iPhone", "\(key): done only where the Mac showed it")
+        check(x?.say == [.controlCenter: "It is over there.", .gameOverlay: P.words(.nothing, .gameOverlay)!, .askSiri: "Not now."][key], "\(key): what there is to say of it")
     }
-    x = await r.answer(r.ask("fill", look: true)); check(x?.why == nil && x?.done == nil && r.mac.did.last == "press controlCenter", "a look at a key with nothing to say")
+    x = await r.answer(r.ask("fill", look: true)); check(x?.why == nil && x?.done == nil && r.mac.did.last == "open askSiri for iPhone", "a look at a key with nothing to say")
     x = await r.answer(r.ask("fold")); check(x?.why == "unknown" && x?.key == "fold", "a key of later is answered")
 
+    x = await r.answer(r.ask("darkMode")); check(x?.done == true && x?.say == nil && r.mac.did.last == "appearance" && r.hub.switchesAppearance, "Dark Mode, done once the Mac looks so")
+    r.mac.appearance = MacKeyPolicy.No(.failed)
+    x = await r.answer(r.ask("darkMode")); check(x?.done == false && x?.say?.contains("light and dark") == true, "a macOS that no longer does it: said")
     // Open: only a place, and the device follows it.
     x = await r.answer(r.ask("open", with: "getsill.app")); check(x?.done == true && r.mac.did.last?.contains("https://getsill.app") == true && r.opened == [42], "an address opened, and followed")
     let opened = r.mac.did.count
@@ -570,7 +802,7 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     check(r.sent.filter { $0.answer.n == long }.count == 1 && r.log.contains { $0.contains("stopped before it was done") }, "answered once; what became of it is in the log")
     let more = ["1", "2", "3", "4", "5"].map { r.ask("shortcut", with: "\($0)" + id.dropFirst()) }
     x = await r.answer(more[4]); check(x?.why == "busy" && x?.say?.contains("4") == true, "four at once")
-    r.standing[r.a]?.shortcuts = false; r.standing[r.a]?.offered = P.offered(identity: true, appKit: true, shortcuts: false)
+    r.standing[r.a]?.shortcuts = false; r.standing[r.a]?.offered = P.offered(identity: true, appKit: true, shortcuts: false, macOS: 27, darkMode: true)
     x = await r.answer(r.ask("shortcut", look: true)); check(x?.why == "off" && x?.items == nil, "the switch off: no list")
     x = await r.answer(r.ask("shortcut", with: id)); check(x?.why == "off", "and none run")
     check(!r.log.contains { $0.contains(id) || $0.contains("é") }, "no shortcut in the log")
@@ -649,6 +881,8 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
 }
 
 Task { @MainActor in
+    await appearanceChecks()
+    await panelChecks()
     await hubChecks()
     print("\(checks) checks, \(failures) failed")
     exit(failures == 0 ? 0 : 1)

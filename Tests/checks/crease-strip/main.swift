@@ -176,6 +176,8 @@ for on in [false, true] { for up in [false, true] {
 
 check(C.Copy.title == "Controls in the Crease"
       && C.Copy.footnote == "Puts your apps, open windows, menus, mic, camera, and settings right in the crease, so you don’t have to put the keyboard away to get to them.", "the switch's words")
+check(C.Copy.titleIPad == "Controls Above the Keys"
+      && C.Copy.footnoteIPad == "Puts your apps, open windows, menus, mic, camera, and settings right above the keys, so you don’t have to put the keyboard away to get to them.", "and an iPad's, which has no crease")
 let words: [(C.Item, String)] = [(.apps, "Apps"), (.menus, "Menus"), (.textSize, "Text size"), (.desktop, "Desktop"), (.stop, "Stop"), (.toggle(.microphone), "Mic"),
                                  (.toggle(.camera), "Camera"), (.settings, "Settings")]
 for (item, word) in words { check(C.Copy.word(item) == word, "\(item): \(C.Copy.word(item))") }
@@ -200,12 +202,12 @@ check(inOrder(view, ["final class Sink: UIView", "isMultipleTouchEnabled = true"
 check(!view.contains("sendInput") && !view.contains("sendFromKeyRow"), "nothing on the strip sends the Mac a click or a key")
 check(screen.contains("creaseStrip(crease)\n                        .placed(crease.touch, in: size)"), "the strip's room is Place's")
 check(screen.contains("CreaseStrip.Place(line: band.midY, width: size.width, sides: metrics.padSide, pictureFoot: split.picture - DuoPosture.paneInset, trial: .now)"), "hung from the middle of the fold")
-check(screen.contains("keysTop: crease.map { $0.keysTop - split.controls }") && screen.contains("laptop ? keysTop ?? LaptopKeyboard.top : metrics.padTop"), "the keys begin where it says")
+check(screen.contains("keysTop: crease.map { $0.keysTop - split.controls }") && screen.contains("laptop ? keysTop ?? creaseOver + LaptopKeyboard.top : metrics.padTop"), "the keys begin where it says")
 check(screen.contains("above: crease ? CreaseStrip.toKeys / 2 : LaptopKeyboard.top") && keys.contains("reach = EdgeInsets(top: above,"), "and hear nothing over that")
 check(screen.contains("openApps: { toggleDrawer() }") && screen.components(separatedBy: "drawerOpen.toggle()").count == 2 && !view.contains("toggleKeyboard"),
       "Apps goes the Apps button's way, which asks AppsKeyboard, and nothing here asks for iOS's keyboard")
 check(view.contains("lit: settingsOpen, room,") && !view.contains("Full Screen\""), "Settings is a tap alone")
-check(inOrder(panel, ["one(.laptopKeyboard)", "if laptopKeyboard {", "one(.creaseStrip)", "if laptopKeyboard {", "Footnote(text: CreaseStrip.Copy.footnote)"]) && panel.contains("Toggle(isOn: $creaseStrip)"), "the switch under Laptop Keyboard, while that is on")
+check(inOrder(panel, ["one(.laptopKeyboard)", "if laptopKeyboard {", "one(.creaseStrip)", "if laptopKeyboard {", "Footnote(text: folds ? CreaseStrip.Copy.footnote : CreaseStrip.Copy.footnoteIPad)"]) && panel.contains("Toggle(isOn: $creaseStrip)"), "the switch under Laptop Keyboard, while that is on")
 
 check(view.contains("toggles: soundKey ? share.shown : share.shown.filter { $0 != .sound }") && inOrder(view, ["case .toggle(.sound):", "sound(room, share.sound ?? .off)", "SoundMenu(share: share)", "share.tap(.sound)"]),
       "Sound as in the key row: with Sound Key alone, its tap, and its menu at a hold")

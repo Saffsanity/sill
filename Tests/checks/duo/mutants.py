@@ -211,6 +211,7 @@ MUTANTS = {
     # The hints: what readings teach, what to assume.
     "H1 a show bringing the other keyboard back taken for the letters": (
         "            if sameKeyboard(height, hints.other[widthKey]), !sameKeyboard(height, hints.letters[key]) { return hints }\n", ""),
+    "H0 one height with and without the suggestions": ("\(Int(width.rounded()))\(height)\"", "\(Int(width.rounded()))\""),
     "H2 a show's reading of both keyboards' height left untaught": ("if sameKeyboard(height, hints.other[widthKey]), !sameKeyboard(height, hints.letters[key]) { return hints }",
                                                                    "if sameKeyboard(height, hints.other[widthKey]) { return hints }"),
     "H3 a reading still of the keyboard before a switch taught": ("guard !sameKeyboard(height, before), !sameKeyboard(height, hints.letters[key]) else { return hints }",
@@ -220,7 +221,7 @@ MUTANTS = {
     "H5 a fold's reading taught": ("        case .other:\n            return hints\n", "        case .other:\n            learned.other[widthKey] = height\n"),
     "H6 one keyboard within half a point": ("return abs(a - b) < 1.5", "return abs(a - b) < 0.5"),
     "H7 one keyboard within 1.5 pt inclusive": ("return abs(a - b) < 1.5", "return abs(a - b) <= 1.5"),
-    "H8 the hint's width unrounded": ('"\\(mode ?? "")@\\(Int(width.rounded()))"', '"\\(mode ?? "")@\\(Int(width))"'),
+    "H8 the hint's width unrounded": ('"\\(mode ?? "")@\\(Int(width.rounded()))\\(height)"', '"\\(mode ?? "")@\\(Int(width))\\(height)"'),
     "H9 the width key unrounded": ('"@\\(Int(width.rounded()))"', '"@\\(Int(width))"'),
     "Q1 a show assumes nothing": ("case .show, .modeChange: return hints.letters[key]", "case .show, .modeChange: return nil"),
     "Q2 😀 assumes the letters keyboard": ("return sameKeyboard(current, letters) ? hints.other[widthKey] : letters", "return letters"),

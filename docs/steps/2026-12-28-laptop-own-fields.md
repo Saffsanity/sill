@@ -34,7 +34,8 @@ a sheet's end above the keys; an alert goes up, as iOS moves one for its own key
 
 Battery: nothing runs at rest; a timer only while a delete or an arrow is held.
 
-**When Laptop Keyboard comes to iPads (#780):** its place there is not under a fold, so `ownFieldScreen` and `ConnectFields` give it `OwnField.Place` from that layout; the rest is by the window's scene
-already, so two windows of Sill's each have their own.
+**On an iPad held upright (#780), settled in the test tree test-all-1227i:** `ownFieldScreen` and `ConnectFields` ask `LaptopScreen.place` for the bend, the one the
+stream's own keys stand under, and `OwnField.Place` has those keys' height, so a field's keys lie exactly over the stream's. The note on a test build's Trials page (#795) is
+the thirteenth field.
 
 Checks: `own-field-keys` (new); `settings-favorites` brought up to date. Photos: `Scripts/harness-photos/own-fields-duo.cases`.

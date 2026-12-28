@@ -685,6 +685,8 @@ package final class StreamCoordinator {
     /// TextFocusWatcher; pull request #500), for the devices that want it (`textFocusWanted`).
     private let textFocus = TextFocusWatcher()
     private var textFocusTakers: Set<ObjectIdentifier> = []
+    /// Those of them that ask for the kind of place (TextPlacePolicy).
+    private var textPlaceTakers: Set<ObjectIdentifier> = []
     /// The Mac's own name everywhere it goes (docs/names-plan.md): its name for Sill (Settings › General's Name,
     /// `setMacName`) else the computer name, cleaned and at most 63 bytes (NameRules.macName): the Bonjour name,
     /// kinds 2, 18 and 20, the pairing link and the goodbyes.
@@ -1214,7 +1216,8 @@ package final class StreamCoordinator {
         }
         // The identity's TXT record (its tag, and `p` on a TLS home door) must be in the first
         // registration: set before `server.start()`.
-        remote?.attach(server: server, status: status, macName: macName, requirePairing: config.requirePairing)
+        remote?.attach(server: server, status: status, macName: macName, requirePairing: config.requirePairing,
+                       cablePairsByItself: config.cablePairsByItself)
         // A device's name heard, a rename here, Use “‹own›”: every paired session's card follows (DeviceNames).
         remote?.onNamesChanged = { [weak self] in self?.renameCards() }
         stage.onLost = { [weak self] in Task { @MainActor in await self?.stageLost() } }
@@ -1404,7 +1407,7 @@ package final class StreamCoordinator {
                 if self.flipWait == id { self.flipWait = nil }
                 self.menus.clientLeft(connection)
                 self.clipboard.clientLeft(connection)
-                self.textFocusWanted(by: connection, false)
+                self.textFocusWanted(by: connection, false, places: false)
                 self.camera?.left(connection)
                 self.cameraStates[id] = nil
                 self.files.stop(connection: id, .lost, tellPeer: false)     // its partial files deleted
@@ -1515,7 +1518,9 @@ package final class StreamCoordinator {
                 if let connection = self?.connections[device] { self?.server.sendTextFocus(focus.tapped, to: connection, why: why?.words) }
             }
         }
-        server.onTextFocusWanted = { [weak self] connection, on in Task { @MainActor in self?.textFocusWanted(by: connection, on) } }
+        server.onTextFocusWanted = { [weak self] connection, on, places in
+            Task { @MainActor in self?.textFocusWanted(by: connection, on, places: places) }
+        }
         cursorShapes.onChange = { [weak self] blob, standard in
             // Whether it is a standard cursor goes first (kind 50), so a device applies both together.
             let now = Date().timeIntervalSince1970
@@ -2339,7 +2344,7 @@ package final class StreamCoordinator {
         // The doors', not the pipeline's: RemoteAccess starts, stops or moves the remote door, and
         // Require pairing changes who the home door admits (and its TXT record).
         if old.remoteAccess != next.remoteAccess || old.remotePort != next.remotePort || old.internetAccess != next.internetAccess
-            || old.requirePairing != next.requirePairing {
+            || old.requirePairing != next.requirePairing || old.cablePairsByItself != next.cablePairsByItself {
             remote?.apply(next)
         }
         if old.virtualDisplay && !next.virtualDisplay {
@@ -3358,6 +3363,7 @@ package final class StreamCoordinator {
     /// kind 8's input, only while the field it is for has the keyboard and takes ⇧Return as a new line; else
     /// none of it, and the device is told so (`dropped`), which forgets what it typed.
     private func dictatedBreak(_ b: DictatedBreak, from connection: NWConnection) {
+        if b.isChecked { return checkedCorrection(b, from: connection) }
         let holding = !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil
         let read = synthetic || holding ? nil : focusedField.read()
         let reply: DictatedBreak
@@ -3377,6 +3383,52 @@ package final class StreamCoordinator {
         }
         server.send(StreamMessage(kind: .dictatedBreak, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
                                   payload: Wire.encode(reply)), to: connection)
+    }
+
+    /// A checked correction (`DictatedBreak.after`): the device's own keyboard mended a word it typed, or a word was picked there
+    /// (Word Suggestions). What stands before the cursor is looked at off this actor (TextFocusWatcher.check), while all other
+    /// input waits behind it as for an activation (`heldInput`), so nothing the person types next goes in between; it waits its
+    /// own turn behind what is held, another of its kind too. Typed only where it matches; else what they pressed with it goes
+    /// alone, and the device is told. Nowhere to land: dropped.
+    private func checkedCorrection(_ b: DictatedBreak, from connection: NWConnection) {
+        guard currentSourceRect() != nil else { return dropChecked(connection) }
+        // As for typed text: the streamed window's app comes to the front first, so that it is looked at, and nothing is
+        // typed into another.
+        if !synthetic { raiseIfInteracting(.text(""), from: ObjectIdentifier(connection)) }
+        if landsElsewhere() { LostInputs.count(.away, from: ObjectIdentifier(connection)); return dropChecked(connection) }
+        if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { heldInput.append(.checked(b, connection)); return }
+        lookThenType(b, from: connection)
+    }
+
+    /// Nothing is held now, and all that comes is until the look is over.
+    private func lookThenType(_ b: DictatedBreak, from connection: NWConnection) {
+        guard let rect = currentSourceRect() else { return dropChecked(connection) }
+        let device = ObjectIdentifier(connection)
+        let until = CFAbsoluteTimeGetCurrent() + CaretCheck.hold, release = heldReleases
+        holdUntil = until
+        textFocus.check(after: b.after ?? "", blind: b.blind == true) { [weak self] verdict in
+            guard let self else { return }
+            let matches = verdict == .matches || verdict == .completed
+            // What waited behind it went meanwhile (an activation let it go, another source came): it may have moved the
+            // cursor, so this goes nowhere.
+            guard self.heldReleases == release else { return self.dropChecked(connection) }
+            guard !self.lockReading.locked, !self.gone(device) else {
+                self.releaseHeldInput()
+                return self.dropChecked(connection)
+            }
+            for event in b.checkedEvents(matches: matches, completed: verdict == .completed) {
+                self.inject(event, in: rect, from: device)
+            }
+            // A longer hold came meanwhile (an activation): it lets go of the rest itself.
+            if self.holdUntil <= until { self.releaseHeldInput() }
+            if !matches { self.dropChecked(connection) }
+        }
+    }
+
+    private func dropChecked(_ connection: NWConnection) {
+        Stats.shared.bump("in.correction.dropped")
+        server.send(StreamMessage(kind: .dictatedBreak, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
+                                  payload: Wire.encode(DictatedBreak(dropped: DictatedBreak.checkedDropped))), to: connection)
     }
 
     /// A device's session connected, or it sent a message: DisplayWake says whether someone is using
@@ -3463,6 +3515,8 @@ package final class StreamCoordinator {
         darken.readingChanged()
         let now = lockReading
         guard lockGate.established else { return }
+        // A question about a device on the cable waits for the unlock (CableAsk).
+        remote?.lockChanged()
         // A device's microphone is refused at any lock (LockPolicy); the receiver hears every reading.
         microphone?.setUnlocked(now == .unlocked)
         // A device's camera is refused at any lock (LockPolicy); the receiver hears every reading.
@@ -3725,7 +3779,8 @@ package final class StreamCoordinator {
             if let r = Wire.decode(PressMenuItem.self, from: message.payload) { menus.refuse(r, from: connection, note: LockPolicy.menuNote) }
         case .dictatedBreak:
             // A guarded edit refused: the device forgets what it typed, as for one the field no longer takes.
-            if let b = Wire.decode(DictatedBreak.self, from: message.payload), b.ask == nil, let field = b.field {
+            if let b = Wire.decode(DictatedBreak.self, from: message.payload), b.ask == nil,
+               let field = b.field ?? (b.isChecked ? DictatedBreak.checkedDropped : nil) {
                 server.send(StreamMessage(kind: .dictatedBreak, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
                                           payload: Wire.encode(DictatedBreak(dropped: field))), to: connection)
             }
@@ -4514,7 +4569,7 @@ package final class StreamCoordinator {
         // holds down itself (RevokedInput), and none of its gestures; so does an unpaired one while this
         // Mac is locked, and nobody's gesture goes then (LockPolicy).
         let dropped = heldInput
-        heldInput = []; holdUntil = 0
+        heldInput = []; holdUntil = 0; heldReleases += 1
         for item in dropped {
             switch item {
             case .input(let event, _, let device):
@@ -4529,6 +4584,7 @@ package final class StreamCoordinator {
                 injector.chord(keyCode: keyCode, flags: flags)
             case .pen(let pen, _, let device):
                 if injector.penStillGoes(pen) { injector.pen(pen, in: .null, from: device) } else { LostInputs.count(.switched, from: device) }
+            case .checked(_, let connection): dropChecked(connection)       // for the old source's field
             }
         }
         releaseKeysOfDevicesThatLeft()
@@ -4945,16 +5001,23 @@ package final class StreamCoordinator {
         // Locked during that look (LockPolicy refused kind 47 only as it was read on arrival): no step.
         guard active == .desktop, !switching, !shuttingDown, !lockReading.locked,
               let next = catalog.chooseNextDesktopDisplay() else { return }
+        await showDesktop(on: next, previous: previous, why: "asked by \(who)")
+    }
+
+    /// The Desktop on `next`, which the catalog has chosen already; `previous` is the choice before it, to go back to if `next`
+    /// does not stream. Whether it streams.
+    @discardableResult
+    private func showDesktop(on next: DesktopDisplays.Display, previous: String?, why: String) async -> Bool {
         let candidates = catalog.desktopCandidates
         let name = Self.displayName(next)
-        print("Desktop: display \(DesktopDisplays.number(of: next.id, in: candidates) ?? 0) of \(candidates.count) (\(name)), asked by \(who).")
+        print("Desktop: display \(DesktopDisplays.number(of: next.id, in: candidates) ?? 0) of \(candidates.count) (\(name)), \(why).")
         Stats.shared.bump("desk.next")
         // Darken this Mac's screen (rule 15, renewed): a step, and Sill's warp of the pointer to its stop below, can let
         // macOS show the pointer over the black; once the step is done, its hide is made again (nothing unless Sill has
         // the pointer hidden; a test host's step, which warps nothing, too).
         defer { darken.stepped() }
         await select(.desktop)
-        guard !shuttingDown else { return }
+        guard !shuttingDown else { return false }
         let streamed = active == .desktop
         catalog.chooseDesktopDisplay(DesktopDisplays.afterStep(stepped: next.uuid, previous: previous, streamed: streamed))
         if !streamed {
@@ -4962,9 +5025,10 @@ package final class StreamCoordinator {
             // than staying black where the button can no longer step from.
             print("Desktop: \(name) did not stream; back to the display it was on.")
             await select(.desktop)
-            return
+            return false
         }
         arrived(onStop: next.uuid)
+        return true
     }
 
     /// A device asks for the Virtual Desktop itself (kind 47 with its name, DesktopDisplays.toVirtual): shown from any stop and
@@ -5450,9 +5514,13 @@ package final class StreamCoordinator {
     private enum Held {
         case input(InputEvent, CGRect, KeyStrokes.Device), chord(keyCode: UInt16, flags: UInt64, device: KeyStrokes.Device)
         case pen(PenInput, CGRect, KeyStrokes.Device)
+        /// A checked correction, looked at when its turn comes (`lookThenType`).
+        case checked(DictatedBreak, NWConnection)
     }
     private var heldInput: [Held] = []
     private var holdUntil: CFAbsoluteTime = 0
+    /// How often held input was let go or dropped: a checked correction waiting meanwhile is void (`checkedCorrection`).
+    private var heldReleases = 0
     /// Devices that left while input was held: their keys go up after it (`releaseKeys`), and the
     /// buttons of one the Mac no longer served (`revoked`).
     private var leftWhileHeld: [(device: KeyStrokes.Device, revoked: Bool)] = []
@@ -5463,7 +5531,13 @@ package final class StreamCoordinator {
         // Queue while holding, and while anything is still queued, so order is never inverted.
         if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { heldInput.append(.input(event, rect, device)); return }
         logClick(event, in: rect)
+        inject(event, in: rect, from: device)
+    }
+
+    /// TEST ONLY beside the injector: a synthetic host's made-up fields take text as it goes in, not as it came (TextFocusTestHook).
+    private func inject(_ event: InputEvent, in rect: CGRect, from device: KeyStrokes.Device) {
         injector.apply(event, in: rect, from: device)
+        if textFocus.isTest, case .text(let typed) = event { textFocus.typed(typed) }
     }
 
     /// The same for an Apple Pencil's message: held in order with the input around it.
@@ -5476,10 +5550,16 @@ package final class StreamCoordinator {
     /// `nowhere`: the window it was for did not come to a screen (`comesBack`), so only what lets go of something goes.
     private func releaseHeldInput(nowhere: Bool = false) {
         holdUntil = 0
+        heldReleases += 1
         let held = heldInput
         heldInput = []
-        for item in held {
+        for (n, item) in held.enumerated() {
             switch item {
+            case .checked(let b, let connection):
+                if nowhere || gone(ObjectIdentifier(connection)) || lockReading.locked || currentSourceRect() == nil { dropChecked(connection); continue }
+                // It holds the rest anew, until its look is over.
+                heldInput = Array(held[(n + 1)...])
+                return lookThenType(b, from: connection)
             case .input(let event, let rect, let device):
                 // Held for the streamed window's app, which a locked Mac no longer streams (LockPolicy):
                 // whoever sent it, only the up of what it holds down still goes, where the pointer is.
@@ -5488,7 +5568,7 @@ package final class StreamCoordinator {
                     else { Stats.shared.bump(gone(device) ? "in.revoked" : lockReading.locked ? "in.locked" : "in.away") }
                     continue
                 }
-                logClick(event, in: rect); injector.apply(event, in: rect, from: device)
+                logClick(event, in: rect); inject(event, in: rect, from: device)
             case .chord(let keyCode, let flags, let device):
                 if gone(device) { Stats.shared.bump("in.revoked"); continue }
                 if !lockAllowed.gestures { Stats.shared.bump("in.locked"); continue }   // no gesture at a locked Mac
@@ -6064,10 +6144,12 @@ package final class StreamCoordinator {
 
     /// A device that takes kind 64 wants it from now on, or no longer (its switch off, or it left): the Mac's focus is
     /// looked at only while one does, and a device that begins hears what is so now.
-    private func textFocusWanted(by connection: NWConnection, _ on: Bool) {
+    private func textFocusWanted(by connection: NWConnection, _ on: Bool, places: Bool) {
         let id = ObjectIdentifier(connection)
         if on { textFocusTakers.insert(id) } else { textFocusTakers.remove(id); textFocus.left(id) }
+        if on, places { textPlaceTakers.insert(id) } else { textPlaceTakers.remove(id) }
         textFocusFollow()
+        textFocus.places = !textPlaceTakers.isEmpty
         if on { sendTextFocus(to: connection) }
     }
 
@@ -9786,10 +9868,15 @@ package final class StreamCoordinator {
     // App, the keys that are a shortcut of macOS's, and what a device looks at after a folder or an address opened.
 
     private var macKeysOffered: [String]? {
-        MacKeyPolicy.offered(identity: filesIdentity, appKit: appKitLoop || synthetic, shortcuts: target.shortcutsByDevices)
+        MacKeyPolicy.offered(identity: filesIdentity, appKit: appKitLoop || synthetic, shortcuts: target.shortcutsByDevices,
+                             macOS: ProcessInfo.processInfo.operatingSystemVersion.majorVersion, darkMode: macKeys.switchesAppearance)
     }
 
     private func startMacKeys() {
+        if appKitLoop, !macKeys.switchesAppearance {
+            let v = ProcessInfo.processInfo.operatingSystemVersion
+            print(MacAppearance.missing(macOS: "\(v.majorVersion).\(v.minorVersion)"))
+        }
         macKeys.standing = { [weak self] id in
             guard let self, self.routes[id] != nil, !self.revoked.contains(id), !self.shuttingDown else { return nil }
             let dark = self.status.snapshot.privacyDark
@@ -9814,12 +9901,23 @@ package final class StreamCoordinator {
             guard let self else { return MacKeyPolicy.No(.failed) }
             return self.macKeyHotKey(key)
         }
+        macKeys.openPanel = { [weak self] key, device in
+            guard let self else { return .failure(MacKeyPolicy.No(.failed)) }
+            return await self.macKeyPanel(key, for: device)
+        }
         macKeys.opened = { [weak self] pid, device in if let pid { await self?.follow(pid, for: device) } }
         macKeys.onStayAwake = { [weak self] device in self?.status.update { $0.stayAwake = device } }
+        let folders = macKeys.folders.now
+        status.update { $0.openFolders = folders }
+        macKeys.folders.changed = { [weak self] seen in self?.status.update { $0.openFolders = seen } }
+        macKeys.onFolderOut = { [weak self] out in self?.status.update { $0.folderOut = out } }
     }
 
     /// Stay Awake turned off in Sill's menu.
     package func endStayAwake() { macKeys.endStayAwake() }
+
+    /// Allow… and Try Again of the folders' row in Settings › Permissions.
+    package func openFolder(_ folder: MacFolders.Folder) { Task { await macKeys.openHere(folder) } }
 
     /// Sill.app only: macOS says when an app comes to the front, for Switch App. One entry in a short list each.
     private func watchRecentApps() {
@@ -9912,7 +10010,7 @@ package final class StreamCoordinator {
         }
     }
 
-    /// Stage Manager, Quick Note, Notification Center and Control Center, by the shortcut each has on this Mac now
+    /// Stage Manager and Quick Note, by the shortcut each has on this Mac now
     /// (MacKeyPolicy.HotKeys), posted as a gesture's is, fn with it. macOS drops what Sill posts without Accessibility.
     private func macKeyHotKey(_ key: MacKey) -> MacKeyPolicy.No? {
         if synthetic { print("Test key: would press \(MacKeyPolicy.name(key))'s shortcut."); return nil }
@@ -9920,6 +10018,65 @@ package final class StreamCoordinator {
         guard let found = MacKeyPolicy.HotKeys.pick(key, from: SymbolicHotKeys.read(MacKeyPolicy.HotKeys.ids(key))) else { return MacKeyPolicy.No(.noKeys) }
         injector.chord(keyCode: found.keyCode, flags: found.modifiers & GestureChords.deviceIndependentBits)
         return nil
+    }
+
+    /// Force Quit's window, Notification Center, Control Center, Game Overlay and Ask Siri (MacPanel): opened by the shortcut it has
+    /// on this Mac now, or Force Quit in the Apple menu, and done only once a window of it is on screen. macOS opens it on the
+    /// display of the app in front, which need not be the one the device looks at: the Desktop's picture goes there then.
+    private func macKeyPanel(_ key: MacKey, for device: String) async -> Result<String?, MacKeyPolicy.No> {
+        if synthetic { print("Test key: would open \(MacKeyPolicy.name(key))."); return .success(nil) }
+        guard AXIsProcessTrusted() else { return .failure(MacKeyPolicy.No(.noAccess, MacKeyPolicy.HotKeys.noAccessForMenus)) }
+        await switchOver()
+        guard lockAllowed.actsOnWindows, !switching else { return .failure(MacKeyPolicy.No(lockReading.locked ? .locked : .busy)) }
+        var pressed = "", shortcut: HotKey?
+        if key != .forceQuit {
+            let ids = MacKeyPolicy.HotKeys.ids(key)
+            guard let found = MacKeyPolicy.HotKeys.pick(key, from: SymbolicHotKeys.read(ids)) else { return .failure(MacKeyPolicy.No(.noKeys)) }
+            shortcut = found
+            pressed = "macOS's shortcut (\(GestureChords.describe(keyCode: found.keyCode, flags: found.modifiers)))"
+        }
+        // The app in front, then Finder, which always runs. Never Sill's own menu.
+        let front = Self.activePID(trustAppKit: appKitLoop)
+        let result = await MacPanelWatch(look: { await MacKeyAway.run { MacPanelCalls.look() } }).run(key) {
+            if let shortcut {
+                self.injector.chord(keyCode: shortcut.keyCode, flags: shortcut.modifiers & GestureChords.deviceIndependentBits)
+                return nil
+            }
+            let menu = await MacKeyAway.run { MacPanelCalls.forceQuit(([front] + [MacPanelCalls.finder()]).compactMap { $0 }.filter { $0 != getpid() }) }
+            pressed = menu.how
+            if !menu.pressed { print("Key from \(device): \(MacKeyPolicy.name(key)), nothing pressed: \(menu.how).") }
+            return menu.pressed ? nil : MacKeyPolicy.No(.failed)
+        }
+        let seen: MacPanelWatch.Seen
+        switch result {
+        case .success(let s): seen = s
+        case .failure(let no): return .failure(no)
+        }
+        let watched = active == .desktop ? catalog.desktopStop.map { "the device looks at \(Self.displayName($0))" } ?? "no display is known" : "the Desktop does not stream"
+        var place = MacPanel.Place.elsewhere
+        switch seen.end {
+        case .opened(let window): place = await showPanel(window.frame, of: key, for: device)
+        case .closed(let window): place = panelPlace(window.frame)
+        case .refused, .nothing: place = active == .desktop ? .inPicture : .oneWindow
+        }
+        print(MacPanel.line(key, pressed: pressed, seen, watched: watched, place, device: device))
+        return MacPanel.answer(key, seen.end, place)
+    }
+
+    private func panelPlace(_ window: CGRect) -> MacPanel.Place {
+        guard active == .desktop else { return .oneWindow }
+        guard let stop = catalog.desktopStop else { return .elsewhere }
+        return MacPanel.on(stop.frame, window, displays: catalog.desktopCandidates.map(\.frame)) ? .inPicture : .elsewhere
+    }
+
+    /// Where a key's window opened, and on the Desktop the picture taken to its display, as a step of the Desktop button would.
+    private func showPanel(_ window: CGRect, of key: MacKey, for device: String) async -> MacPanel.Place {
+        let place = panelPlace(window), stops = catalog.desktopCandidates
+        guard place == .elsewhere, !catalog.mainOnly, !switching, !goingBack, !shuttingDown,
+              let at = MacKeyPolicy.Windows.home(of: window, in: stops.map(\.frame)), stops[at].id != catalog.desktopDisplayID else { return place }
+        let previous = catalog.desktopDisplayUUID
+        catalog.chooseDesktopDisplay(stops[at].uuid)
+        return await showDesktop(on: stops[at], previous: previous, why: "where \(MacKeyPolicy.name(key)) opened for \(device)") ? .followed : .elsewhere
     }
 
     /// A device's input as `GestureChords` weighs it: whether it can close a view a gesture opened.
@@ -10029,10 +10186,12 @@ package final class StreamCoordinator {
         list.desktopByName = DesktopDisplays.byNameGeneration
         // This host answers kind 56 (DictatedBreaks.swift, LineBreakField), so a device's dictation may correct
         // words across a dictated line break in a chat box.
-        list.dictatedBreaks = DictatedBreak.generation
+        // Also a checked correction from its own keyboard, and a word picked there (CaretCheck).
+        list.dictatedBreaks = DictatedBreak.completionGeneration
         // This host says where a device's taps land in text fields and reads its switch (kind 64, TextFocus.swift), in
         // every list (a locked Mac's too: LockPolicy.list keeps it, and nothing of it is sent while locked).
-        list.textFocus = TextFocus.generation
+        // Also the kind of place, to a device that asks (TextPlacePolicy).
+        list.textFocus = TextFocus.placesGeneration
         // This host says when its apps were last used and updated (kind 63, AppDatesHub); none while locked (LockPolicy.list).
         list.appDates = AppDates.generation
         // The keys of a device's key row that this host does itself now (kind 67, MacKeyHub); none while locked

@@ -432,7 +432,8 @@ final class Door {
     /// held back toward its deadline), then DoorPolicy.pairing says how it is treated: judged on the
     /// main actor (an ask at home, or a proof for the pairing window), or, for an ask at the remote
     /// door and for a request of a later generation (`v` not 1) at either, answered `closed` here
-    /// with no try counted. One kind 20 back, then closed once that is sent (or after 250 ms). A
+    /// with no try counted. One kind 20 back, then closed once that is sent (or after 250 ms); to a
+    /// device that waits for this Mac's person (`PairRequest.waits`), one more before it. A
     /// device that goes away before its kind 19 is not refused, only closed. Pairing is never
     /// refused for the device's age (DeviceGate judges sessions only): a device too old for this
     /// Mac's sessions can still pair, and hears the update notice when it connects.
@@ -462,6 +463,12 @@ final class Door {
                     queue.async {
                         let message = StreamMessage(kind: .pairResult, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
                                                     payload: Wire.encode(result)).serialized()
+                        // The device waits for this Mac's person (CableAsk): another kind 20 follows on this connection,
+                        // which whoever holds `reply` keeps until then.
+                        if result.waiting == true {
+                            c.send(content: message, completion: .contentProcessed { _ in })
+                            return
+                        }
                         c.send(content: message, completion: .contentProcessed { _ in c.cancel() })
                         queue.asyncAfter(deadline: .now() + 0.25) { c.cancel() }
                     }
@@ -497,6 +504,14 @@ final class Door {
     func cableDevice(of c: NWConnection) -> CableLink.Ancestry? {
         guard kind == .home, let s = Self.source(of: c) else { return nil }
         return cableDevice(s, ownAddresses: InterfaceSnapshot.ownAddresses())
+    }
+
+    /// What is at the other end of the cable on interface `scope` now, read afresh: a question about a device leaves when
+    /// it is unplugged (CableQuestions.look). Any thread.
+    func cableNow(_ scope: String) -> CableLink.Ancestry? {
+        if let cableStandIn, scope == cableStandIn { return CableLink.testAncestry }
+        let a = InterfaceSnapshot.readCable(scope).ancestry
+        return CableLink.isPhoneOrPadCable(a) ? a : nil
     }
 
     private func cableDevice(_ s: (bytes: [UInt8], scope: String?, display: String), ownAddresses: Set<[UInt8]>) -> CableLink.Ancestry? {
