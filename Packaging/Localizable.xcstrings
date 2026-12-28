@@ -7915,6 +7915,110 @@
         }
       }
     },
+    "Allow" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Erlauben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Permitir"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Autoriser"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "許可"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "허용"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Permitir"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "允许"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "允許"
+          }
+        }
+      }
+    },
+    "Allow %@ to pair with this Mac?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ erlauben, sich mit diesem Mac zu koppeln?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "¿Permitir que %@ se enlace con este Mac?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Autoriser %@ à se jumeler avec ce Mac ?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@にこのMacとのペアリングを許可しますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@이(가) 이 Mac과 페어링하도록 허용하겠습니까?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Permitir que %@ emparelhe com este Mac?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "允许%@与这台 Mac 配对吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "要允許%@與這部 Mac 配對嗎？"
+          }
+        }
+      }
+    },
     "Allow Accessibility…" : {
       "localizations" : {
         "de" : {
@@ -8119,6 +8223,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在系統設定中允許⋯"
+          }
+        }
+      }
+    },
+    "Allow this %@ to pair with this Mac?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Diesem %@ erlauben, sich mit diesem Mac zu koppeln?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "¿Permitir que este %@ se enlace con este Mac?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Autoriser cet %@ à se jumeler avec ce Mac ?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "この%@にこのMacとのペアリングを許可しますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 %@이(가) 이 Mac과 페어링하도록 허용하겠습니까?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Permitir que este %@ emparelhe com este Mac?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "允许这台 %@ 与这台 Mac 配对吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "要允許這台 %@ 與這部 Mac 配對嗎？"
           }
         }
       }
@@ -12854,6 +13010,58 @@
         }
       }
     },
+    "Click to answer." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Zum Antworten klicken."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Haz clic para responder."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cliquez pour répondre."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "クリックして回答します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "클릭하여 응답하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Clique para responder."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "点按以回答。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "按一下以回答。"
+          }
+        }
+      }
+    },
     "Click to show a code." : {
       "localizations" : {
         "de" : {
@@ -16170,6 +16378,110 @@
         }
       }
     },
+    "Don’t Allow" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nicht erlauben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "No permitir"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ne pas autoriser"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "許可しない"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "허용 안 함"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Não Permitir"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "不允许"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "不允許"
+          }
+        }
+      }
+    },
+    "Don’t know this %@? Click Don’t Allow." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Du kennst dieses %@ nicht? Klicke auf „Nicht erlauben“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "¿No conoces este %@? Haz clic en “No permitir”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Vous ne connaissez pas cet %@ ? Cliquez sur « Ne pas autoriser »."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "この%@に心当たりがない場合は、「許可しない」をクリックしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "모르는 %@입니까? ‘허용 안 함’을 클릭하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Não conhece este %@? Clique em “Não Permitir”."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "不认识这台 %@？请点按“不允许”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "不認得這台 %@？請按一下「不允許」。"
+          }
+        }
+      }
+    },
     "Downloading" : {
       "localizations" : {
         "de" : {
@@ -16530,6 +16842,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每部 iPhone 或 iPad 只要配對一次：接上 USB 連接線會自動配對；用 Wi‑Fi 時，裝置提出要求後，輸入這部 Mac 顯示的配對碼。裝置收發的所有資料都會加密。"
+          }
+        }
+      }
+    },
+    "Each iPhone or iPad pairs once: over the USB cable when you click Allow on this Mac, or on Wi‑Fi with a code this Mac shows when the device asks. Everything devices send and receive is encrypted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Jedes iPhone oder iPad koppelt einmal: über das USB-Kabel, wenn du auf diesem Mac auf „Erlauben“ klickst, oder im WLAN mit einem Code, den dieser Mac zeigt, wenn das Gerät anfragt. Alles, was Geräte senden und empfangen, ist verschlüsselt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cada iPhone o iPad se enlaza una vez: por el cable USB cuando haces clic en “Permitir” en este Mac, o por Wi‑Fi con un código que este Mac muestra cuando el dispositivo lo pide. Todo lo que los dispositivos envían y reciben va cifrado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Chaque iPhone ou iPad se jumelle une fois : par le câble USB quand vous cliquez sur « Autoriser » sur ce Mac, ou en Wi‑Fi avec un code que ce Mac affiche quand l’appareil le demande. Tout ce que les appareils envoient et reçoivent est chiffré."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPhoneやiPadのペアリングは1回だけです：USBケーブルでは、このMacで「許可」をクリックすると、Wi‑Fiでは、デバイスが求めたときにこのMacが表示するコードで行います。デバイスが送受信するものはすべて暗号化されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "각 iPhone 또는 iPad는 한 번만 페어링합니다. USB 케이블로 연결했을 때는 이 Mac에서 ‘허용’을 클릭하면, Wi‑Fi에서는 기기가 요청할 때 이 Mac이 표시하는 코드로 페어링합니다. 기기가 주고받는 모든 것은 암호화됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cada iPhone ou iPad emparelha uma vez: pelo cabo USB, quando você clica em “Permitir” neste Mac, ou no Wi‑Fi com um código que este Mac mostra quando o dispositivo pede. Tudo o que os dispositivos enviam e recebem é criptografado."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "每台 iPhone 或 iPad 只需配对一次：通过 USB 线连接时，在这台 Mac 上点按“允许”；或在 Wi‑Fi 下由设备请求后输入这台 Mac 显示的配对码。设备收发的所有内容都经过加密。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "每部 iPhone 或 iPad 只要配對一次：接上 USB 連接線時，在這部 Mac 上按一下「允許」；用 Wi‑Fi 時，裝置提出要求後，輸入這部 Mac 顯示的配對碼。裝置收發的所有資料都會加密。"
           }
         }
       }
@@ -29164,6 +29528,110 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "配對 iPhone 或 iPad⋯"
+          }
+        }
+      }
+    },
+    "Pair over the USB Cable" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Über das USB-Kabel koppeln"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Enlazar por el cable USB"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Jumeler par le câble USB"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "USBケーブルでペアリング"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "USB 케이블로 페어링"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Emparelhar pelo Cabo USB"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "通过 USB 线配对"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "透過 USB 連接線配對"
+          }
+        }
+      }
+    },
+    "Pair over the USB cable without asking" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Über das USB-Kabel ohne Nachfrage koppeln"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Enlazar por el cable USB sin preguntar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Jumeler par le câble USB sans demander"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "USBケーブルでは確認せずにペアリング"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "USB 케이블로 묻지 않고 페어링"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Emparelhar pelo cabo USB sem perguntar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "通过 USB 线配对时不询问"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "透過 USB 連接線配對時不詢問"
           }
         }
       }
@@ -47563,6 +48031,117 @@
         }
       }
     },
+    "This %@ is plugged in with a USB cable. Once paired, it can see and control this Mac, over Wi‑Fi and nearby from now on too." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dieses %@ ist mit einem USB-Kabel angeschlossen. Einmal gekoppelt, kann es diesen Mac sehen und steuern, von da an auch im WLAN und in der Nähe."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este %@ está conectado con un cable USB. Una vez enlazado, podrá ver y controlar este Mac, a partir de entonces también por Wi‑Fi y cerca."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cet %@ est branché avec un câble USB. Une fois jumelé, il pourra voir et contrôler ce Mac, désormais aussi en Wi‑Fi et à proximité."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "この%@はUSBケーブルでつながっています。ペアリングすると、このMacを見て操作できるようになり、以後はWi‑Fiや近くからでも接続できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 %@은(는) USB 케이블로 연결되어 있습니다. 페어링하면 이 Mac을 보고 제어할 수 있으며, 이후에는 Wi‑Fi와 근처에서도 가능합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este %@ está conectado com um cabo USB. Depois de emparelhado, ele pode ver e controlar este Mac, a partir daí também por Wi‑Fi e por perto."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 %@ 已通过 USB 线连接。配对后，它可以查看并控制这台 Mac，以后也可以通过 Wi‑Fi 或在附近进行。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這台 %@ 已透過 USB 連接線連接。配對後，它可以看到並控制這部 Mac，之後透過 Wi‑Fi 或在附近也可以。"
+          }
+        }
+      }
+    },
+    "This %@ isn’t paired: Sill couldn’t update the keychain (%@). Try again." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dieses %1$@ ist nicht gekoppelt: Sill konnte den Schlüsselbund nicht aktualisieren (%2$@). Versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This %1$@ isn’t paired: Sill couldn’t update the keychain (%2$@). Try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este %1$@ no está enlazado: Sill no ha podido actualizar el llavero (%2$@). Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cet %1$@ n’est pas jumelé : Sill n’a pas pu mettre à jour le trousseau (%2$@). Réessayez."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "この%1$@はペアリングされていません：Sillがキーチェーンを更新できませんでした（%2$@）。もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 %1$@은(는) 페어링되지 않았습니다. Sill이 키체인을 업데이트할 수 없습니다(%2$@). 다시 시도하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este %1$@ não está emparelhado: o Sill não conseguiu atualizar as Chaves (%2$@). Tente de novo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 %1$@ 未配对：Sill 无法更新钥匙串（%2$@）。请再试一次。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這台 %1$@ 未配對：Sill 無法更新鑰匙圈（%2$@）。請再試一次。"
+          }
+        }
+      }
+    },
     "This %@’s have its name in brackets." : {
       "localizations" : {
         "de" : {
@@ -47715,6 +48294,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "僅這部 Mac"
+          }
+        }
+      }
+    },
+    "This Mac asks until Sill quits: Sill couldn’t update the keychain (%@). Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dieser Mac fragt, bis Sill beendet wird: Sill konnte den Schlüsselbund nicht aktualisieren (%@). Versuche es erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este Mac pregunta hasta que se cierre Sill: Sill no ha podido actualizar el llavero (%@). Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ce Mac demande jusqu’à ce que Sill soit quitté : Sill n’a pas pu mettre à jour le trousseau (%@). Réessayez."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillを終了するまで、このMacは確認します：Sillがキーチェーンを更新できませんでした（%@）。もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill을 종료할 때까지 이 Mac이 묻습니다. Sill이 키체인을 업데이트할 수 없습니다(%@). 다시 시도하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este Mac pergunta até o Sill ser encerrado: o Sill não conseguiu atualizar as Chaves (%@). Tente de novo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在 Sill 退出之前，这台 Mac 会询问：Sill 无法更新钥匙串（%@）。请再试一次。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在 Sill 結束之前，這部 Mac 會詢問：Sill 無法更新鑰匙圈（%@）。請再試一次。"
           }
         }
       }
@@ -48391,6 +49022,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "最後一台 iPhone 或 iPad 離開 %@後，這部 Mac 會鎖定（連線中斷後在這段時間內重新連上不會鎖定）。"
+          }
+        }
+      }
+    },
+    "This Mac still asks: Sill couldn’t update the keychain (%@). Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dieser Mac fragt weiterhin: Sill konnte den Schlüsselbund nicht aktualisieren (%@). Versuche es erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este Mac sigue preguntando: Sill no ha podido actualizar el llavero (%@). Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ce Mac demande toujours : Sill n’a pas pu mettre à jour le trousseau (%@). Réessayez."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacは引き続き確認します：Sillがキーチェーンを更新できませんでした（%@）。もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 Mac은 계속 묻습니다. Sill이 키체인을 업데이트할 수 없습니다(%@). 다시 시도하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este Mac continua perguntando: o Sill não conseguiu atualizar as Chaves (%@). Tente de novo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 Mac 仍会询问：Sill 无法更新钥匙串（%@）。请再试一次。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這部 Mac 仍會詢問：Sill 無法更新鑰匙圈（%@）。請再試一次。"
           }
         }
       }
@@ -52949,6 +53632,58 @@
         }
       }
     },
+    "When an iPhone or iPad with Sill open is plugged in, this Mac asks you before it pairs." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Wird ein iPhone oder iPad mit geöffnetem Sill angeschlossen, fragt dieser Mac dich, bevor es gekoppelt wird."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cuando se conecta un iPhone o iPad con Sill abierto, este Mac te pregunta antes de enlazarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Quand un iPhone ou iPad est branché avec Sill ouvert, ce Mac vous demande avant de le jumeler."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillを開いたiPhoneやiPadをつなぐと、このMacはペアリングする前に確認します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill을 연 상태로 iPhone 또는 iPad를 연결하면, 이 Mac이 페어링하기 전에 먼저 묻습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Quando um iPhone ou iPad com o Sill aberto é conectado, este Mac pergunta a você antes de emparelhar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "接入打开了 Sill 的 iPhone 或 iPad 时，这台 Mac 会先询问你，再进行配对。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "接上已打開 Sill 的 iPhone 或 iPad 時，這部 Mac 會先詢問你，再進行配對。"
+          }
+        }
+      }
+    },
     "When this Mac has no working screen, such as a MacBook with its lid closed and nothing attached, Sill gives it a display of its own when a device shows the Desktop, the size of that device, so you can see the login screen and type your password. The display stays after the device disconnects, until a screen works again, you turn this off, or you quit Sill." : {
       "localizations" : {
         "de" : {
@@ -53205,6 +53940,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "有裝置連線時，在這部 Mac 上的按鍵和滑鼠點按仍會傳給它的 App，只是看不見。要在這裡使用它，請按 Control-Command-Q，然後解鎖。"
+          }
+        }
+      }
+    },
+    "While this Mac is unlocked, an iPhone or iPad that’s plugged in pairs by itself once this Mac is tapped in Sill on it, and can see and control this Mac from then on." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Solange dieser Mac entsperrt ist, koppelt sich ein angeschlossenes iPhone oder iPad von selbst, sobald darauf in Sill auf diesen Mac getippt wird, und kann ihn von da an sehen und steuern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mientras este Mac está desbloqueado, un iPhone o iPad conectado se enlaza por sí solo en cuanto se toca este Mac en Sill en él, y a partir de entonces puede ver y controlar este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tant que ce Mac est déverrouillé, un iPhone ou iPad branché se jumelle de lui-même dès que ce Mac est touché dans Sill sur l’appareil, et peut ensuite voir et contrôler ce Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacのロックが解除されている間、つながっているiPhoneやiPadのSillでこのMacがタップされると自動でペアリングし、以後このMacを見て操作できるようになります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 Mac이 잠금 해제되어 있는 동안, 연결된 iPhone 또는 iPad의 Sill에서 이 Mac을 탭하면 자동으로 페어링되고 이후 이 Mac을 보고 제어할 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Enquanto este Mac está desbloqueado, um iPhone ou iPad conectado emparelha sozinho assim que este Mac é tocado no Sill dele, e a partir daí pode ver e controlar este Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "当这台 Mac 已解锁时，已连接的 iPhone 或 iPad 在其 Sill 中轻点这台 Mac 后会自动配对，此后可以查看并控制这台 Mac。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這部 Mac 解鎖時，已接上的 iPhone 或 iPad 在其 Sill 中點一下這部 Mac 就會自動配對，之後可以看到並控制這部 Mac。"
           }
         }
       }

@@ -375,7 +375,7 @@ More room
 Your Mac, your network
 • Connect over Wi-Fi, or over a USB cable.
 • Mac nearby but on another network? Turn on Direct Wireless Connection on the Mac and connect straight to it.
-• Pair each device with your Mac once by scanning a code. Over a USB cable it pairs by itself. By default your Mac lets in only the devices you paired, and every connection is encrypted.
+• Pair each device with your Mac once by scanning a code. Over a USB cable, click Allow on your Mac instead. By default your Mac lets in only the devices you paired, and every connection is encrypted.
 • Away from home, reach your Mac through your own VPN. Sill starts at a quality a slower connection can carry, tells you when the connection can’t keep up, and moves back to your home network by itself when you get home.
 
 Private
@@ -686,7 +686,7 @@ SET UP THE MAC (about 2 minutes)
 CONNECT AND PAIR (once per device)
 5. Open Sill on the iPhone or iPad and allow Local Network access.
 6. The Mac appears under "Connect to a Mac", marked "Not paired". Tap it.
-7. The Mac shows a QR code and a 12-digit code. Scan it with the device's camera, or tap Enter Code Instead and type it. The Mac's desktop appears. Over a USB-C cable the device pairs by itself while the Mac is unlocked.
+7. The Mac shows a QR code and a 12-digit code. Scan it with the device's camera, or tap Enter Code Instead and type it. The Mac's desktop appears. Over a USB-C cable the Mac asks instead: click Allow.
 
 WHAT TO TRY
 - Apps (magnifying glass): pick a window, or search and open an app.

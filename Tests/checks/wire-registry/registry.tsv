@@ -484,6 +484,8 @@ field	PadStatus.Player.slot	Int?	main	main	skipped
 field	PadStatus.players	[Player]?	main	main	skipped
 field	PadStatus.state	String?	main	main	skipped
 field	PairRequest.cable	Bool?	0.4.0	main	skipped
+field	PairRequest.plugged	Bool?	claimed	#772 cable-ask	skipped
+field	PairRequest.waits	Bool?	claimed	#772 cable-ask	skipped
 field	PairRequest.method	String	0.3.0	main	floor
 field	PairRequest.model	String?	0.3.0	main	floor
 field	PairRequest.name	String	0.3.0	main	floor
@@ -491,6 +493,7 @@ field	PairRequest.proof	String	0.3.0	main	floor
 field	PairRequest.v	Int	0.3.0	main	floor
 field	PairResult.macID	String?	0.3.0	main	floor
 field	PairResult.message	String?	0.4.0	main	skipped
+field	PairResult.waiting	Bool?	claimed	#772 cable-ask	skipped
 field	PairResult.method	String?	0.4.0	main	skipped
 field	PairResult.name	String?	0.3.0	main	floor
 field	PairResult.ok	Bool	0.3.0	main	floor
@@ -840,6 +843,7 @@ mackey	lockSleepsDisplay	HostSettings.swift	0.7.0	main
 mackey	lockWait	HostSettings.swift	0.7.0	main	
 mackey	logShowsStats	HostSettings.swift	0.3.0	main	
 mackey	macMicLevels	MacKeyDoer: the levels of the microphones it muted	claimed	#763 key-row-mac-keys	left alone
+mackey	openKeyFolders	MacKeyDoer: how Documents, Desktop and Downloads went when the Open key last opened them	claimed	#763 key-row-mac-keys	left alone
 mackey	macName	HostSettings.swift	main	main	
 mackey	maxFPS	HostSettings.swift	0.3.0	main	
 mackey	menuBarIcon	HostSettings.swift	main	main	

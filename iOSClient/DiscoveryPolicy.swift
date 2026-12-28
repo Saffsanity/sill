@@ -1156,6 +1156,8 @@ enum DiscoveryPolicy {
         /// Where the Mac's Ethernet answers (`e`, EthernetTXT), as it is in the record: sealed for the devices paired with that
         /// Mac, under this record's tag.
         var ethernet: String? = nil
+        /// The Mac asks its person before it pairs a device over the USB cable (`c`, CableTXT).
+        var cableAsks = false
     }
 
     /// What a kept record belongs to (`rowRecords`): one browser's result for one service.
