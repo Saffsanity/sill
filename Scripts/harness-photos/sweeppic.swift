@@ -120,8 +120,13 @@ func commonest(_ b: Bitmap) -> Double {
 
 // MARK: Its words
 
-func words(_ image: CGImage, _ points: CGSize) throws -> [[String: Any]] {
+func words(_ image: CGImage, _ points: CGSize, onCPU: Bool = false) throws -> [[String: Any]] {
     let request = VNRecognizeTextRequest()
+    if onCPU, let devices = try? request.supportedComputeStageDevices {
+        for (stage, able) in devices {
+            if let cpu = able.first(where: { if case .cpu = $0 { return true } else { return false } }) { request.setComputeDevice(cpu, for: stage) }
+        }
+    }
     request.recognitionLevel = .accurate
     request.usesLanguageCorrection = false
     request.minimumTextHeight = 0
@@ -153,7 +158,11 @@ func answer(_ ask: [String: Any]) throws -> [String: Any] {
     var copy = new
     try write(try copy.bytes.withUnsafeMutableBytes { try context(new.width, new.height, $0.baseAddress).makeImage()! }, small)
     var out: [String: Any] = ["commonest": commonest(new)]
-    if ask["read"] as? Bool == true { out["words"] = try words(image, CGSize(width: size[0], height: size[1])) }
+    if ask["read"] as? Bool == true {
+        // The Neural Engine refuses now and then on a busy Mac: then on the processor. No words are no reason to lose the photo.
+        let points = CGSize(width: size[0], height: size[1])
+        do { out["words"] = try (try? words(image, points)) ?? words(image, points, onCPU: true) } catch { out["unread"] = "\(error)" }
+    }
     if let path = ask["before"] as? String {
         let image = try load(path)
         guard image.width == new.width, image.height == new.height else { out["otherSize"] = [image.width, image.height]; return out }

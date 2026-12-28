@@ -26,6 +26,7 @@ h3{font-size:16px;margin:26px 0 8px}p{margin:6px 0;max-width:80ch}.dim{color:var
 .tile b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.tile.hot b{color:var(--hot)}
 .row{display:flex;gap:14px;overflow-x:auto;padding:4px 0 12px;align-items:flex-end}figure{margin:0;flex:none}
 .shot{position:relative;display:block;line-height:0}.shot img{height:var(--h,380px);width:auto;border:1px solid var(--line);border-radius:8px;background:#000}
+.change figure{flex:0 1 auto;max-width:32.5%}.change .shot img{height:auto;max-height:420px;max-width:100%}
 figcaption{font-size:12px;line-height:1.35;color:var(--dim);margin-top:5px;max-width:320px}figcaption b{color:var(--ink);font-weight:600}
 .tag{color:var(--hot);font-weight:600}.box{position:absolute;border:2px solid var(--box);border-radius:3px;pointer-events:none}
 body:not(.boxes) .box{display:none}details{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 14px;margin:8px 0}
@@ -94,12 +95,16 @@ def write(run, results, total, out):
     if failed:
         add("<p class=tag>Not read: " + "; ".join(f"{esc(n)} ({esc(results[n]['error'])})" for n in failed) + "</p>")
 
+    unread = [n for n in results if results[n].get("unread")]
+    if unread:
+        add(f"<p class=tag>The words of {len(unread)} photos could not be read, so nothing cut short is said of them: {esc(', '.join(unread[:6]))}</p>")
+
     if total["changed"]:
         add(f"<h2 id=changed>Changed: {len(total['changed'])} of {total['compared']}</h2><p class=dim>Before, now, and what is different in red.</p>")
         for name in sorted(total["changed"], key=lambda n: -(results[n].get("changedPixels") or 0) / (results[n].get("pixels") or 1)):
             x, r = by_name[name], results[name]
             said = (f"{100 * r['changedPixels'] / r['pixels']:.2f} % of the picture" if r.get("changedPixels") else "another size: taken on another simulator")
-            add(f"<h3>{esc(x['screen'])} · {label(x).replace('<br>', ' · ')} <span class=dim>{said}</span></h3><div class=row>"
+            add(f"<h3>{esc(x['screen'])} · {label(x).replace('<br>', ' · ')} <span class=dim>{said}</span></h3><div class='row change'>"
                 f"<figure>{shot(x, 'before')}<figcaption>before</figcaption></figure><figure>{shot(x, 'pictures')}<figcaption>now</figcaption></figure>"
                 + (f"<figure>{shot(x, 'differences')}<figcaption>different</figcaption></figure>" if r.get("changedPixels") else "") + "</div>")
 
