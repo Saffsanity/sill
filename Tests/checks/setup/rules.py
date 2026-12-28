@@ -95,6 +95,10 @@ words = screen[screen.find("    private func words(_ l: SetupLayout, _ fit"):scr
 rule(words.rstrip().endswith("        .fixedSize(horizontal: false, vertical: true)\n    }"), "with the largest text a page scrolls: its words are never pressed into the room, one over the other", "SetupScreen.words")
 rule("Balanced(least: Balanced.widest(title, size: titleSize * min(titleScale, 1.8)))" in screen and "var low = min(width, max(width / 2, least)), high = width" in screen,
      "a title is balanced between its words, never inside one", "SetupScreen.Balanced")
+badge = screen[screen.find("    private func badgeFace("):screen.find("    // MARK: The icons and the styles")]
+rule("recommended ? Color(hex: look.light ? 0x1A6638 : 0x84DDA3) : Color(hex: look.light ? 0x8A4B00 : 0xFFC46B)" in badge and "Capsule().strokeBorder(ink.opacity(0.62), lineWidth: 1)" in badge
+     and "recommended ? Color(hex: 0x50DC82, opacity: 0.15) : Color(hex: 0xFFB450, opacity: 0.15)" in badge and "Palette" not in badge,
+     "Recommended is green in Experimental's form, as beside Touch Mode in Settings", "SetupScreen.badgeFace")
 rule(".padding(.horizontal, -l.spills)" in column, "what scrolls shows as far as the picture reaches", "SetupScreen.column")
 mac = screen[screen.find("    private func macRow("):screen.find("    // MARK: The line under the choices")]
 rule("let under = typeSize.isAccessibilitySize" in mac and "under ? AnyLayout(VStackLayout" in mac, "and Find your Mac's button goes under its words", "SetupScreen.macRow")
@@ -109,7 +113,8 @@ rule("static func dismantleUIView(_ view: SetupPictureView, coordinator: ()) { v
 
 # From Settings, over the stream.
 rule("tourButton(SetupCopy.settingsTitle, hint: SetupCopy.settingsHint(device: device), action: setUpAgain)" in panel
-     and -1 < panel.find("action: whatsNew)") < panel.find("action: setUpAgain)") < panel.find("whatsNewHint, action: whatsNew)") + 400, "Set Up Sill Again under What's New, in the tour's group", "HostSettingsPanel.tour")
+     and -1 < panel.find("action: whatsNew)") < panel.find("action: setUpAgain)") < panel.find("whatsNewHint, action: whatsNew)") + 400
+     and "            one(.whatsNew)\n            if !Self.onAMac {\n                RowDivider()\n                one(.setUpAgain)\n" in panel, "Set Up Sill Again under What's New, in the tour's group", "HostSettingsPanel.tour")
 rule(stream.count(".allowsHitTesting(!overlayShown && tour == nil && !settingsOpen && !setupAgain)") == 2 and "client.inputPaused = on || tourCard != nil" in stream
      and "client.inputPaused = card != nil || setupAgain" in stream and "if tour != nil || setupAgain { takers.insert(.tour) }" in stream, "nothing it takes reaches the Mac", "StreamScreen")
 rule("SetupScreen(client: client, again: true, bottomInset: bottomInset)" in stream and "showSetup(false)\n        openSettings(at: .tour)" in stream, "and it ends back in Settings", "StreamScreen.setupOver")
