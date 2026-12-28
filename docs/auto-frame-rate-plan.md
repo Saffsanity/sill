@@ -3,7 +3,7 @@
 Noah, 2026-12-27: "how crazy is a dynamic framerate for an idea that steps through Duo refresh rate levels automatically based on
 the connection?" and "Scope the auto frame rate after the two rate PRs land". Both are in main since 2026-12-28: 40 and 80 fps
 (#635), and the device's screen that follows the picture (#768). This is the scope: what was measured, the plan, the questions.
-Nothing is built.
+The questions were answered on 2026-12-28 and steps 1 and 2 are being built (docs/steps, `auto-rate-rule` and `auto-rate-mac`), as a choice that is off.
 
 **In three sentences.**
 1. Not crazy, and worth it on a slow connection: a connection a little too slow for the rate does not lose a few pictures, it
@@ -120,6 +120,9 @@ than 200 ms later than in the best recent second. (The best second counts as 150
 - **A try that fails**: 2 bad seconds of 3 and it is back. The wait doubles, up to 4 minutes, as it does for a step down within a minute of one up.
 - **At the lowest step and still bad**: it stays, and the notice "The link can't carry Balanced" offers a lower Quality, as now.
 - A new connection, or another network, starts at the top again.
+- **Added when it was built**: no picture counts as older than the round trip (a device's clock may be wrong); a second with no more than 30 pictures is never bad (no lower
+  rate would send fewer); on a still picture it goes up one step and no further until that one has been in motion for ten seconds; after a try that failed the keyframes have to
+  show a quarter more before they bring another forward; four minutes at a higher step, or another Quality, and the wait is 30 seconds again.
 
 **Why 6 of 8 and not 3 of 5**, which is when the Mac says "too slow" today: on this Mac's own log 3 of 5 steps down 20 times, 4 of 5 14 times, 5 of 6
 8 times, 6 of 8 once. Each of those 19 would have cost two restarts for a blink that was over. The price: a connection that is really too slow is bad for about 6 seconds before the step.
@@ -210,6 +213,9 @@ Maybe later: a step to half with no restart at all, by leaving out pictures the 
 - The rule in Swift: it exists as a model only. Two devices at once. Recording, HDR and sound through a step. Battery.
 
 ## Questions for Noah
+
+Answered, 2026-12-28: 1. "Build it". 2. "We will decide based on performance": a choice, off, and step 4 waits. 3. He asked for an explanation; built as the
+plan has it, the rate alone. 4. "30 fps".
 
 1. **Build it?** My pick: yes, after 0.8. It turns a broken picture into a steady one on a slow connection, but your own connections wouldn't show it, so it isn't worth holding 0.8 for.
 2. **On for everyone, or a choice?** My pick: a choice first, off. Once you have seen it step on one slow connection, the default for anyone who never picked a rate; a picked rate stays.
