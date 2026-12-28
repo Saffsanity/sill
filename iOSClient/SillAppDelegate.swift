@@ -1,7 +1,8 @@
 import UIKit
 
 /// The app delegate SwiftUI gives `SillApp` (`@UIApplicationDelegateAdaptor`): it implements nothing
-/// but which ways up Sill takes (CoverTurningKeeper: the closed iPhone Duo) and `buildMenu(with:)`, which SwiftUI's own delegate calls for each build of a menu system, to put
+/// but which ways up Sill takes (CoverTurningKeeper: the closed iPhone Duo), a scene delegate for each window, which only
+/// hears of a tap in the menu of Sill's Home Screen icon (SillSceneDelegate), and `buildMenu(with:)`, which SwiftUI's own delegate calls for each build of a menu system, to put
 /// the Mac's menus in the iPad's menu bar (docs/menu-bar-plan.md §7.4). SwiftUI keeps its own handling
 /// of scenes and of `sill://` links (ContentView's `onOpenURL`).
 ///
@@ -15,6 +16,14 @@ import UIKit
 final class SillAppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
         CoverTurningKeeper.supported(for: window)
+    }
+
+    /// As Apple's page on UIApplicationDelegateAdaptor has it: SwiftUI makes the window and passes the scene's events on.
+    func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession,
+                     options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
+        if connectingSceneSession.role == .windowApplication { configuration.delegateClass = SillSceneDelegate.self }
+        return configuration
     }
 
     override func buildMenu(with builder: UIMenuBuilder) {

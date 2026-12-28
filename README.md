@@ -101,7 +101,13 @@ Sill has layouts of its own.
   shows the whole picture again. Touch Mode, in Settings, makes the
   whole picture your Mac's trackpad instead: drag to move the pointer, tap to
   click, tap with two fingers to right-click, and drag two fingers to scroll;
-  Apple Pencil still clicks where it touches. Pinch, in Settings, can send a
+  Apple Pencil still clicks where it touches. Native Touch (experimental), under
+  Touch Mode too, hands your fingers to the apps on your Mac as touches, so you
+  can pinch inside of apps. It needs macOS 27.3 or later on your Mac, and some
+  apps don't act on touches. If your touches ever stop working, switch Touch
+  Mode to Trackpad, click once in your Mac's menu bar (tap Desktop to see it),
+  and then switch back.
+  Pinch, in Settings, can send a
   pinch to the app under your fingers on your Mac instead of zooming the
   picture. On iPad, with Pencil Pressure and Tilt on, Apple Pencil reaches your
   Mac as a tablet pen, with its pressure and tilt, for drawing apps that read
@@ -146,8 +152,9 @@ Sill has layouts of its own.
   Settings on a device you paired, then tap Desktop to step to it, or turn on
   Start on the Virtual Desktop there to connect straight to it. It takes
   your device's size and refreshes as fast as its screen (120 Hz or 60), follows
-  it as it turns, and goes 5
-  seconds after no device shows it. An app you open from Apps while you're
+  it as it turns, stays while your device is connected so the windows on it
+  don't move, and goes 30 seconds after it disconnects (or, with Remove it when
+  no device shows it, 30 seconds after you look at something else). An app you open from Apps while you're
   there opens on it, unless you turn off Open apps on the Virtual Desktop.
   A Mac with no working screen, such as a MacBook with its lid closed or a Mac
   mini with no monitor, gets a display of Sill's own when a device shows the

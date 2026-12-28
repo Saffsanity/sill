@@ -527,7 +527,7 @@ final class AppModel {
             currentPresentation()
         } onChange: { [weak self] in
             Task { @MainActor in
-                self?.permissions.refresh()
+                self?.permissions.refreshStatus()
                 self?.observePresentation()
             }
         }

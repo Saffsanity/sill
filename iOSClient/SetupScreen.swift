@@ -62,7 +62,7 @@ final class SetupMemory: ObservableObject {
 extension DuoEnvironment {
     /// Whether Around the Camera is offered here, the question Settings' group asks (HostSettingsPanel's `cameraCorner`):
     /// Tests/checks/setup holds the two together.
-    var offersAroundCamera: Bool { hinge != .unknown }
+    var offersAroundCamera: Bool { CameraCorner.offers(duo: hinge != .unknown, island: island) }
 }
 
 private struct UnderSetupKey: EnvironmentKey { static let defaultValue = false }
@@ -123,6 +123,9 @@ struct SetupScreen: View {
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     /// The page is longer than its room: it scrolls, and fades out over the buttons.
     @State private var longer = false
+    /// Around the Camera's page was offered here: it stays while the setup is up. As the iPhone turns, iOS may say nothing of its
+    /// island for a moment, and the page made for turning it would be left for the one before.
+    @State private var cameraOffered = false
     @AccessibilityFocusState private var titleFocused: Bool
 
     @Environment(\.duoEnvironment) private var duoEnvironment
@@ -150,7 +153,8 @@ struct SetupScreen: View {
     }
 
     private var pages: [SetupPage] {
-        SetupPolicy.pages(icon: AppIconPicker.offered, camera: duoEnvironment.offersAroundCamera || SetupHarness.camera,
+        SetupPolicy.pages(icon: AppIconPicker.offered,
+                          camera: duoEnvironment.offersAroundCamera || cameraOffered || SetupHarness.camera || SetupHarness.asked?.page == .camera,
                           desktop: SetupPolicy.desktopOffered || SetupHarness.asked?.page == .desktop, again: again)
     }
     private var device: String { StreamClient.deviceWord }
@@ -210,8 +214,13 @@ struct SetupScreen: View {
         // edges as it does there.
         .overlay {
             if run.page == .camera {
-                CameraCornerLayer(battery: SetupHarness.battery, front: moves && !SetupHarness.still,
-                                  preview: run.picks.camera, freeTo: run.picks.camera == .macBattery ? 200 : nil)
+                GeometryReader { geo in
+                    // On its side the style round an island takes the safe area at the island's own edge, left or right.
+                    let e = geo.safeAreaInsets, right = (duoEnvironment.island?.edge == .trailing) == (direction == .leftToRight)
+                    CameraCornerLayer(battery: SetupHarness.battery, front: moves && !SetupHarness.still,
+                                      preview: run.picks.camera, freeTo: run.picks.camera == .macBattery ? 200 : nil,
+                                      safe: right ? e.trailing : e.leading, foot: e.bottom)
+                }
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
                     .opacity(hidden ? 0 : 1)
@@ -219,6 +228,7 @@ struct SetupScreen: View {
         }
         .ignoresSafeArea(.keyboard)
         .foregroundStyle(look.text)
+        .onChange(of: duoEnvironment.offersAroundCamera, initial: true) { _, offered in if offered { cameraOffered = true } }
         .onChange(of: pages, initial: true) { _, pages in run.go(to: SetupPolicy.settled(run.page, in: pages)) }
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: RunLoop.main)) { _ in
             lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
@@ -516,21 +526,20 @@ struct SetupScreen: View {
         .frame(width: 24, height: 24)
     }
 
+    /// Both in one form, as beside Touch Mode in Settings: Recommended green, Experimental amber (Noah, 2026-12-27).
     private func badgeFace(_ badge: SetupCopy.Badge) -> some View {
         let recommended = badge == .recommended
-        let amber = Color(hex: look.light ? 0x8A4B00 : 0xFFC46B)
+        let ink = recommended ? Color(hex: look.light ? 0x1A6638 : 0x84DDA3) : Color(hex: look.light ? 0x8A4B00 : 0xFFC46B)
         return Text(badge.rawValue)
             .font(.system(size: 11.5 * min(textScale, 2), weight: .semibold))
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            .foregroundStyle(recommended ? SetupLook.onTint : amber)
+            .foregroundStyle(ink)
             .padding(.horizontal, 8)
             .frame(minHeight: 20)
             .background {
-                if recommended { Capsule().fill(Palette.accent) } else {
-                    Capsule().fill(Color(hex: 0xFFB450, opacity: 0.15))
-                    Capsule().strokeBorder(amber.opacity(0.62), lineWidth: 1)
-                }
+                Capsule().fill(recommended ? Color(hex: 0x50DC82, opacity: 0.15) : Color(hex: 0xFFB450, opacity: 0.15))
+                Capsule().strokeBorder(ink.opacity(0.62), lineWidth: 1)
             }
     }
 

@@ -73,6 +73,12 @@ struct TourMemory: Equatable {
         self.init(seen: Set(names.compactMap(TourTopic.init(rawValue:))), skipped: skipped)
     }
 
+    /// This memory and what is stored, which another window of Sill may have added to since this one read it: a step passed
+    /// or a Skip there stays. A memory only grows, but for a new version's one clearing (`TourPolicy.upgraded`), done before.
+    func joining(_ stored: TourMemory) -> TourMemory {
+        TourMemory(seen: seen.union(stored.seen), skipped: skipped || stored.skipped)
+    }
+
     /// What is saved: the topics seen, in the tour's order.
     var names: [String] { TourTopic.allCases.filter { seen.contains($0) }.map(\.rawValue) }
 }
@@ -245,6 +251,8 @@ struct TourCopy: Equatable {
     var rows: [TourRow]
     /// Where the lit part is, as VoiceOver's hint on the title.
     var hint: String
+    /// After the title: what the card is about is still being tried (TouchMode.badge).
+    var badge: String? = nil
 }
 
 // MARK: - The rules
@@ -601,6 +609,18 @@ enum TourPolicy {
         return TourPlacement(card: rect, tail: nil, coversTargets: rect.intersects(lit))
     }
 
+    /// The card's shadow: how far it is blurred, and how far down it falls.
+    static let shadowRadius: CGFloat = 30
+    static let shadowDrop: CGFloat = 24
+
+    /// Whether a card at `card` would throw its shadow on what its step lights: it stands over its targets and the
+    /// shadow falls as far as their lit part. Such a card has no shadow (TourCard), or the buttons it points at would
+    /// look switched off. The picture's card lies in its lit part, and one under the bar throws it away from there.
+    static func shades(card: CGRect, targets: CGRect?, isStream: Bool) -> Bool {
+        guard !isStream, let t = targets, !t.isNull, !t.isEmpty, t.minY >= card.maxY else { return false }
+        return t.minY - cutoutOutset < card.maxY + shadowDrop + shadowRadius
+    }
+
     // MARK: The words (§7)
 
     static let skipTitle = "Skip"
@@ -631,7 +651,8 @@ enum TourPolicy {
 
     /// The title as VoiceOver reads it: its place in the run, when the run has more than one card.
     static func spokenTitle(_ copy: TourCopy, index: Int, count: Int) -> String {
-        count > 1 ? "\(copy.title), step \(index + 1) of \(count)" : copy.title
+        let title = copy.badge.map { "\(copy.title), \($0)" } ?? copy.title
+        return count > 1 ? "\(title), step \(index + 1) of \(count)" : title
     }
 
     /// A step's card. ‹Mac› is the Mac's name ("your Mac" when there is none yet); ‹device› is
@@ -684,7 +705,7 @@ enum TourPolicy {
                         row("plus.magnifyingglass", [strong("Pinch"), plain(" goes to the app and doesn’t zoom the picture.")]),
                         row("gearshape", [plain("Some apps don’t act on touches. For those, choose "), strong(TouchMode.direct.title), plain(" in Settings.")])]
             if iPad { rows.append(row("applepencil", [strong("Apple Pencil"), plain(" works as a mouse.")])) }
-            return TourCopy(title: nativeCardTitle, subtitle: touch.subtitle, rows: rows, hint: touch.hint)
+            return TourCopy(title: nativeCardTitle, subtitle: touch.subtitle, rows: rows, hint: touch.hint, badge: TouchMode.native.badge)
         case .touch:
             // The hold's row follows this device's Hold, Then Drag (TouchHold, PR #292): on, the default since
             // Noah's 2026-11-20, the drag after the scroll; off, the drag's row is the scroll's alone.

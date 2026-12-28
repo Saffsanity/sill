@@ -215,6 +215,8 @@ struct StreamScreen: View {
     /// The part of `latched` a use does not spend: a modifier locked by a long press on its cap
     /// (ModifierLock, with Hold to Lock Modifiers on). Lives here with `latched`, for the same reason.
     @State private var locked: KeyModifiers = []
+    /// The page the key row was left on, for the row another way up or on the iPhone Duo's other display makes.
+    @State private var keyRowPlace = KeyRowPlace()
     /// Hold to Lock Modifiers (Settings › This iPad › Keys; ModifierLock.switchKey): turned off, every lock
     /// is let go (ModifierLock.switchedOff).
     @AppStorage(ModifierLock.switchKey) private var holdToLock = ModifierLock.defaultOn
@@ -557,12 +559,14 @@ struct StreamScreen: View {
                     client.clipboardChipShown(onScreen)
                 }
                 // The iPhone Duo closed: Sill's style around the cover's camera (CameraCorner), in the column beside
-                // the layouts, under the panels; moving only while nothing is over this screen. Nothing on any other
-                // device or pose.
-                if duoEnvironment.hinge == .closed {
+                // the layouts, under the panels; moving only while nothing is over this screen. The same round the Dynamic
+                // Island of an iPhone, upright and sideways (CameraIsland; Noah, 2026-12-26). Nothing on any other device or pose.
+                if duoEnvironment.hinge == .closed || CameraCorner.offers(duo: false, island: duoEnvironment.island) {
                     let ends = cornerEnds(geo, hidden: hidden, cover: cover, largerKeyboard: largerKeyboard)
                     CameraCornerLayer(battery: client.macBattery, front: !overlayShown && tour == nil && !settingsOpen,
-                                      bottom: ends.bottom, freeTo: ends.freeTo, fullScreen: hidden)
+                                      bottom: ends.bottom, freeTo: ends.freeTo, fullScreen: hidden,
+                                      safe: duoEnvironment.island?.edge == .trailing ? insets.right : insets.left, foot: insets.bottom,
+                                      pictureTop: layout == .phone ? ends.pictureTop : nil)
                 }
                 // The swipe in from the left bezel, while it drags: the interface as it will be, coming in
                 // with the finger over the hidden picture, which shows through its picture's pane.
@@ -762,6 +766,7 @@ struct StreamScreen: View {
             .environment(\.macTakesPinch, PinchRouting.macTakes(client.hostPinch))
             // And the function row's icons, for every key row on it (KeyRow: Function Keys).
             .environment(\.macTakesSpecialKeys, SpecialKey.macTakes(client.hostSpecialKeys))
+            .environment(\.keyRowPlace, keyRowPlace)
             #if DEBUG
             // The console's line for the gates: what Larger Picture's rule made of the switch and of
             // what streams, on a phone held upright, each time one of them or the outcome changes.
@@ -915,7 +920,7 @@ struct StreamScreen: View {
             drawerSearchPending = open && AppDrawer.searchesOnOpen(personsKeyboardUp: keyboardShown, hardwareKeyboard: overlay.policy.attached, client: client)
         }
         .onChange(of: settingsOpen) { _, _ in client.noteAction() }
-        .modifier(SettingsCovers(client: client, open: settingsOpen))
+        .modifier(SettingsCovers(client: client, open: settingsOpen, quickOpened: quickOpenShown))
         .modifier(UnlockFollows(client: client, model: unlockModel, settingsOpen: settingsOpen))
         .modifier(AaFollows(client: client, held: $aaHeld))
         .onChange(of: keyboardShown) { _, _ in client.noteAction() }
@@ -1135,14 +1140,15 @@ struct StreamScreen: View {
         }
         // `-SillTurnAt <s>[,<s>…]`: at each second the scene is asked for the other orientation (upright
         // or sideways, from the screen's shape then), a turn mid-session with no hand on the simulator
-        // (an iPhone's; iPadOS's windowing refuses it, and says so).
+        // (an iPhone's; iPadOS's windowing refuses it, and says so); sideways the other way round with `-SillTurnTo left`.
         let turns = (defaults.string(forKey: "SillTurnAt") ?? "")
             .split(whereSeparator: { $0 == "," || $0 == " " }).compactMap { Double($0) }.filter { $0 >= 0 }
         for time in turns {
             after(time) {
                 for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
                     let bounds = scene.keyWindow?.bounds ?? .zero
-                    let mask: UIInterfaceOrientationMask = bounds.width > bounds.height ? .portrait : .landscapeRight
+                    let mask: UIInterfaceOrientationMask = bounds.width > bounds.height ? .portrait
+                        : defaults.string(forKey: "SillTurnTo") == "left" ? .landscapeLeft : .landscapeRight
                     print("turn: at \(Self.points(CGFloat(time))) s, asking for " + (mask == .portrait ? "portrait" : "landscape"))
                     scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { error in
                         print("turn: refused: \(error.localizedDescription)")
@@ -1601,6 +1607,15 @@ struct StreamScreen: View {
         keyboardBeforeSettings = false
     }
 
+    /// A widget or the Control Center button asked for something on the Mac that streams here: what was left open over the
+    /// picture goes, so what was asked for is what shows.
+    private func quickOpenShown() {
+        closeSettings(.done)
+        windowMenu = nil
+        scaleOpen = false
+        withAnimation(.easeOut(duration: 0.18)) { drawerOpen = false }
+    }
+
     /// The bars' way to Settings (TopBar, PortraitStreamScreen): open, or close; `restoreKeyboard` false from
     /// the Apps and Keyboard buttons, which decide about the keyboard themselves (a bar's control), true from
     /// the Settings button (the person's own close; under the pane, as are they).
@@ -1748,21 +1763,22 @@ struct StreamScreen: View {
     /// Where the camera's style ends, for CameraCornerLayer, measured down from the screen's top, while the controls show
     /// (in Full Screen nothing is drawn there, CameraCorner.placement): `bottom`, on its side, the bar's bottom edge;
     /// `freeTo`, upright, the bottom of what is beside the column, where the style ends (the picture's pane's bottom edge,
-    /// Larger Picture's room included, the rows starting under it; else nil: the halo's own area).
+    /// Larger Picture's room included, the rows starting under it; else nil: the halo's own area). `pictureTop`: on an iPhone
+    /// held upright, where its picture's pane starts, which the style round a Dynamic Island ends at.
     private func cornerEnds(_ geo: GeometryProxy, hidden: Bool, cover: PhonePortraitLayout.Column?,
-                            largerKeyboard: CGFloat?) -> (bottom: CGFloat?, freeTo: CGFloat?) {
+                            largerKeyboard: CGFloat?) -> (bottom: CGFloat?, freeTo: CGFloat?, pictureTop: CGFloat?) {
         let top = -DuoPosture.screen(geo, duoEnvironment).minY
-        guard !hidden else { return (nil, nil) }
+        guard !hidden else { return (nil, nil, nil) }
         switch posture(geo).pose(geo.size) {
         case .closedSide:
-            return (top + BarMetrics.compact.height, nil)
+            return (top + BarMetrics.compact.height, nil, nil)
         case .closedUpright:
-            guard let cover else { return (nil, nil) }
+            guard let cover else { return (nil, nil, nil) }
             let rows = PhonePortraitLayout(size: CGSize(width: geo.size.width + cover.width, height: geo.size.height),
                                            keyboard: largerKeyboard, column: cover)
-            return (nil, top + rows.picture.maxY)
+            return (nil, top + rows.picture.maxY, nil)
         default:
-            return (nil, nil)
+            return (nil, nil, top + PhonePortraitLayout(size: geo.size, keyboard: largerKeyboard).picture.minY)
         }
     }
 
@@ -2095,14 +2111,14 @@ struct StreamScreen: View {
     @ViewBuilder
     private func layouts(_ duo: DuoLayout, size: CGSize, posture: DuoPosture, largerKeyboard: CGFloat?, hidden: Bool,
                          room: CGRect, preview: Bool = false, cover: (PhonePortraitLayout.Column, CGFloat)? = nil,
-                         side: CoverSide? = nil, discTop: CGFloat = 0) -> some View {
+                         side: CoverSide? = nil, discTop: CGFloat = 0, beside: EdgeInsets = EdgeInsets()) -> some View {
         switch duo {
         case .innerLandscape:
             landscape(bar: .regular, width: size.width, fold: posture.info(in: size), screen: size, hidden: hidden,
-                      room: room, preview: preview)
+                      room: room, preview: preview, beside: beside)
         case .outerLandscape:
             landscape(bar: .compact, width: size.width, fold: posture.info(in: size), screen: size, hidden: hidden,
-                      room: room, preview: preview, side: side, discTop: discTop)
+                      room: room, preview: preview, side: side, discTop: discTop, beside: beside)
         case .innerPortrait:
             portrait(metrics: .regular, hidden: hidden, room: room, preview: preview)
         case .outerPortrait:
@@ -2128,7 +2144,9 @@ struct StreamScreen: View {
             ? PhonePortraitLayout.keyboard(for: shown.size, largerPicture: largerPictureNow, foldable: posture.hinge != .unknown) : nil
         // The Duo's cover upright: the rows over the camera's column past the safe area, as when shown.
         return layouts(duo, size: shown.size, posture: posture, largerKeyboard: keyboard, hidden: false, room: .zero, preview: true,
-                       cover: duo == .outerPortrait ? cover.map { ($0, shown.width + $0.width) } : nil)
+                       cover: duo == .outerPortrait ? cover.map { ($0, shown.width + $0.width) } : nil,
+                       // The sides the bar's colour reaches into when it lands: no safe area is left here to say them.
+                       beside: EdgeInsets(top: 0, leading: insets.left, bottom: 0, trailing: insets.right))
             .frame(width: shown.width, height: shown.height)
             .transformPreference(TourTargetsKey.self) { $0 = [:] }
             .transformPreference(KeyboardToggleFrameKey.self) { $0 = nil }
@@ -2667,9 +2685,11 @@ struct StreamScreen: View {
     /// `preview`: the swipe in's picture of the shown layout: the bar alone, which carries its own background;
     /// nothing under it, the picture's place (RevealCut.landscape), is drawn. `side`: the Duo's cover sideways, the
     /// camera's column the area under the bar reaches into while the bar shows (StreamScreen's `coverSide`). `discTop`: there
-    /// too, how much lower the picture starts while iOS's disc hangs from the camera (CameraCorner.discInset).
+    /// too, how much lower the picture starts while iOS's disc hangs from the camera (CameraCorner.discInset). `beside`: the
+    /// preview's sides past the safe area, which the bar's colour covers there as it does once it has landed.
     private func landscape(bar plain: BarMetrics, width: CGFloat, fold: FoldInfo, screen: CGSize, hidden: Bool = false,
-                           room: CGRect = .zero, preview: Bool = false, side: CoverSide? = nil, discTop: CGFloat = 0) -> some View {
+                           room: CGRect = .zero, preview: Bool = false, side: CoverSide? = nil, discTop: CGFloat = 0,
+                           beside: EdgeInsets = EdgeInsets()) -> some View {
         // Spotlight on its side (issue #549): a button after Keyboard where the bar holds it at no cost, else the Menus
         // pull-down's first item (DuoPosture.spotlightPlace; DEBUG `-SillSpotlightPlace bar|menus` puts it there anyway).
         let aa = aaInBar
@@ -2698,7 +2718,9 @@ struct StreamScreen: View {
         let edgeToEdge = !hidden && !preview && side?.edgeToEdge(barBottom: Self.sidePictureTop) == true
         return VStack(spacing: 0) {
             if !hidden {
-                TopBar(client: client, metrics: bar, stripWidth: stripWidth, parting: parting, drawerOpen: $drawerOpen,
+                TopBar(client: client, metrics: bar, stripWidth: stripWidth, parting: parting,
+                       colourEdges: fold.barReachesEnds ? [.top, .horizontal] : .top,
+                       colourBeside: fold.barReachesEnds ? beside : EdgeInsets(), drawerOpen: $drawerOpen,
                        keyboardShown: $keyboardShown,
                        textScale: $textScale, scaleOpen: $scaleOpen, windowMenu: $windowMenu,
                        settingsOpen: settingsOpen, aaInBar: aa,
@@ -3093,6 +3115,10 @@ private struct TopBar: View {
     var stripWidth: CGFloat? = nil
     /// Around iOS's pill (BarParting): the thumbnails take what the buttons before it leave.
     var parting: BarParting? = nil
+    /// The edges its colour runs to past the safe area (FoldInfo.barReachesEnds), and the swipe in's preview's sides,
+    /// where there is no safe area to run past.
+    var colourEdges: Edge.Set = .top
+    var colourBeside = EdgeInsets()
     @Binding var drawerOpen: Bool
     @Binding var keyboardShown: Bool
     @Binding var textScale: Double?
@@ -3216,8 +3242,15 @@ private struct TopBar: View {
         .animation(.easeOut(duration: 0.18), value: aaInBar)
         .frame(height: metrics.height)
         .padding(.horizontal, metrics.padding)
-        // The bar's colour runs to the screen edge; its contents stay inside the safe area.
-        .background(Palette.bar.ignoresSafeArea(edges: .top))
+        // The bar's colour runs to the screen's edges, the top and, on an iPhone on its side, both ends; its contents
+        // stay inside the safe area.
+        .background(Palette.bar
+            .padding(.leading, -colourBeside.leading)
+            .padding(.trailing, -colourBeside.trailing)
+            .ignoresSafeArea(edges: colourEdges))
+        #if DEBUG
+        .keyboardTrapProbe("the bar")       // where it is drawn, for the keyboard trap's record (KeyboardTrap)
+        #endif
     }
 
     private func button(open: Bool, symbol: String, label: String, accessibilityLabel: String,

@@ -62,6 +62,9 @@ M = [
     ("the door open for a camera frame", L, "        guard fences.isEmpty, holding == nil, let c = current, mayGoLocked(data) else { return false }\n        handLocked(data, .camera, to: c)", "        guard fences.isEmpty, holding == nil, let c = current else { return false }\n        handLocked(data, .camera, to: c)"),
     ("the door open for the microphone", L, "        guard let c = current, mayGoLocked(data) else { return .noConnection }\n", "        guard let c = current else { return .noConnection }\n"),
     ("the door open for a file", L, "        guard current === c, mayGoLocked(data) else { return .gone }\n", "        guard current === c else { return .gone }\n"),
+    ("the door open for the identity's proof", L, "guard MacTrust.sends(data.first, proven: provenOn.contains { $0 === c }) else { return }", "guard data.first != nil else { return }"),
+    ("the identity's proof waits for the next connection", L, "guard MacTrust.sends(data.first, proven: provenOn.contains { $0 === c }) else { return }", "guard MacTrust.sends(data.first, proven: provenOn.contains { $0 === c }) else { return }\n        if holding != nil { waiting.append(data); return }"),
+    ("the identity's proof to any Mac", T, "        case .identityProof:\n            return .proven\n", "        case .identityProof:\n            return .any\n"),
     ("what waited not asked again", L, "for data in out where mayGoLocked(data) {", "for data in out {"),
 ]
 sys.exit(0 if module.mutate("mac-trust", M, sys.argv[1]) else 1)

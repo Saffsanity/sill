@@ -44,15 +44,14 @@ asking = screen[screen.find("        case .search:"):screen.find("    private fu
 rule("SetupMemory.shared.startSearch()" in asking and "if asking, askShown { finish(done: true) }" in screen and "if asking, !askShown { finish(done: true) }" in asking,
      "iOS asks over the page that says why, and its answer ends the setup", "SetupScreen.follow")
 
-# The camera's page: the very question of Settings' group, which changes for iPhones with a Dynamic Island.
-offers = re.search(r"var offersAroundCamera: Bool \{ (.*?) \}\n", screen)
-if "static func offers(duo:" in corner:
-    rule(offers and "CameraCorner.offers(duo: hinge != .unknown, island: island)" in offers.group(1), "the camera's page is offered where Settings offers Around the Camera",
-         "SetupScreen.swift, DuoEnvironment.offersAroundCamera: CameraCorner.offers(duo: hinge != .unknown, island: island), as HostSettingsPanel asks")
-else:
-    rule(offers and offers.group(1) == "hinge != .unknown" and re.search(r"var cameraCorner: some View \{\n        if duoEnvironment\.hinge != \.unknown \{", panel),
-         "the camera's page is offered where Settings offers Around the Camera", "DuoEnvironment.offersAroundCamera and HostSettingsPanel.cameraCorner ask two questions")
-rule("camera: duoEnvironment.offersAroundCamera || SetupHarness.camera" in screen and "icon: AppIconPicker.offered" in screen, "and the icon's where Settings offers App Icon", "SetupScreen.pages")
+# The camera's page: the very question of Settings' group, on the Duo and on an iPhone whose island iOS reports.
+rule("var offersAroundCamera: Bool { CameraCorner.offers(duo: hinge != .unknown, island: island) }" in screen
+     and "private var aroundCamera: Bool { CameraCorner.offers(duo: duoEnvironment.hinge != .unknown, island: duoEnvironment.island) }" in panel
+     and re.search(r"var cameraCorner: some View \{\n        if aroundCamera \{", panel), "the camera's page is offered where Settings offers Around the Camera",
+     "DuoEnvironment.offersAroundCamera and HostSettingsPanel.aroundCamera ask two questions")
+rule("camera: duoEnvironment.offersAroundCamera || cameraOffered || SetupHarness.camera" in screen and "icon: AppIconPicker.offered" in screen, "and the icon's where Settings offers App Icon", "SetupScreen.pages")
+rule("@State private var cameraOffered = false" in screen and "initial: true) { _, offered in if offered { cameraOffered = true } }" in screen,
+     "Around the Camera's page, once offered, stays while the iPhone turns", "SetupScreen.cameraOffered")
 
 store = screen[screen.find("    private func store("):screen.find("    /// The icon changes once, here")]
 for line, what in [("case .touch(let mode): defaults.set(mode.rawValue, forKey: TouchMode.defaultsKey)", "Touch Mode"),
@@ -77,7 +76,7 @@ own = drawing[drawing.find("struct CameraCornerPicture: View"):drawing.find("///
 rule(all(f"{part}(" in own and drawing.count(f"{part}(") >= 2 for part in ["BatteryOutline", "BatteryRing", "CornerAnimation", "PercentUnder", "PercentBeside"]) and "                percentText(percent)\n" in own,
      "a style in the setup is made of the very views the cover shows", "CameraCornerView.swift, CameraCornerPicture")
 rule("CameraCornerPicture(style: style, place: shown.place, battery: battery, moves: moves)" in camera and "CameraCornerPreview(style: style, battery: SetupHarness.battery)" in screen
-     and "SetupCameraPicture(camera: camera, style: run.picks.camera" in screen, "both ways, closer and in the tiles", "SetupCameraPicture.screen, SetupScreen.styles")
+     and "halo: place.halo" in own and "beyond: place.beyond" in own and "SetupCameraPicture(camera: camera, style: run.picks.camera" in screen, "both ways, closer and in the tiles", "SetupCameraPicture.screen, SetupScreen.styles")
 rule(not re.search(r"ripple[A-Z]|haloDots|dotSpacing|ray[A-Z]|batteryOut|ringWidth", picture + camera), "and none is drawn by the setup itself", "SetupPicture.swift, SetupCameraPicture.swift")
 
 # The pictures show the device in the hand, and nothing is cut off at the bottom.
@@ -96,6 +95,10 @@ words = screen[screen.find("    private func words(_ l: SetupLayout, _ fit"):scr
 rule(words.rstrip().endswith("        .fixedSize(horizontal: false, vertical: true)\n    }"), "with the largest text a page scrolls: its words are never pressed into the room, one over the other", "SetupScreen.words")
 rule("Balanced(least: Balanced.widest(title, size: titleSize * min(titleScale, 1.8)))" in screen and "var low = min(width, max(width / 2, least)), high = width" in screen,
      "a title is balanced between its words, never inside one", "SetupScreen.Balanced")
+badge = screen[screen.find("    private func badgeFace("):screen.find("    // MARK: The icons and the styles")]
+rule("recommended ? Color(hex: look.light ? 0x1A6638 : 0x84DDA3) : Color(hex: look.light ? 0x8A4B00 : 0xFFC46B)" in badge and "Capsule().strokeBorder(ink.opacity(0.62), lineWidth: 1)" in badge
+     and "recommended ? Color(hex: 0x50DC82, opacity: 0.15) : Color(hex: 0xFFB450, opacity: 0.15)" in badge and "Palette" not in badge,
+     "Recommended is green in Experimental's form, as beside Touch Mode in Settings", "SetupScreen.badgeFace")
 rule(".padding(.horizontal, -l.spills)" in column, "what scrolls shows as far as the picture reaches", "SetupScreen.column")
 mac = screen[screen.find("    private func macRow("):screen.find("    // MARK: The line under the choices")]
 rule("let under = typeSize.isAccessibilitySize" in mac and "under ? AnyLayout(VStackLayout" in mac, "and Find your Mac's button goes under its words", "SetupScreen.macRow")
@@ -110,7 +113,8 @@ rule("static func dismantleUIView(_ view: SetupPictureView, coordinator: ()) { v
 
 # From Settings, over the stream.
 rule("tourButton(SetupCopy.settingsTitle, hint: SetupCopy.settingsHint(device: device), action: setUpAgain)" in panel
-     and -1 < panel.find("action: whatsNew)") < panel.find("action: setUpAgain)") < panel.find("whatsNewHint, action: whatsNew)") + 400, "Set Up Sill Again under What's New, in the tour's group", "HostSettingsPanel.tour")
+     and -1 < panel.find("action: whatsNew)") < panel.find("action: setUpAgain)") < panel.find("whatsNewHint, action: whatsNew)") + 400
+     and "            one(.whatsNew)\n            if !Self.onAMac {\n                RowDivider()\n                one(.setUpAgain)\n" in panel, "Set Up Sill Again under What's New, in the tour's group", "HostSettingsPanel.tour")
 rule(stream.count(".allowsHitTesting(!overlayShown && tour == nil && !settingsOpen && !setupAgain)") == 2 and "client.inputPaused = on || tourCard != nil" in stream
      and "client.inputPaused = card != nil || setupAgain" in stream and "if tour != nil || setupAgain { takers.insert(.tour) }" in stream, "nothing it takes reaches the Mac", "StreamScreen")
 rule("SetupScreen(client: client, again: true, bottomInset: bottomInset)" in stream and "showSetup(false)\n        openSettings(at: .tour)" in stream, "and it ends back in Settings", "StreamScreen.setupOver")
