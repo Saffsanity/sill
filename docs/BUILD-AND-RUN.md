@@ -814,7 +814,7 @@ the four looks of Settings' first screen for this run: SettingsLook; the look Si
 `-SillSettingsGo '<s> <step>[; …]'` (Settings' own moves, s seconds after the pane appears, each by the path a finger's
 takes, SettingsHarness: `open <page>`, `back`, `scroll <page>|<row>` that row to the middle, `swipe <0…1>` a finger
 holding the page drawn back that far (that share of the screen's width; two pages side by side go with the finger), `lift` it lifted, `roll <s>` the rows scrolled up and down that long, `touch` says whose
-rows a finger in the middle would land on, `turn <W>x<H> [laptop|book]` the pane laid out as on a stream
+rows a finger in the middle would land on, `rest <pt>` those rows let go of to stop that far down (`SettingsFold`; the console says where they do), `turn <W>x<H> [laptop|book]` the pane laid out as on a stream
 screen that size, folded or not, at the corner of this one; the search over the list of menus: `seek <words>` typed in it, `reach <setting>`
 the name over what it found tapped, so that setting's menu opens at it; Favorites' own: `add` Add a Favorite tapped, `type <words>` typed in
 its search, `pick <setting>` that line tapped (a `SettingsMenus.Setting`: `touchMode`, `mute`…), `shut` its Done, `edit` Edit and
@@ -832,7 +832,8 @@ under Settings, as before 2026-12-23), `-SillFullRateClock 0` (SwiftUI's own clo
 60, as before 2026-12-24), `-SillFullRateAgain 0` (that clock not started again where SwiftUI lost it), `-SillSettingsScrollTo 1` (Settings'
 rows scrolled to their place as it opens, and made twice to see whether they fit, as before 2026-12-24), `-SillSettingsPlain 1`, `-SillSettingsFade 0`, `-SillSettingsStill 0` and `-SillSettingsSpring 1` (Settings with
 plain cards for its rows, its rows' edges not masked, its insides animated by what moves them, or its motion until 2026-12-24) and `-SillSettingsNoise 1` (a window's
-picture four times a second, as while a Mac streams), `-SillSettingsRulers 1` (each group of Settings' rows outlined, with where it stands and its
+picture four times a second, as while a Mac streams), `-SillSettingsFoldLine 1` (the half-open Duo's fold drawn over Settings' one
+list), `-SillSettingsRulers 1` (each group of Settings' rows outlined, with where it stands and its
 size), `-SillSettingsEnd 1` (Settings'
 parts scrolled to their ends), `-SillSettingsScrollArea 1` (each of Settings' scroll
 views outlined in orange: where a drag scrolls the rows, the whole screen in one column out

@@ -762,6 +762,7 @@ key	Sill.settings.favorites	SettingsFavoritesView.swift	claimed	#680 settings-fa
 key	Sill.settings.favorites.foot	SettingsFavoritesView.swift	claimed	#680 settings-favorites, #681 settings-search	
 key	Sill.settings.favorites.pick	SettingsFavoritesView.swift	claimed	#680 settings-favorites, #681 settings-search	
 key	Sill.settings.found	SettingsSearchView.swift	claimed	#681 settings-search	
+key	Sill.settings.pane	SettingsFoldRest.swift	claimed	#791 settings-fold-rest	
 key	Sill.settings.rows	SettingsPager.swift	main	main	
 key	Sill.settingsFavorites	HostSettingsPanel.swift, SettingsFavorites.swift	claimed	#680 settings-favorites, #681 settings-search	
 key	Sill.setup	SetupPolicy.swift, SetupScreen.swift	claimed	#724 first-run, #726 first-run-desktop, #727 first-run-island	
