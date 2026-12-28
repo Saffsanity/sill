@@ -1,0 +1,9 @@
+# Compiled as one module by ../module.py, each file's `import StreamProtocol` dropped, with main.swift: the keyboard's rules,
+# its board, and the key row's latch, lock and function keys they are built on.
+Sources/StreamProtocol/*.swift
+iOSClient/KeyChords.swift
+iOSClient/TextComposition.swift
+iOSClient/FunctionKeys.swift
+iOSClient/LaptopKeyboard.swift
+iOSClient/LaptopKeys.swift
+flags: -package-name sill

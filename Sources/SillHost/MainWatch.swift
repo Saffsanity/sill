@@ -138,10 +138,13 @@ final class MainWatch: @unchecked Sendable {
     /// On `queue`, at each tick over an ask left unanswered: whether the main run loop turns, and, once the hang is said,
     /// whether Sill opens itself again (ReopenPolicy.judge).
     private func consider(at now: Double) {
-        let limit = times.limit
+        let limit = times.limit, question = MainWork.question
         let (runs, ask, said, stuck, fresh) = state.withLock { s in
             defer { s.fresh = false }
             let l = readsStack ? s.loop.tick() : (runs: false, ask: false)
+            // A question that is over: the main thread, busy with what comes after it, is not stuck since before it.
+            if let end = question.until { s.seen.question(until: end) }
+            if l.runs { s.seen.question(until: now) }
             // A close watch says a hang after 5 s: nothing of a reopening is judged before `limit` all the same.
             return (l.runs, l.ask, s.watch.said && now - (s.watch.last ?? now) >= limit, s.seen.stuck(at: now), s.fresh)
         }
@@ -152,7 +155,7 @@ final class MainWatch: @unchecked Sendable {
         if fresh { held = nil; settled = false }
         guard said, !settled, let reopening else { return }
         let facts = ReopenPolicy.Facts(stuck: stuck, limit: limit, on: reopening.on, opens: reopening.opens, loopRuns: runs,
-                                       asks: MainWork.mayAsk, updating: reopening.updating(), past: reopening.past(),
+                                       asks: question.now, updating: reopening.updating(), past: reopening.past(),
                                        wall: Date().timeIntervalSince1970)
         switch ReopenPolicy.judge(facts) {
         case .wait:
@@ -211,12 +214,16 @@ package enum MainWork {
         guard onMain else { return try body() }
         let now = uptime()
         crumbs.withLock { $0.enter(what, at: now, mayAsk: mayAsk) }
-        defer { crumbs.withLock { $0.leave() } }
+        defer {
+            let now = uptime()
+            crumbs.withLock { $0.leave(at: now) }
+        }
         return try body()
     }
 
     static func words(at now: Double) -> String { crumbs.withLock { $0.words(at: now) } }
-    static var mayAsk: Bool { crumbs.withLock { $0.mayAsk } }
+    /// Whether Sill is in a call that macOS may answer with a question, and when it last came back from one.
+    static var question: (now: Bool, until: Double?) { crumbs.withLock { ($0.mayAsk, $0.askedUntil) } }
 
     /// Seconds on a clock that stops while the Mac sleeps.
     static func uptime() -> Double { Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) / 1e9 }

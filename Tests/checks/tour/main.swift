@@ -98,6 +98,10 @@ check(TourMemory(names: [], skipped: true).skipped && TourMemory(names: [], skip
 check(TourPolicy.passed(.bar, fresh) == TourMemory(seen: [.bar, .whatsNew]), "Next saves the step it leaves")
 check(TourPolicy.passed(.bar, TourMemory(seen: [.bar])) == TourMemory(seen: [.bar]), "passing again changes nothing")
 check(TourPolicy.passed(.whatsNew, upgrader) == everything, "Done on What's New saves it")
+// Two windows of Sill on an iPad, each with the memory it read as it opened (TourStore.save): what one saved stays.
+check(TourMemory(seen: [.bar]).joining(TourMemory(seen: [.settings])) == TourMemory(seen: [.bar, .settings]), "two windows: the steps passed in both are kept")
+check(TourMemory(seen: [.bar]).joining(TourMemory(skipped: true)) == TourMemory(seen: [.bar], skipped: true), "two windows: a Skip in the other stays")
+check(TourMemory(seen: [.bar], skipped: true).joining(TourMemory()) == TourMemory(seen: [.bar], skipped: true), "two windows: a Skip here is saved")
 check(TourPolicy.passed(.laptop, sideways) == everything, "the upright card completes it")
 check(TourPolicy.skipped(sideways) == TourMemory(seen: sideways.seen, skipped: true), "Skip keeps what was seen")
 check(!TourPolicy.skipped(fresh).seen.contains(.touch) && TourPolicy.skipped(fresh).skipped, "Skip saves no step")
@@ -738,6 +742,26 @@ check(insetPlaced == TourPlacement(card: CGRect(x: 176, y: 86, width: 480, heigh
 check(place(phoneSide, .bar, height: 300, width: 480, inset: 20) == TourPlacement(card: CGRect(x: 176, y: 86, width: 480, height: 300), tail: TourTail(edge: .up, x: 416)),
       "and one that fits is as tall as its words")
 check(insetPlaced == oracle(phoneSide, .bar, height: 330, width: 480, inset: 20), "the inset, against the oracle")
+// The card's shadow never falls on the buttons it points at (sim-273's fault 15): a card over its targets has none
+// where it would reach their lit part (24 down, 30 of blur, the lit part 4 pt out), every other card keeps it.
+func shades(_ s: Screen, _ topic: TourTopic, height h: CGFloat) -> Bool {
+    let w = TourPolicy.width(screen: s.size, layout: s.layout, accessibilityText: false)
+    return TourPolicy.shades(card: place(s, topic, height: h, width: w).card, targets: s.union(topic), isStream: topic == .touch)
+}
+check(shades(duoPhone, .bar, height: 273) && shades(seTall, .laptop, height: 330) && shades(largerMacShape, .settings, height: 200), "over its targets: no shadow on them")
+check(!shades(seTall, .bar, height: 230) && !shades(duoInner, .bar, height: 230) && !shades(duoInner, .settings, height: 200), "under its targets: the shadow as ever")
+check(!shades(duoInner, .touch, height: 262) && !shades(duoPhone, .touch, height: 200), "in the picture: the shadow as ever")
+do {
+    let card = CGRect(x: 16, y: 100, width: 300, height: 200)
+    func at(_ y: CGFloat, stream: Bool = false) -> Bool {
+        TourPolicy.shades(card: card, targets: CGRect(x: 0, y: y, width: 400, height: 50), isStream: stream)
+    }
+    check(at(312) && at(357.9) && at(300), "targets from the card's bottom to where the shadow ends: shaded")
+    check(!at(358) && !at(600), "targets past the shadow's end: not")
+    check(!at(299) && !at(20), "targets beside, under or above the card: not")
+    check(!at(312, stream: true), "the picture's step: not")
+    check(!TourPolicy.shades(card: card, targets: nil, isStream: false) && !TourPolicy.shades(card: card, targets: .null, isStream: false), "no targets yet: not")
+}
 // Targets not measured yet: centred in the picture.
 check(TourPolicy.place(card: CGSize(width: 360, height: 200), targets: nil, isStream: false, screen: duoInner.size, layout: L,
                        stream: duoInner.stream, bottomInset: 0) == TourPlacement(card: CGRect(x: 320, y: 298, width: 360, height: 200), tail: nil),
@@ -1163,6 +1187,23 @@ check(touchTrackpad.hint == touchPad.hint && words(.touch, P, features: trackpad
 check(words(.touch, L, mac: "", features: trackpadMode).subtitle == "What you do here happens on your Mac.", "trackpad mode: the “your Mac” fallback")
 check(allOn.trackpadMode == false && words(.touch, L, features: with { $0.trackpadMode = nil }) == words(.touch, L), "Direct Touch unless Trackpad is chosen; not offered, direct touch's card")
 check(TourPolicy.trackpadCardTitle == "The Picture Is a Trackpad", "the card's title")
+// Native Touch: only what is true there. The app decides what a finger does, a pinch is the app's and zooms no picture.
+let nativeOn = with { $0.nativeTouch = true }, touchNative = words(.touch, L, first: true, features: nativeOn)
+let N1 = "Tap and drag as on a touchscreen: the app decides what they do.", N2 = "Pinch goes to the app and doesn’t zoom the picture."
+let N3 = "Some apps don’t act on touches. For those, choose Direct Touch in Settings."
+check(touchNative.badge == "Experimental" && [L, P, F].allSatisfy { words(.touch, $0, device: "iPhone", features: nativeOn).badge == "Experimental" }, "Native Touch's card is marked")
+check(words(.touch, L).badge == nil && words(.touch, L, features: with(nativeOn) { $0.trackpadMode = true }).badge == nil
+      && words(.bar, L, features: nativeOn).badge == nil && words(.whatsNew, L, features: nativeOn).badge == nil, "no other card is")
+check(TourPolicy.spokenTitle(touchNative, index: 0, count: 4) == "The Picture Is a Touchscreen, Experimental, step 1 of 4", "VoiceOver hears the badge")
+check(!allOn.nativeTouch && !allOff.nativeTouch, "Native Touch only where it acts")
+check(touchNative.title == "The Picture Is a Touchscreen" && touchNative.subtitle == touchPad.subtitle && texts(touchNative) == [N1, N2, N3, T4], "Native Touch's card on an iPad: \(texts(touchNative))")
+check(texts(words(.touch, F, device: "iPhone", features: nativeOn)) == [N1, N2, N3] && texts(words(.touch, P, device: "iPhone", features: nativeOn)) == [N1, N2, N3], "on an iPhone: no Pencil")
+check(!texts(touchNative).contains { $0.contains("right-click") || $0.contains("click,") || $0.contains("5×") }, "Native Touch promises no right-click and no zoom of the picture")
+check([L, P].allSatisfy { words(.touch, $0, features: nativeOn).hint == words(.touch, $0).hint }, "each layout's own hint")
+check(words(.touch, L, features: with(nativeOn) { $0.pinchOnMac = true; $0.rotateOnMac = true; $0.holdThenDrag = false }) == words(.touch, L, features: nativeOn), "Pinch's and Hold's switches change nothing there")
+check(words(.touch, L, features: with(nativeOn) { $0.trackpadMode = true }).title == TourPolicy.trackpadCardTitle, "Trackpad chosen is Trackpad")
+check(words(.settings, L, features: nativeOn) == words(.settings, L) && words(.bar, L, features: nativeOn) == words(.bar, L), "the other cards as they were")
+check([N1, N2, N3].allSatisfy { count($0) <= 20 }, "Native Touch's rows within the 20 words")
 for f in everyFeatures {
     let pad = with(f) { $0.trackpadMode = true; $0.pinchOnMac = true; $0.rotateOnMac = true }
     for (layout, device) in [(L, "iPad"), (P, "iPad"), (L, "iPhone"), (F, "iPhone")] {
@@ -1382,16 +1423,16 @@ for vd in [nil, false, true] as [Bool?] { for apps in [nil, false, true] as [Boo
 check(newCombos == 864, "What's New's combinations: \(newCombos)")
 // Its words are their screens' own (the files this check does not compile, read as text).
 func source(_ path: String) -> String { (try? String(contentsOfFile: path, encoding: .utf8)) ?? "" }
-check(source("iOSClient/HostSettingsPanel.swift").contains("AdaptiveRow(title: \"\(TourPolicy.touchModeTitle)\", since: nil)")
+check(source("iOSClient/HostSettingsPanel.swift").contains("AdaptiveRow(title: String(localized: \"\(TourPolicy.touchModeTitle)\"), since: nil,")
       && TouchMode.trackpad.title == "Trackpad" && AppIconChoice.Copy.title == "App Icon", "Touch Mode's row, its Trackpad and App Icon as Settings writes them")
-check(source("iOSClient/KeyChords.swift").contains("static let title = \"\(TourPolicy.holdToLockTitle)\"")
-      && source("iOSClient/KeyChords.swift").contains("static let lockAction = \"\(TourPolicy.holdToLockAction)\""), "Hold to Lock Modifiers and its action as ModifierLock words them")
-check(source("iOSClient/RecordingPolicy.swift").contains("static let start = \"\(TourPolicy.startRecordingTitle)\"")
-      && source("iOSClient/RecordingPolicy.swift").contains("static let folder = \"\(TourPolicy.recordingsFolder)\""), "Start Recording and its folder as RecordingPolicy words them")
+check(source("iOSClient/KeyChords.swift").contains("static let title = String(localized: \"\(TourPolicy.holdToLockTitle)\")")
+      && source("iOSClient/KeyChords.swift").contains("static let lockAction = String(localized: \"\(TourPolicy.holdToLockAction)\")"), "Hold to Lock Modifiers and its action as ModifierLock words them")
+check(source("iOSClient/RecordingPolicy.swift").contains("static let start = String(localized: \"\(TourPolicy.startRecordingTitle)\")")
+      && source("iOSClient/RecordingPolicy.swift").contains("static let folder = String(localized: \"\(TourPolicy.recordingsFolder)\")"), "Start Recording and its folder as RecordingPolicy words them")
 check(source("iOSClient/FilesCopy+Device.swift").contains("\"Send Files to \\(mac)…\"") && source("iOSClient/FilesCopy+Device.swift").contains("\"Send Photos to \\(mac)…\""),
       "Send Files and Send Photos as their buttons begin")
-check(source("Sources/SillMenuBar/SettingsWindow.swift").contains("case .devices: \"\(TourPolicy.macDevicesTab)\""), "Sill for Mac's Devices tab as its window names it")
-check(source("Sources/SillHost/DarkenPolicy.swift").contains("static let toggle = \"Darken this Mac’s screen\""), "darkening's switch begins with Darken")
+check(source("Sources/SillMenuBar/SettingsWindow.swift").contains("case .devices: String(localized: \"\(TourPolicy.macDevicesTab)\")"), "Sill for Mac's Devices tab as its window names it")
+check(source("Sources/SillHost/DarkenPolicy.swift").contains("static let toggle = String(localized: \"Darken this Mac’s screen\")"), "darkening's switch begins with Darken")
 
 // The budget: one idea a card, at most four rows a basic and five on What's New, no row over 20 words, and these
 // totals for a run (title, subtitle and rows) with everything there; What's New alone is an upgrader's whole tour.

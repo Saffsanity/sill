@@ -1,0 +1,4 @@
+# The notice's Preview, Open and Save to Photos on an iPad mini, and what Open opens.
+ipad-three         -SillLayout device -SillFiles received3
+ipad-three-largest -SillLayout device -SillFiles received3 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXXL
+ipad-open-folder   -SillLayout device -SillFiles receivedopen --wait=8
