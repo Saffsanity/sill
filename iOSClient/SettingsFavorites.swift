@@ -29,7 +29,7 @@ extension SettingsMenus {
         case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, thumbnailHold, gestures, pinch, rotate
         // Keyboard and Dictation.
         case textFields, hideThumbnails, clipboard, pasteRightAway, clipboardImages, paste
-        case arrowKeys, functionKeys, standardFunctionKeys, appsKeyboard, holdToLock, dictatedLineBreaks, macKeyCommands, optionAsCommand, capsLock
+        case laptopKeyboard, arrowKeys, functionKeys, standardFunctionKeys, appsKeyboard, holdToLock, dictatedLineBreaks, macKeyCommands, optionAsCommand, capsLock
         // Game Controllers, Apple Pencil.
         case gameController, touchController, controllerTrackpad, combineControllers
         case pencil, pencilIgnoresFingers, pencilSmoothing, pencilOutline
@@ -74,7 +74,7 @@ extension SettingsMenus {
             case .textFields: return .textFields
             case .hideThumbnails: return .hideThumbnails
             case .clipboard, .pasteRightAway, .clipboardImages, .paste: return .clipboard
-            case .arrowKeys, .functionKeys, .standardFunctionKeys, .appsKeyboard, .holdToLock, .dictatedLineBreaks, .macKeyCommands,
+            case .laptopKeyboard, .arrowKeys, .functionKeys, .standardFunctionKeys, .appsKeyboard, .holdToLock, .dictatedLineBreaks, .macKeyCommands,
                  .optionAsCommand, .capsLock: return .keys
             case .gameController, .touchController, .controllerTrackpad, .combineControllers: return .gameController
             case .pencil, .pencilIgnoresFingers, .pencilSmoothing, .pencilOutline: return .pencil
@@ -125,6 +125,7 @@ extension SettingsMenus {
         case .rotate: return h.rotate
         case .pasteRightAway, .paste: return h.clipboardRowsUnder
         case .clipboardImages: return h.clipboardRowsUnder && h.clipboardImages
+        case .laptopKeyboard: return h.duo
         case .arrowKeys: return h.arrowKeys
         case .standardFunctionKeys: return h.standardFunctionKeys
         case .macKeyCommands: return h.macKeyCommands

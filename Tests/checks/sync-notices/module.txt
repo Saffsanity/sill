@@ -10,4 +10,5 @@ Sources/StreamProtocol/SafeText.swift
 Sources/StreamProtocol/RemoteIdentity.swift
 Sources/StreamProtocol/StreamMessage.swift
 Sources/StreamProtocol/Switcher.swift
+Sources/StreamProtocol/KeyLegends.swift
 Sources/StreamProtocol/MacBattery.swift

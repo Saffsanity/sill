@@ -1,0 +1,5 @@
+# `laptop-keys`
+
+**Checks:** fingers on Sill's own keyboard in the laptop pose (issue #403; `LaptopKeys`), against a Mac of the check's own that objects to a key pressed twice, let go twice or left down, and to an event that says other modifiers are held than are: a key down from the touch to the lift, quick typing rolled from key to key, two fingers on one key; shift, control, option and command held under a finger, tapped to latch, held to lock with that switch on; fn tapped, held and locked, F1 to F12 as their icons or themselves by the switch and by what the Mac takes, home, end, page up, page down and forward delete; caps, for capitals or for the Mac's input source; the Keyboard key's tap and hold; the trackpad's clicks with a modifier held; the keyboard going away with keys down; and 6,000 sequences of any fingers doing anything
+
+**Compiles:** `iOSClient/LaptopKeys.swift` with `LaptopKeyboard.swift`, `FunctionKeys.swift`, `KeyChords.swift`, `TextComposition.swift` and StreamProtocol as one module (`module.txt`)

@@ -70,6 +70,7 @@ MUTANTS = [
     ("C11 Start on the Virtual Desktop counted this device's", M, "                 .startOnVirtual, .bringWindows, .sendAudio,", "                 .bringWindows, .sendAudio,"),
     # What shows.
     ("D1 Apple Pencil on an iPhone", M, "case .pencil: return h.iPad", "case .pencil: return true"),
+    ("D2d Laptop Keyboard named on every device", M, 'add(String(localized: "Laptop Keyboard"), h.duo)', 'add(String(localized: "Laptop Keyboard"))'),
     ("D2 Around the Camera off the Duo", M, "case .cameraCorner: return h.aroundCamera", "case .cameraCorner: return true"),
     ("D11 Hinge Down When Sideways off the Duo", M, "case .hingeDown: return h.duo", "case .hingeDown: return true"),
     ("D15 the Aa button not in Look's summary", M, '            add(String(localized: "the Aa button"))\n', ""),
