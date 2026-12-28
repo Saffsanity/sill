@@ -28,6 +28,7 @@ against the code at wave-5-check 3672f8d0e:
   the Mac's kind and battery, keys the Mac does itself (a Shortcut key's list of names), Stats for Nerds and Connection Test, how Sill last
   closed (one line in a paired Mac's log), the widgets' shelf and the icon's menu, a Live Activity's names on the Lock Screen, the
   sealed Ethernet address, the add-only Photos permission, the three folders macOS asks about.
-- **The Tip Jar** (#759) has one sentence between `<!-- Tip Jar: …` and `<!-- /Tip Jar -->`: take it out if the version goes without it.
+- **The Tip Jar** (#759) has a sentence and a short section, each between `<!-- Tip Jar: …` and `<!-- /Tip Jar -->`: take both out if the version goes
+  without it. The words are the ones written with the Tip Jar's plan.
 - **Pairing over the cable** still says a device pairs by itself: true on main, changed by the draft that makes the Mac ask (#772), which edits
   those lines itself. The draft that keeps the Mac's sound on in a call (#782) edits its own line too.
