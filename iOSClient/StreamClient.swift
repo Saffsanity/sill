@@ -1361,6 +1361,10 @@ final class StreamClient: ObservableObject {
     /// What Save to Photos did with the last transfer from the Mac, on the chip until it goes.
     @Published var photosResult: DeviceFilesCopy.PhotosResult?
     var fileInExpiry: DispatchWorkItem?
+    /// What the notice's Preview or Open asks to put over the stream, until FilesOverStream takes it; and whether one is up,
+    /// while which the notice waits and a hardware keyboard's keys stay from the Mac.
+    @Published var filesAsk: FilesAsk?
+    @Published var filesUp = false
     /// A file shared into Sill from another app, waiting for the person's Send (StreamClient+Files).
     @Published var filesShared: FilesShared?
     var fileOutExpiry: DispatchWorkItem?

@@ -22,7 +22,7 @@ struct FilesShared: Equatable {
 // task that lets a transfer outlast Sill leaving the screen for a while, the device's auto-lock and the moves a
 // transfer holds. From the Mac (docs/files-plan.md §8.4): its hello says `files` 1, so the Mac may offer it files
 // (asked about while Ask Before Receiving Files is on) and answer its Get Files; DeviceFiles keeps them in Documents ›
-// From ‹Mac›, and the chip shows them with Show and Save to Photos (PhotoSaver), or saves photos and videos to Photos
+// From ‹Mac›, and the chip shows them with Preview, Open and Save to Photos (PhotoSaver), or saves photos and videos to Photos
 // by itself while Save Photos and Videos to Photos is on.
 //
 // Everything here is main thread.
@@ -207,7 +207,7 @@ extension StreamClient {
                 UINotificationFeedbackGenerator().notificationOccurred(DeviceFilesCopy.incomingWarns(s) ? .warning : .success)
             }
             if !DeviceFilesCopy.incomingEndShown(s) { fileIn = nil }
-            holdFileInResult(s.serial)
+            endIncomingLater()
             if IncomingFiles.holdsMoves(was), !OutgoingFiles.holdsMoves(fileOut) { filesMovesResume() }
             if newPhase, case .done = s.phase {
                 // Locked meanwhile, the device neither protects a file nor lets one be read: both wait until it can.
@@ -228,6 +228,47 @@ extension StreamClient {
         carryFiles()
     }
 
+    /// The end of a transfer from the Mac leaves the chip after its time; not under Preview or Open, which start it again as
+    /// they close (`filesClosed`).
+    private func endIncomingLater() {
+        fileInExpiry?.cancel()
+        fileInExpiry = nil
+        if let s = fileIn, s.isOver { holdFileInResult(s.serial) }
+    }
+
+    /// Which kept files are still in their folder, for the notice's buttons; published only when that changed.
+    private func lookAtKept() {
+        guard var s = fileIn else { return }
+        s.look { FileManager.default.fileExists(atPath: $0.path) }
+        if s != fileIn { fileIn = s }
+    }
+
+    /// The notice's Preview: Quick Look on the first kept file still there, the others beside it.
+    func previewReceived() {
+        lookAtKept()
+        guard let i = fileIn, let folder = i.folder,
+              let first = DeviceFilesCopy.receivedButtons(i, photosAnswered: photosResult != nil).preview else { return }
+        filesAsk = .preview(folder.appendingPathComponent(first), i.here.map { folder.appendingPathComponent($0) })
+        noteAction()
+    }
+
+    /// The notice's Open: the folder the files went to, in Files' own browser.
+    func openReceived() {
+        lookAtKept()
+        guard let i = fileIn, let folder = i.folder,
+              DeviceFilesCopy.receivedButtons(i, photosAnswered: photosResult != nil).open else { return }
+        filesAsk = .folder(folder)
+        noteAction()
+    }
+
+    /// Preview or Open closed: files may have been moved, renamed or deleted there, and the notice has its time again.
+    func filesClosed() {
+        filesUp = false
+        lookAtKept()
+        endIncomingLater()
+        noteAction()
+    }
+
     private static func samePhase(_ a: IncomingFiles.Phase?, _ b: IncomingFiles.Phase) -> Bool {
         switch (a, b) {
         case (.picking?, .picking), (.asking?, .asking), (.receiving?, .receiving): return true
@@ -244,7 +285,10 @@ extension StreamClient {
         photosResult = nil
         PhotoSaver.save(urls) { [weak self] result in
             guard let self else { return }
-            if removing, case .saved = result { for url in urls { try? FileManager.default.removeItem(at: url) } }
+            if removing, case .saved = result {
+                for url in urls { try? FileManager.default.removeItem(at: url) }
+                self.lookAtKept()
+            }
             self.photosResult = result
             UIAccessibility.post(notification: .announcement, argument: DeviceFilesCopy.photosLine(result))
         }
