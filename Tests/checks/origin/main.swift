@@ -19,6 +19,25 @@ ifs.prefixes = [("en0", b("192.168.1.0"), 24), ("en0", b("fd4e:4f6b:37dc:4a0f::"
 func c(_ remote: String, local: String? = nil, scope: String? = nil) -> P.Origin { P.classify(remote: remote, localAddress: local, scope: scope, interfaces: ifs) }
 func expect(_ name: String, _ got: P.Origin, _ want: P.Origin) { check("\(name) → \(got.rawValue)", got == want) }
 
+func wake(_ local: String, _ peer: String) -> String? {
+    InterfaceSnapshot.wakeInterface(local: local, peer: peer, interfaces: ifs)
+}
+check("wake address chooses the on-link adapter by the local endpoint",
+      wake("192.168.1.20", "192.168.1.23") == "en0"
+      && wake("2001:db8:1::20", "2001:db8:1::2") == "en0"
+      && wake("169.254.172.122", "169.254.1.2") == "en14")
+check("wake address stays out of routed, tunnel, bridge and loopback connections",
+      wake("192.168.1.20", "192.168.7.9") == nil
+      && wake("100.88.123.45", "100.88.123.46") == nil
+      && wake("203.0.113.20", "203.0.113.3") == nil
+      && wake("127.0.0.1", "127.0.0.2") == nil
+      && wake("192.168.1.20", "192.168.1.20") == nil)
+check("wake address: another adapter's network is not this one's", wake("192.168.1.20", "169.254.1.2") == nil)
+var notLAN = ifs
+notLAN.kind["en0"] = .other
+check("wake address: only an adapter that is the local network's",
+      InterfaceSnapshot.wakeInterface(local: "192.168.1.20", peer: "192.168.1.23", interfaces: notLAN) == nil)
+
 // 1–2 loopback, mapped IPv4
 expect("127.0.0.1", c("127.0.0.1", local: "127.0.0.1"), .loopback)
 expect("127.9.9.9 (all of 127/8)", c("127.9.9.9", local: "127.0.0.1"), .loopback)

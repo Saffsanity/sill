@@ -389,6 +389,13 @@ check("kind 67 is the keys the Mac does itself (macKey); 68 unknown (skipped); a
       header(67)?.kind == .macKey && header(68)?.kind == .unknown
       && StreamMessage.maxClientPayload(for: .macKey, clipboardImages: false) >= MacKeyAsk.maxPayload
       && StreamMessage.maxHostPayload(for: .macKey) >= MacKeyAnswer.maxPayload)
+var wakeCatalog = WindowList(macName: "Mac", windows: [], active: .desktop)
+check("a window list without a Wake-on-LAN address leaves it out: an older host's, and any device's but one paired on this network",
+      Wire.decode(WindowList.self, from: Wire.encode(wakeCatalog))?.wakeOnLANAddress == nil
+      && !String(decoding: Wire.encode(wakeCatalog), as: UTF8.self).contains("wakeOnLANAddress"))
+wakeCatalog.wakeOnLANAddress = "02:1A:2B:3C:4D:5E"
+check("a window list carries the Wake-on-LAN address as a string",
+      Wire.decode(WindowList.self, from: Wire.encode(wakeCatalog))?.wakeOnLANAddress == "02:1A:2B:3C:4D:5E")
 check("caps: 1 MiB client, 4 KiB pairing, 32 MiB frames, 4 MiB other",
       StreamMessage.maxClientPayload == 1_048_576 && StreamMessage.maxPairingPayload == 4096
       && StreamMessage.maxFramePayload == 33_554_432 && StreamMessage.maxOtherHostPayload == 4_194_304)

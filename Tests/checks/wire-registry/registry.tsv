@@ -635,6 +635,7 @@ field	WindowList.stats	Int?	main	main	skipped
 field	WindowList.sync	Int?	main	main	skipped
 field	WindowList.textFocus	Int?	main	main	skipped
 field	WindowList.unlockTyping	Int?	main	main	skipped
+field	WindowList.wakeOnLANAddress	String?	claimed	wake-on-lan	skipped
 field	WindowList.windows	[WindowInfo]	0.3.0	main	floor
 case	InputEvent.inputSource	(language: String?)	main	main	gated: list.inputSource
 case	InputEvent.combination	(character: String, modifiers: UInt64)	claimed	key-row-join	gated: WindowList.combinations

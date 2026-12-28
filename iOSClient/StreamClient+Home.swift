@@ -140,6 +140,8 @@ final class HomeDialer {
     private let pin: Data?
     private let identity: RemoteIdentity
     private let queue: DispatchQueue
+    /// A wake check authenticates the running host without opening a streaming session.
+    private let wakeProbe: Bool
     // On `queue`.
     private var index = 0
     private var current: NWConnection?
@@ -148,11 +150,12 @@ final class HomeDialer {
     private var timer: DispatchWorkItem?
     private var statuses: [Int32] = []
 
-    init(targets: [Target], pin: Data?, identity: RemoteIdentity, queue: DispatchQueue) {
+    init(targets: [Target], pin: Data?, identity: RemoteIdentity, queue: DispatchQueue, wakeProbe: Bool = false) {
         self.targets = targets
         self.pin = pin
         self.identity = identity
         self.queue = queue
+        self.wakeProbe = wakeProbe
     }
 
     func start() {
@@ -179,20 +182,23 @@ final class HomeDialer {
         onFallback = false
         let t = targets[index]
         dial(t.endpoint, ipv6Only: t.fallback != nil,
-             wait: t.fallback != nil ? DiscoveryPolicy.wiredWait : Double(RemoteTLS.dialTimeout) + 2)
+             wait: wakeProbe ? 2.5 : (t.fallback != nil ? DiscoveryPolicy.wiredWait : Double(RemoteTLS.dialTimeout) + 2))
     }
 
     private func dial(_ endpoint: NWEndpoint, ipv6Only: Bool, wait: Double) {
         let t = targets[index]
         let refused = WeakConnection()
-        let c = NWConnection(to: endpoint, using: DeviceTLS.home(identity: identity, alpn: RemoteTLS.pairingALPN, pin: pin,
+        let parameters = DeviceTLS.home(identity: identity,
+                                                                 alpn: wakeProbe ? RemoteTLS.sessionALPN : RemoteTLS.pairingALPN, pin: pin,
                                                                  peerToPeer: t.peerToPeer, queue: queue, ipv6Only: ipv6Only,
                                                                  connectTimeout: RemoteTLS.dialTimeout,
                                                                  onPinRefused: { [weak self] in
             // A Bonjour row's connection whose pin fails goes on retrying, unreported: it ends here.
             guard let self, let c = refused.connection, !self.finished, self.current === c else { return }
             self.ended(c, status: DiscoveryPolicy.pinRefused)
-        }))
+        })
+        if wakeProbe { parameters.prohibitedInterfaceTypes = [.cellular, .loopback, .other] }
+        let c = NWConnection(to: endpoint, using: parameters)
         refused.connection = c
         current = c
         c.stateUpdateHandler = { [weak self] state in self?.changed(c, endpoint, state) }

@@ -76,6 +76,8 @@ struct SavedMac: Codable, Hashable, Identifiable {
     /// This Mac answered what the first-time setup picked for it (SetupCarry): taken, or kept its own choice. It is asked once; a new
     /// pairing with the same Mac keeps it (`SavedMacs.adding`). Optional, so a record from before it decodes.
     var setupSettled: Bool?
+    /// Local Wake-on-LAN settings, optional for records made by older builds.
+    var wakeOnLAN: SavedWakeOnLAN?
 
     var id: String { macID }
     var fingerprintData: Data? { Base64URL.decode(fingerprint).flatMap { $0.count == 32 ? $0 : nil } }
@@ -83,6 +85,41 @@ struct SavedMac: Codable, Hashable, Identifiable {
     /// The Mac's addresses and the typed ones: the first group a dial tries (the remembered ones,
     /// SavedMacs.remembered, come after it).
     var allAddresses: [MacAddress] { addresses + (typedAddresses ?? []) }
+}
+
+/// What Wake Mac needs of a saved Mac: its adapter's hardware address and the address it has on this network, learned from
+/// the Mac while connected at home, or both typed by hand, which then stand in for the learned pair.
+struct SavedWakeOnLAN: Codable, Hashable {
+    struct Target: Equatable, Sendable {
+        let hardware: String
+        let host: String
+    }
+
+    var learnedMAC: String?
+    var learnedHost: String?
+    var learnedPort: UInt16?
+    var manualMAC: String?
+    var manualHost: String?
+
+    var hardwareAddress: String? { manualMAC ?? learnedMAC }
+    var hasManualOverride: Bool { manualMAC != nil || manualHost != nil }
+    var target: Target? {
+        let pair = hasManualOverride ? (manualMAC, manualHost) : (learnedMAC, learnedHost)
+        guard let hardware = pair.0, let host = pair.1 else { return nil }
+        return Target(hardware: hardware, host: host)
+    }
+
+    mutating func learn(_ hardware: String, host: String?, port: UInt16? = nil) {
+        if learnedMAC != hardware {
+            learnedHost = nil
+            learnedPort = nil
+        }
+        learnedMAC = hardware
+        if let host {
+            learnedHost = host
+            learnedPort = port
+        }
+    }
 }
 
 /// A VPN address the Mac listed once and no longer lists (SavedMac.rememberedAddresses), with when it
@@ -211,6 +248,7 @@ enum SavedMacs {
         if list.contains(where: { $0.macID == mac.macID && $0.setupSettled == true }) { mac.setupSettled = true }
         if let old = list.first(where: { $0.macID == mac.macID }) {
             mac.kind = mac.kind ?? old.kind
+            mac.wakeOnLAN = mac.wakeOnLAN ?? old.wakeOnLAN
             let at = mac.pairedAt.timeIntervalSince1970
             let kept = remembering(outgoing: old.addresses, outgoingAt: listedAt(old),
                                    kept: (old.rememberedAddresses ?? []) + (mac.rememberedAddresses ?? []),

@@ -4893,6 +4893,7 @@
         }
       }
     },
+    "%@ didn’t respond to the wake request." : {},
     "%@ didn’t show a code by itself. On the Mac, choose Pair iPhone or iPad… in the Sill menu." : {
       "localizations" : {
         "de" : {
@@ -6740,6 +6741,7 @@
         }
       }
     },
+    "%@ is reachable. Tap to connect." : {},
     "%@ is saved. Tap it to connect." : {
       "localizations" : {
         "de" : {
@@ -19556,6 +19558,7 @@
         }
       }
     },
+    "Automatically detected: %@. Enter both the MAC address and the local IP assigned to the same adapter to override it." : {},
     "Available" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23443,6 +23446,16 @@
         }
       }
     },
+    "Check that this %@ and %@ are on the same local network." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Check that this %1$@ and %2$@ are on the same local network."
+          }
+        }
+      }
+    },
     "Choose 60 fps: %@ shows %lld of the %lld frames a second that arrive." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25020,6 +25033,7 @@
         }
       }
     },
+    "Connect to the awake Mac on this network to find its address, or enter its MAC and local IP addresses." : {},
     "Connected %@." : {
       "localizations" : {
         "de" : {
@@ -29823,6 +29837,7 @@
         }
       }
     },
+    "Edit Wake-on-LAN…" : {},
     "Edit favorites" : {
       "localizations" : {
         "de" : {
@@ -30560,6 +30575,7 @@
         }
       }
     },
+    "Enter the MAC address and local IP of the same adapter, or use automatic detection." : {},
     "Equals" : {
       "localizations" : {
         "de" : {
@@ -42737,6 +42753,7 @@
         }
       }
     },
+    "Local IP address" : {},
     "Lock" : {
       "localizations" : {
         "de" : {
@@ -43534,6 +43551,7 @@
         }
       }
     },
+    "MAC address" : {},
     "Mac" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -53205,6 +53223,7 @@
         }
       }
     },
+    "Pair this %@ with the Mac again to check whether it wakes." : {},
     "Pair with %@" : {
       "localizations" : {
         "de" : {
@@ -64691,6 +64710,7 @@
         }
       }
     },
+    "Set Up Wake-on-LAN…" : {},
     "Set Up…" : {
       "localizations" : {
         "de" : {
@@ -68261,6 +68281,7 @@
         }
       }
     },
+    "Sill couldn’t send the wake packet. Check Local Network access and try again." : {},
     "Sill draws around the Dynamic Island. With the iPhone sideways, swipe left or right above or below it to change it." : {
       "localizations" : {
         "de" : {
@@ -87849,6 +87870,7 @@
         }
       }
     },
+    "Use Automatic" : {},
     "Use Option as ⌘" : {
       "localizations" : {
         "de" : {
@@ -88905,6 +88927,7 @@
         }
       }
     },
+    "Waiting for %@ to respond…" : {},
     "Waiting for %@…" : {
       "localizations" : {
         "de" : {
@@ -88957,6 +88980,8 @@
         }
       }
     },
+    "Wake Mac" : {},
+    "Wake-on-LAN" : {},
     "Watching" : {
       "localizations" : {
         "de" : {
