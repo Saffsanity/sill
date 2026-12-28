@@ -532,7 +532,6 @@ struct FavoritePicker: View {
 
     let place: Place
     let entries: [SettingsSearch.Entry]
-    let mac: String
     let chosen: SettingsFavorites
     /// The keyboard's top edge in the window, while there is one.
     let keyboardTop: CGFloat?
@@ -670,9 +669,9 @@ struct FavoritePicker: View {
     }
 
     @ViewBuilder private var found: some View {
-        let all = kept.hits(entries, typed: typed, mac: mac), hits = all.filter(\.setting.canBeFavorite)
+        let all = kept.hits(entries, typed: typed), hits = all.filter(\.setting.canBeFavorite)
         // One of the first page's own, by its name: always there, so never added.
-        let always = all.first { !$0.setting.canBeFavorite && $0.place == .title }.map { SettingsFavorites.Copy.always($0.entry.title) }
+        let always = all.first { !$0.setting.canBeFavorite && $0.place == .title }.map { SettingsFavorites.Copy.always($0.entry.shown) }
         if hits.isEmpty {
             card { words(always ?? SettingsFavorites.Copy.none(typed)).font(.subheadline).padding(14) }
         } else {
@@ -705,14 +704,14 @@ struct FavoritePicker: View {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 8) {
-                        MarkedText(text: entry.title, typed: hit == nil ? "" : typed, mac: mac).foregroundStyle(Palette.text)
+                        MarkedText(text: entry.title, typed: hit == nil ? "" : typed).foregroundStyle(Palette.text)
                         if setting.beta { BetaTag() }
                     }
                     if !under.isEmpty {
                         Text(under).font(.footnote).foregroundStyle(Palette.muted)
                     }
                     if let line = hit?.line {
-                        MarkedText(text: SettingsSearch.excerpt(line, typed, mac: mac), typed: typed, mac: mac, once: true)
+                        MarkedText(text: SettingsSearch.excerpt(line, typed), typed: typed, once: true)
                             .font(.footnote)
                             .foregroundStyle(Palette.muted)
                             .lineLimit(1)
