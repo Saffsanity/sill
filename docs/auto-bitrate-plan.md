@@ -72,7 +72,7 @@ So down is quick, and up must go in small steps: one large one is a burst of up 
 | Moving picture, Retina | 98 | 37 | not run | 9 | not run |
 | Moving picture, Standard | not run | 25 | 18 | 13 | 7 |
 
-144 KB is 1.2 s of a 1 Mbit/s link, and one comes every 4 s of motion: that, with 128 KB already waiting in TCP, is why 1 Mbit/s stays behind.
+144 KB is 1.2 s of a 1 Mbit/s link (the harness's own, about 95 KB, is 0.8 s), and one comes every 4 s of motion. With the 128 KB TCP takes ahead, that is most likely why 1 Mbit/s stays behind; it was not taken apart.
 
 **The same bits over 60 or 30 pictures**: how near a moving picture is to the true one, in dB (more is sharper; 3 dB is a small step, 10 a large one). That moving text is ragged under about 28 is my reading of the numbers: no stills of a scroll were made.
 
