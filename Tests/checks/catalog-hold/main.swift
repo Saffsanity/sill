@@ -325,6 +325,11 @@ check("home, there after 0.12 s, no good link by its rate: twice as many", h.rea
 h = H(now: 0, home: true)
 for i in 0..<50 { h.hold(.icon("app\(i)"), Data(count: 30_000), now: 0) }
 for _ in 0..<h.ready(link(reached: 0), now: 0) { _ = h.next(); h.went(end: 120_000, now: 0) }
+var weakStrip = atHome(icons: 60, windows: 20, rate: mbit(1), rtt: 0.04).h
+check("home, a weak link: before the picture nothing; its keyframe handed over, the strip's other icons right behind it, 16 with the first four, though the link does not rest",
+      weakStrip.ready(link(picture: true, reached: nil), now: 2.5) == 0 && weakStrip.ready(link(busy: true, waiting: 1 << 20, reached: nil), now: 2.55) == H.stripAtOnce - H.tryFirst)
+for _ in 0..<(H.stripAtOnce - H.tryFirst) { _ = weakStrip.next(); weakStrip.went(end: 200_000, now: 2.55) }
+check("…and then no more beside it", weakStrip.ready(link(busy: true, waiting: 1 << 20, reached: nil), now: 2.6) == 0)
 var brisk = h
 check("home, 120 KB there within 43 ms, so the other 1.4 MB within half a second: a good link, all 46 at once", brisk.ready(link(reached: 120_000), now: 0.043) == 46 && brisk.pace == .open)
 check("…within 44 ms, so not quite: twice as many", h.ready(link(reached: 120_000), now: 0.044) == 8 && h.pace == .trying)

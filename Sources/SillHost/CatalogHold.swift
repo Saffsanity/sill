@@ -11,7 +11,9 @@ import StreamProtocol
 /// At home (since 2026-12-28; docs/steps/2026-12-28-weak-home.md) the link shows first what it is (`Pace`): a few go at once,
 /// twice as many each time they have arrived, and all the rest as soon as the link has shown that it takes them within
 /// `openWithin`, a few hundredths of a second later on a good one, where nothing ever waits again. A few that are not there within `tryBack` say a weak link: from
-/// then on the rules below, as away, so its first picture waits behind those few and not behind a megabyte.
+/// then on the rules below, as away, so its first picture waits behind those few and not behind a megabyte. Only the strip's
+/// icons go right behind the first picture there, whether the link rests or not: at home a stream is often more than a weak
+/// link carries, and one a second would leave the strip without them for a quarter of a minute.
 ///
 /// - What waits: a newer icon of an app, or thumbnail of a window, takes the older one's place, so the hold is never
 ///   longer than the Mac's apps and windows are many. The icons of apps with a window in the list go first (the device's
@@ -78,6 +80,7 @@ struct CatalogHold {
         case paced
     }
     private(set) var pace: Pace
+    private let home: Bool
     /// How often StreamServer looks while it tries.
     static let lookTrying: Double = 0.01
     /// The first few: about 25 KB, a fifth of a second of 1 Mbit/s.
@@ -263,6 +266,7 @@ struct CatalogHold {
     /// A device admitted at `now`; `home`: at home, where the link is tried first.
     init(now: Double, home: Bool = false) {
         began = now; pictureSince = now; waitingSince = now
+        self.home = home
         pace = home ? .trying : .paced
     }
 
@@ -278,7 +282,7 @@ struct CatalogHold {
         if link.awaitsPicture, now - pictureSince < Self.pictureWait { return 0 }
         let strip = icons.filter(shownApps.contains).count
         let idle = !link.keyframeBusy && link.waiting <= Self.idleBytes
-        if idle, strip > 0, iconsGone < Self.stripAtOnce {
+        if idle || home, strip > 0, iconsGone < Self.stripAtOnce {
             atOnce = true
             return min(strip, Self.stripAtOnce - iconsGone)
         }

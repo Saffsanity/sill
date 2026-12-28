@@ -28,9 +28,9 @@ RULE = [
     ("behind frames that wait", F, "let idle = !link.keyframeBusy && link.waiting <= Self.idleBytes", "let idle = !link.keyframeBusy"),
     ("the idle mark an eighth", F, "static let idleBytes = 16 * 1024", "static let idleBytes = 2 * 1024"),
     # the strip at once
-    ("the strip's as the rest", F, "        if idle, strip > 0, iconsGone < Self.stripAtOnce {\n            atOnce = true\n            return min(strip, Self.stripAtOnce - iconsGone)\n        }\n", ""),
+    ("the strip's as the rest", F, "        if idle || home, strip > 0, iconsGone < Self.stripAtOnce {\n            atOnce = true\n            return min(strip, Self.stripAtOnce - iconsGone)\n        }\n", ""),
     ("all of the strip's, however many", F, "return min(strip, Self.stripAtOnce - iconsGone)", "return strip"),
-    ("the strip's beside a keyframe on its way", F, "if idle, strip > 0, iconsGone < Self.stripAtOnce {", "if strip > 0, iconsGone < Self.stripAtOnce {"),
+    ("the strip's beside a keyframe on its way", F, "if idle || home, strip > 0, iconsGone < Self.stripAtOnce {", "if strip > 0, iconsGone < Self.stripAtOnce {"),
     ("the strip's wait behind each other taken for the link's", F, "onTheWay.append((end, now, !atOnce && pace == .paced))", "onTheWay.append((end, now, true))"),
     ("none tells of the link after the strip's", F, "        note(link.reached, now: now)\n        atOnce = false\n", "        note(link.reached, now: now)\n"),
     # how many of the rest at once
@@ -86,6 +86,7 @@ RULE = [
     ("tried beside a keyframe", F, "guard !link.keyframeBusy, link.waiting <= Self.idleBytes else {\n            guard now", "guard link.waiting <= Self.idleBytes else {\n            guard now"),
     ("tried behind frames that wait", F, "guard !link.keyframeBusy, link.waiting <= Self.idleBytes else {\n            guard now", "guard !link.keyframeBusy else {\n            guard now"),
     ("tried for good beside a keyframe", F, "            guard now - waitingSince >= Self.tryFor else { return 0 }\n", "            return 0\n"),
+    ("the strip's wait for a rest on a weak link at home", F, "if idle || home, strip > 0,", "if idle, strip > 0,"),
     ("what went to try it not weighed", F, "        trialBytes += message?.count ?? 0\n", ""),
     # the line
     ("the line counts what waits", F, "the last of \\(hold.iconsGone) icon", "the last of \\(hold.count) icon"),
