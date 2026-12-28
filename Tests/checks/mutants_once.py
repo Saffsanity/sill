@@ -127,7 +127,7 @@ def shim(argv):
 
 def lines_of(path):
     if not os.path.exists(path): return []
-    with open(path) as f: return [json.loads(l) for l in f if l.strip()]
+    with open(path) as f: return [json.loads(l) for l in f.read().split("\n")[:-1]]       # not a line still being written
 
 
 # ---- the switches ----
@@ -334,9 +334,16 @@ class Once:
         quiet = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "stdin": subprocess.DEVNULL, "cwd": ROOT}
         script = read(os.path.join(HERE, self.name, "run.sh")).decode()
         if not re.search(r"^[^#\n]*(swiftc|module\.py|build\.sh)", script, re.M): return     # a check of texts, or of C
-        subprocess.run([os.path.join(HERE, self.name, "run.sh")], env=self.environment("check"), **quiet)
-        checks = lines_of(os.path.join(self.folder, "check.jobs"))
-        if not checks: return
+        jobs = os.path.join(self.folder, "check.jobs")
+        p = subprocess.Popen([os.path.join(HERE, self.name, "run.sh")], env=self.environment("check"), start_new_session=True, **quiet)
+        began = time.time()
+        while p.poll() is None and time.time() - began < 120 and not self.one_file(lines_of(jobs)): time.sleep(0.1)
+        if p.poll() is None:
+            try: os.killpg(p.pid, signal.SIGTERM)
+            except ProcessLookupError: pass
+            p.wait()
+        checks = lines_of(jobs)
+        if not checks or self.one_file(checks): return
         subprocess.run(self.command, env=self.environment("plan"), **quiet)
         jobs = lines_of(os.path.join(self.folder, "plan.jobs"))
         self.jobs = len(jobs)
@@ -372,6 +379,11 @@ class Once:
             if len(group.mutants) < 2:                      # nothing saved
                 self.alone += [(n, "the only one of its build") for n in group.mutants]; continue
             self.groups.append(group)
+
+    @staticmethod
+    def one_file(checks):
+        """A program of one file that is not main.swift (asc's) has no room for a second, and its script tries it for minutes."""
+        return bool(checks) and all(len(c["sources"]) == 1 and "main.swift" not in c["sources"] for c in checks)
 
     def count(self): return sum(len(g.mutants) for g in self.groups)
 
