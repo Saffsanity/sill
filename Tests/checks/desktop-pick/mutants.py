@@ -36,6 +36,9 @@ MUTANTS = [
     ("W3 off's footnote without the way on", "pick", " Turn this on to bring it to the Desktop you’re showing instead.\"", "\""),
     ("W4 an older Mac's line without its name", "pick", "on \\(mac.isEmpty ? \"the Mac\" : mac).\"", "on the Mac.\""),
     ("W5 the Mac's footnote without the way back", "pick", " One brought to the Virtual Desktop goes back where it was when the Virtual Desktop goes.\"", "\""),
+    # Which window
+    ("Q1 an app in full screen on that display filled there", "bring", "return windows.contains { $0.id == w && $0.fullScreen } ? .fullScreen(w) : .there(w)", "return .there(w)"),
+    ("Q2 any window of its in full screen", "bring", "windows.contains { $0.id == w && $0.fullScreen }", "windows.contains { $0.fullScreen }"),
     # How often a waited app is looked at
     ("K6 the app asked without a window", "bring", "        list.contains { ($0[kCGWindowOwnerPID as String] as? pid_t) == pid && (", "        list.isEmpty || list.contains { ("),
     ("K7 a menu bar item counts", "bring", " && ($0[kCGWindowLayer as String] as? Int) == 0\n", "\n"),
@@ -105,7 +108,7 @@ MUTANTS = [
     ("C4 full screen before cannot move", "bring", "        if !w.standard { return .cannotMove(id) }\n        if w.fullScreen { return .fullScreen(id) }",
      "        if w.fullScreen { return .fullScreen(id) }\n        if !w.standard { return .cannotMove(id) }"),
     ("C5 there never", "bring", "        return DesktopWindowLedger.isOn(w.frame, target, among: screens) ? .there(id) : .move(id)", "        return .move(id)"),
-    ("C6 an app's there as moved", "bring", "            case .there(let w): return .there(w)", "            case .there(let w): return .move(w)"),
+    ("C6 an app's there as moved", "bring", "? .fullScreen(w) : .there(w)", "? .fullScreen(w) : .move(w)"),
     ("C7 an app in full screen: none", "bring", "            case .fullScreen(let w): return .fullScreen(w)", "            case .fullScreen: return .none"),
     ("C8 a window gone taken as moved", "bring", "        guard let w = windows.first(where: { $0.id == id }) else { return .none }",
      "        guard let w = windows.first(where: { $0.id == id }) else { return .move(id) }"),
