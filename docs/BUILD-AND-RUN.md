@@ -1260,6 +1260,8 @@ comparison with another commit pixel for pixel (`--baseline`).
 - A device of the list with no simulator (the small and the largest iPhone, the 13-inch iPad) is drawn at its own size and
   safe area on the nearest one, and taken on its own from the day that exists: `Scripts/agent-simulators.sh create-sweep`,
   on Noah's word only.
+- A device drawn on its side can show its list blurred towards one end: iOS's scroll edge effect, which the harness's turned
+  drawing alone brings on (docs/steps/2026-11-18-settings-pane.md). No device shows it.
 - Sill is dark whatever the device's appearance; only the few screens with a light look (`{look}` in the matrix) are taken in both.
 
 **What counts as a change.** The pictures are kept at 1.5 pixels a point. A pixel changed when nothing within one pixel of it
@@ -1274,10 +1276,10 @@ picture on this Mac). What each takes for a fault that is none; a `known` line i
 | not there | the app was gone when its photo was taken | none known |
 | empty | one colour, or nearly and no words | a screen meant to be black |
 | cut | a line ends in … where the app's own words go on | words shortened on purpose; misses what the picture's reader misread |
-| off the edge | something reaches past the left or right side and cannot be scrolled there | a decoration with words of its own |
-| under the camera, in the fold, under the home bar | a control that does not scroll lies there | a control put there on purpose; misses one drawn over a list, which counts as the list's |
-| overlap | two controls over each other by more than 6 points, neither inside the other | rows whose touch areas reach into the next; what is open over them and does not hide them from VoiceOver |
-| small | a control under 44 points | its touch area can be larger than what VoiceOver outlines; a keyboard's keys |
+| off the edge | something reaches past the left or right side and is in no row that scrolls there | a decoration with words of its own |
+| under the camera, in the fold, under the home bar | a control that does not scroll lies there | a control put there on purpose |
+| overlap | two controls over each other by more than 6 points, neither inside the other, both in one list or both in none | touch areas that reach into the next; misses a bar over a list, which is how lists are made |
+| small | a control under 44 points that is in no list | its touch area can be larger than what VoiceOver outlines; misses the rows of lists, of which only the words are measured |
 | English | the exact English sentence where the language's table has another | a word used as a name; misses a sentence in no table |
 
 Left out, since it could not be made sure: words cut without an …, colours too close to read, uneven margins, and English

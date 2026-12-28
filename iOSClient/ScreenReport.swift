@@ -66,8 +66,8 @@ import UIKit
             }
             return nil
         }
-        func visit(_ object: NSObject, _ way: [String]) {
-            guard way.count < 60, seen.count < 5000, !object.accessibilityElementsHidden, seen.insert(ObjectIdentifier(object)).inserted else { return }
+        func visit(_ object: NSObject, _ depth: Int) {
+            guard depth < 60, seen.count < 5000, !object.accessibilityElementsHidden, seen.insert(ObjectIdentifier(object)).inserted else { return }
             if object.isAccessibilityElement {
                 let frame = object.accessibilityFrame
                 var e: [String: Any] = ["frame": numbers(frame), "kind": kind(object.accessibilityTraits)]
@@ -79,7 +79,6 @@ import UIKit
                     let shown = frame.intersection(around.convert(around.bounds, to: nil))
                     e["shown"] = numbers(shown.isNull ? CGRect(origin: frame.origin, size: .zero) : shown)
                 }
-                if UserDefaults.standard.bool(forKey: "SillScreenReportWay") { e["way"] = way.joined(separator: " > ") }
                 elements.append(e)
                 return
             }
@@ -90,9 +89,9 @@ import UIKit
             }
             if children.isEmpty, let view = object as? UIView { children = view.subviews.filter { !$0.isHidden && $0.alpha > 0 } }
             if let modal = children.last(where: { $0.accessibilityViewIsModal }) { children = [modal] }
-            children.forEach { visit($0, way + [String(describing: type(of: object)) + (object.accessibilityViewIsModal ? "!" : "")]) }
+            children.forEach { visit($0, depth + 1) }
         }
-        visit(window, [])
+        visit(window, 0)
         let safe = window.safeAreaInsets
         return ["window": [tenth(window.bounds.width), tenth(window.bounds.height)],
                 "safeArea": [safe.top, safe.left, safe.bottom, safe.right].map(tenth), "elements": elements, "scrolls": scrolls] as NSDictionary

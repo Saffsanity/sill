@@ -263,8 +263,12 @@ def findings(photo, report, words, commonest, strings=None):
         found("empty", f"{100 * commonest:.1f} % of the picture is one colour" + ("" if words else ", and no words"))
     if not report:
         return out
-    elements = [e for e in report["elements"] if e["frame"][2] > 1 and e["frame"][3] > 1 and max(overlap(e["frame"], [0, 0, w, h])) > 0
-                and min(overlap(e["frame"], [0, 0, w, h])) > 0]
+    screen, elements = [0, 0, w, h], []
+    for e in report["elements"]:
+        shown = e.get("shown", e["frame"])      # the part of it that its scroll view lets show
+        across, down = overlap(shown, screen)
+        if across > 3 and down > 3:
+            elements.append(dict(e, shown=[max(0, shown[0]), max(0, shown[1]), across, down]))
     labels = [t for e in elements for t in (e.get("label"), e.get("value")) if t]
 
     # A line that ends in … where the app's own words for it go on.
@@ -280,36 +284,38 @@ def findings(photo, report, words, commonest, strings=None):
                 found("cut", f"“{line['text']}” of “{label}”", line["frame"])
                 break
 
-    scrolls = [(s["frame"], s["content"]) for s in report["scrolls"]]
-
-    def moves(frame, axis):
-        """Whether the frame lies in something that scrolls along that axis (0 across, 1 down)."""
-        return any(content[axis] > at[2 + axis] + 1 and overlap(frame, at)[axis] > 0
-                   and overlap(frame, at)[1 - axis] > 0.9 * min(frame[3 - axis], at[3 - axis]) for at, content in scrolls)
+    def scrolls(e, axis):
+        """Whether it lies in something that scrolls along that axis (0 across, 1 down)."""
+        if e.get("scroll") is None:
+            return False
+        around = report["scrolls"][e["scroll"]]
+        return around["content"][axis] > around["frame"][2 + axis] + 1
 
     controls = [e for e in elements if e["kind"] in CONTROLS and e.get("label")]
     for e in elements:
         x, y, ew, eh = e["frame"]
-        if e.get("label") and (x < -4 or x + ew > w + 4) and not moves(e["frame"], 0):
+        if e.get("label") and (x < -4 or x + ew > w + 4) and not scrolls(e, 0):
             found("off the edge", e["label"], e["frame"])
-    fixed = [e for e in controls if not moves(e["frame"], 0) and not moves(e["frame"], 1) and e["frame"][2] * e["frame"][3] < 0.4 * w * h]
+    # Not the picture's own surface, which everything lies on; nor what moves, which a finger brings out from under anything.
+    fixed = [e for e in controls if not scrolls(e, 0) and not scrolls(e, 1) and e["frame"][2] * e["frame"][3] < 0.4 * w * h]
     keeps = [("under the camera", photo.get("camera"), 2), ("in the fold", photo.get("fold"), 6),
              ("under the home bar", [(w - 134) / 2, h - 13, 134, 5] if photo.get("home") else None, 2)]
     for e in fixed:
         for rule, keep, much in keeps:
-            if keep and min(overlap(e["frame"], keep)) > much:
+            if keep and min(overlap(e["shown"], keep)) > much:
                 found(rule, e["label"], e["frame"])
+        if min(e["frame"][2:]) < 43.5 and not e.get("dimmed"):
+            found("small", e["label"], e["frame"])
     for i, a in enumerate(controls):
         for b in controls[i + 1:]:
-            across, down = overlap(a["frame"], b["frame"])
-            small = min(a["frame"][2] * a["frame"][3], b["frame"][2] * b["frame"][3])
+            # In one list, or both in none: a list runs under the bars over it.
+            if (a.get("scroll") != b.get("scroll")) or (a.get("scroll") is None and (a not in fixed or b not in fixed)):
+                continue
+            across, down = overlap(a["shown"], b["shown"])
+            small = min(a["shown"][2] * a["shown"][3], b["shown"][2] * b["shown"][3])
             # One in the other (a row and its button) is how such rows are made; a corner over a corner is not.
             if min(across, down) > 6 and 0.15 * small < across * down < 0.9 * small:
                 found("overlap", f"{a['label']} | {b['label']}", a["frame"])
-    for e in controls:
-        ew, eh = e["frame"][2:]
-        if min(ew, eh) < 43.5 and not e.get("dimmed"):
-            found("small", e["label"], e["frame"])
     if strings:
         for label in labels:
             for part in [label] + label.split(", "):

@@ -128,7 +128,15 @@ SCREEN = {"size": [400, 800], "camera": [140, 14, 120, 37], "fold": [0, 380, 400
 
 
 def rules(*elements, scrolls=(), words=(), commonest=0.5, strings=None, screen=SCREEN):
-    made = {"elements": [dict(zip(("kind", "label", "frame", "value"), e)) for e in elements], "scrolls": [{"frame": f, "content": c} for f, c in scrolls]}
+    """The rules that find something. An element that ends in a number is in that scroll view, and shows what that lets show."""
+    made = {"elements": [], "scrolls": [{"frame": f, "content": c} for f, c in scrolls]}
+    for e in elements:
+        e, around = (e[:-1], e[-1]) if isinstance(e[-1], int) else (e, None)
+        one = dict(zip(("kind", "label", "frame", "value"), e))
+        if around is not None:
+            (x, y, w, h), (u, v, a, b) = one["frame"], scrolls[around][0]
+            one.update(scroll=around, shown=[max(x, u), max(y, v), max(0, min(x + w, u + a) - max(x, u)), max(0, min(y + h, v + b) - max(y, v))])
+        made["elements"].append(one)
     return [f["rule"] for f in s.findings(screen, made, [{"text": t, "frame": [0, 0, 10, 10]} for t in words], commonest, strings)]
 
 
@@ -143,12 +151,13 @@ ok("cut: not a sentence that ends in …", rules(("button", "Pair This iPad…",
 ok("cut: not words that are nobody's (a window's own title in the picture)", rules(long, words=["Untitled docu…"]) == [])
 wide = ("text", "Wide", [350, 200, 80, 20])
 ok("off the edge", rules(wide) == ["off the edge"])
-ok("off the edge: not in a row that moves sideways", rules(wide, scrolls=[([0, 190, 400, 40], [900, 40])]) == [])
-ok("off the edge: in a list that only moves down it is", rules(wide, scrolls=[([0, 100, 400, 600], [400, 1600])]) == ["off the edge"])
+ok("off the edge: not in a row that moves sideways", rules((*wide, 0), scrolls=[([0, 190, 400, 40], [900, 40])]) == [])
+ok("off the edge: in a list that only moves down it is", rules((*wide, 0), scrolls=[([0, 100, 400, 600], [400, 1600])]) == ["off the edge"])
 ok("what is off the screen altogether is not on it", rules(("button", "Gone", [500, 0, 50, 50])) == [])
 under = ("button", "Under", [120, 20, 60, 44])
 ok("under the camera", rules(under) == ["under the camera"])
-ok("under the camera: not a list that moves under it", rules(under, scrolls=[([0, 0, 400, 800], [400, 2000])]) == [])
+ok("under the camera: not a list that moves under it", rules((*under, 0), scrolls=[([0, 0, 400, 800], [400, 2000])]) == []
+   and rules((*under, 0), scrolls=[([0, 0, 400, 800], [400, 700])]) == ["under the camera"])
 ok("under the camera: not on a screen without one", rules(under, screen=dict(SCREEN, camera=None)) == [])
 ok("under the camera: not words, which nobody taps", rules(("text", "Under", [120, 20, 60, 44])) == [])
 ok("in the fold", rules(("button", "Folded", [10, 370, 60, 44])) == ["in the fold"])
@@ -157,7 +166,13 @@ ok("under the home bar", rules(("button", "Low", [150, 756, 60, 44])) == ["under
 ok("the picture's own surface is no control under anything", rules(("button", "Picture", [0, 0, 400, 700])) == [])
 ok("overlap", rules(fine, ("button", "Other", [90, 110, 100, 60])) == ["overlap"])
 ok("overlap: not a button in its row, nor two that touch", rules(("button", "Row", [0, 100, 400, 60]), ("button", "In it", [340, 105, 50, 50]), ("button", "Next", [0, 158, 400, 60])) == [])
+LIST = [([0, 100, 400, 500], [400, 2000])]
+rows = ("button", "Row", [10, 560, 380, 60], 0), ("button", "Next", [10, 600, 380, 60], 0), ("button", "Bar", [10, 590, 380, 50])
+ok("overlap: two rows of one list, by what shows of them; never a row and the bar it runs under", rules(rows[0], rows[2], scrolls=LIST) == [] and rules(*rows[:2], scrolls=LIST) == []
+   and rules(("button", "Row", [10, 500, 380, 60], 0), ("button", "Next", [10, 530, 380, 60], 0), scrolls=LIST) == ["overlap"], repr(rules(("button", "Row", [10, 500, 380, 60], 0), ("button", "Next", [10, 530, 380, 60], 0), scrolls=LIST)))
+ok("what its list has scrolled away is not on the screen", rules(("button", "Gone", [10, 620, 380, 20], 0), scrolls=LIST) == [])
 ok("small", rules(("switch", "Low switch", [10, 100, 60, 31])) == ["small"] and rules(("button", "Thin", [10, 100, 30, 60])) == ["small"])
+ok("small: not a row of a list, whose words alone are measured", rules(("switch", "Row", [10, 200, 380, 28], 0), scrolls=LIST) == [])
 ok("small: not 44, nor words", rules(("button", "Just", [10, 100, 44, 43.8]), ("text", "Words", [10, 200, 60, 17])) == [])
 STRINGS = {"Settings": "Einstellungen", "Mac": "Mac", "On": "Ein"}
 ok("English left in German", rules(("header", "Settings", [10, 100, 100, 44]), strings=STRINGS) == ["English"])
@@ -266,6 +281,16 @@ with tempfile.TemporaryDirectory() as t:
         sweep.accept(t, ["one.a.up"])
     ok("and leaves the others there, with what was found", sorted(sweep.baseline()) == ["one.a.up", "two.a.up", "two.a.up.light"] and sweep.baseline()["two.a.up"]["findings"] == [fault]
        and os.path.exists(os.path.join(baseline.name, "pictures/one.a.up.png")))
+
+# ---- A photo at rest: two in a row the same.
+with tempfile.TemporaryDirectory() as t:
+    sweep.time.sleep = lambda s: None
+    def camera(frames):
+        left = iter(frames)
+        return lambda path: open(path, "w").write(str(next(left)))
+    at = os.path.join(t, "photo")
+    ok("a fade is waited for", sweep.settled(camera([1, 2, 3, 3, 4]), at) is True and open(at).read() == "3")
+    ok("a screen that always moves is taken as it is, and said so", sweep.settled(camera(range(9)), at) is False and open(at).read() == "5")
 
 # ---- When it may run.
 AC, BATTERY = "Now drawing from 'AC Power'", "Now drawing from 'Battery Power'"

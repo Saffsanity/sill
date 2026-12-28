@@ -180,8 +180,10 @@ class Reader(threading.Thread):
         r = json.loads(self.tool.stdout.readline())
         os.remove(raw)
         if report:
-            for thing in report["elements"] + report["scrolls"]:
-                thing["frame"] = thing["frame"] if photo["window"] or photo["duo"] else plan.on_screen(thing["frame"], size, room)
+            for thing in report["elements"] + report["scrolls"] if not (photo["window"] or photo["duo"]) else []:
+                for key in ("frame", "shown"):
+                    if key in thing:
+                        thing[key] = plan.on_screen(thing[key], size, room)
             json.dump(report, open(os.path.join(self.out, "reports", f"{name}.json"), "w", encoding="utf-8"), ensure_ascii=False)
         if r.get("changedPixels") or r.get("otherSize"):
             shutil.copyfile(old, os.path.join(self.out, "before", f"{name}.png"))
