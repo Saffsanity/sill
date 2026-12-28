@@ -1363,11 +1363,11 @@ package final class StreamCoordinator {
             return Self.activePID(trustAppKit: self.appKitLoop)
         }
         textFocus.mayRead = { [weak self] in self?.lockAllowed.pointer == true }
-        textFocus.onSend = { [weak self] send in
+        textFocus.onSend = { [weak self] send, why in
             switch send {
-            case .state(let focus): self?.server.sendTextFocus(focus)
+            case .state(let focus): self?.server.sendTextFocus(focus, why: why?.words)
             case .tap(let focus, let device):
-                if let connection = self?.connections[device] { self?.server.sendTextFocus(focus.tapped, to: connection) }
+                if let connection = self?.connections[device] { self?.server.sendTextFocus(focus.tapped, to: connection, why: why?.words) }
             }
         }
         server.onTextFocusWanted = { [weak self] connection, on in Task { @MainActor in self?.textFocusWanted(by: connection, on) } }
@@ -4899,7 +4899,8 @@ package final class StreamCoordinator {
             capture.onFrame = { [testPicture] pixelBuffer, pts in if !testPicture.holds(pixelBuffer) { enc.encode(pixelBuffer, pts: pts) } }
             try await capture.start(filter: filter, width: width, height: height, fps: fps, displayHz: displayHz, sillsDisplay: refresh.sills,
                                     showsCursor: false, sourceRect: sourceRect,
-                                    scaleWords: CaptureScale.words(knob: captureScale, displayScale: displayScale), hdr: hdr)
+                                    scaleWords: CaptureScale.words(knob: captureScale, displayScale: displayScale), hdr: hdr,
+                                    of: captureOf(source, staged: sourceRect != nil && asItIs == nil), again: restartOf == source)
             // Nothing is awaited from here to `active`: a stop of the stream before this line fails the start, one after it
             // finds `active` set and is started again (CaptureStart, #646).
             try capture.commit()
@@ -4933,6 +4934,14 @@ package final class StreamCoordinator {
         // Frames can reach the encoder while `capture.start` is still awaiting, so its watchdog
         // may already have fired, and that report was ignored (no current encoder yet).
         if enc.isDead { Task { @MainActor in await self.encoderHung(enc) } }
+    }
+
+    /// What the log's line of a picture's start and stop names (CaptureAsk).
+    private func captureOf(_ source: StreamSource, staged: Bool) -> CaptureAsk.Of {
+        guard case .window(let id) = source else { return .desktop(display: desktopStreamDisplay, sills: desktopOnSills(desktopStreamDisplay)) }
+        if staged { return .window(display: stage.scDisplay?.displayID, sills: true) }
+        let display = Self.display(under: id)
+        return .window(display: display, sills: display.map { desktopOnSills($0) } ?? false)
     }
 
     // MARK: Bringing the target forward
@@ -5544,7 +5553,11 @@ package final class StreamCoordinator {
         // what the device sees. Nothing is read while no device wants it.
         let running = active != .none && !placeholderStreams && lockAllowed.pointer && !textFocusTakers.isEmpty
             && (!synthetic || textFocus.isTest)
-        if !running { textFocus.running = false }
+        if !running {
+            textFocus.stopped = active == .none ? .nothingStreams : placeholderStreams ? .lockedPicture : !lockAllowed.pointer ? .locked
+                : textFocusTakers.isEmpty ? .nobodyAsks : .testHost
+            textFocus.running = false
+        }
         let pid: pid_t?
         if case .window(let id) = active {
             if virtualDisplay, let placement = stage.placement, placement.windowID == id {
@@ -5577,7 +5590,7 @@ package final class StreamCoordinator {
     private func sendTextFocus(to connection: NWConnection) {
         guard lockAllowed.pointer else { return }
         // Always send the current state on joining, even false. StreamServer enforces opt-in.
-        server.sendTextFocus(textFocus.current, to: connection)
+        server.sendTextFocus(textFocus.current, to: connection, why: textFocus.why?.words, joined: true)
     }
 
     // MARK: The Mac's menus (MenuMirror; docs/menu-bar-plan.md §4.5)
@@ -6370,14 +6383,15 @@ package final class StreamCoordinator {
             } else {
                 filter = SCContentFilter(display: display, excludingWindows: [])   // the CLI: no Sill app to leave out
             }
-            return .source(AudioCapture(filter: filter, queue: audio.queue), line: "Audio: capturing the whole Mac's sound (every app but Sill).")
+            return .source(AudioCapture(filter: filter, queue: audio.queue, of: .macSound(display: display.displayID)), line: "Audio: capturing the whole Mac's sound (every app but Sill).")
         case .app(let pid, let displayID, let name):
             // The display the key names while it is still Sill's, else the one `appAudioDisplay` gives now.
             guard let display = (stage.scDisplay.flatMap { $0.displayID == displayID ? $0 : nil }) ?? appAudioDisplay else { return .failed("no display to capture from") }
             let onStage = display.displayID == stage.scDisplay?.displayID ? " on virtual display \(display.displayID)" : ""
             guard let app = await runningApplication(pid) else { return .failed("\(name) is not among the apps ScreenCaptureKit lists") }
             let filter = SCContentFilter(display: display, including: [app], exceptingWindows: [])
-            return .source(AudioCapture(filter: filter, queue: audio.queue), line: "Audio: capturing \(name)'s sound (every window of it)\(onStage).")
+            let of = CaptureAsk.Of.appSound(display: display.displayID, sills: display.displayID == stage.scDisplay?.displayID || desktopOnSills(display.displayID))
+            return .source(AudioCapture(filter: filter, queue: audio.queue, of: of), line: "Audio: capturing \(name)'s sound (every window of it)\(onStage).")
         }
     }
 
