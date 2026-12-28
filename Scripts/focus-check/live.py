@@ -162,7 +162,7 @@ def corrections(out):
     and a checked correction, typed only where what stands before the cursor is what the device typed."""
     fields = "field 0.1,0.1,0.4,0.05;mends 0.1,0.3,0.4,0.05;code 0.1,0.5,0.4,0.05;search 0.1,0.7,0.4,0.05;password 0.6,0.1,0.3,0.05"
     host = Host(out, "corrections", fields)
-    def typed(text, at): return "--input=" + json.dumps({"text": text}) + f"@{at}"
+    def typed(text, at): return "--input=" + json.dumps({"text": {"_0": text}}) + f"@{at}"
     def correct(after, back, text, otherwise, at):
         return "--correct=" + json.dumps({"after": after, "backspaces": back, "text": text, "otherwise": otherwise}) + f"@{at}"
     try:

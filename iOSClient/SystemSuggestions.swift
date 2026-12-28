@@ -109,12 +109,12 @@ enum SystemSuggestions {
 
     /// The words, in Settings › Keyboard and Dictation.
     enum Copy {
-        static let title = "Autocorrect and Suggestions"
+        static let title = String(localized: "Autocorrect and Suggestions")
         static func footnote(mac: String, device: String) -> String {
-            "Your \(device)’s keyboard suggests words and fixes typos when you type on \(mac), just like in your other apps. You’ll see a word change on \(mac) right after you type it, and the keyboard gets a little taller. It stays off for passwords, search boxes, Terminal, and code, and with a keyboard connected."
+            String(localized: "Your \(device)’s keyboard suggests words and fixes typos when you type on \(mac), just like in your other apps. You’ll see a word change on \(mac) right after you type it, and the keyboard gets a little taller. It stays off for passwords, search boxes, Terminal, and code, and with a keyboard connected.")
         }
         static func olderMac(mac: String) -> String {
-            "\(mac) has an older Sill that can’t tell where you’re typing, so this is on for passwords, Terminal, and code too. Update Sill on \(mac) to fix that."
+            String(localized: "\(mac) has an older Sill that can’t tell where you’re typing, so this is on for passwords, Terminal, and code too. Update Sill on \(mac) to fix that.")
         }
     }
 }

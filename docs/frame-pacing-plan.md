@@ -183,12 +183,14 @@ Noah: "If a display is 60Hz, 75Hz, etc, the display should run at 75Hz and so sh
 unnecessarily". Before, the device asked its screen for 120 for every stream of more than 60, and for nothing at 60 and less.
 
 **The rule** (`FramePace.ask`): the slowest rate the screen has that shows each frame of the stream for as many refreshes as the next;
-where it has none, its fastest. While the person touches or moves something, and for a second after, never less than 60.
+where it has none, its fastest. (Since 2026-12-27 a touch asks for the full rate, 120, over any stream, and the screen follows the pictures
+that arrive below the stream's rate: "The screen after the pictures", below. The table's third column is how it was.)
 
 | The stream | asked at rest | while the hand moves | as before |
 |---|---|---|---|
 | 120 | 120 | 120 | 120 |
-| 75, 90, 100, any other over 60 | 120 | 120 | 120 |
+| 80, on an iPhone (a choice with #635, below) | 80 | 120 | 120 |
+| 75, 90, 100, any other over 60; 80 on an iPad | 120 | 120 | 120 |
 | 60 | 60 | 60 | nothing asked (an iPhone gives 60) |
 | 30 | 30 | 60 | nothing asked |
 | 24 | 24 | 120 | nothing asked |
@@ -216,12 +218,29 @@ On 120 the frames of 75 take one and two refreshes in turn (8.3 and 16.7 ms); on
 takes two, the hitch he sees. On 60 fifteen a second are never seen. So 120. For 60 and 30 their own rate is as even as 120 and costs
 6 to 13 ms of delay. What a rate saves in battery is not measured: nothing public says, and a simulator cannot.
 
+**80, a choice of Frame Rate with #635**, a pull request of its own, where it was 90 for three days (Noah, 2026-12-24: "Add a new PR, 90 fps option"; a step for a Mac
+whose encoder does not hold 120). No iPhone or iPad screen has 90, so three frames stood over every four refreshes of 120. He saw Apple's list and
+chose: "So instead of 90 let's shoot for 80 for native 80 fps promotion". In the same model, a second:
+
+| | never shown | a refresh too long | longest | arriving to shown |
+|---|---|---|---|---|
+| 80 on 60 | 19.94 | 0.00 | 16.7 ms | 41.6 ms |
+| 80 on 80, without | 5.35 | 5.06 | 37.5 ms | 19.2 ms |
+| 80 on 80 | 0.00 | 0.01 | 25.0 ms | 30.3 ms |
+| 80 on 120, without | 0.36 | 0.35 | 33.3 ms | 17.2 ms |
+| 80 on 120 | 0.02 | 0.03 | 25.0 ms | 28.2 ms |
+
+On an iPhone at 80 every frame is seen once and stands 12.5 ms. An iPad Pro's screen has no 80 (Apple's table), so its row has none; nor has one of a
+60 Hz screen, which has 30 and 60. The Virtual Desktop refreshes at 80 with it and each of its frames is sent.
+
 **The touches.** UIKit hands them over once a refresh. Over 60 nothing changes: the ask is 120, at rest and under the hand, so the 114
 a second to the Mac stay and there is nothing to switch. At 60 they come 60 a second, as they did before. Only for a stream of 30 or less
 does the hand's rate differ, and it changes at the gesture's start and a second after its end, never during it.
 
 **What the change costs.** Up, nothing. Down from 60 to 30 the frame on the screen can be for a refresh there no longer is, so about every
 second time one frame stays one refresh of 60 longer (0.3 a second in the model with a gesture every 1.8 s), once, after the hand has gone. None is lost.
+Since 2026-12-27 a touch goes to 120 from any rate. In the same model that costs nothing at 60; at 80, whose refreshes are not all 120's too, 0.4 frames a second are never seen, less than one a
+gesture, and at 30 0.1.
 
 **Even Motion at each rate.** Its lead is time, not refreshes: the frame's time is set half a refresh of 120 before its refresh
 (`FramePace.slot`), so the lead stays 16.7 ms on the Duo at 120, 75, 60 and 30, where half a refresh of 60 would have made it 25. A
@@ -231,10 +250,69 @@ capped at the screen's refreshes, in a second with a change the faster ones.
 
 **On the Duo:** `-SillFrameTest rates` (a Debug build, no Mac, a little over a minute, a photo at "Done"): A 60 with the screen asked for
 120, B 60 as before (without Even Motion), C 60 by the rule, D the same with the hand's 120 in between; E 75 by the rule (120), F asked for
-80, G asked for 75; H 30, I 30 with the hand's 60 in between; J 120.
-- Right: C as few dropped and repeated as A, and "screen 60 Hz"; E none repeated, longest 16.7; J as `motion`'s B.
-- F and G decide 75: G says what iOS gives for 75. If it says "screen 75 Hz" with nothing repeated, 75 belongs in `FramePace.slower`.
+80, G asked for 75; H 30, I 30 with the hand's 120 in between; J 120; K 80 by the rule (80), L the same without Even Motion, M on 120.
+- Right: C as few dropped and repeated as A, and "screen 60 Hz"; E none repeated, longest 16.7; J as `motion`'s B; K "screen 80 Hz", none
+  dropped, none repeated, longest 12.5 ms.
+- K at another rate than 80: the Duo's screen has no 80, whatever the table says of its family.
 - Wrong: C drops where A does not (the lead is too short at 60), or I repeats more than about one a gesture.
+
+## The screen after the pictures (2026-12-27)
+
+Noah: "Can we ideally constantly ramp refresh rate up and down? For example, watching a 30fps video it should lower to 30hz same with 60 etc.
+basically describing promotion", "we can drop the refresh to 10Hz when the phone is showing 1-10fps right? Save battery", and "Ramp the app up to
+a higher refresh rate (120Hz) for user interactions always!"
+
+**What it did before.** The link asked for the stream's rate, whatever arrived, from the fourth of four frames within 0.15 s until half a second after the last such
+four, and for a second after a touch; otherwise for nothing. So a page with 12 to 24 pictures a second in clumps held the full ask nearly all
+the time: his screenshot of 07:13:26, "17 fps arriving … Screen 120 Hz (asked for 120)". Stats for Nerds did not hold it: it has no display link of its own
+on such a screen and animates nothing, and that row counts the picture's link alone.
+
+**The rule** (`FramePace.Follow`, pure; FrameClock runs it):
+
+| | the screen is asked for |
+|---|---|
+| a touch, a key, a move of the pointer, a pinch, a Pencil, a mouse, a controller's stick, a flick's coast, and 1 s after the last | the full rate, 120, at once |
+| Sill's own moves and a finger on anything of Sill's, and 0.5 s after (FullRate) | the full rate |
+| pictures at the stream's rate, from the fourth on | the stream's rate: 80 for 80, 60 for 60 |
+| a steady 24, 30, 40, 48, 60 or 80 in a faster stream, after a whole second or two of it | that rate, where the screen has it |
+| a steady rate that is no step (25, 50), or one that wanders, over 20 a second | the stream's rate |
+| 20 a second and fewer, after a second of it; no picture for 0.5 s | nothing: iOS decides |
+
+- **Never a step below what arrives.** 25 on 30 would hold every fifth picture twice as long (33 and 67 ms); on 120 it is 33 to 42 ms.
+- **Up at once**: when the last eight times between frames are together a seventh too short. After a film of 24 or 30 that is the second picture of 80 a second, after one of 60 the fifth.
+- **No flapping.** Down needs a whole second in which the lower step would have done throughout, so it never goes down within a second of going up. After a
+  clump that was no motion, up for pictures alone takes nine frames within 0.3 s until the picture stood still for a second. A touch is never made to wait.
+
+**Why nothing is asked at rest, not 10.** Apple's table has 10 on an iPhone, and iOS goes there by itself when nothing asks for more. Asked for it by Sill:
+a new range counts from the link's next tick on (Apple), up to 100 ms away at 10, 42 at 24, 33 at 30, 12.5 at 80. UIKit hands touches over once a refresh.
+So a touch-down, or the first picture after stillness, could wait 100 ms for a rate Sill itself had asked for, five times Sill's whole delay at home. 24 is the slowest Sill asks
+for, for a film alone; below it the ask goes away, which adds no wait of Sill's, and saves the ten wake-ups a second the link itself would be. How fast iOS leaves its 10
+nobody at Apple says; it is what every app has. A video layer that gets five pictures a second asks for nothing either.
+
+**With Stats for Nerds open** the link goes on at rest, to have something to say: a range from the screen's slowest to its fastest that prefers the step the few
+pictures need ("asked for 10"), so iOS may go faster at any time. Closed, nothing is asked. The row counts the ticks iOS gives that link; iOS has no
+other word on what the glass does.
+
+**Films on the Virtual Desktop.** The Mac shows each picture for whole refreshes of its display:
+
+| the film | at 120 Hz | at 80 Hz | at 60 Hz |
+|---|---|---|---|
+| 24 | 41.7 ms each | 37.5, 37.5, 50 | 33.3, 50 |
+| 30 | 33.3 each | 25, 37.5, 37.5 | 33.3 each |
+| 60 | 16.7 each | 12.5, 12.5, 25 | 16.7 each |
+
+So 80 sends films unevenly. The device mends it: with its screen at the film's own rate and Even Motion on, each picture gets a refresh of its own. In
+the check's model (40 places of the two clocks to each other, 10 s, 2 ms of jitter) not one picture of a film of 24, 30 or 60 from a display at 80 stands longer than the next
+in 39 of 40, the same as from one at 120; the fortieth, where the pictures come right at a refresh, is as uneven in both. Not in the first second or two, nor under a
+finger (then 120), nor with Even Motion off, nor on another device beside it at 120. **Not measured on a device.**
+
+**80 under a finger.** 80 pictures over 120 refreshes: one refresh and two in turn, 8.3 and 16.7 ms. Uneven while the finger is down and for a second after; Noah said always.
+
+**What it saves.** Apple gives no figure: "Higher refresh rates can result in significant power consumption", and to take "the lowest frame rate" that does. By count: a film of 30
+at 30 is a quarter of 120's refreshes, 80 two thirds. In battery it is not measured.
+
+**Left as it is.** A screen of 60 Hz or less, Low Power Mode and heat: nothing is asked and iOS decides. The styles round the camera that move (Dots, Ripples, Sun Rays) ask for 30 of
+their own all the time, so with one of those the screen rests at 30, not lower, and a film of 24 is shown on more. Not counted as a touch: a mouse over Sill's own rows on an iPad (nothing is sent and nothing is asked).
 
 ## The simulator's run of 2026-12-23 (8ad7cfb37, 60 Hz, iOS 27.1)
 

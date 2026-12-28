@@ -934,6 +934,17 @@ func without(_ size: CGSize, _ keyboard: CGFloat?, _ column: L.Column?) -> Strin
         || l.drawer != was.drawer || l.dim != was.dim || l.trackpadSpan != was.trackpadSpan { return "something else moved" }
     return l.narrowed.textSize || !was.narrowed.textSize ? "narrowed forgets it" : nil
 }
+// Tapping Desktop is what takes Aa away, and tapping it again shows the next display: the row reflows under the finger, and the
+// middle of Desktop, of Settings and of Apps is still theirs (Keyboard's is not: it moves a half button towards Apps).
+func fingers(_ size: CGSize, _ column: L.Column?) -> Bool {
+    let with = L(size: size, column: column), without = L(size: size, column: column, textSize: false)
+    return [L.Button.apps, .desktop, .settings].allSatisfy { b in
+        let now = without.buttons[b.rawValue], x = with.buttons[b.rawValue].midX
+        return now.minX < x && x < now.maxX
+    }
+}
+check("no Aa: a finger on the middle of Desktop, Settings or Apps is still on it", stride(from: CGFloat(320), through: 599, by: 1).allSatisfy {
+    fingers(CGSize(width: $0, height: $0 + 300), nil) } && fingers(CGSize(width: 466, height: 678), L.Column(width: 84, takenTo: 230)))
 var wrongWithout: [String] = [], looked = 0
 for w in stride(from: CGFloat(320), through: 599, by: 1) { for h in stride(from: w + 200, through: 1200, by: 37) { for keyboard in [nil, CGFloat(301)] {
     looked += 1

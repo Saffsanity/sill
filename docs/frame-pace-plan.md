@@ -50,7 +50,7 @@ decoded from shown, nor why one was lost.
 ## What changed
 
 - (Since 2026-12-23 the screen is asked for the stream's own rate, 60 for 60, and for its fastest only where it has none that
-  fits: docs/frame-pacing-plan.md, "The screen at the stream's rate". What follows is how it was first.)
+  fits: docs/frame-pacing-plan.md, "The screen at the stream's rate"; since 2026-12-27 it follows the pictures that arrive, "The screen after the pictures" there. What follows is how it was first.)
 - **The screen is asked for its full rate** (FrameClock, `FramePace.ask`): a display link on the main run loop, its range 80 to
   120 with 120 preferred (Apple's own for full-motion pictures), only while the Mac streams at more than 60, only on a screen
   that has more, and only while something moves: four frames within 0.15 s, or the person's touch, and half a second after.
@@ -59,7 +59,7 @@ decoded from shown, nor why one was lost.
   8.3 ms apart, some a little sooner than the last, so a good part of them would have waited and some been replaced. In a model
   (moves up to 2 ms early or late, the timer 1 ms late as iOS lets it be) 76% waited, 4.5 ms on average, and 7% were lost; now
   none waits and none is lost. Still 125 a second at most in the long run. Scrolls were never held.
-- **A flick coasts at the screen's rate** on such a stream (`FramePace.steps`); as far and as long as before.
+- **A flick coasts at the screen's rate** on such a stream (`FramePace.coast`); as far and as long as before.
 - **What became of each second's frames** (`FramePace.Counts`): came, decoded, shown, dropped, overtaken (a newer one came before
   the screen's next refresh), the screen's own rate, and with Picture Smoothing the time from arriving to the screen, by the
   screen's own word (`MTLDrawable.presentedTime`). Stats for Nerds shows them, the Mac's log can (ClientStats' five fields), and
