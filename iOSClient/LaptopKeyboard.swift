@@ -8,9 +8,10 @@ import StreamProtocol
 /// trackpad fits beside it. This one is a Mac's: every key of a laptop, 40 points tall and wide, in 224 points, with 192 of
 /// trackpad under it.
 ///
-/// - **Where.** Only with the switch on (`switchKey`, off unless turned on), on the inner display half folded and held upright,
-///   the controls showing (`Situation.shows`). It stands in the window bar's and the key row's place. Its Keyboard key puts it
-///   away, and the bar and the key row are back; their Keyboard cap brings it back. Every fold into the pose starts with it.
+/// - **Where.** Only with the switch on (`switchKey`, off unless turned on), on the inner display half folded and held upright
+///   (open flat too with Use When Open Flat, LaptopFlat), the controls showing (`Situation.shows`). It stands in the window bar's
+///   and the key row's place. Its Keyboard key puts it away, and the bar and the key row are back; their Keyboard cap brings it
+///   back. Every fold into the pose starts with it.
 /// - **iOS's keyboard stays one hold away.** A finger held on the Keyboard key brings it up (emoji, dictation, other
 ///   languages), over the key row as without the mode; put away, Sill's is back. **Nothing else brings it there**
 ///   (`Situation.takesPlace`; Noah, 2026-12-27: it came up over this one as he tapped a text field on the Mac): not Keyboard
@@ -30,7 +31,7 @@ enum LaptopKeyboard {
     /// What the stream screen has when it asks.
     struct Situation: Equatable {
         var switchOn = false
-        /// The laptop pose: the fold across the screen and in the way.
+        /// The laptop pose: the fold across the screen and in the way, or taken so open flat (LaptopFlat).
         var folded = false
         /// Full Screen, where the hinge does not count.
         var controlsHidden = false

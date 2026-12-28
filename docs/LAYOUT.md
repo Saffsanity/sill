@@ -2195,7 +2195,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Duo's laptop pose, issue #403: its switch, `Sill.laptopKeyboard`, off unless turned on; when it shows, `Situation`, and while the
   keyboard of the place is its (`takesPlace`) nothing but the person's hold brings iOS's up;
   the board's 65 keys, a Mac's 64 and its own, and where they are, `Board`, which one a finger is for; what stands on the caps, `Face`, by the
-  Mac's layout, `Legends`; the words; pure, `Tests/checks/laptop-keyboard`; pbxproj A403A/F403F), `LaptopKeys` (its fingers, and
+  Mac's layout, `Legends`; the words; pure, `Tests/checks/laptop-keyboard`; pbxproj A403A/F403F),
+  `LaptopFlat` (Use When Open Flat under it, `Sill.laptopKeyboardFlat`, off unless turned on and nothing without Laptop Keyboard: the Duo open
+  flat and upright takes the laptop pose's posture, `DuoPosture.asLaptop`, before any layout reads it, so both are one layout; iOS's own
+  keyboard and Settings go by the display itself, `bentInfo`, `\.duoBentFold`; pure, `Tests/checks/laptop-flat`; pbxproj A4071/F4071), `LaptopKeys` (its fingers, and
   what goes to the Mac: each key down and up with its finger, the modifiers held or latched, fn, caps, the holds;
   pure, `Tests/checks/laptop-keys`; A403B/F403E), `LaptopKeyboardView` (`LaptopTyping`, which runs them and sends, the
   caps, and one touch surface over them; `LaptopKeyboardPlace`, which tells the stream screen's `InputOverlayProxy` of the place; A403C/F403D), `TypingPalms` (hands at rest on the trackpad under it: which

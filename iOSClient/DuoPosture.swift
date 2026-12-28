@@ -67,6 +67,10 @@ struct DuoPosture: Equatable {
     /// The display's fold (its `.division` reserved region, margins included) in the screen's own
     /// space, in the way or not; nil on a display without one (the cover).
     var fold: CGRect? = nil
+    /// The display is open flat and laid out as half folded like a laptop all the same (LaptopFlat, `asLaptop`): the hinge
+    /// and the fold above are then the laptop pose's, for every layout, and only iOS's keyboard and Settings go by the
+    /// display itself (`bentInfo`).
+    var openFlat = false
 
     static let unknown = DuoPosture()
 
@@ -152,7 +156,7 @@ struct DuoPosture: Equatable {
         var words = pose(size).rawValue
         if let fold {
             let along = fold.height > fold.width ? "x \(n(fold.minX))–\(n(fold.maxX))" : "y \(n(fold.minY))–\(n(fold.maxY))"
-            words += ", the fold \(along) " + (foldActive ? "in the way" : "flat")
+            words += ", the fold \(along) " + (openFlat ? "taken as in the way, open flat" : foldActive ? "in the way" : "flat")
         }
         return words + ", \(n(size.width))×\(n(size.height))"
     }

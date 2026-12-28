@@ -353,6 +353,9 @@ struct StreamScreen: View {
     /// The window's safe area while the controls last showed (its status bar's room included): where the swipe
     /// in's preview lays them out, so they land where the shown layout puts them; nil before any was read.
     @State private var shownInsets: FullScreenPolicy.Insets? = nil
+    /// Laptop Keyboard, and Use When Open Flat under it (LaptopFlat): the laptop pose's layout on a Duo open flat and upright.
+    @AppStorage(LaptopKeyboard.switchKey) private var laptopKeyboardOn = LaptopKeyboard.defaultOn
+    @AppStorage(LaptopFlat.switchKey) private var laptopFlatOn = LaptopFlat.defaultOn
     /// The picture's shape as the halves last took it with the controls shown (StreamClient.duoPaneAspect): the touch
     /// controller's place upright (`touchPad`).
     @State private var shownAspect: CGFloat? = nil
@@ -458,8 +461,10 @@ struct StreamScreen: View {
             // the layouts take it (`posture`): in Full Screen on the inner display the hinge does not count, open flat
             // whatever it reads (DuoPosture.forLayout; Noah, 2026-12-21).
             let hidden = chromeHidden
+            // Before that, Use When Open Flat (LaptopFlat): open flat and upright as half folded like a laptop (`posed`).
             let read = DuoPosture.read(geo, duoEnvironment)
-            let posture = read.forLayout(controlsHidden: hidden)
+            let posed = read.asLaptop(LaptopFlat.on(laptopKeyboard: laptopKeyboardOn, whenFlat: laptopFlatOn), in: geo.size)
+            let posture = posed.forLayout(controlsHidden: hidden)
             // Larger Picture on a phone held upright: the software keyboard its rows are kept above;
             // none with the switch off, while the Desktop or nothing streams (`largerPictureNow`),
             // sideways, on an iPad, on the iPhone Duo (a hinge), and where the picture would be no
@@ -515,7 +520,7 @@ struct StreamScreen: View {
             // inner display a fold while the controls show changes the panel alone, and hiding them leaves the room as it was.
             let hiddenRoomPlain = FullScreenPolicy.hiddenRoom(reader: geo.size, readerInsets: Self.insets(geo.safeAreaInsets), insets: insets,
                                                               choice: Self.roomChoice, topIsStatusBar: !DuoLayout.phoneArrangement,
-                                                              foldTop: read.forLayout(controlsHidden: true).info(in: geo.size).horizontalBand?.minY)
+                                                              foldTop: posed.forLayout(controlsHidden: true).info(in: geo.size).horizontalBand?.minY)
             let coverRoom = coverRooms.map { CGRect(origin: .zero, size: CameraCorner.fullScreenSpace($0).size) }
             let hiddenRoom = coverRoom ?? side.map {
                 $0.movedDown(readerTop).room(hiddenRoomPlain,
@@ -524,7 +529,7 @@ struct StreamScreen: View {
                                              pictureTop: sideTop + readerTop)
             } ?? hiddenRoomPlain
             // Where the touch controller stands while it is on, and so whether the picture takes touches beside it.
-            let controller = touchPadPlace(geo, posture: read, insets: insets, hidden: hidden)
+            let controller = touchPadPlace(geo, posture: posed, insets: insets, hidden: hidden)
             ZStack {
                 Group {
                     layouts(duo, size: geo.size, posture: posture, largerKeyboard: largerKeyboard, hidden: hidden, room: room,
@@ -563,7 +568,7 @@ struct StreamScreen: View {
                 // The swipe in from the left bezel, while it drags: the interface as it will be, coming in
                 // with the finger over the hidden picture, which shows through its picture's pane.
                 if hidden, let progress = reveal {
-                    revealPreview(progress, size: geo.size, posture: read, insets: insets, cover: cover)
+                    revealPreview(progress, size: geo.size, posture: posed, insets: insets, cover: cover)
                 }
                 // The touch controller (TouchPadLayer; off unless turned on): over the layouts and the swipe in's preview,
                 // so it stands still while the controls come and go around it.
@@ -656,6 +661,7 @@ struct StreamScreen: View {
                     HostSettingsPanel(client: client, close: { closeSettings(.done) }, pairThisDevice: openPairingOverlay,
                                       takeTour: takeTour, whatsNew: showWhatsNew, fullScreen: fullScreenRow, bottomInset: insets.bottom,
                                       startRow: settingsRow)
+                        .environment(\.duoFold, posture.bentInfo(in: geo.size))     // a fold that is there (LaptopFlat)
                         .transition(settingsTransition(height: geo.size.height, topInset: insets.top))
                         .zIndex(1)
                 }
@@ -750,9 +756,9 @@ struct StreamScreen: View {
             }
             #endif
             .modifier(FullScreenSystem(hidden: hidden))
-            // Laptop Keyboard is the keyboard of the laptop pose: nothing brings iOS's over it by itself. The hinge as read,
-            // so that Full Screen's end, which puts a keyboard back, knows it already.
-            .modifier(LaptopKeyboardPlace(overlay: overlay, folded: layout == .portrait && read.info(in: geo.size).horizontalBand != nil,
+            // Laptop Keyboard is the keyboard of the laptop pose: nothing brings iOS's over it by itself. Not as Full Screen
+            // has it, so that Full Screen's end, which puts a keyboard back, knows it already.
+            .modifier(LaptopKeyboardPlace(overlay: overlay, folded: layout == .portrait && posed.info(in: geo.size).horizontalBand != nil,
                                           controlsHidden: hidden, controller: TouchPadDebug.shows(client.touchPadShown)))
             .environment(\.largerPictureOffered, offersLarger)
             // Whether the Mac takes a pinch, for every trackpad on this screen (TrackpadView: Pinch's Zoom on ‹Mac›).
@@ -2130,6 +2136,7 @@ struct StreamScreen: View {
             // The controls as they will land, so in the pose as read: on the inner display the laptop pose's halves even
             // while the picture behind them is Full Screen's, open flat (DuoPosture.forLayout).
             .environment(\.duoFold, posture.info(in: size))
+            .environment(\.duoBentFold, posture.bentInfo(in: size))
             .environment(\.duoEnvironment, duoEnvironment)
             .allowsHitTesting(false)
             .accessibilityHidden(true)

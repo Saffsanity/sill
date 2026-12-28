@@ -148,6 +148,8 @@ struct HostSettingsPanel: View {
     @AppStorage(SoftNewlines.switchKey) private var dictatedLineBreaks = SoftNewlines.defaultOn
     /// Laptop Keyboard (#403; LaptopKeyboard.switchKey): off unless turned on, read by the stream screen, never sent.
     @AppStorage(LaptopKeyboard.switchKey) private var laptopKeyboard = LaptopKeyboard.defaultOn
+    /// Use When Open Flat under it (LaptopFlat): off unless turned on, read by the stream screen, never sent.
+    @AppStorage(LaptopFlat.switchKey) private var laptopFlat = LaptopFlat.defaultOn
     /// Shake to Show Controls (full screen, docs/full-screen-plan.md): on unless turned off, never sent.
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
     @AppStorage(FullScreenPolicy.startKey) private var startInFullScreen = false
@@ -2096,7 +2098,7 @@ struct HostSettingsPanel: View {
             .onChange(of: textFieldKeyboard) { _, _ in client.updateTextFocusAsk() }
         }
         if !offered { Footnote(text: TextFieldKeyboard.Copy.olderMac(mac: mac), warning: true) }
-        Footnote(text: TextFieldKeyboard.Copy.footnote(mac: mac) + laptopKeyboardLine(LaptopKeyboard.Copy.textFields), top: offered ? 6 : 0)
+        Footnote(text: TextFieldKeyboard.Copy.footnote(mac: mac) + laptopKeyboardLine(laptopFlat ? LaptopFlat.Copy.textFields : LaptopKeyboard.Copy.textFields), top: offered ? 6 : 0)
     }
 
     /// What a switch that brings iOS's keyboard up says more on an iPhone Duo while Laptop Keyboard is on, which is the
@@ -2349,6 +2351,18 @@ struct HostSettingsPanel: View {
         }
     }
 
+    /// Use When Open Flat (LaptopFlat), right under Laptop Keyboard and there only while that is on. Its own getter, small, for
+    /// the panel's type depth (`cameraCorner`).
+    @ViewBuilder private var laptopFlatRow: some View {
+        if laptopKeyboard {
+            RowDivider()
+            Toggle(isOn: $laptopFlat) {
+                Text(LaptopFlat.Copy.title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+        }
+    }
+
     /// Keys, this device's key row: on an iPhone Duo, Laptop Keyboard first (#403, LaptopKeyboard), off unless turned
     /// on, with what it does under it; on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
     /// what it does under it (PhoneKeyRow.Copy), nothing of it on an iPad, whose key row has the arrows; on every
@@ -2374,8 +2388,10 @@ struct HostSettingsPanel: View {
                     Text(LaptopKeyboard.Copy.title).foregroundStyle(Palette.text)
                 }
                 .rowFrame()
+                laptopFlatRow
             }
             Footnote(text: LaptopKeyboard.Copy.footnote)
+            if laptopKeyboard { Footnote(text: LaptopFlat.Copy.footnote) }
         }
         if PhoneKeyRow.offered(phoneArrangement: DuoLayout.phoneArrangement) {
             Rows {
@@ -2395,7 +2411,7 @@ struct HostSettingsPanel: View {
             .padding(.vertical, 6)          // two lines on the Duo's cover and at larger text
             .rowFrame()
         }
-        Footnote(text: AppsKeyboard.Copy.footnote + laptopKeyboardLine(LaptopKeyboard.Copy.apps))
+        Footnote(text: AppsKeyboard.Copy.footnote + laptopKeyboardLine(laptopFlat ? LaptopFlat.Copy.apps : LaptopKeyboard.Copy.apps))
         Rows {
             Toggle(isOn: $holdToLock) {
                 Text(ModifierLock.Copy.title).foregroundStyle(Palette.text)

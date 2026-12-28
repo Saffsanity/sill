@@ -189,6 +189,8 @@ struct PortraitStreamScreen: View {
     /// Where the fold lies, in the way or not: a keyboard UIKit reports from its top edge is the laptop pose's page, no
     /// keyboard's place open flat (DuoPane.reportsLaptopPage).
     @Environment(\.duoFoldBand) private var duoFoldBand
+    /// The fold for what iOS says of its own keyboard: none open flat, laid out as the laptop pose or not (LaptopFlat).
+    @Environment(\.duoBentFold) private var duoBentFold
     /// Where the software keyboard is: the laptop pose's key row goes above its glass (#215), and a phone's
     /// rows above its top (PhoneKeyboardLift).
     @ObservedObject private var keyboardFrame = KeyboardFrameMonitor.shared
@@ -325,14 +327,14 @@ struct PortraitStreamScreen: View {
         // The laptop pose with the person's keyboard up: KeyboardFrameMonitor reads where its glass is after
         // each change (a fold among them); nowhere else does it reload anything.
         .onChange(of: KeyboardReadings(wanted: !preview && wantsKeyboardReadings(size, origin: origin, split: split),
-                                       controlsTop: origin.y + split.controls, openFlat: duoFold.horizontalBand == nil), initial: true) { _, now in
+                                       controlsTop: origin.y + split.controls, openFlat: duoBentFold.horizontalBand == nil), initial: true) { _, now in
             if !preview { KeyboardFrameMonitor.shared.setWantsReadings(now.wanted, controlsTop: now.controlsTop, openFlat: now.openFlat) }
         }
-        .onChange(of: DuoPane.flatHeight(here(keyboardFrame.frame, origin: origin), size: size, fold: duoFold, band: duoFoldBand),
+        .onChange(of: DuoPane.flatHeight(here(keyboardFrame.frame, origin: origin), size: size, fold: duoBentFold, band: duoFoldBand),
                   initial: true) { _, height in
             if !preview, let height { KeyboardFrameMonitor.shared.lastFlat = height }
         }
-        .onChange(of: duoFold) { _, _ in if !preview { KeyboardFrameMonitor.shared.poseChanged() } }
+        .onChange(of: duoBentFold) { _, _ in if !preview { KeyboardFrameMonitor.shared.poseChanged() } }
         .onDisappear { if !preview { KeyboardFrameMonitor.shared.setWantsReadings(false, controlsTop: 0) } }
         #if DEBUG
         .onChange(of: standIn, initial: true) { old, now in
@@ -364,15 +366,15 @@ struct PortraitStreamScreen: View {
     /// The glass in this screen's space: open flat as UIKit reports it, in the laptop pose as Sill read it (DuoPane.glass).
     private func keyboardGlass(_ size: CGSize, origin: CGPoint, split: DuoPosture.PortraitSplit) -> DuoPosture.KeyboardGlass? {
         DuoPane.glass(reported: here(keyboardFrame.frame, origin: origin), read: here(keyboardFrame.read, origin: origin),
-                      lastFlat: keyboardFrame.lastFlat, size: size, fold: duoFold, band: duoFoldBand, controlsTop: split.controls)
+                      lastFlat: keyboardFrame.lastFlat, size: size, fold: duoBentFold, band: duoFoldBand, controlsTop: split.controls)
     }
 
     /// The Duo's inner display upright in the laptop pose, or with UIKit's laptop page reported open flat, with the
     /// person's keyboard up: where a reading of the keyboard is needed (DuoPane.glass).
     private func wantsKeyboardReadings(_ size: CGSize, origin: CGPoint, split: DuoPosture.PortraitSplit) -> Bool {
         guard keyboardShown, size.height > size.width else { return false }
-        return duoFold.horizontalBand != nil
-            || DuoPane.reportsLaptopPage(DuoPane.reportedTop(here(keyboardFrame.frame, origin: origin), size: size), fold: duoFold, band: duoFoldBand)
+        return duoBentFold.horizontalBand != nil
+            || DuoPane.reportsLaptopPage(DuoPane.reportedTop(here(keyboardFrame.frame, origin: origin), size: size), fold: duoBentFold, band: duoFoldBand)
     }
 
     /// The Keyboard toggle's place: the picture's corner, above the glass where a tall keyboard reaches the picture
@@ -425,8 +427,8 @@ struct PortraitStreamScreen: View {
                                      split: DuoPosture.PortraitSplit) -> String {
         func n(_ v: CGFloat) -> String { abs(v - v.rounded()) < 0.01 ? "\(Int(v.rounded()))" : String(format: "%.1f", v) }
         guard let standIn else { return "keyboard: none (the controls as they are)" }
-        let laptop = duoFold.horizontalBand != nil
-        let page = DuoPane.reportsLaptopPage(DuoPane.reportedTop(here(keyboardFrame.frame, origin: origin), size: size), fold: duoFold, band: duoFoldBand)
+        let laptop = duoBentFold.horizontalBand != nil
+        let page = DuoPane.reportsLaptopPage(DuoPane.reportedTop(here(keyboardFrame.frame, origin: origin), size: size), fold: duoBentFold, band: duoFoldBand)
         let reported = keyboardFrame.frame.map { n($0.minY - origin.y) } ?? "none"
         let read = keyboardFrame.read.map { KeyboardFrameMonitor.describe($0.offsetBy(dx: -origin.x, dy: -origin.y)) } ?? "none"
         var parts: [String] = []

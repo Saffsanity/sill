@@ -165,7 +165,8 @@ struct ContentView: View {
 ///   simulator folded into the laptop pose draws the key row above the real keyboard, #215).
 /// * `-Sill.laptopKeyboard 1` — Laptop Keyboard on for one run (LaptopKeyboard, #403), in the normal app too, and
 ///   `-SillLaptopKeys '<what>[,<what>…]'` its keys as fingers leave them for a photo: `fn` and `caps` tapped, any other by
-///   what stands on it (`g`, `esc`, `space`) held down, nothing sent (LaptopTyping.pose).
+///   what stands on it (`g`, `esc`, `space`) held down, nothing sent (LaptopTyping.pose). `-Sill.laptopKeyboardFlat 1` with it:
+///   Use When Open Flat on for one run (LaptopFlat; `-SillHinge flat`, upright).
 /// * `-SillTallKeyboard N` — a band N pt tall over the software keyboard (the stream's input view's input
 ///   accessory view, labelled a stand-in), so UIKit's keyboard is N pt taller and says so, as a third-party
 ///   keyboard with a bar of its own would be: a simulator installs none. With `-SillKeyboardToggle` on the
