@@ -1,0 +1,6 @@
+# Sill Microphone's versions (CFBundleVersion in Sources/SillMicrophone/Info.plist): the number, the day, and the SHA-256 of
+# SillMicrophone.c followed by Info.plist without its version line's value. Settings offers an update of an installed copy
+# with a lower number, which asks for an administrator's password: so a new number when the plug-in changes, and only then.
+# The check says the line to add. A change of comments alone may take the last line's place, under its number. They begin at
+# 10000, above the app's build numbers (its commits, 3,258 on 2026-12-25) that copies before 2026-12-25 were given.
+10000 2026-12-25 f2acc8d29320209acfc7e74730348d969a5fa1b4b7ba1308d066212bb474689b

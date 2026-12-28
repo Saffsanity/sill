@@ -500,6 +500,9 @@ enum LockPolicy {
         /// never through the main actor; docs/camera-plan.md §6.3). Refused at any lock, a paired device's
         /// too: nothing a device sends acts on a locked Mac but the password typed at its lock screen.
         case camera
+        /// Kind 67 from a device: a key of its row that the Mac does itself (MacKeyHub). Refused at any lock, a paired
+        /// device's too: each acts on what the lock hides.
+        case macKey
         /// Anything else: settings (17), the viewport (9), a keyframe (44), Pair This iPad… (21, whose
         /// ask answers "locked" by itself), pings, stats, the hello.
         case other
@@ -507,7 +510,7 @@ enum LockPolicy {
 
     /// What the lock refuses, one line each a minute at most.
     enum Refusal: String, CaseIterable, Equatable {
-        case pick, launch, windowCommand, menus, gesture, clipboard, input, files, microphone, camera
+        case pick, launch, windowCommand, menus, gesture, clipboard, input, files, microphone, camera, macKey
     }
 
     enum Decision: Equatable {
@@ -538,6 +541,7 @@ enum LockPolicy {
         case .input(let letsGo): return takesInput(r, paired: paired) ? .take : (letsGo ? .letGo : .refuse(.input))
         case .microphone: return .refuse(.microphone)
         case .camera: return .refuse(.camera)
+        case .macKey: return .refuse(.macKey)
         case .menuSubscription, .clipboardSubscription, .other: return .take
         }
     }
@@ -576,20 +580,25 @@ enum LockPolicy {
     /// then, and offers no Paste), no `files` (it offers no file), no `gamepads` (it sends no controller), no
     /// `nativeTouch` off console (at this Mac's lock screen it stays: a paired device's fingers land there, Noah 2026-12-25), no
     /// `microphone` (a device sends no kind 48, and stops recording), no `camera` (a device sends no kind 46, and its
-    /// camera stops), no `appDates` (it asks for none), no `desktopDisplays`, `desktopDisplay`, `desktopDisplayNames`, `desktopVirtual` or `desktopReturns` (one
+    /// camera stops), no `appDates` and no `macKeys` (it asks for none), no `desktopDisplays`, `desktopDisplay`, `desktopDisplayNames`, `desktopVirtual` or `desktopReturns` (one
     /// stop, the main display: no kind 47, and nothing of the Mac's screens), `locked` true and, off
     /// console, `offConsole` true; unlocked, `list` as it is, both left out, so the bytes are what they
     /// were before this change.
     /// `offConsoleView`: the off-console view, for a device whose hello said it shows it
     /// (`Hello.offConsoleView`): the windows stay and `offConsoleView` says so; the displays stay out (one
     /// stop: this session's main display). Any other device is sent the list without windows, as before.
-    static func list(_ list: WindowList, reading r: Reading, offConsoleView view: Bool = false) -> WindowList {
+    /// `lockSeen` (LockPolicy.lockSeen): false at a locked reading that only means macOS did not answer, or in the settle
+    /// after an unlock: no `unlockTyping`, so a device shows no Unlock button over a Mac nothing says is locked.
+    static func list(_ list: WindowList, reading r: Reading, offConsoleView view: Bool = false, lockSeen: Bool = true) -> WindowList {
         guard r.locked else { return list }
         var l = list
         l.windows = []
+        if r == .screenLocked, !lockSeen { l.unlockTyping = nil }
         l.inputSource = nil
         l.capsLockSwitches = nil
         l.specialKeys = nil
+        l.keyLegends = nil
+        l.combinations = nil
         l.clipboard = nil
         l.microphone = nil
         l.camera = nil
@@ -603,6 +612,7 @@ enum LockPolicy {
         l.gamepads = nil
         if r == .offConsole { l.nativeTouch = nil }
         l.appDates = nil
+        l.macKeys = nil
         l.locked = true
         l.offConsole = r == .offConsole ? true : nil
         // One in the Dock would have to come out to be seen, and nothing of a device acts on the Mac then.
@@ -638,6 +648,12 @@ enum LockPolicy {
             }
         }
         return streams == .placeholder || lockedListSent
+    }
+
+    /// An unlock: the sound is asked for only once the picture has been (`StreamCoordinator.afterUnlock`), as everywhere
+    /// else. Asked the other way round, a sound start that hangs in macOS holds the picture's behind it (issue #706).
+    static func pictureFirst(_ now: Reading, was: Reading?) -> Bool {
+        !now.locked && was?.locked == true
     }
 
     /// What `select` does with the source it was asked for.
@@ -709,6 +725,12 @@ enum LockPolicy {
         }
     }
 
+    /// The same file holding "3", under SILL_TEST_LOCK_IGNORE_MAC: the session dictionary reads as unanswered, every other
+    /// witness unlocked (macOS too busy to say; `onlyUnanswered`).
+    static func fileUnanswered(_ contents: String?) -> Bool {
+        contents?.trimmingCharacters(in: .whitespacesAndNewlines) == "3"
+    }
+
     /// SILL_TEST_LOCK_NOTIFY: a notify(3) name of the test's own for the screen's lock state, read in
     /// place of `screenStateName` so a test sets it (notify_set_state, notify_post); only a name under
     /// this prefix, never one another process listens to.
@@ -748,6 +770,12 @@ enum LockPolicy {
     /// window server, did not answer within `sessionBound`, and every other witness says unlocked. A window server busy
     /// with a change of the displays does that (issue #380: twice, 1.1 and 1.3 s after Sill removed a display).
     static func onlyUnanswered(_ w: Witnesses) -> Bool { w.session == .unanswered && wantsSessionRead(w) }
+
+    /// Whether the witnesses, as last read, say this session's screen is locked: not merely that macOS did not answer
+    /// (`onlyUnanswered`), and not once every one of them says unlocked again (the settle). Only then does the list let a
+    /// device offer to unlock this Mac (`list`'s `lockSeen`). It takes nothing back: a lock that is only an unanswered
+    /// read withholds and refuses everything any lock does.
+    static func lockSeen(_ w: Witnesses) -> Bool { reading(w) == .screenLocked && !onlyUnanswered(w) }
 
     /// The line for a change of the effective reading; none for the first reading when it is unlocked
     /// (a host that starts on an unlocked Mac says nothing new). `unanswered`: `onlyUnanswered` at that change.
@@ -798,6 +826,7 @@ enum LockPolicy {
         case .windowCommand: what = n == 1 ? "a window's button" : "\(n) presses of windows' buttons"
         case .menus: what = n == 1 ? "a menu request" : "\(n) menu requests"
         case .gesture: what = n == 1 ? "a gesture" : "\(n) gestures"
+        case .macKey: what = n == 1 ? "a key this Mac does itself" : "\(n) keys this Mac does itself"
         case .clipboard:
             return "Locked: dropped " + (n == 1 ? "a device's clipboard text or image" : "\(n) clipboard texts or images from devices")
                 + "; the clipboard waits for this Mac to be unlocked."
@@ -845,6 +874,8 @@ final class LockGate: @unchecked Sendable {
         var consoleTaken = false
         /// The reader's `unlocking` as SessionLock last read it (run 9 of PR #400: the darkening's raw unlock).
         var unlocking = false
+        /// LockPolicy.lockSeen, as SessionLock last read it.
+        var lockSeen = true
         var view: Bool { LockPolicy.offConsoleView(reading: reading, established: established, consoleTaken: consoleTaken, switchOn: switchOn) }
     }
     private let state: OSAllocatedUnfairLock<State>
@@ -863,6 +894,9 @@ final class LockGate: @unchecked Sendable {
     /// Every witness says unlocked while the reading is still a locked one (LockPolicy.Reader.unlocking): the darkening's
     /// raw unlock (run 9 of PR #400). Nothing the devices see reads it.
     var unlocking: Bool { state.withLock { $0.unlocking } }
+    /// A witness says the screen is locked (LockPolicy.lockSeen): for the list's Unlock alone. What is withheld and refused
+    /// goes by `reading`.
+    var lockSeen: Bool { state.withLock { $0.lockSeen } }
     /// What the devices may see and do now: the reading, with the off-console view (LockPolicy.allowed).
     var allowed: LockPolicy.Allowed { state.withLock { LockPolicy.allowed($0.reading, offConsoleView: $0.view) } }
 
@@ -878,6 +912,12 @@ final class LockGate: @unchecked Sendable {
     @discardableResult
     func setUnlocking(_ on: Bool) -> Bool {
         state.withLock { s in let changed = s.unlocking != on; s.unlocking = on; return changed }
+    }
+
+    /// Whether a witness says locked, as SessionLock just read it: whether it changed.
+    @discardableResult
+    func setLockSeen(_ seen: Bool) -> Bool {
+        state.withLock { s in let changed = s.lockSeen != seen; s.lockSeen = seen; return changed }
     }
 
     /// The console's own witness (LockPolicy.consoleTaken): whether the view applied before and after.

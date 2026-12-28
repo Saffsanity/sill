@@ -463,15 +463,15 @@ enum CameraExtensionPolicy {
     // MARK: The words
 
     enum Copy {
-        static let header = "Camera and Microphone (beta)"
-        static let toggle = "Use iPhone and iPad cameras"
-        static let footnote = "Apps on this Mac, such as FaceTime and Zoom, can choose “Sill Camera” to use the camera of a connected iPhone or iPad that has Share Camera on. Its camera turns on only while an app here uses it. Sill installs Sill Camera once, and an administrator allows it in System Settings."
-        static let openSettings = "Open System Settings…"
-        static let tryAgain = "Try Again"
-        static let remove = "Remove Sill Camera…"
+        static let header = String(localized: "Camera and Microphone (beta)")
+        static let toggle = String(localized: "Use iPhone and iPad cameras")
+        static let footnote = String(localized: "Apps on this Mac, such as FaceTime and Zoom, can choose “Sill Camera” to use the camera of a connected iPhone or iPad that has Share Camera on. Its camera turns on only while an app here uses it. Sill installs Sill Camera once, and an administrator allows it in System Settings.")
+        static let openSettings = String(localized: "Open System Settings…")
+        static let tryAgain = String(localized: "Try Again")
+        static let remove = String(localized: "Remove Sill Camera…")
         /// The card's camera row: "Camera: FaceTime" over "iPad’s camera".
-        static func cardTitle(app: String?) -> String { "Camera: \(app.flatMap { $0.isEmpty ? nil : $0 } ?? "In Use")" }
-        static func cardDetail(device: String) -> String { "\(device)’s camera" }
+        static func cardTitle(app: String?) -> String { String(localized: "Camera: \(app.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "In Use"))") }
+        static func cardDetail(device: String) -> String { String(localized: "\(device)’s camera") }
     }
 
     /// Where Open System Settings… goes: Login Items & Extensions (macOS 15 and later: the approval and the switch
@@ -500,70 +500,70 @@ enum CameraExtensionPolicy {
         switch s {
         case .off(let installed):
             return installed
-                ? Words(line: "Sill Camera stays installed while this is off, and apps still list it.", attention: false, button: nil, remove: true)
+                ? Words(line: String(localized: "Sill Camera stays installed while this is off, and apps still list it."), attention: false, button: nil, remove: true)
                 : Words(line: nil, attention: false, button: nil, remove: false)
         case .installing:
-            return Words(line: "Installing Sill Camera…", attention: false, button: nil, remove: false)
+            return Words(line: String(localized: "Installing Sill Camera…"), attention: false, button: nil, remove: false)
         case .starting:
-            return Words(line: "Starting Sill Camera…", attention: false, button: nil, remove: false)
+            return Words(line: String(localized: "Starting Sill Camera…"), attention: false, button: nil, remove: false)
         case .updating:
-            return Words(line: "Updating Sill Camera to this version of Sill…", attention: false, button: nil, remove: false)
+            return Words(line: String(localized: "Updating Sill Camera to this version of Sill…"), attention: false, button: nil, remove: false)
         case .awaitingApproval:
             return Words(line: loginItems
-                         ? "Waiting for approval: in System Settings › General › Login Items & Extensions, click ⓘ beside Camera Extensions and turn on Sill Camera."
-                         : "Waiting for approval: in System Settings › Privacy & Security, click Allow for Sill.",
+                         ? String(localized: "Waiting for approval: in System Settings › General › Login Items & Extensions, click ⓘ beside Camera Extensions and turn on Sill Camera.")
+                         : String(localized: "Waiting for approval: in System Settings › Privacy & Security, click Allow for Sill."),
                          attention: true, button: .openSettings(loginItems ? .loginItems : .privacySecurity), remove: false)
         case .needsApplications:
-            return Words(line: "Move Sill to the Applications folder, open it from there, and turn this on again.", attention: true, button: nil, remove: false)
+            return Words(line: String(localized: "Move Sill to the Applications folder, open it from there, and turn this on again."), attention: true, button: nil, remove: false)
         case .disabledInSettings:
-            return Words(line: "Sill Camera is turned off in System Settings › General › Login Items & Extensions.",
+            return Words(line: String(localized: "Sill Camera is turned off in System Settings › General › Login Items & Extensions."),
                          attention: true, button: .openSettings(.loginItems), remove: true)
         case .forbidden:
-            return Words(line: "This Mac’s administrator doesn’t allow camera extensions from other developers.", attention: true, button: nil, remove: false)
+            return Words(line: String(localized: "This Mac’s administrator doesn’t allow camera extensions from other developers."), attention: true, button: nil, remove: false)
         case .unsupportedBuild:
-            return Words(line: "This build of Sill can’t install Sill Camera.", attention: true, button: nil, remove: false)
+            return Words(line: String(localized: "This build of Sill can’t install Sill Camera."), attention: true, button: nil, remove: false)
         case .needsRestart:
-            return Words(line: "Restart this Mac to finish installing Sill Camera.", attention: true, button: nil, remove: false)
+            return Words(line: String(localized: "Restart this Mac to finish installing Sill Camera."), attention: true, button: nil, remove: false)
         case .cameraDenied:
-            return Words(line: "Sill isn’t allowed to use cameras, which it needs to pass a device’s camera to apps here. In System Settings › Privacy & Security › Camera, turn on Sill.",
+            return Words(line: String(localized: "Sill isn’t allowed to use cameras, which it needs to pass a device’s camera to apps here. In System Settings › Privacy & Security › Camera, turn on Sill."),
                          attention: true, button: .openSettings(.camera), remove: true)
         case .notFed(let why):
             let line: String
             switch why {
-            case .notSill: line = "Sill Camera didn’t take Sill’s pictures: it doesn’t recognize this copy of Sill. Download Sill again from getsill.app."
-            case .changed: line = "Sill was replaced while it was open, so Sill Camera doesn’t recognize it. Quit Sill and open it again."
-            case .elsewhere: line = "Sill Camera takes pictures only from Sill in the Applications folder. Move Sill there, open it from there, and turn this on again."
-            case .unchecked: line = "Sill Camera couldn’t check that this is Sill, so it didn’t take its pictures. Turn this off and on to try again."
-            case .busy: line = "Another Sill is feeding Sill Camera, perhaps another user’s on this Mac. Quit it, then turn this off and on."
-            case .unknown: line = "Sill Camera is installed but didn’t take Sill’s pictures. Turn this off and on to try again."
-            case .noAnswer: line = "Sill Camera isn’t answering. Quit Sill and open it again; if it still doesn’t answer, restart this Mac."
+            case .notSill: line = String(localized: "Sill Camera didn’t take Sill’s pictures: it doesn’t recognize this copy of Sill. Download Sill again from getsill.app.")
+            case .changed: line = String(localized: "Sill was replaced while it was open, so Sill Camera doesn’t recognize it. Quit Sill and open it again.")
+            case .elsewhere: line = String(localized: "Sill Camera takes pictures only from Sill in the Applications folder. Move Sill there, open it from there, and turn this on again.")
+            case .unchecked: line = String(localized: "Sill Camera couldn’t check that this is Sill, so it didn’t take its pictures. Turn this off and on to try again.")
+            case .busy: line = String(localized: "Another Sill is feeding Sill Camera, perhaps another user’s on this Mac. Quit it, then turn this off and on.")
+            case .unknown: line = String(localized: "Sill Camera is installed but didn’t take Sill’s pictures. Turn this off and on to try again.")
+            case .noAnswer: line = String(localized: "Sill Camera isn’t answering. Quit Sill and open it again; if it still doesn’t answer, restart this Mac.")
             case .notFound:
                 guard loginItems else {        // macOS 14 has no switch for it
-                    line = "Sill Camera didn’t start. Quit Sill and open it again. If it still doesn’t start, restart this Mac."
+                    line = String(localized: "Sill Camera didn’t start. Quit Sill and open it again. If it still doesn’t start, restart this Mac.")
                     break
                 }
-                return Words(line: "Sill Camera didn’t start. In System Settings › General › Login Items & Extensions, click ⓘ beside Camera Extensions, then turn Sill Camera off and on again. If it still doesn’t start, restart this Mac.",
+                return Words(line: String(localized: "Sill Camera didn’t start. In System Settings › General › Login Items & Extensions, click ⓘ beside Camera Extensions, then turn Sill Camera off and on again. If it still doesn’t start, restart this Mac."),
                              attention: true, button: .openSettings(.loginItems), remove: true)
-            case .old: line = "An older Sill Camera is still running. Restart this Mac to finish updating it."
-            case .stale: line = "Sill Camera started after Sill did, so Sill can’t see it yet. Quit Sill and open it again."
+            case .old: line = String(localized: "An older Sill Camera is still running. Restart this Mac to finish updating it.")
+            case .stale: line = String(localized: "Sill Camera started after Sill did, so Sill can’t see it yet. Quit Sill and open it again.")
             }
             return Words(line: line, attention: true, button: nil, remove: true)
         case .ready:
-            return Words(line: "Ready. Apps on this Mac can choose “Sill Camera”.", attention: false, button: nil, remove: true)
+            return Words(line: String(localized: "Ready. Apps on this Mac can choose “Sill Camera”."), attention: false, button: nil, remove: true)
         case .inUse(let app, let device):
-            return Words(line: "In use by \(app.flatMap { $0.isEmpty ? nil : $0 } ?? "an app"), with \(device)’s camera.", attention: false, button: nil, remove: true)
+            return Words(line: String(localized: "In use by \(app.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "an app")), with \(device)’s camera."), attention: false, button: nil, remove: true)
         case .noPicture(let app, let device):
-            return Words(line: "\(app.flatMap { $0.isEmpty ? nil : $0 } ?? "An app") shows Sill Camera’s words, not \(device)’s picture, though it comes. Quit Sill and open it again; Show Log… in Sill’s menu says why.",
+            return Words(line: String(localized: "\(app.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "An app")) shows Sill Camera’s words, not \(device)’s picture, though it comes. Quit Sill and open it again; Show Log… in Sill’s menu says why."),
                          attention: true, button: nil, remove: true)
         case .failed(let reason):
-            return Words(line: "Couldn’t install Sill Camera: \(reason).", attention: true, button: .tryAgain, remove: false)
+            return Words(line: String(localized: "Couldn’t install Sill Camera: \(reason)."), attention: true, button: .tryAgain, remove: false)
         case .removing:
-            return Words(line: "Removing Sill Camera…", attention: false, button: nil, remove: false)
+            return Words(line: String(localized: "Removing Sill Camera…"), attention: false, button: nil, remove: false)
         case .removed(let afterRestart):
-            return Words(line: afterRestart ? "Sill Camera will be removed when this Mac restarts." : "Sill Camera was removed.",
+            return Words(line: afterRestart ? String(localized: "Sill Camera will be removed when this Mac restarts.") : String(localized: "Sill Camera was removed."),
                          attention: false, button: nil, remove: false)
         case .removeFailed(let reason):
-            return Words(line: "Couldn’t remove Sill Camera: \(reason).", attention: true, button: nil, remove: true)
+            return Words(line: String(localized: "Couldn’t remove Sill Camera: \(reason)."), attention: true, button: nil, remove: true)
         }
     }
 
@@ -632,22 +632,22 @@ enum CameraExtensionPolicy {
     }
 
     enum RowCopy {
-        static let extensionTitle = "Sill Camera"
-        static let extensionExplanation = "Lets apps on this Mac, such as FaceTime and Zoom, use the camera of your iPhone or iPad. macOS asks you to approve it when you turn on Use iPhone and iPad cameras in Streaming."
-        static let extensionNotStarted = "It’s allowed but didn’t start. Click ⓘ beside Camera Extensions, then turn Sill Camera off and on again."
-        static let cameraTitle = "Camera"
-        static let cameraExplanation = "Lets Sill pass your iPhone’s or iPad’s camera to Sill Camera. Sill never uses this Mac’s own camera. macOS asks the first time an app uses Sill Camera."
-        static let allowed = "Allowed"
-        static let openSettings = "Open System Settings…"
-        static let notAsked = "Not asked yet"
-        static let notInstalled = "Not installed"
-        static let installed = "Installed"
-        static let installing = "Installing…"
-        static let starting = "Starting…"
-        static let notStarted = "Didn’t start"
-        static let restart = "Restart this Mac to finish"
-        static let forbidden = "Not allowed on this Mac"
-        static let removing = "Removing…"
+        static let extensionTitle = String(localized: "Sill Camera")
+        static let extensionExplanation = String(localized: "Lets apps on this Mac, such as FaceTime and Zoom, use the camera of your iPhone or iPad. macOS asks you to approve it when you turn on Use iPhone and iPad cameras in Streaming.")
+        static let extensionNotStarted = String(localized: "It’s allowed but didn’t start. Click ⓘ beside Camera Extensions, then turn Sill Camera off and on again.")
+        static let cameraTitle = String(localized: "Camera")
+        static let cameraExplanation = String(localized: "Lets Sill pass your iPhone’s or iPad’s camera to Sill Camera. Sill never uses this Mac’s own camera. macOS asks the first time an app uses Sill Camera.")
+        static let allowed = String(localized: "Allowed")
+        static let openSettings = String(localized: "Open System Settings…")
+        static let notAsked = String(localized: "Not asked yet")
+        static let notInstalled = String(localized: "Not installed")
+        static let installed = String(localized: "Installed")
+        static let installing = String(localized: "Installing…")
+        static let starting = String(localized: "Starting…")
+        static let notStarted = String(localized: "Didn’t start")
+        static let restart = String(localized: "Restart this Mac to finish")
+        static let forbidden = String(localized: "Not allowed on this Mac")
+        static let removing = String(localized: "Removing…")
     }
 
     // MARK: TEST ONLY: the dry run's answers

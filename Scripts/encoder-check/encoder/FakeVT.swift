@@ -280,6 +280,8 @@ func VTCompressionSessionCompleteFrames(_ session: VTCompressionSession, untilPr
 func VTCompressionSessionInvalidate(_ session: VTCompressionSession) { session.invalidate() }
 
 let kVTCompressionPropertyKey_RealTime = "RealTime" as CFString
+let kVTCompressionPropertyKey_BaseLayerFrameRateFraction = "BaseLayerFrameRateFraction" as CFString
+let kVTCompressionPropertyKey_BaseLayerFrameRate = "BaseLayerFrameRate" as CFString
 let kVTCompressionPropertyKey_ProfileLevel = "ProfileLevel" as CFString
 let kVTProfileLevel_HEVC_Main_AutoLevel = "HEVC_Main_AutoLevel" as CFString
 let kVTCompressionPropertyKey_AllowFrameReordering = "AllowFrameReordering" as CFString

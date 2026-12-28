@@ -17,11 +17,15 @@ import VideoToolbox
 /// - **One encoder serves every device** (Noah, 2026-12-22: "all get today's picture"): HDR runs only while every connected
 ///   device's hello said its screen shows it. One that has said nothing yet is waited for (`helloWait`), and is sent no
 ///   10-bit frame meanwhile (StreamServer).
-/// - **The display is HDR from its first settings or not at all.** Measured 2026-12-22 (macOS 27.3.1, M2 Pro): a display
-///   switched to HDR later goes on telling its apps there is no room over white, and an app at 8 times white draws plain
-///   white. So a change between off and on makes the Virtual Desktop anew
-///   (`VirtualDesktopLife.Why.hdr`). A window's display follows the same
+/// - **A change between off and on is made on the display there is.** Measured 2026-12-25 (macOS 27.3.1, M2 Pro): a live display takes it, and what is drawn
+///   over white is captured at its light at once; but an app that is open may go on being told by NSScreen what was so before, until the
+///   display has been at another size. VirtualDesktopColor sees to that. Where it cannot be done, another display takes the
+///   Virtual Desktop's place (`VirtualDesktopLife`'s `inPlace` and `swap`). A window's display goes by the older
 ///   rule, made anew by the switch that starts its stream again.
+/// - **A Mac with no screen** (Noah, 2026-12-25: "Why can't a Mac with no screen attached get HDR on the display"): the display Sill makes for
+///   it (HeadlessDesktopPolicy, #61) is an HDR one by the very rule of the Virtual Desktop (`displayHDR`), decided once, as it is made. It is the Mac's
+///   only display, so it is never taken away for a change of Color: another takes its place (VirtualDesktopLife's `swap`). Only while the
+///   guard for #380 has Sill make none does one made without HDR wait for its next make, and the log says so (`noScreenLine`).
 /// - **It is a reference display** (VirtualDisplay.referenceAPI). Measured 2026-12-24 (hdr-display6), an HDR video of 203, 1,000 and
 ///   4,000 nits as macOS puts it on the display: 204, 1,004 and 3,972 captured. On an HDR display that is not one, macOS tones
 ///   the video down to 5 times white first: 137, 496 and 496, or 83, 237 and 496 for a video that says how bright it gets.
@@ -98,8 +102,10 @@ enum HDRPolicy {
         var software = false
         /// The display that streams.
         var shown = Shown.none
-        /// Sill's display (the Virtual Desktop's, or the one a window is put on) was made as an HDR one; nil while there is none.
+        /// Sill's display (the Virtual Desktop's, or the one a window is put on) is an HDR one; nil while there is none.
         var displayHDR: Bool?
+        /// Another in its place was no use since the choice changed (VirtualDesktopLife.swapEnd): it stays the way it was made.
+        var staysAsMade = false
         var devices: [Takes] = []
 
         var wanted: Bool { choice.isOn && macCan && !refused }
@@ -119,8 +125,17 @@ enum HDRPolicy {
     /// window whose own screen is (`home`: the one it came from).
     static func stageHDR(_ s: Seen, home: Shown) -> Bool { home.isHDR && displayHDR(s) }
 
-    /// Whether the Virtual Desktop there is has to be made anew.
-    static func remakes(_ s: Seen) -> Bool { s.displayHDR.map { $0 != displayHDR(s) } ?? false }
+    /// Whether the Virtual Desktop there is has to change, in place or for another.
+    static func remakes(_ s: Seen) -> Bool { !s.staysAsMade && (s.displayHDR.map { $0 != displayHDR(s) } ?? false) }
+
+    /// Sill's display for a Mac with no screen (`s`: it is that one), made before HDR could be on it: what the log says, once
+    /// until it is made again or Color is chosen again. Nil while it is as it should be, and for an HDR one that is no longer
+    /// asked to be, whose picture is SDR at once.
+    static func noScreenLine(_ s: Seen) -> String? {
+        guard s.displayHDR == false, remakes(s) else { return nil }
+        return "HDR: Sill's display for this Mac, which has no screen, was made without HDR, and it is the only one: the picture stays SDR until "
+            + "it is made again (its switch in Settings › Virtual Display off and on, or Sill opened again)."
+    }
 
     // MARK: White
 

@@ -101,6 +101,7 @@ M = [
     ("T4 a sent signal not sent again", C, "        if let info, info.pointee.si_pid != 0 { pthread_kill(pthread_self(), sig) }\n", ""),
     ("T5 the handler allocates", C, "            m.signal[0] = CChar(truncatingIfNeeded: 48 &+ sig / 10)\n", "            print(\"crash\")\n            m.signal[0] = CChar(truncatingIfNeeded: 48 &+ sig / 10)\n"),
     ("T6 the run after a crash starts the app", MAIN, "AfterCrash.runIfAsked()\n", ""),
+    ("T23 the arguments' table refuses the run after a crash", MAIN, "AfterCrash.runIfAsked()\n", "_ = AppArgument.read(CommandLine.arguments).orExit()\nAfterCrash.runIfAsked()\n"),
     ("T7 never armed", MAIN, "AfterCrash.arm()\n", ""),
     ("T8 the bare binary armed too", AFTER, "        if AppModel.bundled { Reopener.armForCrash() }\n", "        Reopener.armForCrash()\n"),
     ("T9 the bare binary opens a Sill", AFTER, "        guard AppModel.bundled else { exit(2) }\n", ""),
