@@ -229,6 +229,16 @@ def settled(shoot, path, most=6):
     return False
 
 
+def tidy(data):
+    """iOS's own cache of wallpaper pictures in a simulator that is off, by its data folder: it grew to gigabytes in the
+    agents' (2026-12-26), and iOS makes what it needs of it again. Nothing else there is touched."""
+    top = os.path.join(data, "Library/Application Support/PRBPosterExtensionDataStore")
+    found = [os.path.join(at, "SnapshotCache.cachedb") for at, folders, _ in os.walk(top) if "SnapshotCache.cachedb" in folders]
+    for cache in found:
+        shutil.rmtree(cache, ignore_errors=True)
+    return len(found)
+
+
 def part(out, key):
     """One simulator's photos, inside the heavy lock: run by sweep() as a process of its own."""
     p.in_heavy_lock([os.path.abspath(__file__), "--part", out, key], f"{os.environ.get('SILL_SWEEP_LABEL', 'harness-photos')} sweep {key}")
@@ -315,6 +325,8 @@ def part(out, key):
             subprocess.run(["xcrun", "simctl", "ui", udid, "appearance", look], capture_output=True)
         subprocess.run(["xcrun", "simctl", "shutdown", udid], capture_output=True)
         p.say(f"{sim['name']} shut down")
+        if sim.get("dataPath"):
+            tidy(sim["dataPath"])
         if empty and p.free_gb() < p.FLOOR_GB + 4:
             subprocess.run(["xcrun", "simctl", "erase", udid], capture_output=True)
             p.say(f"{sim['name']} erased: it was empty before, and the disk has little room")

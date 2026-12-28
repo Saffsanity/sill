@@ -310,6 +310,15 @@ with tempfile.TemporaryDirectory() as t:
     ok("a fade is waited for", sweep.settled(camera([1, 2, 3, 3, 4]), at) is True and open(at).read() == "3")
     ok("a screen that always moves is taken as it is, and said so", sweep.settled(camera(range(9)), at) is False and open(at).read() == "5")
 
+# ---- What a sweep leaves in its simulator.
+with tempfile.TemporaryDirectory() as t:
+    store = "Library/Application Support/PRBPosterExtensionDataStore/61/Extensions/one"
+    for path in (f"{store}/SnapshotCache.cachedb/a.png", f"{store}/kept.plist", "Library/Caches/SnapshotCache.cachedb/b"):
+        os.makedirs(os.path.dirname(os.path.join(t, path)), exist_ok=True)
+        open(os.path.join(t, path), "w").close()
+    ok("iOS's cache of wallpapers goes, and nothing beside it", sweep.tidy(t) == 1 and not os.path.exists(os.path.join(t, store, "SnapshotCache.cachedb"))
+       and os.path.exists(os.path.join(t, store, "kept.plist")) and os.path.exists(os.path.join(t, "Library/Caches/SnapshotCache.cachedb/b")))
+
 # ---- When it may run.
 AC, BATTERY = "Now drawing from 'AC Power'", "Now drawing from 'Battery Power'"
 ok("not while a device streams", "streams" in (sweep.in_use("x · 0 clients\ny · 1 client\nz", AC) or "") and "streams" in (sweep.in_use("· 12 clients", AC) or ""))

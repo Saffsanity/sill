@@ -59,6 +59,7 @@ MUTANTS = [
     (PLAN, "the known called new", 'if not f.get("known") and (f["rule"]', 'if (f["rule"]'),
     (SWEEP, "a photo halfway through a fade", '        if now == last:', '        if last:'),
     (SWEEP, "a screen that always moves never taken", 'for _ in range(most):', 'for _ in iter(int, 1):'),
+    (SWEEP, "any cache of that name taken", '"Library/Application Support/PRBPosterExtensionDataStore")', '"Library")'),
     (SWEEP, "a device that streams not seen", 'if clients and int(clients[-1]) > 0:', 'if False:'),
     (SWEEP, "the first count taken for the last", 'int(clients[-1]) > 0', 'int(clients[0]) > 0'),
     (SWEEP, "battery passed over", """if "'Battery Power'" in battery""", """if "'No Power'" in battery"""),
