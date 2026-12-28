@@ -102,8 +102,11 @@ final class UpdateInstaller: @unchecked Sendable {
                                                  configuration: configuration(api: true, resourceTimeout: 30), cancel: cancel) {
             return .failure(f)
         }
+        // With a post-quantum key in this Sill, the release must be signed with that one too (docs/post-quantum-plan.md, step 5).
+        let quantum = Policy.quantumNeed(keys: trust.quantumKeys, supported: UpdateManifest.checksQuantum)
         var release: Policy.Release
-        switch Policy.releaseToInstall(body.data, offeredTag: offeredTag, running: running, endpoints: endpoints, overNightly: runningIsNightly) {
+        switch Policy.releaseToInstall(body.data, offeredTag: offeredTag, running: running, endpoints: endpoints, overNightly: runningIsNightly,
+                                       quantum: quantum) {
         case .failure(let f): return .failure(f)
         case .success(let r): release = r
         }
@@ -127,6 +130,23 @@ final class UpdateInstaller: @unchecked Sendable {
             guard Policy.isNewer(m.version, build: Int(m.build), than: running, runningBuild: runningBuild, byBuild: false,
                                  overNightly: runningIsNightly) else { return .failure(.releaseNotNewer) }
             manifest = m
+        }
+        // The manifest's post-quantum signature, over the very bytes just read; without it, or with a wrong one, nothing is
+        // downloaded. Both keys must hold: this one is asked for beside the first, never instead.
+        if quantum == .required {
+            guard let asset = release.quantum else { return .failure(.notQuantumSigned) }
+            let quantumBody = Buffer()
+            let quantumFetch = Transfer(allowed: { Policy.downloadRedirectAllowed($0, endpoints: endpoints) },
+                                        maxRedirects: endpoints.maxRedirects, limit: asset.size, exactSize: asset.size,
+                                        sink: { quantumBody.append($0); return nil }, progress: nil)
+            if case .failure(let f) = await quantumFetch.run(URLRequest(url: asset.url),
+                                                              configuration: configuration(api: false, resourceTimeout: 30), cancel: cancel) {
+                return .failure(f)
+            }
+            switch UpdateManifest.verifyQuantum(quantumBody.data, of: manifestBody.data, keys: trust.quantumKeys) {
+            case .failure(let p): return .failure(.quantum(p))
+            case .success(let q): release.quantumKeyID = q.keyID
+            }
         }
         // A stop beside it (UpdateManifest.Stop), before anything else is downloaded: one that names this
         // release and its zip ends here, for Update Now and the automatic update alike; one that names

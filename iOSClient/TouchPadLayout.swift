@@ -150,8 +150,9 @@ enum TouchPadLayout {
     /// Every control in an area of `size` in `style`, clear of `insets` and of `fold` (the Duo's fold down the middle in the
     /// book pose, in the area's space): the largest arrangement that fits (`arrange`): the largest scale first, at each the
     /// rows as `Style.rows`, `margins` in their order (TouchPadRoom says which). Everything fits from 375 by 220 points
-    /// (350 by 260, 290 by 280): every real area is larger (the smallest, the Duo's cover upright, is 434 by 182, wide enough to
-    /// fit short); in a smaller one, the least, tight, as it falls. `trackpad`: with one in its middle.
+    /// (350 by 260, 290 by 280), and every real area but a very small iPad window's is larger: TouchPadRoom.halves sees to
+    /// that in an iPad's window. In a smaller one the whole arrangement is drawn smaller (`shrunk`): never one control on
+    /// another, never one outside the area. `trackpad`: with one in its middle.
     static func controls(size: CGSize, insets: Insets = Insets(), fold: CGRect? = nil, margins: [Margin] = usualMargins,
                          style: Style = .upright, trackpad: Bool = true) -> [Control] {
         let cs = arranged(size: size, insets: insets, fold: fold, margins: margins, style: style)
@@ -165,8 +166,25 @@ enum TouchPadLayout {
         // wherever they fit.
         controls(size: size, insets: insets, fold: fold, margins: margins, style: style, roomyOnly: true)
             ?? controls(size: size, insets: insets, fold: fold, margins: margins, style: style, roomyOnly: false)
-            ?? arrange(.least, rows: Rows(stacked: false, viewBetween: false), style: style, margin: tightMargin, gap: tightGap,
-                       size: size, insets: insets, fold: fold, force: true) ?? []
+            ?? shrunk(size: size, insets: insets, fold: fold, margins: margins, style: style)
+    }
+
+    /// The arrangement for an area too small for the least sizes: that of the nearest larger area of the same shape that
+    /// holds them, drawn down to this one. Each touch still takes 44 points where no neighbour is nearer (`control(at:in:)`).
+    /// Nothing in an area no thumb could use (under a quarter of the least).
+    static func shrunk(size: CGSize, insets: Insets, fold: CGRect?, margins: [Margin], style: Style) -> [Control] {
+        for step in 1...60 {
+            let k = 1 + CGFloat(step) * 0.05
+            let larger = Insets(top: insets.top * k, left: insets.left * k, bottom: insets.bottom * k, right: insets.right * k)
+            let band = fold.map { CGRect(x: $0.minX * k, y: $0.minY * k, width: $0.width * k, height: $0.height * k) }
+            guard let cs = controls(size: CGSize(width: size.width * k, height: size.height * k), insets: larger, fold: band,
+                                    margins: margins, style: style, roomyOnly: false) else { continue }
+            return cs.map { c in
+                let frame = CGRect(x: c.frame.minX / k, y: c.frame.minY / k, width: c.frame.width / k, height: c.frame.height / k)
+                return Control(kind: c.kind, frame: frame, hit: grown(frame, to: minHit, by: 4), label: c.label, round: c.round)
+            }
+        }
+        return []
     }
 
     /// Upright, `cs` with View and Menu out of the middle where that leaves it to the trackpad; nothing else moves (Noah,
@@ -225,12 +243,12 @@ enum TouchPadLayout {
     /// closer than `g`, a control outside the area, a stick not inward of the D-pad and the face buttons or past the middle
     /// or onto the fold.
     static func arrange(_ z: Sizes, rows: Rows, style: Style = .upright, margin m: CGFloat, gap g: CGFloat, size: CGSize,
-                        insets: Insets, fold: CGRect?, roomy: Bool = false, force: Bool = false) -> [Control]? {
+                        insets: Insets, fold: CGRect?, roomy: Bool = false) -> [Control]? {
         // View and Menu leave the top only where nothing else fits, never for the sticks' room.
         if roomy && rows.viewBetween { return nil }
         let left = insets.left + m, right = size.width - insets.right - m
         let top = insets.top + m, bottom = size.height - insets.bottom - m
-        guard right - left > 0, bottom - top > 0 else { return force ? [] : nil }
+        guard right - left > 0, bottom - top > 0 else { return nil }
         let h = bottom - top
         // The middle the two sides keep clear of: the fold's band, or the area's middle.
         let mid = fold?.midX ?? (left + right) / 2
@@ -271,7 +289,7 @@ enum TouchPadLayout {
         }
         var outerY = max(highest, level)
         while least(outerY) > limit && outerY - 4 >= highest { outerY -= 4 }
-        guard force || (stickY >= outerY && least(outerY) <= limit) else { return nil }
+        guard stickY >= outerY && least(outerY) <= limit else { return nil }
         // About a quarter of the area in where there is room, as a controller's are; on its side never more than two gaps
         // past the least, so a large iPad's stay by its corners.
         let quarter = (right - left) * 0.27
@@ -311,7 +329,7 @@ enum TouchPadLayout {
         out.append(circle(.button(.view), CGPoint(x: viewX, y: smallY), z.small, "View"))
         out.append(circle(.button(.menu), CGPoint(x: menuX, y: smallY), z.small, "Menu"))
         let area = CGRect(x: left, y: top, width: right - left, height: h)
-        if !force { guard fits(out, area: area, gap: g) else { return nil } }
+        guard fits(out, area: area, gap: g) else { return nil }
         // L3 and R3, last: the first place round the sticks that has room for both.
         func clicks(_ angle: CGFloat) -> [Control] {
             let away = z.stick + g + z.small, dx = away * cos(angle * .pi / 180), dy = away * sin(angle * .pi / 180)
@@ -323,7 +341,7 @@ enum TouchPadLayout {
             guard two[0].frame.maxX <= clearLeft - g / 2, two[1].frame.minX >= clearRight + g / 2 else { continue }
             if fits(out + two, area: area, gap: g) { return out + two }
         }
-        return force ? out + clicks(clickAngles[0]) : nil
+        return nil
     }
 
     /// Where L3 may sit round the left stick, in the order tried, in degrees from the way to the middle, up: at the stick's
@@ -415,6 +433,27 @@ enum TouchPadLayout {
 
     /// The D-pad's eight ways, counter-clockwise from the right, 45° each.
     static let dpadWays: [PadButtons] = [.right, [.right, .up], .up, [.up, .left], .left, [.left, .down], .down, [.down, .right]]
+
+    /// The D-pad's cross, in shares of its radius: half an arm's width, how far an arm reaches, the rounding of its corners.
+    static let dpadHalf: CGFloat = 0.28
+    static let dpadReach: CGFloat = 0.9
+    static let dpadRound: CGFloat = 0.1
+
+    /// What lights for `held`, round (0, 0), y down: one shape, no part of it lit twice. Each arm lights from its end to just
+    /// before the middle of the cross. Until 2026-12-25 it lit to the middle, so the two of a diagonal lay on one another there and
+    /// that part was brighter (Noah, 2026-12-24: "when you click one of the diagonals on the D pad, the rectangles overlap, so make
+    /// them smaller when selected"). Drawn beside it and not taken: the arms pointed in the middle, the two of a diagonal
+    /// meeting along a line, which made one odd shape of them.
+    static func dpadLight(_ held: PadButtons, radius r: CGFloat) -> CGPath {
+        let half = r * dpadHalf, reach = r * dpadReach, round = r * dpadRound, gap = r * 0.03
+        let arm = CGMutablePath()
+        arm.addRoundedRect(in: CGRect(x: -half, y: -reach, width: 2 * half, height: reach - half - gap), cornerWidth: round, cornerHeight: round)
+        let light = CGMutablePath()
+        for (quarters, way) in [PadButtons.up, .right, .down, .left].enumerated() where held.contains(way) {
+            light.addPath(arm, transform: CGAffineTransform(rotationAngle: CGFloat(quarters) * .pi / 2))
+        }
+        return light
+    }
 
     /// The D-pad's directions for a thumb `offset` from its centre: eight ways of 45° each, none within `dpadDead`. `was`:
     /// what the thumb holds already, kept until it is `dpadStay` past the line to the next or within `dpadRelease`.
