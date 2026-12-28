@@ -140,6 +140,17 @@ extension StreamClient {
 
     func savedMac(_ macID: String) -> SavedMac? { savedMacs.first { $0.macID == macID } }
 
+    /// The symbol for the Mac a row or tile of the connect screen stands for (MacIcon): its saved Mac's kind, and no
+    /// particular Mac's for one this device has not paired with, which has not said.
+    func macSymbol(_ mac: FoundMac) -> String {
+        MacIcon.symbol(ConnectionList.tileMac(macID: mac.macID, savedByName: mac.savedByName).flatMap { savedMac($0) }?.kind)
+    }
+
+    /// The symbol for the Mac this session is with: as it says itself, else as its saved record has it.
+    var sessionMacSymbol: String {
+        MacIcon.symbol(MacKind.clean(macInfo?.kind) ?? session?.macID.flatMap { savedMac($0) }?.kind)
+    }
+
     /// An address typed onto a saved Mac's record (Add an Address… on its row): appended to its
     /// typed addresses without a code or a pairing, and dialed after the Mac's own list
     /// (RemoteDialPolicy.order reads `allAddresses`). Every dial stays pinned to the record's key,
