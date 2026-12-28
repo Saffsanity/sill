@@ -1,0 +1,5 @@
+# `agent-link`
+
+**Checks:** an AI agent's way into this Mac, both ends of it running for real (docs/mcp-plan.md, issue #479): the check is Sill's end and starts itself as `--mcp`, as an AI app would. The protocol over stdin and stdout in both eras; the question asked once a connection and only at the first step; Allow, Look Only, Don't Allow and no answer; nothing asked again right after a no, a stop or a question taken back; Sill's own windows, Passwords and what macOS asks out of reach, and in no list; a lock, a dark screen, the switch and Stop each ending a step under way; a call given up never answered; one agent at a time, and the next once the first has left; the pace; a picture across; another program refused at Sill's end and at the command's; the folder and the socket this user's alone; no socket once stopped; the log without what was typed. The hands are the stand-in (`AgentStandIn`), which touches nothing
+
+**Compiles:** `Sources/SillMenuBar/` `LocalSocket.swift`, `AgentTools.swift`, `MCPFront.swift`, `AgentPolicy.swift`, `AgentWire.swift`, `AgentLink.swift`, `AgentStandIn.swift` (`run.sh`; Foundation and Security only)

@@ -31,8 +31,7 @@ extension WindowSizer {
             return []
         }
         guard DesktopBring.onScreen(pid, in: list) else { return [] }
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, Float(DesktopBring.lookTimeout))
+        guard let app = AppElement.of(pid, timeout: Float(DesktopBring.lookTimeout)) else { return [] }
         var value: CFTypeRef?
         let candidates = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success
             ? (value as? [AXUIElement] ?? []) : []
@@ -65,8 +64,7 @@ extension WindowSizer {
     /// main one if minimized, else the first Accessibility lists. True when one was asked to come back; it then appears on
     /// screen as macOS restores it, and is brought to the Desktop when it does.
     nonisolated static func unminimize(pid: pid_t) -> Bool {
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, 1.0)
+        guard let app = AppElement.of(pid, timeout: 1.0) else { return false }
         let minimized = minimizedWindows(of: app).filter { text($0, kAXSubroleAttribute) == kAXStandardWindowSubrole }
         guard let w = minimized.first(where: { flag($0, kAXMainAttribute) }) ?? minimized.first else { return false }
         return AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanFalse) == .success
@@ -197,14 +195,39 @@ enum AppReach {
     /// Its app shown if need be and made active, the window raised and made key.
     private static func forward(_ ask: Ask, _ element: AXUIElement, _ told: inout Told) {
         if ask.openedHidden { show(pid: ask.pid) }
-        let app = AXUIElementCreateApplication(ask.pid)
-        AXUIElementSetMessagingTimeout(app, 1.0)
+        (told.refused, told.timedOut, told.raised) = forward(pid: ask.pid, element)
+    }
+
+    /// The app made active, its window raised and made key: whether it refused, whether for want of an answer, and whether
+    /// the window was raised. Never Sill itself (AppElement).
+    private static func forward(pid: pid_t, _ element: AXUIElement) -> (refused: Bool, timedOut: Bool, raised: Bool) {
+        guard let app = AppElement.of(pid, timeout: 1.0) else { return (false, false, false) }
         let front = AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
-        told.refused = front != .success
-        told.timedOut = front == .cannotComplete
-        guard !told.timedOut else { return }
-        told.raised = WindowSizer.raise(element)
+        guard front != .cannotComplete else { return (true, true, false) }
+        let raised = WindowSizer.raise(element)
         WindowSizer.makeKey(element)
+        return (front != .success, false, raised)
+    }
+
+    /// The Full Screen button of a window while a device is shown the Desktop at `ask.target` (FullScreenWhere): on another
+    /// display, it is moved there and made full screen, then brought to the front, so its Space shows there and the device's
+    /// typing reaches it. Nil: the window's own button does it where the window is.
+    static func fullScreen(_ ask: Ask) -> FullScreenWhere.Came? {
+        guard let id = ask.window else { return nil }
+        let w = WindowSizer.appWindows(pid: ask.pid).first { $0.window.id == id }
+        switch FullScreenWhere.way(frame: w?.window.frame ?? WindowSizer.liveBounds(of: id, owner: ask.pid), fullScreen: w?.window.fullScreen == true,
+                                   movable: w?.element != nil, shown: ask.target, among: ask.screens) {
+        case .whereItIs: return nil
+        case .cannot: return .stayed(.notMoved)
+        case .toShown: break
+        }
+        guard let w, let element = w.element else { return .stayed(.notMoved) }
+        AXUIElementSetMessagingTimeout(element, 1.0)
+        let p = WindowSizer.Placement(windowID: id, pid: ask.pid, element: element, originalFrame: w.window.frame, appName: ask.app, title: "")
+        var access = Windows(areas: ask.areas)
+        let came = FullScreenWhere.bring(id, p, to: ask.target, area: ask.area, screens: ask.screens, on: &access)
+        if case .shown = came { _ = forward(pid: ask.pid, element) }
+        return came
     }
 
     /// A hidden app shows, waited for at most half a second.
@@ -216,7 +239,7 @@ enum AppReach {
 
     /// DesktopWindowLedger's reads and writes on any thread: WindowSizer.DesktopWindows' without NSScreen (the displays'
     /// visible areas read before) and without a way out of full screen (a window in full screen is never brought).
-    struct Windows: DesktopWindowLedger.Access {
+    struct Windows: FullScreenWhere.Access {
         let areas: [CGRect]
         func frame(_ p: WindowSizer.Placement) -> CGRect? { WindowSizer.frame(of: p.element) }
         func isFullScreen(_ p: WindowSizer.Placement) -> Bool { WindowSizer.isFullScreen(p.element) }
@@ -232,5 +255,23 @@ enum AppReach {
         }
         func name(_ p: WindowSizer.Placement) -> String { WindowRestore.name(app: p.appName, title: p.title) }
         func leaveFullScreen(_ p: WindowSizer.Placement) -> Bool { false }
+        func goFullScreen(_ p: WindowSizer.Placement) -> Bool { false }
+        func takesFullScreen(_ p: WindowSizer.Placement) -> Bool? {
+            var writable = DarwinBoolean(false)
+            switch AXUIElementIsAttributeSettable(p.element, "AXFullScreen" as CFString, &writable) {
+            case .success: return writable.boolValue
+            case .attributeUnsupported, .noValue: return false
+            default: return nil
+            }
+        }
+        func enterFullScreen(_ p: WindowSizer.Placement) -> FullScreenWhere.Answer {
+            switch AXUIElementSetAttributeValue(p.element, "AXFullScreen" as CFString, kCFBooleanTrue) {
+            case .success: return .done
+            case .cannotComplete: return .noAnswer
+            default: return .refused
+            }
+        }
+        func now() -> Double { ProcessInfo.processInfo.systemUptime }
+        func pause(_ seconds: Double) { usleep(useconds_t(seconds * 1_000_000)) }
     }
 }

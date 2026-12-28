@@ -1,0 +1,5 @@
+# `mac-log`
+
+**Checks:** the readers of macOS's own log against logs made here, with no line of this Mac's read: what they share (`Scripts/maclog.py`: both logs' lines of the time asked for, in order, a kept file reading the same and never written over, `--last`, `--command`); `Scripts/capture-check/macos.py` (a start followed through the capture service from thread to thread to its answer, two at once each its own, one held and where it stood, one never answered or never taken up, a stream the window server did not make, the older lines when the service's own are gone, a stop held, display news heard late, Sill's ask worked out from its late answer, another account's lines left out); and `Scripts/keyboard-check/macos.py` (the app in front, the text cursor on and off as it settles, the keyboard taken from the app in front, keys counted and never named, Sill's words to a device beside macOS's cursor, the device's record on the Mac's clock, a mark's surroundings)
+
+**Compiles:** nothing: `check.py` (Python), which imports `Scripts/maclog.py` and runs each reader's `--selftest`

@@ -16,6 +16,27 @@ struct NativeTouchStroke {
     /// Whether Native Touch acts now: chosen, and the Mac's touchscreen is there (`WindowList.nativeTouch` 2).
     static func begins(mode: TouchMode, mac: Int?) -> Bool { mode == .native && mac == NativeTouch.ready }
 
+    /// Why a touch that lands now is not one of Native Touch, for a Debug build's line (`line`), or nil where it is.
+    static func whyNot(mode: TouchMode, mac: Int?) -> String? {
+        if begins(mode: mode, mac: mac) { return nil }
+        guard mode == .native else { return "Touch Mode is \(mode.title)" }
+        switch mac {
+        case nil: return "this Mac has no Native Touch"
+        case NativeTouch.can: return "the Mac's touchscreen is not there yet"
+        default: return "the Mac says not now"
+        }
+    }
+
+    /// A Debug build's one line about a touch, once its last finger has left: as what it went, where its first finger landed
+    /// (nil off the picture), whether every finger was cancelled by iOS, how long it lasted, the keyboard, and how far the
+    /// picture is moved up. "picture:" is a beginning the record of the keyboard's flash takes.
+    static func line(whyNot: String?, at place: Place?, cancelled: Bool, seconds: Double, keyboard: Bool, top: Double) -> String {
+        let where_ = place.map { String(format: "at %.2f,%.2f", $0.x, $0.y) } ?? "off the picture"
+        return "picture: a touch " + (whyNot.map { "not native (\($0))" } ?? "native") + " \(where_), "
+            + (cancelled ? "CANCELLED by iOS" : "lifted") + String(format: " after %.0f ms", seconds * 1000)
+            + "; keyboard \(keyboard ? "up" : "down"), picture's top at " + String(format: "%.0f", top)
+    }
+
     /// Whether this device asks the Mac for the touchscreen (`TouchFrame.on`): chosen, connected, in front, and a Mac that
     /// says it has native touch at all.
     static func asks(mode: TouchMode, mac: Int?, connected: Bool, inFront: Bool) -> Bool {
@@ -66,6 +87,8 @@ struct NativeTouchStroke {
 struct NativeTouchLink {
     /// Whether a stroke that begins now goes as fingers.
     var begins: () -> Bool = { false }
+    /// Why it does not, for a Debug build's line (NativeTouchStroke.whyNot).
+    var whyNot: () -> String? = { nil }
     /// The fingers, to the Mac; `latest`: only the newest matters (a move, or the same ones again).
     var send: (_ fingers: [TouchFrame.Finger], _ latest: Bool) -> Void = { _, _ in }
 }

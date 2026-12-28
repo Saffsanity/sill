@@ -90,6 +90,7 @@ final class RemoteServer {
     private func startListener() {
         retryItem?.cancel(); retryItem = nil
         let params = RemoteTLS.parameters(tls: door.tlsOptions(), dialing: false)
+        door.observeKeyExchange(params)
         let l: NWListener
         do {
             if port == 0 {

@@ -95,6 +95,9 @@ private struct DotGrid: View {
 struct TrackpadFollow {
     var zoom: () -> StreamZoom = { StreamZoom() }
     var follow: (CGPoint) -> Void = { _ in }
+    /// How far the picture's pane is moved up over the keyboard, for the pad laid over it (TextFieldInView gives it to what is in
+    /// its pane; `TrackpadSurface.point(inside:with:)`). Nil for every other pad.
+    var pane: TextFieldLift.Moved? = nil
 }
 
 private struct TrackpadFollowKey: EnvironmentKey {
@@ -597,7 +600,7 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     /// Once a second finger joins, this stroke's motion belongs to the pan (scroll, then one-finger
     /// moves after a lift, with its own rebase) until every finger is up.
     @objc private func handleTrack() {
-        guard !strokes.silent, !palm else { return }
+        guard !strokes.silent, !palm else { UnsentInput.note(.notAFinger); return }
         switch tracker.state {
         case .began:
             trackSuspended = false
@@ -635,7 +638,7 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     /// tracker is not already doing it, which it normally is: the pan begins ~10 pt into a stroke,
     /// the tracker at touch-down.
     @objc private func handlePan(_ gesture: UIPanGestureRecognizer) {
-        guard !strokes.silent else { return }
+        guard !strokes.silent else { UnsentInput.note(.notAFinger); return }
         if palm { strokeSilenced(); return }   // a scroll the palm had begun ends here, with no coast
         switch gesture.state {
         case .began:
@@ -748,8 +751,10 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     /// iPadOS's pointer hovering, the Pencil hovering, a trackpad's or a wheel's scroll, a trackpad's pinch or
     /// rotation) fall through to what lies under the pad, the picture's input view, whose recognizers take them as
     /// in Direct Touch. A touch is the pad's to hit: which of them are a finger's only its kind says, as it lands
-    /// (`handOn`). The on-screen trackpad is hit by everything, as on main.
+    /// (`handOn`). The on-screen trackpad is hit by everything, as on main. Moved up with the picture over the keyboard
+    /// (TextFieldInView), the pad over it takes nothing in the rows that left the pane, which lie over the bar.
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        if overPicture, let pane = picture.pane, !pane.takesTouch(at: point.y) { return false }
         if overPicture, let type = event?.type, let arrival = TouchMode.Arrival(event: type),
            TouchMode.taker(arrival) == .picture { return false }
         return super.point(inside: point, with: event)
@@ -815,18 +820,18 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     }
 
     @objc private func handleTap() {
-        guard !strokes.silent, !palm else { return }
+        guard !strokes.silent, !palm else { UnsentInput.note(.notAFinger); return }
         click(down: .leftDown, up: .leftUp)
     }
 
     /// Two fingers is the right button, the way a Mac trackpad's secondary click works.
     @objc private func handleTwoFingerTap() {
-        guard !strokes.silent, !pinchedThisStroke, !palm else { return }
+        guard !strokes.silent, !pinchedThisStroke, !palm else { UnsentInput.note(.notAFinger); return }
         click(down: .rightDown, up: .rightUp)
     }
 
     @objc private func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
-        guard !strokes.silent, !palm else { return }
+        guard !strokes.silent, !palm else { UnsentInput.note(.notAFinger); return }
         switch gesture.state {
         case .began:
             dragging = true
@@ -868,7 +873,7 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     /// when it went (an iPhone's; an iPad has no Taptic Engine). A latched modifier stays latched: a
     /// gesture is not a keystroke.
     private func gestureDecided(_ gesture: TrackpadGestures.Gesture, fingers: Int) {
-        guard !palm else { return }
+        guard !palm else { UnsentInput.note(.notAFinger); return }
         if sendGesture(gesture, fingers) { clickHaptic.impactOccurred(intensity: 0.7) }
     }
 
@@ -914,7 +919,7 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     /// scroll does, and shows this device's pointer there.
     private func sendPadPinch() {
         guard !pinchStroke.macSteps.isEmpty else { return }
-        guard macTakesPinch else { pinchSent.forget(); return }
+        guard macTakesPinch else { UnsentInput.note(.noPinch); pinchSent.forget(); return }
         for step in pinchStroke.macSteps {
             let wasOpen = pinchSent.isOpen
             let here: () -> (x: Double, y: Double)? = { [self] in
@@ -926,7 +931,7 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
             case .magnify(let phase, let amount): event = pinchSent.event(.magnify, phase, amount, from: .stroke, at: here)
             case .rotate(let phase, let degrees): event = pinchSent.event(.rotate, phase, degrees, from: .stroke, at: here)
             }
-            guard let event else { continue }
+            guard let event else { UnsentInput.note(.noPinch); continue }
             if !wasOpen {
                 momentum.stop()
                 setPointer(cursor)
