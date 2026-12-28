@@ -151,6 +151,7 @@ final class StreamServer {
         /// last report (and when that came), what a keyframe that crossed since the second before showed, and the keyframes sent of late.
         var secondsWatched = false
         var usualAge: (ms: Int, at: TimeInterval)?
+        var usualAges: [Int] = []
         var linkReading: Double?
         var keyframesSent: [(at: TimeInterval, bytes: Int)] = []
         var lastKeyframeBytes = 0
@@ -2064,9 +2065,11 @@ final class StreamServer {
     private func watched(_ stats: ClientStats, from client: Client) {
         let now = Date().timeIntervalSince1970
         client.usualAge = AutoFrameRate.usual(ageMs: stats.frameAgeMs, rttMs: stats.rttMs).map { ($0, now) }
-        if let worst = stats.frameAgeMaxMs, worst >= 0 {
+        if stats.frameAgeMs >= 0 { client.usualAges = (client.usualAges + [stats.frameAgeMs]).suffix(10) }
+        // Beside the youngest usual picture of the last ten seconds: in the keyframe's own second the usual one still waits behind it.
+        if let worst = stats.frameAgeMaxMs, worst >= 0, let usual = client.usualAges.min() {
             let came = client.keyframesSent.filter { client.reportedAt - 0.05 ... now + 0.05 ~= $0.at + Double(worst) / 1000 }
-            if came.count == 1, let r = AutoFrameRate.reading(keyframe: came[0].bytes, usualMs: stats.frameAgeMs, worstMs: worst) { client.linkReading = r }
+            if came.count == 1, let r = AutoFrameRate.reading(keyframe: came[0].bytes, usualMs: usual, worstMs: worst) { client.linkReading = r }
         }
         client.keyframesSent.removeAll { now - $0.at > 10 }
         client.reportedAt = now
