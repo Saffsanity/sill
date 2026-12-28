@@ -167,21 +167,21 @@ struct VirtualDesktopColor: Equatable {
     /// "Virtual Desktop: Color changed, so it is an HDR display now, in place (id 184) in 1390 ms. The devices kept the last picture
     /// meanwhile. (979×612 YES at +310 ms; its apps not told at +460 ms; 1011×644 YES at +790 ms; 979×612 YES at +1270 ms; told at +1290 ms)": `ms`
     /// to the first of the stream again; `id` nil, a test host's, none made; `held`: a device was shown it.
-    func doneLine(id: UInt32?, ms: Int, held: Bool) -> String {
-        "Virtual Desktop: Color changed, so it is an \(hdr ? "HDR" : "SDR") display now, in place" + (id.map { " (id \($0))" } ?? "") + " in \(ms) ms."
+    func doneLine(id: UInt32?, ms: Int, held: Bool, headless: Bool = false) -> String {
+        (headless ? "Headless display" : "Virtual Desktop") + ": Color changed, so it is an \(hdr ? "HDR" : "SDR") display now, in place" + (id.map { " (id \($0))" } ?? "") + " in \(ms) ms."
             + (held ? " The devices kept the last picture meanwhile." : "") + " (\(trace.joined(separator: "; ")))" + (id == nil ? " (TEST ONLY: said.)" : "")
     }
 
     /// It was not to be: "Virtual Desktop: Color could not be changed in place (applySettings: answered NO, after 3 ms): from now on
     /// another display takes its place. (979×612 NO at +3 ms)"
-    func failedLine(_ why: Failure, ms: Int) -> String {
+    func failedLine(_ why: Failure, ms: Int, headless: Bool = false) -> String {
         let words: String
         switch why {
         case .refused: words = "applySettings: answered NO"
         case .astray(let s): words = "the display did not come back to its size, but reads " + (s.map(VirtualDesktopSize.InPlace.words) ?? "none")
         case .notTold: words = "it changed, but macOS did not tell the apps that were open"
         }
-        return "Virtual Desktop: Color could not be changed in place (\(words), after \(ms) ms): from now on another display takes its place. "
+        return (headless ? "Headless display" : "Virtual Desktop") + ": Color could not be changed in place (\(words), after \(ms) ms): from now on another display takes its place. "
             + "(\(trace.joined(separator: "; ")))"
     }
 

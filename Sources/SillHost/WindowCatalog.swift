@@ -617,19 +617,23 @@ final class WindowCatalog {
         let desktops = spaces?.desktops(after: lastDesktops) ?? lastDesktops
         let covered = spaces?.covered(last: desktops) ?? []
         // Its toolbar's window is no tile (issue #456).
-        let strips = CatalogWindows.look(onScreen: shown, all: [], spaces: spaces, displays: displays, covered: [], streaming: nil).strips
+        let there = CatalogWindows.look(onScreen: shown, all: [], spaces: spaces, displays: displays, covered: [], streaming: nil)
+        let strips = there.strips
         var visible = zip(content.windows, shown).filter { $1.listable && !strips.contains($1.id) }.map(\.0)
         let currentTabs = visible.map(Self.tab)
         let onScreen = Set(currentTabs.map(\.id))
         // One minimized is still its own window, none another took the place of.
         let marked = spaces?.minimized ?? []
         let seenSwaps = CatalogWindows.tabSwaps(from: lastTabs, to: currentTabs, away: (spaces?.open ?? away).union(marked).subtracting(shownIDs))
-        // What takes the place of a window in full screen is macOS's own window for its slide until it stays (FullScreenExit).
+        // What takes the place of a window in full screen is macOS's own window for its slide until it stays, or is seen to be
+        // the app's own in full screen (FullScreenExit).
         // Kept once this look is applied, below: a newer one may land during the awaits.
         let now = ProcessInfo.processInfo.systemUptime
         let wasFullScreen = Set(fullScreen.keys)
         var exit = fullScreenExit
-        let swaps = exit.sift(seenSwaps, fullScreen: wasFullScreen, onScreen: onScreen, titled: Set(shown.filter { !$0.untitled }.map(\.id)), now: now)
+        let titled = Set(shown.filter { !$0.untitled }.map(\.id))
+        let swaps = exit.sift(seenSwaps, fullScreen: wasFullScreen, onScreen: onScreen, titled: titled,
+                              tabs: FullScreenExit.tabs(titled: titled, filling: Set(there.fullScreen.keys), spaces: spaces), now: now)
         // The staged window, if the on-screen list dropped it without another tab of its window taking its
         // place, in this look or one the coordinator has not followed yet (#366): one extra
         // SCShareableContent call per poll, and only then. Fetched before the sequence check so its await
@@ -703,9 +707,11 @@ final class WindowCatalog {
         visible.removeAll { hidden.contains($0.windowID) }
         let watched = activeWindowID
         let leaver = watched.flatMap { id in every.first { $0.windowID == id } ?? windows.first { $0.windowID == id } }
+        // Hidden (Command-H): asked of macOS only for one off every screen that was in full screen, or is on its way out.
+        let hiddenApp = asksForLeaving && leaver?.owningApplication.map { NSRunningApplication(processIdentifier: $0.processID)?.isHidden == true } ?? false
         let (keeps, said) = exit.follow(watched: watched, listed: watched.map { id in marked.contains(id) || visible.contains { $0.windowID == id } } ?? false,
                                         wasFullScreen: watched.map(wasFullScreen.contains) ?? false,
-                                        exists: watched.map { PointerWatch.windowState(of: $0) != nil } ?? false,
+                                        exists: watched.map { PointerWatch.windowState(of: $0) != nil } ?? false, hidden: hiddenApp,
                                         followed: watched.map { swaps[$0] != nil } ?? false, now: now)
         if keeps, let leaver {
             visible.append(leaver)
@@ -726,11 +732,13 @@ final class WindowCatalog {
         // One new to the list and in the Dock already goes after the ones a screen shows, in the order they were opened.
         seenOrder = CatalogWindows.orderedIDs(seenOrder: seenOrder, currentIDs: visible.map(\.windowID) + inDock.sorted(), swaps: swaps)
         let everyListed = seenOrder.compactMap { byID[$0] }
+        let apps = shownApps(of: everyListed)
         let newListed = everyListed.map { w in
+            let app = w.owningApplication.flatMap { apps[$0.processID] }
             var info = WindowInfo(id: w.windowID,
                                   title: w.title ?? "",
-                                  appName: w.owningApplication?.applicationName ?? "",
-                                  bundleID: w.owningApplication?.bundleIdentifier ?? "",
+                                  appName: app?.name ?? "",
+                                  bundleID: app?.bundleID ?? "",
                                   width: Int(w.frame.width), height: Int(w.frame.height))
             if look.fullScreen[w.windowID] != nil { info.fullScreen = true }
             if inDock.contains(w.windowID) { info.minimized = true }
@@ -738,7 +746,7 @@ final class WindowCatalog {
         }
         windows = everyListed.filter { !inDock.contains($0.windowID) }
         Stats.shared.windowCount = windows.count
-        for w in everyListed { announceIconIfNeeded(for: w.owningApplication) }
+        for w in everyListed { announceIconIfNeeded(for: w.owningApplication, as: w.owningApplication.flatMap { apps[$0.processID] }) }
         if newListed != self.listed {
             self.listed = newListed
             infos = newListed.filter { $0.minimized != true }
@@ -905,14 +913,87 @@ final class WindowCatalog {
         onThumbnail?(id, jpeg)
     }
 
+    // MARK: The app a window is listed under (ShownApp)
+
+    /// Each listed window's process with what its windows are listed under, from the last look; read again when anything
+    /// ShownApp goes by changed (a helper that took a place in the Dock, a process ID used again).
+    private var shown: [pid_t: (owner: ShownApp.Owner, as: ShownApp.Identity)] = [:]
+    /// The processes the listed windows belong to, in the list's order, each with the bundle ID it is listed under.
+    private var listedOwners: [(pid: pid_t, bundleID: String)] = []
+    /// The helpers Sill.log named already (ShownApp.line), by their bundle's place on disk.
+    private var helpersNamed: Set<String> = []
+
+    /// What the windows of each of these windows' processes are listed under.
+    private func shownApps(of listed: [SCWindow]) -> [pid_t: ShownApp.Identity] {
+        var now: [pid_t: (owner: ShownApp.Owner, as: ShownApp.Identity)] = [:]
+        listedOwners = []
+        for app in listed.compactMap(\.owningApplication) where now[app.processID] == nil {
+            let running = NSRunningApplication(processIdentifier: app.processID)
+            let owner = ShownApp.Owner(name: app.applicationName, bundleID: app.bundleIdentifier, bundlePath: running?.bundleURL?.path,
+                                       regular: running?.activationPolicy == .regular)
+            let kept = shown[app.processID].flatMap { $0.owner == owner ? $0.as : nil }
+            let identity = kept ?? ShownApp.identity(of: owner, bundle: Self.bundle(at:))
+            if identity.enclosing != nil, helpersNamed.insert(owner.bundlePath ?? owner.bundleID).inserted {
+                print(ShownApp.line(owner: owner, as: identity))
+            }
+            now[app.processID] = (owner, identity)
+            listedOwners.append((app.processID, identity.bundleID))
+        }
+        shown = now
+        return now.mapValues(\.as)
+    }
+
+    /// A directory read as a bundle, its Info.plist alone (ShownApp.Bundle): the running app's own name where it runs.
+    nonisolated private static func bundle(at path: String) -> ShownApp.Bundle? {
+        let file = URL(fileURLWithPath: path).appendingPathComponent("Contents/Info.plist")
+        guard let data = try? Data(contentsOf: file),
+              let info = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any] else { return nil }
+        let id = info["CFBundleIdentifier"] as? String ?? ""
+        let running = id.isEmpty ? nil : Self.running(id).flatMap { $0.activationPolicy == .regular ? $0.localizedName : nil }
+        return ShownApp.Bundle(isApp: info["CFBundlePackageType"] as? String == "APPL", bundleID: id,
+                               name: running ?? ShownApp.name(display: info["CFBundleDisplayName"] as? String,
+                                                              bundle: info["CFBundleName"] as? String, path: path))
+    }
+
+    /// The running app with this bundle ID (ShownApp.lead: not a second process of its that has no place in the Dock).
+    nonisolated static func running(_ bundleID: String) -> NSRunningApplication? {
+        let all = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+        return ShownApp.lead(all.map { $0.activationPolicy == .regular }).map { all[$0] }
+    }
+
+    /// The app in use while `app` is in front (ShownApp.used), for the Apps list's Last Used.
+    nonisolated static func used(_ app: NSRunningApplication) -> String? {
+        ShownApp.used(ShownApp.Owner(name: app.localizedName ?? "", bundleID: app.bundleIdentifier ?? "", bundlePath: app.bundleURL?.path,
+                                     regular: app.activationPolicy == .regular), bundle: bundle(at:))
+    }
+
+    /// The app that the helper `pid` draws windows for, from the last look; nil for a process listed as itself, or not at all.
+    func helps(_ pid: pid_t) -> ShownApp.Identity? { shown[pid].flatMap { $0.as.enclosing == nil ? nil : $0.as } }
+
+    /// The processes asked for the windows of the app `bundleID`, whose own is `own` (ShownApp.processes): a helper that
+    /// draws them for it is among them once the list has one of its windows.
+    func processes(of bundleID: String, own: pid_t?) -> [pid_t] {
+        ShownApp.processes(own: own, owners: listedOwners.filter { $0.bundleID == bundleID }.map(\.pid))
+    }
+
     // MARK: Icons
 
-    private func announceIconIfNeeded(for app: SCRunningApplication?) {
-        guard let app else { return }
-        let id = app.bundleIdentifier
+    /// The icon of the app a window is listed under: the process's own, or, for a helper's window, the enclosing app's: its
+    /// bundle's where that is called "….app" (macOS draws a folder for one that is not, as Steam's), else the copy macOS or
+    /// the Apps list knows, else the running app's.
+    private func announceIconIfNeeded(for app: SCRunningApplication?, as shown: ShownApp.Identity?) {
+        guard let app, let shown else { return }
+        let id = shown.bundleID
         guard !id.isEmpty, !announcedIcons.contains(id) else { return }
-        let image = NSRunningApplication(processIdentifier: app.processID)?.icon
-            ?? NSWorkspace.shared.icon(forFile: NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)?.path ?? "")
+        let image: NSImage
+        if let outer = shown.enclosing {
+            let known = [NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)?.path, installedPaths[id]]
+            let file = ShownApp.opens(running: outer, known: known).flatMap { $0.hasSuffix(".app") ? $0 : nil }
+            image = file.map { NSWorkspace.shared.icon(forFile: $0) } ?? Self.running(id)?.icon ?? NSWorkspace.shared.icon(forFile: outer)
+        } else {
+            image = NSRunningApplication(processIdentifier: app.processID)?.icon
+                ?? NSWorkspace.shared.icon(forFile: NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)?.path ?? "")
+        }
         guard let png = Self.png(image, size: 64) else { return }
         announce(bundleID: id, png: png)
     }

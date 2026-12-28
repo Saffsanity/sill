@@ -603,17 +603,46 @@ extension DuoPosture {
 
     /// Whether a landscape bar's row, `width` wide less its side padding, holds `buttons` buttons `buttonWidth` wide with
     /// `gap` between every two of its parts (the strip one of them) and still one whole thumbnail `thumbWidth` wide (the
-    /// strip pads its thumbnails 8 pt at each end). Narrower, the bar would push its last buttons off the window
-    /// (MacMenuButton.fits, which leaves Menus out then).
+    /// strip pads its thumbnails 8 pt at each end). Narrower, the thumbnails give way (`barRoom`).
     static func barHolds(width: CGFloat, buttons: Int, buttonWidth: CGFloat, gap: CGFloat, thumbWidth: CGFloat) -> Bool {
         width >= CGFloat(buttons) * (buttonWidth + gap) + thumbWidth + 16
+    }
+
+    /// What a bar's row gives each part: every button's width, the gap between two parts, the thumbnails' width; nil: none.
+    struct BarRoom: Equatable {
+        let buttonWidth: CGFloat
+        let gap: CGFloat
+        let strip: CGFloat?
+    }
+
+    /// In a row too narrow for its usual sizes: the gap, the narrowest button (Settings, its longest word but Keyboard, is 44.5 pt),
+    /// and the narrowest strip worth having, a touch target's.
+    static let tightGap: CGFloat = 8
+    static let leastBarButton: CGFloat = 52
+    static let leastStrip: CGFloat = 44
+
+    /// A bar's row `width` wide less its side padding, with every one of its `buttons`, Menus among them while the Mac sends
+    /// menus: as they are where it holds them and a whole thumbnail (`barHolds`: the iPhone Duo in every pose, a whole iPad).
+    /// Narrower (an iPad's narrow window) no button goes: the gaps close to `tightGap`, the buttons get narrower to keep one
+    /// thumbnail whole, to `leastBarButton` at the least, then the strip shows a part of one, and under `leastStrip` none: the
+    /// buttons share the row, and windows come from Apps and the Mac's Window menu.
+    static func barRoom(width: CGFloat, buttons: Int, buttonWidth: CGFloat, gap: CGFloat, thumbWidth: CGFloat) -> BarRoom {
+        let n = CGFloat(max(1, buttons))
+        if barHolds(width: width, buttons: buttons, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth) {
+            return BarRoom(buttonWidth: buttonWidth, gap: gap, strip: width - n * (buttonWidth + gap))
+        }
+        let close = min(gap, tightGap)
+        let button = min(buttonWidth, max(leastBarButton, (width - thumbWidth - 16) / n - close))
+        let strip = width - n * (button + close)
+        guard strip < leastStrip else { return BarRoom(buttonWidth: button, gap: close, strip: strip) }
+        return BarRoom(buttonWidth: max(0, (width - (n - 1) * close) / n), gap: close, strip: nil)
     }
 
     /// The landscape bar's buttons besides Menus and Spotlight: Apps, Aa, Keyboard, Desktop and Settings.
     static let barButtons = 5
 
     /// Where a layout on its side offers Spotlight on the Mac (issue #549: iPadOS and iOS keep ⌘Space from a hardware
-    /// keyboard; upright, the key row's last cap is Spotlight): only while the Desktop streams, as upright (its panel is a
+    /// keyboard; upright, the key row has Spotlight, before Keyboard): only while the Desktop streams, as upright (its panel is a
     /// Mac window of its own, in the picture only on the Desktop).
     enum SpotlightPlace: String, Equatable {
         /// Nowhere: something else streams, or there is no room for it.

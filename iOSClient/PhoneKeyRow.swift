@@ -25,11 +25,11 @@ import CoreGraphics
 /// camera is deactivated, just grey it out"), so no tap on a cap ever changes which caps the row has.
 ///
 /// The halves' key row (an iPad's, the iPhone Duo's inner display upright, the laptop pose's row over the keyboard) has the
-/// arrows already; Function Keys adds F1 to F12 there as a second page of the same row, which snaps the same way (`Pages`).
-/// Mic, Camera and Flip are right after shift there too, before the arrows (`halves`; Noah, 2026-12-23: "the location of the
-/// arrow keys and the toggles changes on inner vs outer screen right now": one order on every screen). Its twelve caps fill
-/// the row, so with them it slides as a phone's does, and Keyboard, which has to stay in reach there, stands still at its
-/// trailing end (`Pinned`). Its split row (an iPad window narrower than 600 pt) has them in its first line.
+/// arrows already; Function Keys adds F1 to F12 there as a second page of the same row, which snaps the same way (`Pages`),
+/// with Keyboard at the end of both (`FunctionLine`). Mic, Camera and Flip are right after shift there too, before the arrows
+/// (`halves`; Noah, 2026-12-23: "the location of the arrow keys and the toggles changes on inner vs outer screen right now":
+/// one order on every screen). Its twelve caps fill the row, so with them it slides as a phone's does, and Keyboard, which has
+/// to stay in reach there, stands still at its trailing end (`Pinned`). Its split row (an iPad window narrower than 600 pt) has them in its first line.
 ///
 /// A row is one ordered list of groups, and where it rests, what VoiceOver offers and which cap is which all follow from that
 /// list: a person's own order of the groups needs another list, no other rule (Noah wants one later, with widths).
@@ -56,7 +56,8 @@ enum PhoneKeyRow {
     /// What a row's caps are, group by group, in their order.
     enum Group: Hashable {
         case modifiers, toggles([Toggle]), arrows
-        /// The halves' own last caps: Keyboard, and Spotlight while the Desktop streams.
+        /// The halves' own last caps: Spotlight while the Desktop streams, then Keyboard, always the row's last (2026-12-24: a
+        /// finger that has learned the corner finds it there with Mic and Camera, without them and on F1 to F12's page).
         case tools(spotlight: Bool)
         /// Spotlight by itself, in the halves' row that slides, whose Keyboard stands still (`Pinned`).
         case spotlight
@@ -79,7 +80,7 @@ enum PhoneKeyRow {
             case .modifiers: return (0..<caps).map(Cap.named)
             case .toggles(let toggles): return toggles.map(Cap.toggle)
             case .arrows: return (0..<caps).map(Cap.arrow)
-            case .tools(let spotlight): return spotlight ? [.keyboard, .spotlight] : [.keyboard]
+            case .tools(let spotlight): return spotlight ? [.spotlight, .keyboard] : [.keyboard]
             case .spotlight: return [.spotlight]
             case .functions: return (0..<caps).map(Cap.function)
             }
@@ -246,6 +247,31 @@ enum PhoneKeyRow {
         let gap: CGFloat
         var rests: [CGFloat] { [0, rowWidth + gap] }
     }
+
+    /// The last line of F1 to F12's page (all twelve, or F7 to F12 in the split row): `count` of them, then Keyboard at its end,
+    /// where the row's own page has it and as wide as there (`own`: that line's caps, Keyboard the last of them). The F caps take
+    /// the rest, a gap apart while each is `minCapWidth` wide, else closer (`leastGap`), and only then does Keyboard give way, to
+    /// no less than they get. On the Duo's inner display: twelve of 44 pt, 5 apart, and Keyboard as it was.
+    struct FunctionLine: Equatable {
+        let gap: CGFloat
+        let cap: CGFloat
+        let keyboard: CGFloat
+
+        init(rowWidth: CGFloat, gap: CGFloat, own: Int, count: Int) {
+            let keys = CGFloat(max(1, count)), caps = CGFloat(max(1, own))
+            let there = max(0, (rowWidth - (caps - 1) * gap) / caps)
+            let close = min(gap, max((rowWidth - there - keys * PhoneKeyRow.minCapWidth) / keys, PhoneKeyRow.leastGap))
+            let room = rowWidth - keys * close
+            keyboard = max(0, min(there, max(room - keys * PhoneKeyRow.minCapWidth, room / (keys + 1))))
+            cap = max(0, (room - keyboard) / keys)
+            self.gap = close
+        }
+    }
+
+    /// The least air at each side of a word on a cap (Mic, Camera, Flip), and how small the word gets to keep it: Camera is
+    /// 38.3 pt wide, and a cap of the halves' row down to 39.4 (an iPad's half window), where it touched both edges.
+    static let wordAir: CGFloat = 3
+    static let wordShrink: CGFloat = 0.8
 
     // MARK: Where it rests
 
