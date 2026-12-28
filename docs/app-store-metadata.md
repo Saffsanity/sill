@@ -296,8 +296,16 @@ developer can't reach:
   its contents); the
   device's key and the paired
   Macs, each with its key's fingerprint, its name and, with Remote Access, its
-  addresses (Keychain and app storage); and camera frames, which are read for
-  the pairing code and never saved or sent.
+  addresses (Keychain and app storage); and the camera frames read for the
+  pairing code, which are never saved or sent.
+- The microphone and the camera (betas, docs/microphone-plan.md and
+  docs/camera-plan.md), each only while its switch is on (Share Microphone,
+  Share Camera: off at every launch, and off at a change of Mac) and an app on
+  the user's own Mac uses it: the sound and the pictures go to that Mac alone,
+  which hands them to that app. Neither end records, saves or transcribes
+  them. Nothing reaches the developer or a third party of the developer's, so
+  the answer stays the same; what an app on the Mac does with them is that
+  app's.
 - No analytics, crash reporting, ads, third-party SDKs or servers, and no
   tracking. The iOS app makes no request of its own to anything but the Mac:
   there is no `URLSession` and no web view in it or in StreamProtocol, on main
@@ -766,6 +774,16 @@ alone; nothing plays in the background otherwise.":
 The audio background mode is declared for this and for Share Microphone (Settings > Sound, Camera and Microphone, off at every launch): while the user shares the microphone and an app on their Mac uses it, it keeps recording after they leave the app, always under a Live Activity that names the Mac and has a Stop Microphone button. Swiping that away stops it. Live Activities can be turned off in Settings > Connection and Security.
 - Files the user sends or gets finish in the background with a continued processing task (BGContinuedProcessingTask, iOS 26), started by their tap.
 ```
+
+The first version with Share Microphone and Share Camera says what each does, since guideline 2.5.14 asks for consent and a
+clear sign, and the reviewer sees both permissions in the binary. For the NEW IN list, beside the two lines above (ASCII):
+
+```text
+- Share Microphone and Share Camera (Settings > Sound, Camera and Microphone, betas, both off at every launch): apps on the user's own Mac can use the device's microphone and camera, as "Sill Microphone" and "Sill Camera". Each asks for its permission when first turned on, runs only while an app on the Mac uses it, and goes only to that paired Mac over TLS. iOS's own indicator shows. Nothing is recorded, saved, transcribed or sent anywhere else. The camera stops when the user leaves the app. Needs Sill for Mac's setup (Settings > Streaming).
+```
+
+START RECORDING's "No microphone" stays true: a recording never has it. The camera is no longer for the pairing code alone, so
+nothing in these notes may say so.
 
 Since 0.7.1 Stay Connected in the Background (Settings > Connection and Security) is on by default (Noah,
 2026-12-22). Nothing in these notes said otherwise, and the line above stays true: it asks iOS once for time as the
