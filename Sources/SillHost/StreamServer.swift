@@ -1880,7 +1880,7 @@ final class StreamServer {
             client.takenThisSecond = 0
             if let verdict = client.judge.close(second) { onClientLinkChanged?(client.connection, verdict) }
             guard !client.evicted else { continue }
-            if client.secondsWatched {
+            if client.secondsWatched, test.owner == nil {      // a Connection Test measures this very stream: no second of it counts
                 // Its report comes once a second too, a little before or after this: the last one, unless it is an old one.
                 let age = client.usualAge.flatMap { now - $0.at < 1.6 ? $0.ms : nil }
                 onClientSecond?(client.connection, AutoFrameRate.Second(link: second, ageMs: age, reading: client.linkReading), client.lastKeyframeBytes)
@@ -2063,7 +2063,7 @@ final class StreamServer {
     /// connection's speed (AutoFrameRate.reading); two of them, or one that cannot be placed there, tell nothing.
     private func watched(_ stats: ClientStats, from client: Client) {
         let now = Date().timeIntervalSince1970
-        client.usualAge = stats.frameAgeMs >= 0 ? (stats.frameAgeMs, now) : nil
+        client.usualAge = AutoFrameRate.usual(ageMs: stats.frameAgeMs, rttMs: stats.rttMs).map { ($0, now) }
         if let worst = stats.frameAgeMaxMs, worst >= 0 {
             let came = client.keyframesSent.filter { client.reportedAt - 0.05 ... now + 0.05 ~= $0.at + Double(worst) / 1000 }
             if came.count == 1, let r = AutoFrameRate.reading(keyframe: came[0].bytes, usualMs: stats.frameAgeMs, worstMs: worst) { client.linkReading = r }

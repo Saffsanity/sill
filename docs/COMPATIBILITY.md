@@ -410,6 +410,13 @@ device keeps working with Macs from the first public build on, or each says why
   asked; an older device's pick still sets the Mac's Frame Rate. While the devices' rates differ the encoder may put half its frames in
   a second temporal layer (HEVC's own, in its parameter sets), which every device's decoder takes; frames of that layer are left out for the
   slower one, and kind 16's `stream.fps` says each device the rate it is sent.
+- Automatic Frame Rate (docs/auto-frame-rate-plan.md, 2026-12-28), once a public build carries it: two optional fields and a word, no kind.
+  Kind 16's `autoFrameRate`, true from a Mac that runs it; the viewport's `autoFrameRate`, true only from a device whose Frame Rate is Automatic
+  and only to a Mac that said the first. `fps` stays the most the device takes, and kind 16's `stream.fps` says the rate that runs, as ever: a
+  Mac that ran it no longer, or an older one, sends the top rate. **A device that does not say it gets exactly the rate it asks for**, whoever else
+  is connected, but that a stream they share starts again as another device's step changes its rate (as for that device's own change of Frame
+  Rate). An older device skips the Mac's field and never asks; an older Mac skips the device's. Stats' `heldBy` (kind 58) may say "link", which a
+  device before it takes as no word at all.
 - Whose size the Virtual Desktop has (2026-12-22, Sill for Mac 0.7.1): kind 16's `virtualDesktopState` says
   `matchesDevice`, optional: true while it follows the device ("This device"), false with a size the person chose on the
   Mac or the main display's. A Mac before says nothing, and a device takes that as true; an older device skips the key.

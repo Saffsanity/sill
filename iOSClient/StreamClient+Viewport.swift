@@ -21,6 +21,7 @@ extension StreamClient {
     func sendViewport(_ v: Viewport) {
         guard var v = ViewportBounds.held(v) else { return }
         if v.localCursor == nil { v.localCursor = localCursorState.wanted }
+        v.autoFrameRate = automaticFrameRate
         // The screen the picture is on (2026-11-25): a Mac makes an iPhone's Virtual Desktop pixel for pixel from it.
         if v.screen == nil { v.screen = Self.screenFacts(displayView.window?.windowScene?.screen).flatMap { ViewportBounds.screen($0) } }
         // While the picture shows only in Picture in Picture (#291), a layout iOS makes for its snapshots
@@ -114,9 +115,21 @@ extension StreamClient {
 
     /// This device's own Frame Rate, on the Mac it is connected to (StreamFrameRate.own); nil follows the Mac's.
     var ownFrameRate: Int? {
-        StreamFrameRate.own(UserDefaults.standard.object(forKey: StreamFrameRate.ownKey) as? Int,
+        StreamFrameRate.own(Self.choosesAutomatic ? nil : UserDefaults.standard.object(forKey: StreamFrameRate.ownKey) as? Int,
                             offered: settings.host == nil ? nil : frameRates, limit: settings.host?.settings.maxFPS)
     }
+
+    /// Automatic Frame Rate is chosen: by `-SillAutoFrameRate 1` in a Debug build alone, until its Settings row is there.
+    static var choosesAutomatic: Bool {
+        #if DEBUG
+        UserDefaults.standard.bool(forKey: "SillAutoFrameRate")
+        #else
+        false
+        #endif
+    }
+
+    /// What this device's viewport says of it to the Mac it is connected to (StreamFrameRate.automatic).
+    private var automaticFrameRate: Bool? { StreamFrameRate.automatic(chosen: Self.choosesAutomatic, hostTakes: settings.host?.autoFrameRate) }
 
     /// What this device's Frame Rate row has: what the Mac takes and this screen shows evenly.
     var frameRates: [Int] {
@@ -164,7 +177,8 @@ extension StreamClient {
         // home both screens ask for 60, and Low Power Mode going off can be what tells it.
         guard displayView.window != nil, !shownOnlyInPictureInPicture, var v = lastViewport, let asked = v.fps else { return }
         let hz = Self.screenFacts(displayView.window?.windowScene?.screen).flatMap { ViewportBounds.screen($0) }?.hz
-        guard asked != askedFPS || (hz != nil && hz != v.screen?.hz) else { return }
+        // Or the Mac has said since that it runs Automatic Frame Rate (its settings come after the first viewport).
+        guard asked != askedFPS || (hz != nil && hz != v.screen?.hz) || v.autoFrameRate != automaticFrameRate else { return }
         #if DEBUG
         print("viewport: the picture's screen shows \(askedFPS) fps now, not \(asked) (\(hz.map(String.init) ?? "?") Hz itself): asking again")
         #endif

@@ -22,7 +22,7 @@ import StreamProtocol
 // usage: Harness [--port P] [--kf BYTES] [--delta BYTES] [--fps N] [--gop S] [--icons N]
 //                [--icon-bytes B] [--thumbs N] [--thumb-bytes B] [--seconds S] [--log PATH]
 //                [--plain | --home] [--sizes-at T:KF:DELTA,…] [--still-at T:D,…]
-//                [--restart-at T:D,…] [--bitrate B] [--audio] [--pick-after S] [--link WORDS]
+//                [--restart-at T:D,…] [--auto] [--bitrate B] [--audio] [--pick-after S] [--link WORDS]
 // --plain: the remote door without TLS; --home: plain TCP served as a home client (run.py's
 // DOOR=Home).
 // --bitrate: the running quality the link's reports speak of (default Pro, 40000000): each change of
@@ -41,6 +41,10 @@ import StreamProtocol
 //   the same sizes (a window picked, a rotation: the quality kept, so the links keep their
 //   judgement), so its first keyframe goes out while that keyframe may still be crossing the link.
 //   It prints "Restart: …".
+// --auto: the device's Frame Rate is Automatic (docs/auto-frame-rate-plan.md): the real rule (AutoFrameRate) reads the real server's
+//   seconds and steps the fake encoder from --fps down and up, each picture as large as before, as a quality's bits go by the rate. A step
+//   restarts the stream as the coordinator does: nothing for 0.13 s (what a change of Frame Rate took on a Mac's hardware encoder,
+//   2026-12-26), then a keyframe. It prints the Mac's own line ("Frame Rate: 60 → 30 fps for harness (…)"). --screen-hz H: a screen of H Hz.
 // --pick-after: nothing streams until S seconds after the first device connected, as on a Mac that streams
 //   nothing when a device comes and asks for the Desktop on its first window list: no frame, and the server
 //   told so (setStreaming); then the stream starts (resetForNewStream, a keyframe). It prints "Pick: …".
@@ -65,7 +69,9 @@ func value(_ name: String, _ fallback: String) -> String {
 let port = UInt16(value("--port", "0"))!
 let keyBytes = Int(value("--kf", "150000"))!
 let deltaBytes = Int(value("--delta", "8000"))!
-let fps = Int(value("--fps", "60"))!
+let topFPS = Int(value("--fps", "60"))!
+var fps = topFPS                   // --auto steps it (capture queue)
+let automatic = args.contains("--auto"), screenHz = Int(value("--screen-hz", "120"))!
 let gop = Double(value("--gop", "4"))!
 let icons = Int(value("--icons", "119"))!
 let iconBytes = Int(value("--icon-bytes", "6000"))!
@@ -153,6 +159,22 @@ server.onClientLinkChanged = { _, v in
     print("Link: \(v.state)\(v.reset ? " (reset)" : "") (\(parts.joined(separator: "; ")))")
 }
 #endif
+#if AUTO_RATE
+/// One device's rule (server queue), and the step the capture queue takes next.
+var autoRule = AutoFrameRate(steps: AutoFrameRate.steps(top: topFPS, screens: [screenHz]))
+let stepLock = NSLock()
+var stepTo: Int?
+if automatic {
+    server.onClientSecond = { _, second, keyframe in
+        // Its own steps' seconds the rule counts itself; no other restart here.
+        guard let move = autoRule.close(second, load: .init(bitrate: deltaBytes * 8 * 60, keyframe: keyframe)) else { return }
+        print(AutoFrameRate.line(move, device: "harness"))
+        stepLock.withLock { stepTo = move.to }
+    }
+}
+#else
+if automatic { print("--auto needs a StreamServer with onClientSecond."); exit(2) }
+#endif
 server.onClientCountChanged = { n in Stats.shared.activeClients = n }
 #if SILL_AUDIO
 // The sound, as the coordinator follows it: the test tone while Send Audio is on and a device plays it.
@@ -170,6 +192,13 @@ server.onAudioListenersChanged = { n in
 if withAudio { print("--audio needs a build with the sound (Scripts/pacing/build.sh defines SILL_AUDIO)."); exit(2) }
 #endif
 server.onClientConnected = { connection, route, _ in
+    #if AUTO_RATE
+    if automatic {
+        autoRule = AutoFrameRate(steps: AutoFrameRate.steps(top: topFPS, screens: [screenHz]))     // a new connection starts at the top
+        stepLock.withLock { stepTo = topFPS }
+        server.watchSeconds(of: [ObjectIdentifier(connection)])
+    }
+    #endif
     // The coordinator hops to the main actor first; so does this.
     DispatchQueue.main.async {
         let now = Date().timeIntervalSince1970
@@ -270,6 +299,7 @@ var nextRestarts = restarts
 var restartDue: Double?            // when the pending --restart-at restart happens
 var stillSince: Double?            // when the current still spell began
 var lastFrameStamp = 0.0           // the last frame's timestamp (the header's)
+var quietUntil = 0.0               // --auto: nothing captured until then
 var picked = pickAfter == 0        // whether anything streams yet (--pick-after)
 let frameTimer = DispatchSource.makeTimerSource(queue: captureQueue)
 frameTimer.schedule(deadline: .now() + 0.5, repeating: 1.0 / Double(fps), leeway: .milliseconds(1))
@@ -283,6 +313,18 @@ frameTimer.setEventHandler {
         encoder.requestKeyframe()
         server.resetForNewStream()
     }
+    #if AUTO_RATE
+    if quietUntil > t { return }        // the stream is on its way to another rate
+    if let to = stepLock.withLock({ let to = stepTo; stepTo = nil; return to }), to != fps {
+        fps = to
+        quietUntil = t + 0.13
+        encoder.requestKeyframe()
+        server.resetForNewStream()
+        server.resetLinks()             // another rate, as another quality: the links are judged afresh
+        frameTimer.schedule(deadline: .now() + 0.13, repeating: 1.0 / Double(fps), leeway: .milliseconds(1))
+        return
+    }
+    #endif
     if let s = nextSizes.first, t >= s.t {
         nextSizes.removeFirst()
         encoder.kf = s.kf; encoder.delta = s.delta

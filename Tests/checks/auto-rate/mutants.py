@@ -1,8 +1,8 @@
-"""Mutants of Sources/SillHost/AutoFrameRate.swift: each changes one rule or number, is compiled with the check by build.sh and must make
+"""Mutants of Sources/SillHost/AutoFrameRate.swift and AutoFrameRates.swift: each changes one rule or number, is compiled with the check by build.sh and must make
 it fail. usage: mutants.py ROOT LINKS (model.py's links.txt)"""
 import os, subprocess, sys, tempfile
 ROOT, LINKS = sys.argv[1:3]; HERE = os.path.dirname(os.path.abspath(__file__))
-F = os.path.join(ROOT, "Sources/SillHost/AutoFrameRate.swift")
+F = os.path.join(ROOT, "Sources/SillHost/AutoFrameRate.swift"); G = os.path.join(ROOT, "Sources/SillHost/AutoFrameRates.swift")
 MUTANTS = [
     ("AR1 80 steps to 60", "if top == 80 { return [80, 40] }", "if top == 80 { return [80, 60, 40] }"),
     ("AR2 40 on a 60 Hz screen", "let slow = screens.contains { $0 > 0 && $0 < 80 }", "let slow = screens.contains { $0 > 0 && $0 < 60 }"),
@@ -56,16 +56,33 @@ MUTANTS = [
     ("AR52 a clock that is behind believed", "return ageMs == 0 ? rttMs : min(ageMs, rttMs)", "return min(ageMs, rttMs)"),
     ("AR49 another quality goes to the top", "recent = []; good = 0; trying = false; rose = false; wait", "at = 0; recent = []; good = 0; trying = false; rose = false; wait"),
     ("AR50 the steps under 30 of a slower top", "$0 < top && ", "$0 <= top && "),
+    # AutoFrameRates: which devices, and when.
+    ("AR60 a device that did not ask has a rule", "guard automatic else { entries[id] = nil; return }", ""),
+    ("AR61 a rate picked keeps the rule", "guard automatic else { entries[id] = nil; return }", "guard automatic else { return }"),
+    ("AR62 a turn starts it again", "if entries[id]?.ask != ask { entries[id]", "do { entries[id]"),
+    ("AR63 another top keeps the rule", "if entries[id]?.ask != ask { entries[id]", "if entries[id] == nil { entries[id]"),
+    ("AR64 the Mac's own Frame Rate is not heard", "mutating func limitChanged() { for id in entries.keys { entries[id]?.rule = nil } }", "mutating func limitChanged() {}"),
+    ("AR65 one that left stays", "mutating func left(_ id: ID) { entries[id] = nil }", "mutating func left(_ id: ID) {}"),
+    ("AR66 a step in the middle of a restart", "streams && !changing && !recording && watched", "streams && !recording && watched"),
+    ("AR67 a step while a device records", "streams && !changing && !recording && watched", "streams && !changing && watched"),
+    ("AR68 a step nobody sees", "streams && !changing && !recording && watched", "streams && !changing && !recording"),
+    ("AR69 a step of a still", "streams && !changing && !recording && watched", "!changing && !recording && watched"),
+    ("AR70 the seconds after such a moment count", "guard now.counts else { entries[id]?.rule?.restarted(); return nil }", "guard now.counts else { return nil }"),
+    ("AR71 another display is not followed", "else { entries[id]?.rule?.follow(steps) }", ""),
+    ("AR72 any restart is not heard", "mutating func restarted() { for id in entries.keys { entries[id]?.rule?.restarted() } }", "mutating func restarted() {}"),
+    ("AR73 more than it asks", "min(ask, entries[id]?.rule?.held ?? ask)", "entries[id]?.rule?.held ?? ask"),
+    ("AR74 held whatever the rule says", "entries.values.contains { $0.rule?.held != nil }", "!entries.isEmpty"),
 ]
 caught = 0
 for name, old, new in MUTANTS:
-    src = open(F).read()
+    path, at = (G, 4) if int(name.split()[0][2:]) >= 60 else (F, 3)
+    src = open(path).read()
     if src.count(old) != 1:
         print(f"{name}: NOT APPLIED (pattern found {src.count(old)} times)"); continue
     with tempfile.TemporaryDirectory() as t:
-        mf = os.path.join(t, "AutoFrameRate.swift"); open(mf, "w").write(src.replace(old, new, 1))
+        mf = os.path.join(t, os.path.basename(path)); open(mf, "w").write(src.replace(old, new, 1))
         exe = os.path.join(t, "c")
-        subprocess.run([os.path.join(HERE, "build.sh"), ROOT, exe, mf], capture_output=True, text=True)
+        subprocess.run([os.path.join(HERE, "build.sh"), ROOT, exe] + ([mf] if at == 3 else [F, mf]), capture_output=True, text=True)
         if not os.path.exists(exe): print(f"{name}: did not compile"); continue
         try:
             r = subprocess.run([exe, HERE, LINKS], capture_output=True, text=True, timeout=60)

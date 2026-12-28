@@ -38,6 +38,12 @@ enum StreamFrameRate {
         return nearest(SettingsChoices.today(stored))
     }
 
+    /// Whether the viewport asks for Automatic Frame Rate (docs/auto-frame-rate-plan.md): only where it is `chosen`, and only to a Mac that says it
+    /// runs it (`hostTakes`, HostSettingsState.autoFrameRate); else nothing is said. Where it is chosen this device has no Frame Rate of its own
+    /// (`own` nil): it asks for the most its screen and route allow, with an older Mac too. No Settings row chooses it yet: a Debug build does, by
+    /// `-SillAutoFrameRate 1`.
+    static func automatic(chosen: Bool, hostTakes: Bool?) -> Bool? { chosen && hostTakes == true ? true : nil }
+
     /// The rate this device asks for: its own Frame Rate (`own`) at the most, its screen's, up to 120; 60 while Low Power Mode is on, which holds the screen to 60
     /// anyway; and 60 on a route that counts as away (`RemoteRoute.capsFrameRateByDefault`: through a VPN or over the
     /// internet) unless High Frame Rate Away is on. `route` is nil at home, and by address runs as at home.

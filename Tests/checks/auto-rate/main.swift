@@ -263,5 +263,64 @@ do {
     check(slowest <= 70, "back at the top \(slowest + 1) s after there is room for good, at the slowest")
 }
 
+// MARK: The Mac's devices (AutoFrameRates)
+
+do {
+    typealias R = AutoFrameRates<Int>
+    let steps = [120, 60, 40, 30], b = second(10, 50), g = second(120)
+    func feed(_ r: inout R, _ id: Int, _ s: A.Second, _ n: Int, load: A.Load = balanced, steps: [Int] = steps, now: R.Now = .init()) -> [Int] {
+        (0..<n).compactMap { _ in r.close(id, s, load: load, steps: steps, now: now)?.to }
+    }
+    /// Device 1 on Automatic from 120, held to 60.
+    func held() -> R { var r = R(); r.says(1, automatic: true, asks: 120); _ = feed(&r, 1, b, 8); return r }
+    var r = R(); r.says(1, automatic: false, asks: 120)
+    eq(feed(&r, 1, b, 60), [], "a device that did not ask, on a bad connection: no step"); eq([r.asks(1, 120), r.ids.count], [120, 0], "it gets what it asks for, and is not watched")
+    r.says(2, automatic: true, asks: 120); eq(feed(&r, 2, b, 8), [60], "one that did steps down"); eq([r.asks(1, 120), r.asks(2, 120)], [120, 60], "the other one beside it is not touched")
+    check(r.holds, "one is held"); eq(r.ids, [2], "and watched")
+    r = held(); r.says(1, automatic: true, asks: 120); eq(r.asks(1, 120), 60, "its viewport again, a turn: the rate stays")
+    r.says(1, automatic: false, asks: 60); eq(r.asks(1, 60), 60, "a rate the person picks: exactly that"); check(!r.holds && r.ids.isEmpty, "with no rule")
+    r = held(); r.says(1, automatic: false, asks: 120); eq(r.asks(1, 120), 120, "120 picked while held to 60: 120 at once"); eq(feed(&r, 1, b, 60), [], "and it stays")
+    r = held(); r.says(1, automatic: true, asks: 60); eq(r.asks(1, 60), 60, "it asks for another top (away from home, Low Power Mode): that one"); check(!r.holds, "whole")
+    r = held(); r.limitChanged(); eq(r.asks(1, 120), 120, "the Mac's Frame Rate changed by a person: tried whole"); eq(feed(&r, 1, b, 7, steps: [80, 40]), [], "and judged from the start")
+    eq(feed(&r, 1, b, 1, steps: [80, 40]), [40], "under the new one")
+    r = held(); eq(feed(&r, 1, g, 1, steps: [60, 30]), [], "the display that shows is a 60 Hz one"); check(!r.holds, "60 is the top there: nothing held")
+    r = held(); r.left(1); eq(r.asks(1, 120), 120, "it left"); eq(feed(&r, 1, b, 60), [], "a second of it that comes late does nothing"); check(!r.holds && r.ids.isEmpty, "it is gone")
+    r = held(); r.allLeft(); check(!r.holds && r.ids.isEmpty, "all left")
+    // What keeps a second from counting: with each, sixty bad ones are nothing, and the first two after it are not counted either.
+    let no: [(String, R.Now)] = [("nothing streams, or a locked Mac's still", .init(streams: false)), ("the stream starts again: a pick, a turn, a setting, the Virtual Desktop made again", .init(changing: true)),
+                                 ("a device records", .init(recording: true)), ("nobody looks at its picture", .init(watched: false))]
+    for (what, now) in no {
+        r = held(); eq(feed(&r, 1, b, 60, now: now), [], "\(what): no step down"); eq(r.asks(1, 120), 60, "\(what): the rate stays")
+        r = held(); eq(feed(&r, 1, second(60), 400, now: now), [], "\(what): none up")
+        r = R(); r.says(1, automatic: true, asks: 120); _ = feed(&r, 1, g, 2); _ = feed(&r, 1, b, 5); eq(feed(&r, 1, b, 5, now: now) + feed(&r, 1, b, 2), [], "\(what): the first two seconds after it do not count")
+        eq(feed(&r, 1, b, 1), [60], "\(what): the third does, with those before it")
+    }
+    r = R(); r.says(1, automatic: true, asks: 120); _ = feed(&r, 1, g, 2); _ = feed(&r, 1, b, 5); r.restarted()
+    eq(feed(&r, 1, b, 2), [], "a restart for something else: two seconds do not count"); eq(feed(&r, 1, b, 1), [60], "then on")
+    // A step under way: the seconds that come meanwhile find `changing`, so no second step can begin in it.
+    r = R(); r.says(1, automatic: true, asks: 120); r.says(2, automatic: true, asks: 120); _ = feed(&r, 1, b, 7); _ = feed(&r, 2, b, 7)
+    eq(feed(&r, 1, b, 1), [60], "two devices on Automatic, both late: the first steps"); eq(feed(&r, 2, b, 1, now: .init(changing: true)), [], "the second not in the same moment")
+    eq([r.asks(1, 120), r.asks(2, 120)], [60, 120], "so the stream both share stays for the second as it is"); eq(feed(&r, 2, b, 3), [60], "and steps with it seconds later")
+    // Random: never more than what is asked, never under 30, never for a device that did not ask.
+    var x: UInt64 = 0x9E3779B97F4A7C15; func random(_ n: Int) -> Int { x ^= x << 13; x ^= x >> 7; x ^= x << 17; return Int(x % UInt64(n)) }
+    var wrong = 0; r = R(); var asks = [0: 120, 1: 60, 2: 120, 3: 80], auto = [0: true, 1: true, 2: false, 3: true], limit = 120
+    for i in asks.keys { r.says(i, automatic: auto[i]!, asks: asks[i]!) }
+    for _ in 0..<200_000 {
+        let i = random(4)
+        switch random(400) {
+        case 0: asks[i] = [30, 60, 80, 120][random(4)]; auto[i] = random(3) > 0; r.says(i, automatic: auto[i]!, asks: asks[i]!)
+        case 1: limit = [30, 40, 60, 80, 120][random(5)]; r.limitChanged()
+        case 2: r.restarted()
+        default:
+            let now = R.Now(changing: random(20) == 0, recording: random(50) == 0), before = r.asks(i, asks[i]!)
+            let m = r.close(i, random(3) > 0 ? b : second(60), load: balanced, steps: A.steps(top: min(limit, asks[i]!)), now: now)
+            if m != nil, !now.counts || !auto[i]! { wrong += 1 }
+            if m == nil, r.asks(i, asks[i]!) < before, now.counts == false { wrong += 1 }
+        }
+        for k in asks.keys { let a = r.asks(k, asks[k]!); if a > asks[k]! || a < 30 || (!auto[k]! && a != asks[k]!) { wrong += 1 } }
+    }
+    eq(wrong, 0, "200,000 random moments of four devices")
+}
+
 print(failures == 0 ? "all ok" : "\(failures) FAILED")
 exit(failures == 0 ? 0 : 1)
