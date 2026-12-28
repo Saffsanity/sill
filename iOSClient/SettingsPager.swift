@@ -249,6 +249,12 @@ struct SettingsPaneKey: Hashable {
 
     func forget() { memory.forget() }
 
+    /// The next opening begins at the top, wherever the rows were left (the offer of the Settings Tour stands there).
+    func startOver() {
+        memory.forget()
+        starts = SettingsStarts()
+    }
+
     /// The rows laid out as `layout`: back to where they were left, unless their scroll view was made there.
     func restore(_ reader: ScrollViewProxy, in layout: SettingsPaneKey) {
         memory.laidOut(layout, at: ProcessInfo.processInfo.systemUptime)

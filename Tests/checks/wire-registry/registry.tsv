@@ -765,8 +765,10 @@ key	Sill.settings.found	SettingsSearchView.swift	claimed	#681 settings-search
 key	Sill.settings.pane	SettingsFoldRest.swift	claimed	#791 settings-fold-rest	
 key	Sill.settings.rows	SettingsPager.swift	main	main	
 key	Sill.settingsFavorites	HostSettingsPanel.swift, SettingsFavorites.swift	claimed	#680 settings-favorites, #681 settings-search	
+key	Sill.settingsTour	SettingsTourOverlay.swift, SettingsTourPolicy.swift	claimed	#778 tour-080	
 key	Sill.setup	SetupPolicy.swift, SetupScreen.swift	claimed	#724 first-run, #726 first-run-desktop, #727 first-run-island	
 key	Sill.setupDesktop	SetupPolicy.swift, SetupScreen.swift	claimed	#724 first-run, #726 first-run-desktop, #727 first-run-island	
+key	Sill.setupSkipped	SettingsTourOverlay.swift, SetupPolicy.swift	claimed	#778 tour-080	
 key	Sill.shakeToShowControls	FullScreenPolicy.swift, HostSettingsPanel.swift, StreamScreen.swift	0.6.2	main	
 key	Sill.shareCamera	HostSettingsPanel.swift, StreamClient+Camera.swift	main	main	
 key	Sill.shareClipboard	HostSettingsPanel.swift, StreamClient+Clipboard.swift	0.6.0	main	

@@ -377,7 +377,7 @@ check("on two pages side by side, each page's rows SettingsMenus' too, in one li
       panel.contains("let leaves = SettingsMenus.leaves(page, deep), level = leaves.count - 2")
       && panel.contains("let list = SettingsMenus.rows(leaf, here)") && panel.contains("rowsWithFoot(leaf == .first, footBottom:")
       && panel.contains("way: SettingsMenus.back(leaves), hint: SettingsMenus.backHint(leaves)")
-      && panel.contains("motion: pageMotion, held: keyRowShown ? nil : heldPull,\n                            covered: keyRowShown, back: goBack) { shows in"))
+      && panel.contains("motion: pageMotion, held: keyRowShown ? nil : heldPull,\n                            covered: keyRowShown || tourRun != nil, back: goBack) { shows in"))
 check("in one list the Mac's rows, then this device's", panel.contains("                        rows(content.mac)\n                        rows(content.device)\n"))
 check("no two parts by hand anywhere in the panel", !panel.contains("aroundFold"))
 check("the search over the list of menus on two pages, under the header in one list, what it finds in the list's place, no Disconnect with it",
@@ -476,7 +476,7 @@ check("Connection Test's pages are given the way back too", panel.contains("moti
       && panel.components(separatedBy: "motion: pageMotion, back: goBack, held: heldPull").count == 2)
 check("the key row's editor over Bar and Keys in one list, over both pages where there are two, each way back its own",
       panel.contains("SettingsPager(page: keyRowPage, first: AnyView(spanned(l, page)), over: keyRowEditor(l),")
-      && panel.contains("SettingsPager(page: keyRowPage, first: AnyView(book(l)), over: keyRowEditor(l),") && panel.contains("nests: true, moves: true)")
+      && panel.contains("SettingsPager(page: keyRowPage, first: AnyView(book(l)), over: keyRowEditor(l),") && panel.contains("nests: true, covered: tourRun != nil, moves: true)")
       && panel.components(separatedBy: "motion: pageMotion, back: goBack, held: keyRowShown ? heldPull : nil").count == 3
       && panel.contains("withAnimation(pageMotion) { page = .bar; deep = []; keyRowShown = true }"))
 

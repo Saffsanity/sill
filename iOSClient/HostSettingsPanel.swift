@@ -80,6 +80,17 @@ struct HostSettingsPanel: View {
     /// The row it opens at, on its menu's page (StreamScreen's `openSettings(at:)`); nil: the first screen, as ever.
     var startRow: SettingsMenus.Row? = nil
     @State private var startRowSeen = false
+    /// The offer of the Settings Tour stands at the top of the first screen, decided as Settings opened (StreamScreen,
+    /// SettingsTourPolicy.offers), until Not Now, Show Me or Done.
+    var offersTour = false
+    @State private var offerGone = false
+    private var offerShows: Bool { offersTour && !offerGone }
+    /// The Settings Tour on screen (SettingsTourPolicy, SettingsTourOverlay): its cards, where the rows it lights stand, each card's
+    /// turn to be scrolled to, and the pages it has been on, which keep the room under their rows until they are left.
+    @State private var tourRun: SettingsTourRun?
+    @State private var tourFrames: [SettingsTourTarget: CGRect] = [:]
+    @State private var tourTurn = 0
+    @State private var tourPages: Set<SettingsMenus.Page> = []
 
     /// Full Screen's row: whether a hide can start now (FullScreenPolicy.hideAllowed, the panel itself not
     /// counted), whether Sill's window covers the screen (FullScreenPolicy.offered: the footnote says why the
@@ -460,7 +471,9 @@ struct HostSettingsPanel: View {
             // Across the whole width, the insets beside the stream screen too: taken here, where nothing moves, so no width
             // inside follows where a page is.
             pages(layout)
-                .accessibilityHidden(addingFavorites && layout.arrangement != .twoColumns)
+                .environment(\.settingsTourLights, tourRun.map { SettingsTourPolicy.targets($0.at, tourFacts) } ?? [])
+                .allowsHitTesting(tourRun == nil)
+                .accessibilityHidden(tourRun != nil || addingFavorites && layout.arrangement != .twoColumns)
                 .overlay(alignment: .topLeading) { adder(layout, topInset: geo.safeAreaInsets.top) }
                 .ignoresSafeArea(edges: .horizontal)
                 .environment(\.settingsFoldBand, layout.arrangement == .oneColumn ? fold.horizontalBand : nil)
@@ -484,6 +497,10 @@ struct HostSettingsPanel: View {
                 }
                 // What a tapped badge says, over everything here.
                 .overlayPreferenceValue(BadgeWhy.Key.self, alignment: .topLeading) { AnyView(BadgeCardPlace(why: $0, layout: layout)) }
+                .onPreferenceChange(SettingsTourFrames.self) { tourFrames = $0 }
+                .overlay(alignment: .topLeading) { settingsTour(layout, fold) }
+                // Turned or folded with a card up: its rows are laid out anew, and scrolled to again.
+                .onChange(of: layout) { if tourRun != nil { DispatchQueue.main.async { tourTurn += 1 } } }
             #if DEBUG
             // The console's line for the photo gates: how the pane sits on this screen, at each change.
             .onChange(of: layout.description, initial: true) { _, line in print("settings: " + line) }
@@ -532,16 +549,22 @@ struct HostSettingsPanel: View {
                 withTransaction(still) { page = its }
             }
             headerFocus = page == nil ? .first : .page
+            if offersTour { SettingsTourStore.keep(.shown) }
+            #if DEBUG
+            if let topic = SettingsTourStore.harnessStart { startSettingsTour(at: topic) }
+            #endif
         }
         #if DEBUG
         .task { await SettingsHarness.run(harnessStep) }
         #endif
         // VoiceOver goes to the new page's title, and back to the menu it came from.
         .onChange(of: page) { old, new in
+            if let old, tourRun == nil { tourPages.remove(old) }
             if new != nil { showsConnection = false }       // beside the fold the first screen's rows can open one with the card there
             if old != nil { startRowSeen = true }          // the page left: opened again by hand, it starts where it was
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(SettingsPane.openSeconds))
+                if tourRun != nil { return }                // VoiceOver is on its card
                 if new != nil { headerFocus = .page } else if let old { headerFocus = .menu(old) } else { headerFocus = .first }
             }
         }
@@ -594,11 +617,11 @@ struct HostSettingsPanel: View {
             // The key row's editor needs the room of both: it comes over the two of them, and goes back to them.
             SettingsPager(page: keyRowPage, first: AnyView(book(l)), over: keyRowEditor(l),
                           width: l.span.width, fades: reduceMotion, motion: pageMotion, back: goBack, held: keyRowShown ? heldPull : nil,
-                          nests: true, moves: true)
+                          nests: true, covered: tourRun != nil, moves: true)
         } else {
             SettingsPager(page: page, first: AnyView(spanned(l, nil)), over: page.map { pageOver(l, $0) },
                           width: l.span.width, fades: reduceMotion, motion: pageMotion, back: goBack, held: heldPull,
-                          nests: page == .connection || page == .bar, covered: !deep.isEmpty || keyRowShown)
+                          nests: page == .connection || page == .bar, covered: !deep.isEmpty || keyRowShown || tourRun != nil)
         }
     }
 
@@ -620,7 +643,7 @@ struct HostSettingsPanel: View {
                                 SettingsBook.Page(id: leaf, x: l.stands(i - level), view: AnyView(leafPage(l, leaf, leads: i <= level, on: i == level)))
                             },
                             width: l.span.width, turn: l.turn, jump: jump, fades: reduceMotion, motion: pageMotion, held: keyRowShown ? nil : heldPull,
-                            covered: keyRowShown, back: goBack) { shows in
+                            covered: keyRowShown || tourRun != nil, back: goBack) { shows in
             AnyView(SettingsPageHeader(title: nil, way: SettingsMenus.back(leaves), hint: SettingsMenus.backHint(leaves), shows: shows, words: nil,
                                        focus: $headerFocus, back: goBack) { doneButton }
                 .headerRoom()
@@ -641,8 +664,11 @@ struct HostSettingsPanel: View {
             if leaf == .menus, finds {
                 results(l, column: column, scroll: scroll, page: page)
             } else {
-                rowsWithFoot(leaf == .first, footBottom: l.footBottom, bottom: l.bottom, column: column, scroll: scroll, page: page,
-                             screen: screen, systemEdges: l.systemEdgeEffectHidden) { rows(list) }
+                rowsWithFoot(leaf == .first, footBottom: l.footBottom, bottom: l.bottom + tourRoom(leaf, l), column: column, scroll: scroll, page: page,
+                             screen: screen, systemEdges: l.systemEdgeEffectHidden) {
+                    if leaf == .first { tourOffer(l) }
+                    rows(list)
+                }
                     .modifier(ClearOfKeyboard(top: leaf == .menus && seeking ? keysTop : ownFields.top))
             }
         }
@@ -711,8 +737,9 @@ struct HostSettingsPanel: View {
                 if foot, finds {
                     results(l, column: l.mac, scroll: l.macScroll, page: macPage)
                 } else {
-                    rowsWithFoot(foot, footBottom: l.footBottom, bottom: l.bottom, column: l.mac, scroll: l.macScroll, page: macPage,
+                    rowsWithFoot(foot, footBottom: l.footBottom, bottom: l.bottom + tourRoom(page.map { .page($0) } ?? .first, l), column: l.mac, scroll: l.macScroll, page: macPage,
                                  screen: screen, systemEdges: edges) {
+                        if foot { tourOffer(l) }
                         rows(content.mac)
                         rows(content.device)
                     }
@@ -775,20 +802,26 @@ struct HostSettingsPanel: View {
         // Favorites that come, go and change into Edit's rows move what is under them, too.
         let rows = VStack(alignment: .leading, spacing: 0) { content() }
             .animation(favoritesMotion, value: FavoritesSection.Look(shown: favoritesShown, editing: editingFavorites))
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowsRoom.height = $0 + ScrollEdgeFade.height }
+            // The offer goes and the rows under it glide up to its place.
+            .animation(favoritesMotion, value: offerShows)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                // The offer went: where the rows fit without scrolling, Disconnect goes up with them.
+                withAnimation(offersTour && offerGone ? favoritesMotion : nil) { rowsRoom.height = height + ScrollEdgeFade.height }
+            }
         let x = column.minX - page.minX
         // While favorites are added the rows scroll whatever their height, no taller than they are, so the page can follow the
         // newest above the keyboard; Disconnect stays right under them.
         let scrolling = VStack(spacing: 0) {
             part(bottom: 0, column: column, scroll: scroll, page: page, screen: screen, systemEdges: systemEdges) { rows }
                 .modifier(ClearOfKeyboard(top: addingFavorites ? keysTop : ownFields.top))
-                .modifier(HugsRows(on: addingFavorites, room: rowsRoom))
+                .modifier(HugsRows(on: addingFavorites || offersTour, room: rowsRoom))
             foot.inColumn(x: x, width: column.width).padding(.bottom, footBottom)
-            if addingFavorites { Spacer(minLength: 0) }
+            if addingFavorites || offersTour { Spacer(minLength: 0) }
         }
         // Rows that scrolled as Settings was closed are not made a second time to see whether they fit: making both is most of the
         // wait before an opening's first frame (docs/full-rate-plan.md, "Before the first frame").
-        if screen.place.start(screen.scrolling(scroll)).scrolls {
+        // Nor in an opening with the offer: the rows that scroll with it may fit without it, and stay the same view as it goes.
+        if offersTour || screen.place.start(screen.scrolling(scroll)).scrolls {
             scrolling
         } else {
             ViewThatFits(in: .vertical) {
@@ -863,6 +896,9 @@ struct HostSettingsPanel: View {
             // A menu opened at one of its settings, and the newest favorite, kept in sight as it is added.
             .onAppear { if let landing { reader.scrollTo(landing.place, anchor: Self.landingAnchor) } }
             .onChange(of: landing) { _, landing in if let landing { reader.scrollTo(landing.place, anchor: Self.landingAnchor) } }
+            // The Settings Tour's card: its rows near the top, at once, under the dim.
+            .onAppear { if let id = tourScroll { reader.scrollTo(id, anchor: Self.tourAnchor) } }
+            .onChange(of: tourTurn) { if let id = tourScroll { reader.scrollTo(id, anchor: Self.tourAnchor) } }
             .onChange(of: sought) { reader.scrollTo(SettingsFound.top, anchor: .top) }
             .onChange(of: favoritesAdded) { DispatchQueue.main.async { reader.scrollTo(FavoritesSection.foot) } }
             // And Add a Favorite whole over the keyboard as it comes up with the menu.
@@ -873,6 +909,109 @@ struct HostSettingsPanel: View {
             .onChange(of: harnessScroll) { _, id in if let id { reader.scrollTo(id, anchor: .center) } }
             #endif
         }
+    }
+
+    // MARK: The Settings Tour (SettingsTourPolicy, SettingsTourOverlay; Noah, 2026-12-28)
+
+    /// The offer, first in the first screen's rows.
+    @ViewBuilder private func tourOffer(_ l: SettingsPane.Layout) -> some View {
+        if offerShows {
+            SettingsTourOffer(oneLine: SettingsTourPolicy.oneLine(height: l.size.height), notNow: {
+                client.noteAction()
+                offerGone = true
+                headerFocus = .first
+            }, showMe: { startSettingsTour() })
+            .transition(.opacity.lettingGo)
+        }
+    }
+
+    /// What its cards go by, now.
+    private var tourFacts: SettingsTourFacts {
+        // Where its row can be turned on: Face ID or Touch ID there and set up.
+        let unlock = UnlockPasswordStore.availability()
+        return SettingsTourFacts(here: here, mac: client.tourMac, unlockName: UnlockPolicy.Copy.unavailable(unlock, device: device) == nil ? unlock.method?.name : nil,
+                                 unlockOn: client.session?.macID.map(UnlockPasswordStore.isSaved) == true, laptopOn: laptopKeyboard, skipped: SettingsTourStore.skipped)
+    }
+
+    /// From Show Me, and from its row in About and Help: what else is open over the rows goes first.
+    private func startSettingsTour(at topic: SettingsTourTopic? = nil) {
+        guard tourRun == nil, let run = SettingsTourRun(SettingsTourPolicy.steps(tourFacts), at: topic) else { return }
+        client.noteAction()
+        SettingsTourStore.keep(.started)
+        leaveFavorites()
+        sought = ""
+        landing = nil
+        showsConnection = false
+        offerGone = true
+        show(run)
+    }
+
+    /// A card, its page under it: over the first screen a page slides in and back as by hand; from one page to another the next takes
+    /// its place at once, under the dim.
+    private func show(_ run: SettingsTourRun) {
+        let to = run.at.page, slides = page == nil || to == nil
+        if let to { tourPages.insert(to) }
+        if let to, page != to {
+            if page == nil { firstPlace.opens(to) }
+            pagePlace.forget()
+        }
+        jump = 1
+        withAnimation(pageMotion) {
+            tourRun = run
+            if slides { goTo(to) }
+        }
+        if !slides { goTo(to) }
+        tourTurn += 1
+    }
+
+    private func goTo(_ to: SettingsMenus.Page?) {
+        keyRowShown = false
+        deep = []
+        if page != to { page = to }
+    }
+
+    /// Done, Skip and Set Up Sill: Settings stays on the page the card was on.
+    private func endSettingsTour() {
+        client.noteAction()
+        withAnimation(.easeOut(duration: 0.2)) { tourRun = nil }
+        headerFocus = page == nil ? .first : .page
+    }
+
+    /// Where the card's rows are in their list (`rows`, `one`), and how far up they go.
+    private var tourScroll: AnyHashable? {
+        guard let run = tourRun, let first = SettingsTourPolicy.targets(run.at, tourFacts).first else { return nil }
+        switch first {
+        case .row(let row): return AnyHashable(row)
+        case .setting(let setting): return AnyHashable(Landing.Place(setting: setting))
+        }
+    }
+    private static let tourAnchor = UnitPoint(x: 0.5, y: SettingsTourPolicy.anchor)
+
+    /// The room under a page's rows for the card, on the pages the tour has been on.
+    private func tourRoom(_ leaf: SettingsMenus.Leaf, _ l: SettingsPane.Layout) -> CGFloat {
+        guard case .page(let page) = leaf, tourPages.contains(page) else { return 0 }
+        return SettingsTourPolicy.roomUnder(height: l.size.height)
+    }
+
+    /// Its layer over the pane. The card keeps to the page its rows are on, where there are two.
+    private func settingsTour(_ l: SettingsPane.Layout, _ fold: FoldInfo) -> AnyView {
+        guard let run = tourRun else { return AnyView(EmptyView()) }
+        let facts = tourFacts
+        return AnyView(
+            SettingsTourOverlay(run: run, copy: SettingsTourPolicy.copy(run.at, facts, mac: client.macName, device: device, voiceOver: voiceOver),
+                                targets: SettingsTourPolicy.targets(run.at, facts), frames: tourFrames,
+                                room: { lit in
+                                    let leading = l.onScreen(l.page(l.macScroll)), trailing = l.onScreen(l.page(l.deviceScroll))
+                                    let on = lit.map { leading.contains(CGPoint(x: $0.midX, y: leading.midY)) } ?? (run.at.page == nil)
+                                    return SettingsTourPolicy.Room(page: on ? leading : trailing, bottomInset: l.bottom,
+                                                                   bend: l.arrangement == .oneColumn ? fold.horizontalBand : nil)
+                                },
+                                screen: l.size,
+                                next: { if let next = run.next { client.noteAction(); show(next) } else { endSettingsTour() } },
+                                back: { if let back = run.back { client.noteAction(); show(back) } },
+                                skip: endSettingsTour,
+                                setUp: { endSettingsTour(); setUpAgain() }, device: device)
+                .transition(.opacity.lettingGo))
     }
 
     // MARK: The search (SettingsSearch, SettingsSearchView; Noah, 2026-12-25)
@@ -1179,7 +1318,7 @@ struct HostSettingsPanel: View {
 
     /// Back to the first screen from a page: "‹ Settings", ⌘[, the swipe in from the leading edge, VoiceOver's escape.
     private func goBack() {
-        guard page != nil else { return }
+        guard page != nil, tourRun == nil else { return }
         client.noteAction()
         if keyRowShown {
             withAnimation(pageMotion) { keyRowShown = false }
@@ -1578,6 +1717,7 @@ struct HostSettingsPanel: View {
                 .id(row)
                 // The menus and the favorites tell theirs one by one.
                 .modifier(SettingsMark(row == .menus || row == .favorites ? nil : .row(row)))
+                .modifier(SettingsTourMark(target: .row(row)))
         }
     }
 
@@ -1758,6 +1898,7 @@ struct HostSettingsPanel: View {
         case .hideAa: return AnyView(hideAaControl)
         case .language: return AnyView(languageControl)
         case .tour: return AnyView(tourControl)
+        case .settingsTour: return AnyView(settingsTourControl)
         case .whatsNew: return AnyView(whatsNewControl)
         case .setUpAgain: return AnyView(setUpAgainControl)
         case .thanks: return AnyView(thanksControl)
@@ -1768,6 +1909,7 @@ struct HostSettingsPanel: View {
     private func one(_ setting: SettingsMenus.Setting) -> some View {
         control(setting)
             .modifier(LandedRow(turn: landing?.setting == setting ? landing?.turn : nil))
+            .modifier(SettingsTourMark(target: .setting(setting)))
             .id(Landing.Place(setting: setting))
     }
 
@@ -1991,6 +2133,10 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var tourControl: some View {
         tourButton(TourPolicy.takeTourTitle, hint: TourPolicy.takeTourHint(device: device), action: takeTour)
+    }
+
+    @ViewBuilder private var settingsTourControl: some View {
+        tourButton(TourPolicy.settingsTourTitle, hint: SettingsTourPolicy.Copy.hint(device: device), action: { startSettingsTour() })
     }
 
     @ViewBuilder private var whatsNewControl: some View {
@@ -2811,6 +2957,7 @@ struct HostSettingsPanel: View {
         case .hideAa: return AaButton.Copy.title
         case .language: return AppLanguage.title
         case .tour: return TourPolicy.takeTourTitle
+        case .settingsTour: return TourPolicy.settingsTourTitle
         case .whatsNew: return TourPolicy.whatsNewTitle
         case .setUpAgain: return SetupCopy.settingsTitle
         case .thanks: return Thanks.Copy.rowTitle
@@ -2924,7 +3071,7 @@ struct HostSettingsPanel: View {
         case .hingeDown: return on(hingeDownOnly)
         case .hideAa: return on(hidesAa)
         case .language: return AppLanguage.ofThisApp ?? ""
-        case .fullScreen, .keyRow, .paste, .sendFiles, .sendPhotos, .getFiles, .recording, .pairDevice, .tour, .whatsNew, .setUpAgain, .thanks: return ""
+        case .fullScreen, .keyRow, .paste, .sendFiles, .sendPhotos, .getFiles, .recording, .pairDevice, .tour, .settingsTour, .whatsNew, .setUpAgain, .thanks: return ""
         }
     }
 
@@ -3024,7 +3171,7 @@ struct HostSettingsPanel: View {
         case .tour: return [TourPolicy.takeTourFootnote(device: device)]
         case .thanks: return [Thanks.Copy.rowFootnote]
         case .resolution, .frameRate, .fillDesktop, .cameraPosition, .standardFunctionKeys, .sendPhotos, .askBeforeReceiving, .savePhotos,
-             .syncOwnNotices, .recordSound, .whatsNew, .setUpAgain: return []
+             .syncOwnNotices, .recordSound, .settingsTour, .whatsNew, .setUpAgain: return []
         }
     }
 
@@ -3183,11 +3330,13 @@ struct HostSettingsPanel: View {
     /// The last group: this device's, not the Mac's, so after everything about the Mac, and there
     /// whatever the Mac is (while settings load, and for a Mac without them). It sends nothing. It
     /// comes after This iPad's gestures and Pencil, under their footnote, so it needs no space of its own above
-    /// it even while the Mac's settings load. Take the Tour, then What's New (tour version 3), then
+    /// it even while the Mac's settings load. Take the Tour, then Settings Tour, What's New, and
     /// Set Up Sill Again (Noah, 2026-12-26: "next to the tour button and the what's new button"), one footnote for all.
     @ViewBuilder private var tour: some View {
         Rows {
             one(.tour)
+            RowDivider()
+            one(.settingsTour)
             RowDivider()
             one(.whatsNew)
             if !Self.onAMac {

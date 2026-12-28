@@ -275,7 +275,7 @@ struct SettingsSearch {
         .pairDevice: "remote code vpn internet", .highFrameRateAway: "fps 120 cellular data remote", .name: "device rename",
         .keepInBackground: "battery disconnect app switch", .liveActivities: "lock screen dynamic island background microphone files progress", .unlock: "password lock fingerprint face security login",
         .appIcon: "logo home screen", .cameraCorner: "cover ring dots animation dynamic island", .hingeDown: "rotate rotation landscape",
-        .hideAa: "text size font", .language: "english japanese translation locale region", .tour: "help how tutorial guide", .whatsNew: "help changes update release",
+        .hideAa: "text size font", .language: "english japanese translation locale region", .tour: "help how tutorial guide", .settingsTour: "help how tutorial guide tips", .whatsNew: "help changes update release",
         .setUpAgain: "first time setup start over begin wizard help",
         .thanks: "thanks credits donate",
     ]

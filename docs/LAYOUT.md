@@ -2859,19 +2859,18 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   cover, and which Macs are found. The
   first-run tour: `TourPolicy` (the basics' steps and targets per layout, the
   halves, a phone's rows and sideways, and What's New, one card owed apart from
-  them, `whatsNewRun`, `whatsNewRows`, `whatsNewRelease`; when it shows by
-  itself, what it remembers and the tour's version (`version`, 3 since 0.7;
-  `basicsSince`, 2; `upgraded`: 0.6's memory keeps its basics and owes What's
+  them, `whatsNewRun`, `whatsNewRows`; when it shows by
+  itself, what it remembers and the tour's version (`version`, 4 since 0.8;
+  `basicsSince`, 2; `upgraded`: 0.6's and 0.7's memory keeps its basics and owes What's
   New, an older one or none shows the basics once more), what a session decided
   and the reconnect's, a rotation mid-run, the crease, where the card goes,
   whether its shadow would fall on what it points at (`shades`: then none),
-  every word, with `TourFeatures`, what this Mac and this device have, the
-  switches' names taken from TouchHold, PhoneKeyRow, PhoneKeyboardLift,
-  FullScreenPolicy, TouchMode and AppIconChoice, Trackpad mode's picture card
-  (`trackpadCardTitle`) and What's New's six for 0.7 (tour-pass); pure,
+  every word (`marked`: a sentence in one piece, its controls' names between **), with `TourFeatures`, what this Mac and this
+  device have (`TourMac`, `TourKeyRow`, `TourLaptop`), Trackpad mode's picture card
+  (`trackpadCardTitle`) and What's New's five for 0.8; pure,
   Foundation and CoreGraphics, `Tests/checks/tour`) and
   `TourOverlay` (the dim with the lit cutout and its ring, the card placed by a
-  Layout, What's New's Open Settings where Skip would be, the targets'
+  Layout, Back beside Next, What's New's Open Settings where Skip would be, the targets'
   preference in the stream screen's named space `sill.screen`, `TourStore` for
   `Sill.tourSeen`, `Sill.tourSkipped` and `Sill.tourVersion` (the upgrade, in
   Release and under `-SillTourState saved` only), `TouchWatcher`, a recognizer
@@ -2880,6 +2879,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   above the layouts and under the pairing overlay, Take the Tour and What's New
   from Settings' tour group), the bars report the Desktop button as the target
   `desktop`, and MacMenuButton reports the Menus button as the target `menus`. The
+  Settings Tour (Noah, 2026-12-28), a tour over Settings itself, offered once to everyone at the top of Settings' first screen:
+  `SettingsTourPolicy` (who is offered it, `Sill.settingsTour`; its cards on this device and Mac, `SettingsTourFacts`; what each
+  lights, where the card stands, every word; pure, `Tests/checks/settings-tour`) and `SettingsTourOverlay` (`SettingsTourStore`,
+  the offer, `SettingsTourMark`, which measures a lit row while a card shows, and the layer: TourOverlay's own dim and card);
+  HostSettingsPanel runs it. `SetupSkips` (SetupPolicy.swift) keeps the setup's questions passed over, `Sill.setupSkipped`, for its
+  last card. The
   connect screen's tiles and groups (issue #116, PR #117): `ConnectionList`
   (rows or tiles, `Sill.connectionStyle`, tiles by default since 2026-10-27
   (`defaultStyle`; a stored choice always wins); when a session's

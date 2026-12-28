@@ -208,7 +208,7 @@ for d in ["iPhone", "iPad"] {
     check("Welcome's words on an \(d)", C.body(.welcome, device: d) == "Your Mac’s windows, on this \(d). A few choices first. They take about a minute, and you can change each one later in Settings.")
     check("the sound's on an \(d)", C.sound(muted: false, device: d) == .init(name: "Play It Here", sentence: "You hear what you stream on this \(d).", note: "Your Mac keeps playing it too. Sound from your Mac is in beta.")
           && C.sound(muted: true, device: d) == .init(name: "Keep It Quiet", sentence: "Only your Mac plays it.", note: "This turns on Mute for this \(d) alone."))
-    check("Settings' words on an \(d)", C.settingsFootnote(device: d) == "A short tour of Sill’s controls on this \(d), what’s new, and Sill’s first questions again."
+    check("Settings' words on an \(d)", C.settingsFootnote(device: d) == "Short tours of Sill’s controls and Settings on this \(d), what’s new, and Sill’s first questions again."
           && C.settingsHint(device: d) == "Asks Sill’s first questions for this \(d) again.")
 }
 check("Find your Mac's", C.body(.find, device: "iPhone") == "Sill looks for your Mac on your Wi‑Fi network. iOS asks you to allow that next."

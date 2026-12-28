@@ -76,7 +76,7 @@ WIRING = [
     ("a bend not told", P, ".onChange(of: duoBentFold) {", ".onChange(of: duoFold) {"),
     ("the halves by the display", P, "DuoPosture.portraitSplit(size, duoFold,", "DuoPosture.portraitSplit(size, duoBentFold,"),
     ("the crease in Full Screen", S, "laptopPlace: hidden ? nil : LaptopScreen", "laptopPlace: LaptopScreen"),
-    ("the crease of no screen", S, "tour: tour != nil, laptopPlace: laptopPlace,", "tour: tour != nil,"),
+    ("the crease of no screen", S, "tourReads: tour != nil, laptopPlace: laptopPlace,", "tourReads: tour != nil,"),
     ("Laptop Keyboard by the fold alone", P, "folded: !metrics.phone && laptopPlace != nil,", "folded: !metrics.phone && duoFold.horizontalBand != nil,"),
     ("the crease's room twice on the Duo", P, "{ duoFold.horizontalBand == nil ? laptopPlace?.height ?? 0 : 0 }", "{ laptopPlace?.height ?? 0 }"),
     ("the bar under the crease's room too", P, "laptop ? keysTop ?? creaseOver + LaptopKeyboard.top : metrics.padTop", "creaseOver + (laptop ? LaptopKeyboard.top : metrics.padTop)"),
