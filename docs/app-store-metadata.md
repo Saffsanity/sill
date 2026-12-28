@@ -763,14 +763,14 @@ microphone uses the audio mode too. Its notes say instead, in place of "The audi
 alone; nothing plays in the background otherwise.":
 
 ```text
-The audio background mode is declared for this and for Share Microphone (Settings > Sound, Camera and Microphone, off at every launch): while the user shares the microphone and an app on their Mac uses it, it keeps recording after they leave the app, always under a Live Activity that names the Mac and has a Stop Microphone button. Swiping that away stops it. Live Activities can be turned off in Settings > Connection and Security.
+The audio background mode is declared for this and for Share Microphone (Settings > Sound, Camera and Microphone, off at every launch): while the user shares the microphone and an app on their Mac uses it, it keeps recording and plays the Mac's sound after they leave the app, always under a Live Activity that names the Mac and has a Stop Microphone button. Swiping that away stops it. Live Activities can be turned off in Settings > Connection and Security.
 - Files the user sends or gets finish in the background with a continued processing task (BGContinuedProcessingTask, iOS 26), started by their tap.
 ```
 
 Since 0.7.1 Stay Connected in the Background (Settings > Connection and Security) is on by default (Noah,
 2026-12-22). Nothing in these notes said otherwise, and the line above stays true: it asks iOS once for time as the
 app leaves with a session (`beginBackgroundTask`, about 30 seconds at most, no background mode), the Mac's sound stops
-as the app leaves, and the session is closed when the time ends. If App Review asks:
+as the app leaves (but with the shared microphone, above), and the session is closed when the time ends. If App Review asks:
 
 ```text
 - Stay Connected in the Background (Settings > Connection and Security, on by default): when the user leaves the app with a session open, the app asks iOS for the usual finite background time (beginBackgroundTask) so a short trip to another app returns to the same window. The session closes when that time ends. No background mode is used and no audio plays.

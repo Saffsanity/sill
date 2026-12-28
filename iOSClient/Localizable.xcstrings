@@ -91454,60 +91454,61 @@
         }
       }
     },
-    "While an app on %@ listens, this %@’s microphone goes on after you leave Sill. Nothing is heard unless you turn on Share Microphone yourself." : {
+    "While an app on %@ listens, this %@’s microphone and the sound from %@ go on after you leave Sill. Your microphone is only heard if you turn on Share Microphone." : {
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Solange eine App auf %1$@ zuhört, läuft das Mikrofon dieses %2$@ weiter, wenn du Sill verlässt. Es ist nichts zu hören, solange du „Mikrofon teilen“ nicht selbst einschaltest."
+            "value" : "Solange eine App auf %1$@ zuhört, laufen das Mikrofon dieses %2$@ und der Ton von %3$@ weiter, wenn du Sill verlässt. Dein Mikrofon ist nur zu hören, wenn du „Mikrofon teilen“ einschaltest."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "While an app on %1$@ listens, this %2$@’s microphone goes on after you leave Sill. Nothing is heard unless you turn on Share Microphone yourself."
+            "value" : "While an app on %1$@ listens, this %2$@’s microphone and the sound from %3$@ go on after you leave Sill. Your microphone is only heard if you turn on Share Microphone."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Mientras una app en %1$@ escucha, el micrófono de este %2$@ sigue activo cuando sales de Sill. No se oye nada salvo que tú actives “Compartir micrófono”."
+            "value" : "Mientras una app en %1$@ escucha, el micrófono de este %2$@ y el sonido de %3$@ siguen activos cuando sales de Sill. Tu micrófono solo se oye si activas “Compartir micrófono”."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Tant qu’une app sur %1$@ écoute, le micro de cet %2$@ reste actif après que vous quittez Sill. Rien n’est entendu si vous n’activez pas vous-même « Partager le micro »."
+            "value" : "Tant qu’une app sur %1$@ écoute, le micro de cet %2$@ et le son de %3$@ restent actifs après que vous quittez Sill. Votre micro n’est entendu que si vous activez « Partager le micro »."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$@のAppがマイクを使っているあいだ、Sillを離れてもこの%2$@のマイクは動き続けます。「マイクを共有」を自分でオンにしない限り、何も聞かれません。"
+            "value" : "%1$@のAppがマイクを使っているあいだ、Sillを離れてもこの%2$@のマイクと%3$@の音は続きます。マイクの音が伝わるのは、「マイクを共有」をオンにしたときだけです。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$@의 앱이 듣고 있는 동안에는 Sill을 나간 후에도 이 %2$@의 마이크가 계속 작동합니다. ‘마이크 공유’를 직접 켜지 않으면 아무 소리도 전달되지 않습니다."
+            "value" : "%1$@의 앱이 듣고 있는 동안에는 Sill을 나간 후에도 이 %2$@의 마이크와 %3$@의 소리가 계속됩니다. 마이크 소리는 ‘마이크 공유’를 켠 경우에만 전달됩니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Enquanto um app em %1$@ escuta, o microfone deste %2$@ continua ativo depois que você sai do Sill. Nada é ouvido, a menos que você mesmo ative “Compartilhar Microfone”."
+            "value" : "Enquanto um app em %1$@ escuta, o microfone deste %2$@ e o som de %3$@ continuam depois que você sai do Sill. Seu microfone só é ouvido se você ativar “Compartilhar Microfone”."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "当 %1$@ 上的 App 正在收听时，你离开 Sill 后，这台 %2$@ 的麦克风仍会继续工作。除非你自己打开“共享麦克风”，否则不会传出任何声音。"
+            "value" : "当 %1$@ 上的 App 正在收听时，你离开 Sill 后，这台 %2$@ 的麦克风和 %3$@ 的声音仍会继续。只有打开“共享麦克风”后，你的麦克风才会被听到。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "當 %1$@ 上的 App 正在收聽時，你離開 Sill 後，這台 %2$@ 的麥克風仍會繼續運作。除非你自己開啟「共享麥克風」，否則不會傳出任何聲音。"
+            "value" : "當 %1$@ 上的 App 正在收聽時，你離開 Sill 後，這台 %2$@ 的麥克風和 %3$@ 的聲音仍會繼續。只有開啟「共享麥克風」後，你的麥克風才會被聽到。"
           }
         }
       }
