@@ -190,11 +190,11 @@ struct DialReport: Equatable {
     // MARK: - The words around them
 
     enum Copy {
-        static let button = "Copy"
-        static let copied = "Copied"
+        static let button = String(localized: "Copy")
+        static let copied = String(localized: "Copied")
         /// VoiceOver's name and hint for the button.
-        static let spoken = "Copy connection report"
-        static let hint = "For a bug report. It has no names or addresses in it."
+        static let spoken = String(localized: "Copy connection report")
+        static let hint = String(localized: "For a bug report. It has no names or addresses in it.")
     }
 }
 

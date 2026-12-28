@@ -130,7 +130,8 @@ for raw in 0...255 {
 // 57, fingers as fingers (native touch, 2026-12-25): a person, but not by its own number: the coordinator says each as the
 // kind 8 it amounts to (`tookTouches`: a press as a finger lands, a move while one is down), so kind 8's rules hold for it
 // and a device that only turns its Touch Mode (`on`) wakes nothing.
-eq(kinds, 51, "every kind there is decided (a new kind: say here whether it is a person at the device)")
+// 66, the post-quantum identity's proof (branch pqc-identity): not one, each side sends it by itself once a connection.
+eq(kinds, 52, "every kind there is decided (a new kind: say here whether it is a person at the device)")
 for (raw, what) in [(6, "a pick, the device's own Desktop request among them"), (9, "the viewport"), (17, "a settings change"),
                     (21, "show your pairing code"), (27, "a menu fetched"), (32, "the clipboard"),
                     (43, "the Mac's sound, which only a host sends"), (44, "a keyframe request"),

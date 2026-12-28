@@ -26,12 +26,13 @@ import os
 /// from whichever thread looked, `gate` has it (the server drops what it withholds from then on) and its
 /// line is printed; the coordinator hears of it through `onChange`.
 ///
-/// Looks: at start, at each witness's change, once a second while a device is connected (`devices`), and
-/// when an unlock's settle ends.
+/// Looks: at start, at each witness's change, once a second while a device is connected (`devices`), at each
+/// of an AI agent's steps and events (`unlockedNow`), and when an unlock's settle ends.
 ///
 /// TEST ONLY, on a test host only (DoorPolicy.isTestHost; TestHooks says elsewhere that each is ignored):
 /// SILL_TEST_LOCKED=1 (this session's screen locked for the run), SILL_TEST_LOCKED_FILE=<path> (read at
-/// each look: 1 screen locked, 2 off console, anything else nothing), SILL_TEST_LOCK_NOTIFY=<name> (the
+/// each look: 1 screen locked, 2 off console, with SILL_TEST_LOCK_IGNORE_MAC 3 for a session dictionary that does not
+/// answer, anything else nothing), SILL_TEST_LOCK_NOTIFY=<name> (the
 /// screen's lock state from a notify name of the test's own, under me.saffer.sill.test.),
 /// SILL_TEST_LOCK_NOTE='<s> <name>[; …]' (notifications delivered to `note` on cue, nothing posted),
 /// SILL_TEST_LOCK_IGNORE_MAC=1 (this Mac's own witnesses read as unlocked and the session dictionary is
@@ -48,6 +49,9 @@ package final class SessionLock: @unchecked Sendable {
     /// The coordinator's, for the darkening alone (run 9 of PR #400): the gate's `unlocking` changed (every witness said
     /// unlocked before the settle, or no longer). Called as `onChange` is. Set before `start`.
     package var onUnlocking: (@Sendable () -> Void)?
+    /// The coordinator's, for the list's Unlock alone: the gate's `lockSeen` changed (a lock that only meant macOS did not
+    /// answer is one a witness says now, or no longer). Called as `onChange` is. Set before `start`.
+    package var onLockSeen: (@Sendable () -> Void)?
     /// Sill.app's camera feed's (CameraSink.accountOnScreen): this account left the Mac's screen (false) or is back on it
     /// (true), by the console's own witness (LockPolicy.consoleTaken), never a notification. Called on `queue`, holding no
     /// lock, before anything else of that look: macOS suspends the cameras about 0.9 s after this witness changes
@@ -148,18 +152,51 @@ package final class SessionLock: @unchecked Sendable {
     /// The ask rule's step 1: this Mac's console is this user's and its screen unlocked, now.
     package var unlocked: Bool { gate.established && gate.reading == .unlocked }
 
+    /// `unlocked` after a look at every witness made now, for who acts on this Mac with no device connected, when nothing
+    /// looks once a second (an AI agent's step, AgentHost). Never called on `queue`.
+    package func unlockedNow() -> Bool {
+        guard state.withLockUnchecked({ $0.started }) else { return false }
+        queue.sync { look(cause: "an agent's step") }
+        return unlocked
+    }
+
     /// This session's lock screen up at this very moment (LockPolicy.lockScreenUpNow): the console's user and
     /// the screen's state read now, on `queue`, not the settled reading the devices and `gate` go by, which an
     /// unlock reaches only after the settle. UnlockTyping (kind 51) asks it just before the Mac types a
     /// device's password. The TEST ONLY hooks as a look reads them. Never called on `queue`.
+    ///
+    /// The main thread waits `upNowWait` for it at most: `queue` also asks macOS for the console's user and the displays,
+    /// just as those change, and a call of macOS's that does not come back would stop every device's input with it. No
+    /// answer in that time counts as no lock screen, as everything unknown does here (LockPolicy.lockScreenUpNow), so
+    /// nothing is typed.
     package func lockScreenUpNow() -> Bool {
-        queue.sync {
-            let ignoreScreen = hooks.ignoreMac && hooks.notifyName == nil
-            let console = hooks.ignoreMac ? LockPolicy.Console.thisUser : readConsole()
-            let screen = ignoreScreen ? LockPolicy.Screen.notRead : readScreen()
-            return LockPolicy.lockScreenUpNow(console: console, screen: screen, test: testReading(),
-                                              screenWitnessed: !ignoreScreen)
+        let answer = OSAllocatedUnfairLock<Bool?>(initialState: nil), done = DispatchSemaphore(value: 0)
+        queue.async(qos: .userInteractive, flags: .enforceQoS) { [self] in
+            let up = readUpNow()
+            answer.withLock { $0 = up }
+            done.signal()
         }
+        guard done.wait(timeout: .now() + Self.upNowWait) == .success, let up = answer.withLock({ $0 }) else {
+            print("Lock: macOS has not said in \(Self.upNowWait) s whether this Mac's lock screen is up; taken as not, so nothing is typed.")
+            return false
+        }
+        return up
+    }
+    private static let upNowWait = 0.5
+
+    /// The same without holding the caller's thread, however long macOS takes: what became of a password that was typed is
+    /// asked for again and again (the coordinator's `followUnlock`), and an answer that never comes is no unlock.
+    package func lockScreenUp() async -> Bool {
+        await withCheckedContinuation { done in queue.async { [self] in done.resume(returning: readUpNow()) } }
+    }
+
+    /// `lockScreenUpNow`'s reading. On `queue`.
+    private func readUpNow() -> Bool {
+        let ignoreScreen = hooks.ignoreMac && hooks.notifyName == nil
+        let console = hooks.ignoreMac ? LockPolicy.Console.thisUser : readConsole()
+        let screen = ignoreScreen ? LockPolicy.Screen.notRead : readScreen()
+        return LockPolicy.lockScreenUpNow(console: console, screen: screen, test: testReading(),
+                                          screenWitnessed: !ignoreScreen)
     }
 
     // MARK: The witnesses (on `queue`)
@@ -200,9 +237,9 @@ package final class SessionLock: @unchecked Sendable {
     /// TEST ONLY: what SILL_TEST_LOCKED or SILL_TEST_LOCKED_FILE says now.
     private func testReading() -> LockPolicy.Reading? {
         if hooks.locked { return .screenLocked }
-        guard let path = hooks.file else { return nil }
-        return LockPolicy.fileReading(try? String(contentsOfFile: path, encoding: .utf8))
+        return LockPolicy.fileReading(fileContents())
     }
+    private func fileContents() -> String? { hooks.file.flatMap { try? String(contentsOfFile: $0, encoding: .utf8) } }
 
     // MARK: Looks
 
@@ -214,26 +251,27 @@ package final class SessionLock: @unchecked Sendable {
         let console = hooks.ignoreMac ? LockPolicy.Console.thisUser : readConsole()
         let screen = hooks.ignoreMac && hooks.notifyName == nil ? LockPolicy.Screen.unlocked : readScreen()
         let test = testReading()
+        let testUnanswered = hooks.ignoreMac && LockPolicy.fileUnanswered(fileContents())
         let now = Self.clock()
-        let (change, view, startRead, line, unlockingFlipped, screenNow) = state.withLockUnchecked { s -> (LockPolicy.Change?, (was: Bool, now: Bool), Bool, String?, Bool, Bool?) in
+        let (change, seenFlipped, view, startRead, line, unlockingFlipped, screenNow) = state.withLockUnchecked { s -> (LockPolicy.Change?, Bool, (was: Bool, now: Bool), Bool, String?, Bool, Bool?) in
             update?(&s.reader)
             s.reader.console(console)
             s.reader.screen(screen)
             s.reader.test(test)
-            if hooks.ignoreMac { s.reader.session(.unlocked, startedAt: now) }
+            if hooks.ignoreMac { s.reader.session(testUnanswered ? .unanswered : .unlocked, startedAt: now) }
             // The off-console view follows the console's own witness (LockPolicy.consoleTaken), set at every look
             // with the reading: a console back to this user ends it at this look, before the reading's settle.
             // Each step on the way only narrows it (the view needs both), so no picture of this session goes
             // out in between, and one that stays on never flickers off.
             let before = gate.offConsoleView
-            let change = settle(&s, now: now)
+            let (change, seenFlipped) = settle(&s, now: now)
             let taken = LockPolicy.consoleTaken(s.reader.witnesses)
             let screenNow = gate.consoleTaken == taken ? nil : !taken
             let after = gate.setConsoleTaken(taken).now
             let startRead = !hooks.ignoreMac && s.sessionReadStarted == nil && LockPolicy.readsSession(s.reader.witnesses)
             if startRead { s.sessionReadStarted = now }
             let flipped = gate.setUnlocking(s.reader.unlocking)
-            return (change, (before, after), startRead, hooks.log ? logLine(s.reader, cause: cause) : nil, flipped, screenNow)
+            return (change, seenFlipped, (before, after), startRead, hooks.log ? logLine(s.reader, cause: cause) : nil, flipped, screenNow)
         }
         if let screenNow { onScreen?(screenNow) }          // first: the cameras' suspension is a second away at most
         if let line { print(line) }
@@ -245,15 +283,18 @@ package final class SessionLock: @unchecked Sendable {
             print(LockPolicy.viewChangedLine(view.now))
             onChange?()
         }
+        if seenFlipped { onLockSeen?() }
         if startRead { readSession(startedAt: now) }
         scheduleSettle()
     }
 
-    /// The reader's look at `now`, its change to the gate at once. Under `state`'s lock.
-    private func settle(_ s: inout Inner, now: Double) -> LockPolicy.Change? {
-        guard let change = s.reader.look(at: now) else { return nil }
-        gate.set(change.to)
-        return change
+    /// The reader's look at `now`, its change to the gate at once, and whether `lockSeen` flipped. Under `state`'s lock.
+    private func settle(_ s: inout Inner, now: Double) -> (change: LockPolicy.Change?, seenFlipped: Bool) {
+        let change = s.reader.look(at: now)
+        // Before the reading, so no list built between the two offers an unlock at a lock nothing says.
+        let flipped = gate.setLockSeen(LockPolicy.lockSeen(s.reader.witnesses))
+        if let change { gate.set(change.to) }
+        return (change, flipped)
     }
 
     private func logLine(_ r: LockPolicy.Reader, cause: String) -> String {
@@ -329,13 +370,14 @@ package final class SessionLock: @unchecked Sendable {
     package func note(_ name: String) {
         guard let note = LockPolicy.noteNames[name] else { return }
         let now = Self.clock()
-        let (change, unlockingFlipped) = state.withLockUnchecked { s -> (LockPolicy.Change?, Bool) in
+        let (change, seenFlipped, unlockingFlipped) = state.withLockUnchecked { s -> (LockPolicy.Change?, Bool, Bool) in
             s.reader.note(note)
-            let change = settle(&s, now: now)
-            return (change, gate.setUnlocking(s.reader.unlocking))
+            let (change, seenFlipped) = settle(&s, now: now)
+            return (change, seenFlipped, gate.setUnlocking(s.reader.unlocking))
         }
         if unlockingFlipped { onUnlocking?() }
         if let change { changed(change) }
+        if seenFlipped { onLockSeen?() }
         queue.async { [weak self] in self?.look(cause: name) }
     }
 

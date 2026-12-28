@@ -38,6 +38,13 @@ struct Device {
         used()
     }
     mutating func eachKey(_ text: String) { for c in text { types(String(c)) } }
+    /// One edit that goes out in pieces (`typedActions`: a dictated line break's lines, a correction's text): one
+    /// `Capitals` for the whole of it.
+    mutating func edits(_ pieces: [String]) {
+        var capitals = RowTyping.capitals(latched: latched, locked: locked)
+        for piece in pieces { sent.append(.text(capitals.taken(by: piece, language: language))) }
+        used()
+    }
     /// A hardware key, down and up.
     mutating func presses(_ usage: UInt16, _ modifiers: KeyModifiers = [], typing: KeyTyping = .text) {
         for down in [true, false] {
@@ -91,6 +98,7 @@ if quiet {
 
 // Shift, letters.
 row("\"a\" \"b\" \"c\"", "no shift: as typed") { $0.eachKey("abc") }
+row("\"1\" \"0\" \"-\" \" \" \"/\"", "no shift: digits, marks and a space as typed, as text, no keys") { $0.eachKey("10- /") }
 row("\"A\" \"b\" \"c\"", "shift tapped: the next letter", latched: .shift) { $0.eachKey("abc") }
 row("\"A\" \"B\" \"C\"", "shift locked: every letter (Noah, B27)", locked: .shift) { $0.eachKey("abc") }
 row("\"A\" \"B\"", "the iOS keyboard's own shift alone") { $0.eachKey("AB") }
@@ -125,6 +133,9 @@ row("\" Hello\" \"x\"", "shift tapped, a word whole: its first letter, then none
 row("\"2nd\" \"x\"", "shift tapped, a word that starts with a digit: spent on it", latched: .shift) { $0.types("2nd"); $0.types("x") }
 row("\"5\" \" \"", "a dictated digit and space are words, no keys", locked: .shift) { $0.types("5", dictated: true); $0.types(" ", dictated: true) }
 row("\"1\"", "while an input method composes, its keys are its own", locked: .shift) { $0.composing = true; $0.types("1") }
+row("\"Hello\" \"there\" \"x\"", "shift tapped, one edit in two pieces: the first letter of the first, then none", latched: .shift) { $0.edits(["hello", "there"]); $0.types("x") }
+row("\" \" \"Hello\" \"there\"", "shift tapped, a space's piece first: kept for the first letter after it", latched: .shift) { $0.edits([" ", "hello", "there"]) }
+row("\"HELLO\" \"THERE\" \"X\"", "shift locked, one edit in two pieces: every letter", locked: .shift) { $0.edits(["hello", "there"]); $0.types("x") }
 // Other scripts.
 row("\"Ж\" \"Ω\" \"É\"", "Cyrillic, Greek, accents", locked: .shift) { $0.eachKey("жωé") }
 row("\"你\" \"か\" \"한\"", "scripts with no capitals", locked: .shift) { $0.eachKey("你か한") }

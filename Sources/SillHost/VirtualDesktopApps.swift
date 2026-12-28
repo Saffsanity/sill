@@ -150,17 +150,27 @@ enum VirtualDesktopApps {
     /// A window Sill brought over goes back where it was as the Virtual Desktop goes: DesktopWindowLedger's way out (out
     /// of full screen first; one that will not leave is left to macOS), to `home` in place of the main display's share,
     /// read back and kept in `book`, so it comes back to its place on the Virtual Desktop when that returns. One that
-    /// cannot be resized refuses its size and goes all the same: it went when it is at its home's corner.
+    /// cannot be resized refuses its size and goes all the same: it went when it is at its home's corner. `wasFull` as
+    /// DesktopWindowLedger.moveOut's.
     static func goHome<A: DesktopWindowLedger.Access>(_ id: CGWindowID, _ w: A.W, home: CGRect, area: CGRect, on a: inout A,
-                                                       into book: inout DesktopWindowLedger.Book<A.W>) -> DesktopWindowLedger.Went {
+                                                       into book: inout DesktopWindowLedger.Book<A.W>,
+                                                       wasFull: Bool = false) -> DesktopWindowLedger.Went {
+        let full = wasFull || a.isFullScreen(w)
         if a.isFullScreen(w), !a.leaveFullScreen(w) { return .fullScreen }
         guard let frame = a.frame(w) else { return .gone }
         let done = a.put(w, at: home)
         let took = a.frame(w)
         // A window that cannot be resized refuses the size and still goes: judged by where it is then.
         guard done || took.map({ WindowRestore.same($0.origin, home.origin) }) == true else { return .refused }
-        book.movedOut(id, handle: w, entry: DesktopWindowLedger.Entry(was: frame, area: area, put: took ?? home))
+        book.movedOut(id, handle: w, entry: DesktopWindowLedger.Entry(was: frame, area: area, put: took ?? home, fullScreen: full))
         return .moved(took ?? home)
+    }
+
+    /// The windows on the Virtual Desktop once those in full screen there (`full`) were asked out of it: they, then the others
+    /// the list has `then`, which a full-screen Space kept out of it (they were left to macOS, and their homes forgotten). A
+    /// window just out of full screen may be on no list for a moment, so `full` is kept whatever the list says.
+    static func uncovered<W>(_ full: [(id: CGWindowID, w: W)], then: [(id: CGWindowID, w: W)]) -> [(id: CGWindowID, w: W)] {
+        full + then.filter { t in !full.contains { $0.id == t.id } }
     }
 
     /// Every window on the Virtual Desktop out as it goes (`windows`, its visible area `area`): those Sill brought over back
@@ -169,15 +179,16 @@ enum VirtualDesktopApps {
     /// person's. How many of the rest moved, of how many (the removal's line), and how many went back where they were.
     static func moveAllOut<A: DesktopWindowLedger.Access>(_ windows: [(id: CGWindowID, w: A.W)], homes: inout Homes, area: CGRect,
                                                            mainArea: CGRect, on a: inout A,
-                                                           into book: inout DesktopWindowLedger.Book<A.W>) -> (moved: Int, of: Int, home: Int) {
+                                                           into book: inout DesktopWindowLedger.Book<A.W>,
+                                                           full: Set<CGWindowID> = []) -> (moved: Int, of: Int, home: Int) {
         homes.keep(Set(windows.map { $0.id }))
         var home = 0
         var rest: [(id: CGWindowID, w: A.W)] = []
         for (id, w) in windows {
             guard let frame = homes.home(id) else { rest.append((id, w)); continue }
-            if case .moved = goHome(id, w, home: frame, area: area, on: &a, into: &book) { home += 1 }
+            if case .moved = goHome(id, w, home: frame, area: area, on: &a, into: &book, wasFull: full.contains(id)) { home += 1 }
         }
-        let n = DesktopWindowLedger.moveAllOut(rest, area: area, mainArea: mainArea, on: &a, into: &book)
+        let n = DesktopWindowLedger.moveAllOut(rest, area: area, mainArea: mainArea, on: &a, into: &book, full: full)
         return (n.moved, n.of, home)
     }
 
@@ -265,6 +276,11 @@ enum VirtualDesktopApps {
         "Virtual Desktop: it went before \(app)'s window came; that window stays where macOS puts it."
     }
 
+    /// "Virtual Desktop: no device looks at it any more; Pages's window stays where macOS put it."
+    static func lookedAwayLine(app: String) -> String {
+        "Virtual Desktop: no device looks at it any more; \(app)'s window stays where macOS put it."
+    }
+
     /// "Virtual Desktop: 1 window opened on it from a device went back where it was."; nil for none.
     static func homeLine(_ n: Int) -> String? {
         guard n > 0 else { return nil }
@@ -280,8 +296,9 @@ enum VirtualDesktopApps {
     /// "me.saffer.sill.test.<name>", which no app has) and their windows, only said, so a test client's launch (kind 7)
     /// runs the coordinator's rules for real and nothing on this Mac opens, moves or comes forward. Entries separated by
     /// ";": `Name:closed:WxH@X,Y:AFTER` (not running; its first window appears AFTER seconds after a launch, at that frame
-    /// in the test stops' global points), `Name:closed:never` (never shows one), `Name:open:WxH@X,Y[:refuses|:full|:fixed]` (running
-    /// with that window on screen; `refuses`: Accessibility refuses its moves; `full`: in full screen; `fixed`: of one size),
+    /// in the test stops' global points), `Name:closed:never` (never shows one), `Name:open:WxH@X,Y[:refuses|:full|:nofull|:stays|:fixed]` (running
+    /// with that window on screen; `refuses`: Accessibility refuses its moves; `full`: in full screen; `nofull`: its app has
+    /// no full screen for it; `stays`: it says yes to full screen and never goes; `fixed`: of one size),
     /// `Name:bare:WxH@X,Y:AFTER` (running without a window, its last one closed; one appears AFTER seconds after it is asked
     /// for one), `:fixed` after AFTER for a window of one size, and `wait=S` (the wait for a first window, 1 to 120 s in place
     /// of 30).
@@ -301,6 +318,8 @@ enum VirtualDesktopApps {
             var fixed = false
             /// Running without a window (closed all the same: its window appears when it is asked for one).
             var bare = false
+            /// Its app has no full screen for it, or says yes and it never goes (FullScreenWhere).
+            var noFullScreen = false, stays = false
         }
 
         var apps: [App] = []
@@ -329,7 +348,7 @@ enum VirtualDesktopApps {
             guard testHost, on else {
                 return (nil, "\(variable) ignored: it needs a --synthetic test host whose Virtual Desktop is only said (SILL_TEST_VIRTUAL_DESKTOP=1).")
             }
-            guard let t = parse(raw) else { return (nil, "\(variable)=\(raw) ignored: entries Name:closed:WxH@X,Y:AFTER, Name:closed:never, Name:open:WxH@X,Y[:refuses|:full|:fixed], Name:bare:WxH@X,Y:AFTER (:fixed after AFTER) and wait=S, separated by ;.") }
+            guard let t = parse(raw) else { return (nil, "\(variable)=\(raw) ignored: entries Name:closed:WxH@X,Y:AFTER, Name:closed:never, Name:open:WxH@X,Y[:refuses|:full|:nofull|:stays|:fixed], Name:bare:WxH@X,Y:AFTER (:fixed after AFTER) and wait=S, separated by ;.") }
             let names = t.apps.map { "\($0.name) (\($0.open ? "open" : $0.bare ? "without a window" : "closed"))" }.joined(separator: ", ")
             return (t, "Test apps: \(names) said, never opened, moved or activated (\(variable))"
                        + (t.wait.map { "; the wait for a first window \(Int($0)) s" } ?? "") + ".")
@@ -360,6 +379,8 @@ enum VirtualDesktopApps {
                     if f.count == 4 {
                         switch f[3] {
                         case "refuses": app.refuses = true
+                        case "nofull": app.noFullScreen = true
+                        case "stays": app.stays = true
                         case "full": app.fullScreen = true
                         case "fixed": app.fixed = true
                         default: return nil
@@ -457,6 +478,9 @@ enum VirtualDesktopApps {
         var fullScreen: Set<CGWindowID> = []
         var refuses: Set<CGWindowID> = []
         var fixed: Set<CGWindowID> = []
+        var noFullScreen: Set<CGWindowID> = [], stays: Set<CGWindowID> = []
+        /// Seconds paused so far (FullScreenWhere's waits, which take no time here).
+        var clock = 0.0
         var names: [CGWindowID: String] = [:]
         /// The displays' bounds (the test stops', the said Virtual Desktop's among them), as the coordinator lists them.
         var screens: [CGRect] = []
@@ -469,6 +493,8 @@ enum VirtualDesktopApps {
             if a.refuses { refuses.insert(a.id) }
             if a.fullScreen { fullScreen.insert(a.id) }
             if a.fixed { fixed.insert(a.id) }
+            if a.noFullScreen { noFullScreen.insert(a.id) }
+            if a.stays { stays.insert(a.id) }
         }
 
         func frame(_ w: CGWindowID) -> CGRect? { frames[w] }
@@ -500,6 +526,10 @@ enum VirtualDesktopApps {
         func name(_ w: CGWindowID) -> String { names[w] ?? "?" }
         mutating func leaveFullScreen(_ w: CGWindowID) -> Bool {
             fullScreen.remove(w)
+            return true
+        }
+        mutating func goFullScreen(_ w: CGWindowID) -> Bool {
+            fullScreen.insert(w)
             return true
         }
     }

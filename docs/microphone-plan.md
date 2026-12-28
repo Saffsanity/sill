@@ -11,7 +11,8 @@ end says what is built.
 
 The overview of the night's six plans settled where they disagreed. Where it differs, it wins, and the code follows it:
 - **One rule for both sensors (the overview's decision 4).** The device records only while an app on the Mac uses
-  Sill Microphone, Sill is in front (never in the background or Picture in Picture), and its switch was turned on
+  Sill Microphone, Sill is in front (never in the background or Picture in Picture; since 2026-12-26 also away from the
+  screen under Sill's Live Activity, docs/live-activities-plan.md), and its switch was turned on
   since Sill last launched; the switch stays on through reconnects and moves. One device at a time, the last one
   turned on: its first offer after the switch comes on carries a `claim`. So kind 48's type 1 (kind 43's
   AudioFormat keys) carries two keys of its own beside them, `claim` and `pause`, and is the device's offer, and
@@ -122,7 +123,7 @@ streams in front and the Mac takes it, the device captures its microphone with i
 model (the floor, the jitter cover, drift by single frames) and plays it into the hidden device, so Sill
 Microphone hears the device about 150 ms after the person speaks. One device at a time: the one that
 turned it on last. Never while the Mac is locked or another user is on it, never from a removed device,
-never in the background. The Mac's **Microphones from devices** switch (on in Sill.app, once Sill
+never in the background but under Sill's Live Activity. The Mac's **Microphones from devices** switch (on in Sill.app, once Sill
 Microphone is set up) lets the Mac's user turn the whole thing off; the menu's card says which device's
 microphone is in use.
 
@@ -138,7 +139,8 @@ microphone is in use.
   `me.saffer.sill.mac` (`AddDeviceClient`); any other client's writes are dropped and the microphone
   stays silent. A bundle ID can be imitated by a local process; the residual risk is named in §9.
 - **Nothing else.** No Mach services, no network (`AudioServerPlugIn_Network` absent), no files, no
-  custom properties but its version (`CFBundleVersion`, Sill's build). It knows nothing of devices,
+  custom properties but its version (`CFBundleVersion`, its own since 2026-12-25, raised only when it changes; it was
+  Sill's build, so every new Sill offered an update of it). It knows nothing of devices,
   pairing or the network; Sill.app does all of that.
 - **From Apple's sample**, standard C, its license file kept beside it (Apple's sample code licence,
   compatible with Apache-2.0). Never from a GPL-licensed driver. The real-time path is C, as Apple's is;
@@ -526,7 +528,7 @@ No Swift on a real-time thread on either side. Never `MainActor.assumeIsolated` 
   Sill Microphone; such a process already runs as the user. The C is bounds-checked against the ring's
   size on every IO call, and the `mic-plugin` check exercises it.
 - **The device:** the switch is the consent (asked only from it), off at every launch, the iOS indicator
-  while it records, nothing in the background, one window, one Mac. Sill never saves or transcribes it.
+  while it records, nothing in the background but under Sill's Live Activity, one window, one Mac. Sill never saves or transcribes it.
 - **Privacy:** the sound goes only to the person's own Mac: "Data Not Collected" stays true; the policy
   page says it (§11).
 
@@ -663,7 +665,8 @@ the app 1, the device 3, docs and review 2. Noah's P-list: about 3 hours.
    meet in `SharedSession`; a category change mid-play is one jump; Picture in Picture with a recording
    category is untried (the microphone stops in the background by default, so they rarely meet).
 6. **App Review** reads a recording app with an `audio` background mode closely (2.5.4): the microphone
-   never records in the background, and the review notes say so.
+   records in the background only under its Live Activity (docs/live-activities-plan.md), begun in front by the person's own
+   switch, and the review notes say so (docs/app-store-metadata.md).
 7. **The kind number** while three Pencil pull requests hold 45.
 8. **The shared target's move** touches the Mac's sound; commit 1 changes nothing else and runs every
    sound gate.
@@ -720,7 +723,8 @@ the plug-in sample's exact licence text (in its download, not read here).
    both.**
 8. **Leaving Sill.** The microphone stops when Sill's window leaves the front, Picture in Picture
    included, or keeps going while Picture in Picture plays (a call watched in the small window).
-   **Recommendation: stops**, no recording in the background in this version.
+   **Recommendation: stops**, no recording in the background in this version. Since 2026-12-26 it goes on under Sill's
+   Live Activity, which says which Mac hears the person and stops it, and never without one (docs/live-activities-plan.md).
 9. **Two devices.** The one that turned it on last takes over and the other is told, or the first keeps
    it. **Recommendation: the last takes over.**
 10. **Auto-lock during a call.** The microphone sending holds the device's auto-lock, or it locks as
@@ -787,6 +791,22 @@ start, 3 recordings in 26 s, with rests of 5, 15 and 60 s that the log names.
 **Not tried here** (no audio device is opened, no driver loaded): AVAudioEngine itself started again in place on the feed. Noah's
 try, two minutes: QuickTime Player, New Audio Recording, Sill Microphone, Share Microphone on: the level moves as you speak, and
 the log has one "is Sill Microphone’s input now" and one "sound goes into Sill Microphone" line.
+
+## 17. An output that did not start is tried again (2026-12-25)
+
+The review of 2026-12-21 (host finding 9): the receiver started Sill Microphone's output once for each recording. When that
+one start failed (the feed refused, the engine did not start) the device went on recording and said so, and the app heard
+silence until the microphone was turned off and on. Now it is tried again after 1, 2, 5 and 15 s, then once a minute, for
+as long as a device records (`MicrophoneFeedPolicy.StartAgain`); each failure is its line in the log. What is said on the
+way is lost, as before; from the start on the playout begins on the new timeline.
+
+## 18. An iPad that said it had no microphone (2026-12-25)
+
+An iPad mini's voice engine started, stopped itself as the sound's configuration changed, and the one made in its place in that
+moment did not start; the first failure was the last, so each start ended within a second as "This iPad has no microphone to use right
+now." The engine is now started again where it is, then as a new one, with waits of 0.1 to 1.6 s (`DeviceMicrophone.Restarts`), a start
+without sound counts as failed, and the Mac's log has the device's line of each start (`DeviceMicrophone.Report`). Evidence, reasons and
+what is not known yet: docs/steps/2026-12-25-ipad-microphone.md.
 
 ## Progress
 

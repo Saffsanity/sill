@@ -48,6 +48,8 @@ final class MicrophoneReceiver: @unchecked Sendable {
     private var lastSample: Double?
     /// When the playout last lost its source; the output stops `idleAfter` later.
     private var idleSince: Double?
+    /// An output that did not start for the device that records (MicrophoneFeedPolicy).
+    private var startAgain = MicrophoneFeedPolicy.StartAgain()
     static let idleAfter = 10.0
     /// Bytes of kind 48 handed over by the network queue and not yet dealt with here; past it packets are dropped
     /// before they are queued (latency beats quality): about 30 s of sound at 64 kbps.
@@ -313,11 +315,19 @@ final class MicrophoneReceiver: @unchecked Sendable {
         }
         source = (session, epoch, fpp)
         idleSince = nil
+        startAgain.over()
+        startOutput()
+    }
+
+    /// The output runs, or is tried again in `second` while a device records (MicrophoneFeedPolicy.StartAgain).
+    private func startOutput() {
         if !output.running {
             guard output.start() else {
                 print("Microphone: could not play into Sill Microphone.")
+                startAgain.failed(at: now)
                 return
             }
+            startAgain.over()
             apply(model.reset(.playback))
         }
         model.latency(output: output.outputLatency, io: output.ioBuffer, refresh: 1.0 / 60, streamFPS: 60)
@@ -336,6 +346,7 @@ final class MicrophoneReceiver: @unchecked Sendable {
     /// 10), then Sill Microphone hears silence, and the output stops `idleAfter` later.
     private func stopPlayout() {
         source = nil
+        startAgain.over()
         if idleSince == nil { idleSince = now }
     }
 
@@ -410,6 +421,7 @@ final class MicrophoneReceiver: @unchecked Sendable {
         lastSample = sample
         if let line = said.line { print(line) }
         if said.stands { output.stands() }
+        if source != nil, !output.running, startAgain.due(at: t) { startOutput() }
         if let since = idleSince, t - since >= Self.idleAfter, output.running {
             output.stop()
             apply(model.reset(.playback))
