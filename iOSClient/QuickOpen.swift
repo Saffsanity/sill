@@ -19,7 +19,7 @@ import Foundation
 enum QuickOpen {
     /// What a tap opens on its Mac.
     enum Target: Hashable {
-        /// The Desktop, as Sill starts on any Mac.
+        /// The Desktop, as Sill starts on any Mac; from the Virtual Desktop, the Mac's main display.
         case desktop
         /// The Mac's Virtual Desktop, while it has one (else the Desktop).
         case virtualDesktop
