@@ -77,6 +77,7 @@ These print or test something, then end:
 
   --pair-code                     show a pairing code here, from the Sill that is running (--pair-code --help says more)
   --no-qr                         with --pair-code: without the QR code
+  --mcp                           an AI agent's way in: not in this version, so it says so and ends
   --encoder-selftest              whether the video encoder answers: about 5 s
   --menu-selftest[=APP]           the menus a device would get for APP, or for the app in front
   --virtual-display-selftest      make one display of Sill's own and remove it; a rate and a size may follow (60 800x830)
@@ -501,6 +502,13 @@ command sends it instead of reading the terminal. The live tries, as the branch 
 `-SillQuitAfter 50`; then `.build/release/SillMenuBar --pair-code` with the same two, and
 `sillclient.py PORT 3 none --pair-code=CODE --identity=DIR` with the code it printed. Never with a real
 password, and never against Sill.app.
+AI agents (issue #479; docs/steps/2026-12-25-mcp-server.md), TEST ONLY so far: `SillMenuBar --mcp` speaks the Model
+Context Protocol on stdin and stdout and passes an agent's steps to the running host over `agent.sock`. Sill.app takes
+no agent (its `--mcp` says so and exits 1, and it opens no socket). The bare binary does on a `--synthetic` host with
+`SILL_TEST_AGENT_DIR=<a short folder path of this user's>` alone, with hands that touch nothing ("(stand-in) would click"
+in the log), and `SILL_TEST_AGENT_ANSWER=allow|look|no` is what the person answers (anything else: no answer, 45 s).
+`/usr/local/bin/python3 -I Scripts/agent-check/live.py OUT [allow|lock|look|no|silent|door|all]` runs the gate against
+`.build/release/SillMenuBar` (about 2 minutes); `Tests/checks/agent-link/run.sh` runs both ends with no host.
 Pairing at home, headless: `SillHost --synthetic --pairing` (the bare app's
 home door always speaks TLS, as Sill.app's does) with `SILL_TEST_REMOTE_DIR`,
 `SILL_TEST_NO_ROUTER=1`, `SILL_TEST_SOFTWARE_ENCODER=1` and
@@ -517,7 +525,7 @@ on the cable, and the simulator's `-SillCableTest 1` for the device's side
 (lo0's `fe80::1%lo0` keeps such a test on this Mac; it needs a listener there,
 which SILL_TEST_LOOPBACK's 127.0.0.1 alone is not); `SILL_TEST_LOCKED=1` makes
 this session's screen locked for the run, and `SILL_TEST_LOCKED_FILE=<path>`
-read at each look (once a second while a device is connected): `1` the screen
+read at each look (once a second while a device is connected, and at an AI agent's steps): `1` the screen
 locked, `2` off console (another user), `3` macOS not answering whether it is locked
 (with `SILL_TEST_LOCK_IGNORE_MAC`), anything else nothing, so `echo 1 > $F`,
 `echo 2 > $F` and `echo 0 > $F` lock, switch and unlock a running test host

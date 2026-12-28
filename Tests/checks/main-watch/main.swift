@@ -640,9 +640,13 @@ do {
     }
     // The main thread waits for no service of macOS's without a bound (the review of 2026-12-21): the lock's queue at an
     // unlock, the controllers' at Quit, the Mac's sound service at launch, the privacy service at each change of the status.
+    // An AI agent's step does wait for the queue (`unlockedNow`), on the thread of its own that the AI's connection runs on.
+    let agents = part(lock, from: "    package func unlockedNow() -> Bool {", to: "\n    }\n"), agentHost = source("Sources/SillMenuBar/AgentHost.swift")
+    check(agents.contains("queue.sync { look(") && part(agentHost, from: "    private static func conditions(", to: "\n    }\n").contains("DispatchQueue.main.sync {"),
+          "an AI agent's step looks at the lock off the main thread, which it asks in turn")
     let up = part(lock, from: "    package func lockScreenUpNow() -> Bool {", to: "\n    }\n")
     check(up.contains("queue.async(") && !up.contains("queue.sync") && up.contains("done.wait(timeout: .now() + Self.upNowWait) == .success") && up.contains("            return false\n")
-          && lock.contains("private static let upNowWait = 0.5\n") && !lock.contains("queue.sync"), "an unlock waits half a second for the lock's queue, and no answer types nothing")
+          && lock.contains("private static let upNowWait = 0.5\n") && !lock.replacingOccurrences(of: agents, with: "").contains("queue.sync"), "an unlock waits half a second for the lock's queue, and no answer types nothing")
     let follow = part(coordinator, from: "    private func followUnlock(", to: "\n    }\n")
     check(follow.contains("let up = await SessionLock.shared.lockScreenUp()") && follow.contains("screenLockedNow: up,") && !follow.contains("lockScreenUpNow()"), "what became of it is asked for without holding the main thread")
     let pads = part(source("Sources/SillHost/PadHub.swift"), from: "    func quit() {", to: "\n    }\n")
