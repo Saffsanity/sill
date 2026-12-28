@@ -1,0 +1,37 @@
+# A key row of one's own (KeyRowLayout, KeyRowOwn, KeyRowEditor; Noah, 2026-12-27) on the agents' Duo (iOS 27.1).
+#   Scripts/harness-photos.sh Scripts/harness-photos/key-row-own-duo.cases --sheet
+# The row nobody changed: pixel for pixel as before (--baseline the branch it is stacked on).
+same-cover            -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSound on
+same-cover-all        -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSound on -SillMicCase waiting -SillCameraCase idle -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillKeyScroll 2
+same-inner            -SillLayout 669x951 -SillHinge flat -SillSound on -SillActive desktop
+same-inner-functions  -SillLayout 669x951 -SillHinge flat -SillSound on -SillActive desktop -Sill.functionKeys 1 -SillKeyScroll functions
+same-laptop           -SillLayout 669x951 -SillHinge half --pose=laptop -SillSound on -SillActive desktop
+# The outer screen (the argument still says front): a preset, its second page, pinned on the left, two Wide ones pinned.
+cover-code-1          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSound on -SillKeyRowPreset code
+cover-code-2          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSound on -SillKeyRowPreset code -SillKeyScroll 2
+cover-av-left         -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSound on -SillKeyRowPreset av,left,wide
+cover-slides          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSound on -SillKeyRowPreset slides
+# The inner one: the same, and folded like a laptop.
+inner-power           -SillLayout 669x951 -SillHinge flat -SillSound on -SillActive desktop -SillKeyRowPreset power
+inner-write           -SillLayout 669x951 -SillHinge flat -SillSound on -SillKeyRowPreset write
+inner-web-left        -SillLayout 669x951 -SillHinge flat -SillSound on -SillActive desktop -SillKeyRowPreset web,left
+laptop-watch          -SillLayout 669x951 -SillHinge half --pose=laptop -SillSound on -SillActive desktop -SillKeyRowPreset watch
+# Settings: its row, then the editor, of each screen, with a key's choices, a combination being set up, Pinned full, half folded.
+settings-row          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -SillSound on --wait=5
+editor-cover          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor code --wait=5
+editor-cover-own      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor own --wait=5
+editor-cover-menu     -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor code,menu --wait=5
+editor-inner-of-cover -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor av,inner --wait=5
+editor-inner          -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll keys -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor power --wait=5
+editor-inner-left     -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll keys -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor code,left,full --wait=5
+editor-setup          -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll keys -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor power,setup --wait=5
+editor-laptop         -SillLayout 669x951 -SillHinge half --pose=laptop -SillSettings 1 -SillSettingsScroll keys -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor av --wait=5
+editor-book           -SillLayout 951x669 -SillHinge half --pose=book -SillSettings 1 -SillSettingsScroll keys -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor av --wait=5
+# Bar and Keys, the page of its own in Settings, and the menus with it among them.
+page                  -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsPage bar -SillSound on --wait=5
+page-inner            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage bar -SillSound on --wait=5
+page-laptop           -SillLayout 669x951 -SillHinge half --pose=laptop -SillSettings 1 -SillSettingsPage bar -SillSound on --wait=5
+page-keyboard         -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsPage keyboard -SillSound on --wait=5
+menus-inner           -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSound on --wait=5
+hint-inner            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage bar -SillSound on -SillKeyRowEditor own -SillKeyRowHint 3 --wait=5
+editor-front-of-inner -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage bar -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor code,front --wait=5

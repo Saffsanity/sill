@@ -18,14 +18,16 @@ import StreamProtocol
 ///                                              sendAudio, remoteAccess, remotePort, internetAccess,
 ///                                              shareClipboard, shareClipboardImages, offConsoleView, lockAfterSession,
 ///                                              lockSleepsDisplay, lockOnlyAfterAway, lockWait=5|30, unlockByDevices,
+///                                              shortcutsByDevices,
 ///                                              darkenScreen=off|away|any, darkenKeysLock,
 ///                                              darkenHidesPointer, darkenWait=5|30,
 ///                                              darkenCoversDrops, darkenVoiceOverLocks,
 ///                                              lockNotAfterUnlockHere, darkenSilencesSpeakers (the bare
 ///                                              binary only ever says what it would darken),
 ///                                              headlessDisplay, virtualDesktop,
-///                                              virtualDesktopSize=device|main|WxH@S, virtualDesktopHz=0|30|60|120,
-///                                              virtualDesktopApps, virtualDesktopWait=5|30, fillPicture, hdr=sdr|hdr, deviceCamera, cameraFillsUpright,
+///                                              virtualDesktopSize=device|main|WxH@S, virtualDesktopHz=0|30|60|80|120,
+///                                              virtualDesktopApps, virtualDesktopWait=5|30, virtualDesktopOnlyWhileShown,
+///                                              fillPicture, followsFullScreenApps, hdr=sdr|hdr, deviceCamera, cameraFillsUpright,
 ///                                              remoteAddressName=host[:port],
 ///                                              updateCheck, showPairingWindowToScreenSharing=0|1,
 ///                                              terminalPairing=0|1,
@@ -414,6 +416,7 @@ enum DebugHooks {
         case "offConsoleView": config.offConsoleView = flag
         case "lockAfterSession": config.lockAfterSession = flag
         case "unlockByDevices": config.unlockByDevices = flag
+        case "shortcutsByDevices": config.shortcutsByDevices = flag
         case "lockSleepsDisplay": config.lockSleepsDisplay = flag
         case "lockOnlyAfterAway": config.lockOnlyAfterAway = flag
         case "lockWait":
@@ -433,11 +436,14 @@ enum DebugHooks {
         case "darkenWait":
             if let wait = Int(value).flatMap(HostConfig.DarkenWait.init(rawValue:)) { config.darkenWait = wait } else { print("SillSetAfter: darkenWait=5 or 30") }
         case "virtualDesktopApps": config.virtualDesktopApps = flag
+        case "virtualDesktopOnlyWhileShown": config.virtualDesktopOnlyWhileShown = flag
         case "fillPicture": config.fillPicture = flag
+        case "followsFullScreenApps": config.followsFullScreenApps = flag
         case "hdr": if let c = HDRChoice.typed(value) { config.hdr = c } else { print("SillSetAfter: hdr=sdr or hdr") }
         case "shareFiles": config.shareFiles = flag
         case "syncFolder": config.syncFolder = flag
         case "deviceControllers": config.deviceControllers = flag
+        case "nativeTouch": config.nativeTouch = flag
         case "deviceMicrophone": config.deviceMicrophone = flag
         case "virtualDesktopWait":
             if let wait = Int(value).flatMap(HostConfig.VirtualDesktopWait.init(rawValue:)) { config.virtualDesktopWait = wait } else { print("SillSetAfter: virtualDesktopWait=5 or 30") }
@@ -468,7 +474,8 @@ enum DebugHooks {
         let neverChecked = updatePaneSamples()[0].pane
         for tab in SettingsTab.allCases where tab != .remoteAccess && tab != .devices {
             for (name, appearance) in appearances {
-                render(SettingsPane(tab: tab, model: model, previewUpdates: neverChecked, previewClipboardAccess: .allowed)
+                render(SettingsPane(tab: tab, model: model, previewUpdates: neverChecked, previewClipboardAccess: .allowed,
+                                    previewLanguage: AppLanguage.name("en"))
                         .background(Color(nsColor: .windowBackgroundColor)),
                        appearance: appearance, to: out.appendingPathComponent("pane-\(tab.rawValue)-\(name).png"))
             }
@@ -484,6 +491,7 @@ enum DebugHooks {
                                    lockOnlyAfterAway: .constant(sample.lockOnlyAfterAway),
                                    lockWait: .constant(sample.lockWait),
                                    unlockByDevices: .constant(sample.unlockByDevices),
+                                   shortcutsByDevices: .constant(sample.shortcutsByDevices),
                                    darkenScreen: .constant(sample.darkenScreen),
                                    darkenOnlyAway: .constant(sample.darkenOnlyAway),
                                    darkenKeysLock: .constant(sample.darkenKeysLock),
@@ -496,6 +504,7 @@ enum DebugHooks {
                                    systemAudio: sample.systemAudio,
                                    requirePairingProblem: nil, privacyLock: sample.privacyLock,
                                    accessibility: sample.accessibility,
+                                   connections: sample.connections, system: sample.system,
                                    actions: DevicesPane.Actions(), now: previewNow)
                 .formStyle(.grouped)
                 .frame(width: 520)
@@ -503,6 +512,15 @@ enum DebugHooks {
             for (name, appearance) in appearances {
                 render(pane, appearance: appearance, to: out.appendingPathComponent("pane-devices-\(sample.name)-\(name).png"))
             }
+        }
+        // The card a click on a connected device's line opens (ConnectionCard), its popover's content: connection-card-{safe,
+        // olddevice,oldmac,identity,waiting,missing}. Always dark.
+        for (name, facts, kind, system) in connectionCardSamples() {
+            let side = KeyExchange.Side.mac(device: kind == "iPad" ? "Kitchen iPad" : "iPhone 17 Pro", kind: kind)
+            guard let details = ConnectionDetails(facts, side: side, ownSystem: system, now: previewNow) else { continue }
+            render(ConnectionCard(details: details, corner: 0)
+                    .frame(width: ConnectionCard.width),
+                   appearance: appearances[0].1, to: out.appendingPathComponent("connection-card-\(name).png"))
         }
         // Connection Test (docs/connection-test-plan.md): its section with a last test, and the result's sheet, whole and in
         // figures, good and with a weak spot; every figure made up.
@@ -558,7 +576,7 @@ enum DebugHooks {
         // Displays' Virtual Desktop section in each of its states (phase 2b; pane-virtualDesktop-<state>).
         for sample in virtualDesktopSamples() {
             let section = Form {
-                VirtualDesktopSection(on: .constant(sample.on), wait: .constant(sample.wait),
+                VirtualDesktopSection(on: .constant(sample.on), onlyShown: .constant(sample.onlyShown), wait: .constant(sample.wait),
                                       size: .constant(sample.size), hz: .constant(sample.hz), snapshot: sample.status, accessibility: sample.accessibility,
                                       tryAgain: nil, known: sample.known, hdr: .constant(sample.status.hdr.runs), draft: sample.draft)
             }
@@ -567,6 +585,14 @@ enum DebugHooks {
                 .background(Color(nsColor: .windowBackgroundColor))
             for (name, appearance) in appearances {
                 render(section, appearance: appearance, to: out.appendingPathComponent("pane-virtualDesktop-\(sample.name)-\(name).png"))
+            }
+        }
+        // General's Language row in the languages Sill has (pane-language-<code>).
+        for code in ["en", "ja"] {
+            for (name, appearance) in appearances {
+                render(Form { LanguageSection(language: AppLanguage.name(code)) }
+                        .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-language-\(code)-\(name).png"))
             }
         }
         // General while the macOS firewall blocks Sill's executable (the report's Mac), and the line alone
@@ -674,6 +700,17 @@ enum DebugHooks {
                        appearance: appearance, to: out.appendingPathComponent("pane-permissions-volumes-\(state)-\(name).png"))
             }
         }
+        // AGENT-RULES rule 16: the Open key's folders' row (pane-permissions-folders-<state>): none opened yet, one of each,
+        // all three opened, and while macOS asks.
+        for (state, seen, busy) in [("new", [:], false), ("mixed", ["documents": "opened", "desktop": "failed"], false),
+                                    ("opened", ["documents": "opened", "desktop": "opened", "downloads": "opened"], false),
+                                    ("asking", ["documents": "opened"], true)] as [(String, [String: String], Bool)] {
+            for (name, appearance) in appearances {
+                render(Form { OpenFoldersRow(folders: MacFolders(kept: seen), busy: busy, allow: { _ in }) {} }
+                    .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-permissions-folders-\(state)-\(name).png"))
+            }
+        }
         // AGENT-RULES rule 16: Game Controllers' row in each state (pane-permissions-controllers-<state>), and Settings ›
         // Streaming's section: off, on in a version without Apple's approval, on with two players.
         for (state, canMake) in [("allowed", true), ("notapproved", false)] {
@@ -683,12 +720,20 @@ enum DebugHooks {
                        appearance: appearance, to: out.appendingPathComponent("pane-permissions-controllers-\(state)-\(name).png"))
             }
         }
-        // AGENT-RULES rule 16: Native Touch's row in each state (pane-permissions-touch-<state>).
-        for (state, canMake, newEnough, accessibility) in [("allowed", true, true, true), ("notapproved", false, true, true),
-                                                           ("oldmacos", true, false, true), ("noaccessibility", true, true, false)] {
+        // AGENT-RULES rule 16: Native Touch's row in each state (pane-permissions-touch-<state>), and Settings › Streaming's
+        // section (pane-touch-<state>): off, on, on without Accessibility or Apple's approval, and dimmed before macOS 27.3.
+        for (state, on, newEnough, canMake, accessibility) in [("off", false, true, true, true), ("on", true, true, true, true),
+                                                               ("noaccessibility", true, true, true, false), ("notapproved", true, true, false, true),
+                                                               ("oldmacos", true, false, true, true)] {
             for (name, appearance) in appearances {
-                let status = NativeTouchPermission.status(canMake: canMake, macOSTakesIt: newEnough, accessibility: accessibility)
-                render(Form { NativeTouchRow(status: status) {} }
+                render(Form { NativeTouchSection(on: .constant(on), macOSTakesIt: newEnough, canMake: canMake, accessibility: accessibility) }
+                    .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-touch-\(state)-\(name).png"))
+            }
+        }
+        for (state, canMake, accessibility) in [("allowed", true, true), ("notapproved", false, true), ("noaccessibility", true, false)] {
+            for (name, appearance) in appearances {
+                render(Form { NativeTouchRow(canMake: canMake, accessibility: accessibility) {} }
                     .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
                        appearance: appearance, to: out.appendingPathComponent("pane-permissions-touch-\(state)-\(name).png"))
             }
@@ -696,6 +741,7 @@ enum DebugHooks {
         let controllerSamples: [(String, Bool, Bool, [String])] = [
             ("off", false, true, []), ("notapproved", true, false, []), ("none", true, true, []),
             ("players", true, true, ["1: iPad (Xbox Wireless Controller)", "2: iPhone (DualSense Wireless Controller)"]),
+            ("combined", true, true, ["1: iPad (Touch Controller + Xbox Wireless Controller)"]),
         ]
         for (sampleName, on, canMake, players) in controllerSamples {
             for (name, appearance) in appearances {
@@ -1030,6 +1076,11 @@ enum DebugHooks {
             cameraTwo.devices[1].camera = ""
             list.append(Sample(name: "camera-two", snapshot: cameraTwo))
         }
+        // Stay Awake turned on from a device (kind 67): its line in the menu.
+        if var awake = list.first(where: { $0.name == "idle" })?.snapshot {
+            awake.stayAwake = "iPhone (iPhone17,1)"
+            list.append(Sample(name: "stay-awake", snapshot: awake))
+        }
         // Pairing at home (docs/home-pairing-plan.md §6.4): a device's ask while its window shows
         // the code, while the limits kept one from opening, and while this Mac was locked; an older
         // device refused at the home door; the keychain unusable, so no home door at all.
@@ -1150,9 +1201,10 @@ enum DebugHooks {
     /// that this Mac's encoder takes only scaled (its note); and one an iPad mini gets scaled.
     /// (Open apps on the Virtual Desktop's row, 2026-11-29, is gone since Bring Windows to the Desktop, a device's own
     /// switch, took its place on 2026-12-15: its `apps-off` sample with it; the section's footnote says the new switch.)
-    /// Keep it after no device shows it (2026-11-29) under them: 5 seconds in each (its default), disabled while it is off;
-    /// and 30 seconds while it is made and kept, the footnote and the status saying 30 (`kept-30`).
-    static func virtualDesktopSamples() -> [(name: String, on: Bool, wait: HostConfig.VirtualDesktopWait, size: String, hz: Int,
+    /// Remove it when no device shows it (2026-12-24, off by default) and the wait (2026-11-29) under them: 30 seconds in each
+    /// (its default since 2026-12-26), disabled while it is off; and 5 seconds while it is made and kept, the footnote and the
+    /// status saying 5 (`kept-5`), and what they say with the switch on (`kept-only-shown`).
+    static func virtualDesktopSamples() -> [(name: String, on: Bool, onlyShown: Bool, wait: HostConfig.VirtualDesktopWait, size: String, hz: Int,
                                             status: HostStatusSnapshot, accessibility: Bool, known: [VirtualDesktopBudget.Device],
                                             draft: (width: String, height: String, retina: Bool, hz: String)?)] {
         var available = HostStatusSnapshot()
@@ -1186,22 +1238,23 @@ enum DebugHooks {
         hdrShowing.hdr = HDRState(running: "pq")
         hdrShowing.sillDisplay = HostStatusSnapshot.SillDisplay(widthPt: 1402, heightPt: 850, scale: 2, hz: 120, device: "iPhone Duo", virtualDesktop: true)
         return [
-            ("hdr-sdr", true, .short, "device", 0, hdrOff, true, [], nil),
-            ("hdr-hdr", true, .short, "device", 0, hdrShowing, true, [], nil),
-            ("off", false, .short, "device", 0, available, true, [], nil),
-            ("on", true, .short, "device", 0, available, true, [], nil),
-            ("on-5k", true, .short, "2560x1440@2", 60, available, true, [], nil),
-            ("showing", true, .short, "device", 0, showing, true, [], nil),
-            ("kept", true, .short, "device", 0, kept, true, [], nil),
-            ("kept-30", true, .long, "device", 0, kept, true, [], nil),
-            ("noaccessibility", true, .short, "device", 0, available, false, [], nil),
-            ("norecording", true, .short, "device", 0, noRecording, true, [], nil),
-            ("guard", true, .short, "device", 0, held, true, [], nil),
-            ("custom-empty", true, .short, "device", 0, available, true, [], ("", "", true, "")),
-            ("custom-within", true, .short, "device", 0, available, true, [pro13, iPhone], ("5504", "4128", true, "120")),
-            ("custom-over", true, .short, "device", 0, available, true, [pro13, iPhone], ("6016", "5000", false, "120")),
-            ("custom-encoder", true, .short, "7680x4320@1", 60, encoderHeld, true, [pro13], nil),
-            ("custom-scaled", true, .short, "device", 0, available, true, [pro13, mini, iPhone], ("7680", "2160", false, "120")),
+            ("hdr-sdr", true, false, .long, "device", 0, hdrOff, true, [], nil),
+            ("hdr-hdr", true, false, .long, "device", 0, hdrShowing, true, [], nil),
+            ("off", false, false, .long, "device", 0, available, true, [], nil),
+            ("on", true, false, .long, "device", 0, available, true, [], nil),
+            ("on-5k", true, false, .long, "2560x1440@2", 60, available, true, [], nil),
+            ("showing", true, false, .long, "device", 0, showing, true, [], nil),
+            ("kept", true, false, .long, "device", 0, kept, true, [], nil),
+            ("kept-5", true, false, .short, "device", 0, kept, true, [], nil),
+            ("kept-only-shown", true, true, .long, "device", 0, kept, true, [], nil),
+            ("noaccessibility", true, false, .long, "device", 0, available, false, [], nil),
+            ("norecording", true, false, .long, "device", 0, noRecording, true, [], nil),
+            ("guard", true, false, .long, "device", 0, held, true, [], nil),
+            ("custom-empty", true, false, .long, "device", 0, available, true, [], ("", "", true, "")),
+            ("custom-within", true, false, .long, "device", 0, available, true, [pro13, iPhone], ("5504", "4128", true, "120")),
+            ("custom-over", true, false, .long, "device", 0, available, true, [pro13, iPhone], ("6016", "5000", false, "120")),
+            ("custom-encoder", true, false, .long, "7680x4320@1", 60, encoderHeld, true, [pro13], nil),
+            ("custom-scaled", true, false, .long, "device", 0, available, true, [pro13, mini, iPhone], ("7680", "2160", false, "120")),
         ]
     }
 
@@ -1481,6 +1534,8 @@ extension DebugHooks {
             UpdateNowSample(name: "failed-notarized", install: pane(.failed(.bundle(.notNotarized)))),
             UpdateNowSample(name: "failed-codesignature", install: pane(.failed(.bundle(.invalidSignature(-67061))))),
             UpdateNowSample(name: "failed-notsigned", install: pane(.failed(.notSigned))),
+            UpdateNowSample(name: "failed-notquantumsigned", install: pane(.failed(.notQuantumSigned))),
+            UpdateNowSample(name: "failed-quantum", install: pane(.failed(.quantum(.badSignature)))),
             UpdateNowSample(name: "failed-updatekey", install: pane(.failed(.manifest(.badSignature)))),
             UpdateNowSample(name: "failed-otherkey", install: pane(.failed(.manifest(.unknownKey("1a2b3c4d"))))),
             UpdateNowSample(name: "failed-mismatch", install: pane(.failed(.manifestMismatch("sha256")))),
@@ -1569,6 +1624,7 @@ extension DebugHooks {
         var lockOnlyAfterAway = false
         var lockWait = HostConfig.LockWait.long
         var unlockByDevices = false
+        var shortcutsByDevices = true
         var privacyLock = PrivacyLockStatus()
         var darkenScreen = false
         var darkenOnlyAway = true
@@ -1581,6 +1637,8 @@ extension DebugHooks {
         var lockNotAfterUnlockHere = true
         var darkenSilencesSpeakers = false
         var systemAudio = DarkenPolicy.Speakers.Access.notAsked
+        var connections: [String: ConnectionFacts] = [:]
+        var system = KeyExchange.firstSystem
     }
 
     /// pane-devices-{darken,darkenany,darkenpass,darkennoaccessibility,darkenlong,darkenlock,darkendrops}: Darken this
@@ -1634,6 +1692,21 @@ extension DebugHooks {
             + missing.map { ("lockscreenless-\($0.0)", screenless($0.1), true, false) }
     }
 
+    /// A made-up connection, 41 minutes old.
+    private static func connection(_ offered: Bool, _ chosen: Bool, _ standing: ConnectionFacts.Standing = .none,
+                                   route: String = "Wi\u{2011}Fi") -> ConnectionFacts {
+        ConnectionFacts(exchange: .sample(offered: offered, chosen: chosen), standing: standing, route: route, since: previewNow.addingTimeInterval(-41 * 60),
+                        pairedAt: previewNow.addingTimeInterval(-22 * 86_400))
+    }
+
+    static func connectionCardSamples() -> [(String, ConnectionFacts, String, Int)] {
+        [("safe", connection(true, true), "iPhone", 27), ("olddevice", connection(false, false), "iPad", 27),
+         ("oldmac", connection(false, false), "iPad", 15), ("identity", connection(true, true, .proved), "iPhone", 27),
+         ("waiting", connection(true, true, .waiting), "iPhone", 27), ("missing", connection(true, true, .missing), "iPhone", 27)]
+    }
+
+    /// pane-devices-quantumidentity: a device whose post-quantum identity was proved, and one that did not show it.
+    /// pane-devices-{quantumsafe,quantumsafeoldmac}: the key exchange's line under devices connected now (KeyExchange).
     /// pane-devices-{required,off,empty,screensharing,unavailable}: three devices, one paired over
     /// the USB cable and seen over Wi-Fi at home, one by QR code and seen through Tailscale
     /// yesterday, one by code and never connected; Require pairing off (its warning); nothing paired
@@ -1653,6 +1726,14 @@ extension DebugHooks {
             DevicesPaneSample(name: "required", status: RemoteStatus(paired: [ipad, iphone, pro], homeDoor: .pairingRequired)),
             DevicesPaneSample(name: "cable-by-itself", status: RemoteStatus(paired: [ipad, iphone], homeDoor: .pairingRequired), cablePairsByItself: true),
             DevicesPaneSample(name: "off", status: RemoteStatus(paired: [ipad, iphone], homeDoor: .open), requirePairing: false),
+            // Two connected, one quantum-safe and one with an older iOS; then a Mac that is itself the older one.
+            DevicesPaneSample(name: "quantumsafe", status: RemoteStatus(paired: [ipad, iphone, pro], homeDoor: .pairingRequired),
+                              connections: ["ipad": connection(true, true), "iphone": connection(false, false, route: "through Tailscale")]),
+            DevicesPaneSample(name: "quantumidentity", status: RemoteStatus(paired: [ipad, iphone], homeDoor: .pairingRequired),
+                              connections: ["ipad": connection(true, true, .proved), "iphone": connection(true, true, .missing)]),
+            DevicesPaneSample(name: "quantumsafeoldmac", status: RemoteStatus(paired: [ipad, iphone], homeDoor: .pairingRequired),
+                              connections: ["ipad": connection(true, false), "iphone": connection(false, false, route: "through Tailscale")],
+                              system: 15),
             DevicesPaneSample(name: "empty", status: RemoteStatus(homeDoor: .pairingRequired)),
             DevicesPaneSample(name: "screensharing", status: RemoteStatus(homeDoor: .pairingRequired),
                               showPairingWindowToScreenSharing: true),
@@ -1660,6 +1741,7 @@ extension DebugHooks {
             DevicesPaneSample(name: "offconsoleview", status: RemoteStatus(homeDoor: .pairingRequired), offConsoleView: true),
             DevicesPaneSample(name: "names", status: RemoteStatus(paired: namesSample(now: now), homeDoor: .pairingRequired)),
             DevicesPaneSample(name: "unlockon", status: RemoteStatus(homeDoor: .pairingRequired), unlockByDevices: true),
+            DevicesPaneSample(name: "shortcutsoff", status: RemoteStatus(homeDoor: .pairingRequired), shortcutsByDevices: false),
         ] + privacyLockSamples().map {
             DevicesPaneSample(name: $0.name, status: RemoteStatus(homeDoor: .pairingRequired), lockAfterSession: true,
                               lockSleepsDisplay: $0.sleeps, lockOnlyAfterAway: $0.onlyAway,
@@ -1696,7 +1778,7 @@ extension DebugHooks {
         var status: RemoteStatus
     }
 
-    /// pane-remote-{off,tailscale,notconnected,novpn,internet,cgnat,doublenat,inuse,keychain}.
+    /// pane-remote-{off,tailscale,notconnected,novpn,internet,cgnat,doublenat,noanswer,inuse,keychain}.
     static func remotePaneSamples() -> [RemotePaneSample] {
         let now = previewNow
         let ipad = PairedDeviceSummary(id: "ipad", keyPrefix: "5KD2Q7", name: "iPad (iPad14,1)", model: "iPad14,1",
@@ -1715,11 +1797,11 @@ extension DebugHooks {
             RemoteStatus(remoteAccess: true, listener: listener, addresses: addresses, vpnDown: vpnDown,
                          lanAddress: "192.168.1.20", paired: paired)
         }
-        func internet(_ router: RemoteStatus.Router, _ addresses: [MacAddress]) -> RemoteStatus {
+        func internet(_ router: RemoteStatus.Router, _ addresses: [MacAddress], name: String = "home.example.net:17455") -> RemoteStatus {
             var s = on(addresses)
             s.internetAccess = true
             s.router = router
-            s.addressName = "home.example.net:17455"
+            s.addressName = name
             return s
         }
         return [
@@ -1730,6 +1812,8 @@ extension DebugHooks {
             RemotePaneSample(name: "internet", status: internet(.address("203.0.113.9"), internetAddresses)),
             RemotePaneSample(name: "cgnat", status: internet(.carrierNAT("100.72.14.3"), tailscaleAddresses)),
             RemotePaneSample(name: "doublenat", status: internet(.doubleNAT, tailscaleAddresses)),
+            // The row under the router's asks for its address (AddressNameEdit.needed, issue #511).
+            RemotePaneSample(name: "noanswer", status: internet(.noAnswer, tailscaleAddresses + [internetAddresses.last!], name: "")),
             RemotePaneSample(name: "inuse", status: on(tailscaleAddresses, listener: .portInUse(7455))),
             RemotePaneSample(name: "keychain",
                              status: RemoteStatus(identityProblem: "the key couldn’t be read: The user name or passphrase you entered is not correct.")),

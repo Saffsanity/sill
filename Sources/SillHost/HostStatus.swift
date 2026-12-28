@@ -65,6 +65,16 @@ package struct HostStatusSnapshot: Equatable {
         package var microphone: Bool
         /// The Mac refuses its microphone for a minute (MicrophonePolicy.Host.refusedFor): the menu says so.
         package var microphoneRefused = false
+        /// Its key's fingerprint, as `PairedDeviceSummary.id` names a paired device; nil on a plain door.
+        package var pairedID: String?
+        /// Whether its connection's key exchange was quantum-safe, as this Mac's own observer read it (KeyExchange;
+        /// docs/post-quantum-plan.md, step 2): Settings › Devices says it. Nil where the hellos were not read, and on a
+        /// plain door. Shown, never acted on.
+        package var keyExchange: KeyExchange?
+        /// Whether it proved its post-quantum identity on this connection (QuantumDesk; step 3).
+        package var quantumStanding = QuantumIdentity.Standing.none
+        /// When this connection began.
+        package var since: Date?
 
         package init(id: ObjectIdentifier, endpoint: String, name: String? = nil, fps: Int? = nil,
                      frameAgeMs: Int? = nil, rttMs: Int? = nil, route: ClientLink.Route? = nil, remoteRoute: String? = nil,
@@ -125,6 +135,13 @@ package struct HostStatusSnapshot: Equatable {
     /// The last Connection Test with a device (docs/connection-test-plan.md), for Settings › Devices.
     package var connectionTest: ConnectionTestNote?
     package var devices: [Device] = []
+    /// What each connected paired device's connection is, by its `PairedDeviceSummary.id` (Settings › Devices); two
+    /// connections of one device (a move under way): the later one's. `word`: a route's, as the menu's card says it.
+    package func connections(word: (Device) -> String?) -> [String: ConnectionFacts] {
+        devices.reduce(into: [:]) { out, d in
+            if let id = d.pairedID { out[id] = ConnectionFacts(exchange: d.keyExchange, standing: d.quantumStanding, route: word(d), since: d.since) }
+        }
+    }
     package var stream: Stream?
     /// Frames the encoder put out in the last stats second (the stats line's `enc.out`).
     package var encodedFPS = 0
@@ -228,6 +245,13 @@ package struct HostStatusSnapshot: Equatable {
     /// Darken this Mac's screen (PrivacyScreen; docs/privacy-mode-plan.md, part 2): its black windows are up. Sill.app's
     /// App Nap hold reads it, so the wait's ticks and the watchdog's beats keep their time with no device left.
     package var privacyDark = false
+    /// The device that turned Stay Awake on with a key of its row (kind 67), while this Mac is kept awake by it; Sill's menu
+    /// has a line to turn it off. Nil otherwise.
+    package var stayAwake: String?
+    /// How Documents, Desktop and Downloads went the last time the Open key had them opened (MacFolders), and whether a folder
+    /// is being opened now: Settings › Permissions' row.
+    package var openFolders = MacFolders()
+    package var folderOut = false
 
     /// Sill's own display for the Desktop, as the card and Settings show it: a Mac with no working screen's, or the Virtual
     /// Desktop (one display in two roles, docs/virtual-desktop-plan.md §1; `virtualDesktop`).
@@ -275,12 +299,14 @@ package struct HostStatusSnapshot: Equatable {
         package var source: String
         /// How many devices get it: 0 while it starts, and while it fails.
         package var devices: Int
-        /// Why there is none: "couldn’t capture the sound of Safari: the stream did not start within 2
-        /// s". Nil while all is well.
+        /// Why there is none: "couldn’t capture the sound of Safari: …". Nil while all is well.
         package var problem: String?
+        /// macOS left a start of the sound without an answer, and none is asked for until a device connects again
+        /// (AudioNoAnswer): the one problem that may hold up the picture too (#706).
+        package var leftOff: Bool
 
-        package init(source: String, devices: Int, problem: String? = nil) {
-            self.source = source; self.devices = devices; self.problem = problem
+        package init(source: String, devices: Int, problem: String? = nil, leftOff: Bool = false) {
+            self.source = source; self.devices = devices; self.problem = problem; self.leftOff = leftOff
         }
 
         /// The devices' words for the problem (kind 16's `audioNote`): "Couldn’t capture the sound of

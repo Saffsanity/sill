@@ -60,11 +60,11 @@ M = [
     ("cable: misses add up over days", F, "pluggedIn(waiting[i]) ? 0 : waiting[i].missed + 1", "waiting[i].missed + (pluggedIn(waiting[i]) ? 0 : 1)"),
     ("cable: out while it is in", F, "pluggedIn(waiting[i]) ? 0 : waiting[i].missed + 1", "waiting[i].missed + 1"),
     ("cable: an unplugged one stays up", F, "        waiting.removeAll { $0.missed >= Self.missesForUnplugged }\n", ""),
-    ("words: Allow as one word for both", F, "package static let dontAllow = \"Don\\u{2019}t Allow\"", "package static let dontAllow = \"Allow\""),
+    ("words: Allow as one word for both", F, "package static let dontAllow = String(localized: \"Don\\u{2019}t Allow\")", "package static let dontAllow = String(localized: \"Allow\")"),
     ("words: the question without the name", F, "            guard let asker else { return", "            guard let asker, asker.isEmpty else { return"),
-    ("words: Require pairing's line the wrong way round", F, "            byItself ? \"Each iPhone", "            !byItself ? \"Each iPhone"),
-    ("words: the switch's line the wrong way round", F, "            byItself ? \"While this Mac", "            !byItself ? \"While this Mac"),
-    ("words: what was not saved the wrong way round", F, "            wanted ? \"This Mac still asks", "            !wanted ? \"This Mac still asks"),
+    ("words: Require pairing's line the wrong way round", F, "            byItself ? String(localized: \"Each iPhone", "            !byItself ? String(localized: \"Each iPhone"),
+    ("words: the switch's line the wrong way round", F, "            byItself ? String(localized: \"While this Mac", "            !byItself ? String(localized: \"While this Mac"),
+    ("words: what was not saved the wrong way round", F, "            wanted ? String(localized: \"This Mac still asks", "            !wanted ? String(localized: \"This Mac still asks"),
     ("words: a pause told to plug in again", F, "            pause ? \"\\(mac) didn", "            !pause ? \"\\(mac) didn"),
     ("device: asks while busy", C, "guard idle, let row", "guard let row"),
     ("device: asks a Mac that does not ask", C, "{ $0.cable && $0.asks && !spent.contains($0.id) }", "{ $0.cable && !spent.contains($0.id) }"),
@@ -82,6 +82,6 @@ M = [
     ("device: an ok read as an answer of the question's", C, "        guard !ok else { return nil }\n", ""),
     ("device: speaks of an ask nobody saw", C, "{ !plugged || waited }", "{ true }"),
     ("device: silent after a tap", C, "{ !plugged || waited }", "{ waited }"),
-    ("device: unlock and Allow the wrong way round", C, "            locked ? \"Unlock", "            !locked ? \"Unlock"),
+    ("device: unlock and Allow the wrong way round", C, "            locked ? String(localized: \"Unlock", "            !locked ? String(localized: \"Unlock"),
 ]
 sys.exit(0 if module.mutate("cable-ask", M, sys.argv[1]) else 1)

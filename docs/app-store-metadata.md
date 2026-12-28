@@ -758,6 +758,15 @@ that declared the mode for AirPlay and Picture in Picture (Apple Developer Forum
 - Picture in Picture (Settings > This iPad, off by default): leaving the app floats the Mac's live picture in iOS's Picture in Picture window, with the Mac's sound if Send Audio is on. The audio background mode is declared for this alone; nothing plays in the background otherwise. To try: turn it on, stream a window, swipe home.
 ```
 
+The first version with Sill's Live Activities (docs/live-activities-plan.md) changes the last two sentences of that line: the
+microphone uses the audio mode too. Its notes say instead, in place of "The audio background mode is declared for this
+alone; nothing plays in the background otherwise.":
+
+```text
+The audio background mode is declared for this and for Share Microphone (Settings > Sound, Camera and Microphone, off at every launch): while the user shares the microphone and an app on their Mac uses it, it keeps recording after they leave the app, always under a Live Activity that names the Mac and has a Stop Microphone button. Swiping that away stops it. Live Activities can be turned off in Settings > Connection and Security.
+- Files the user sends or gets finish in the background with a continued processing task (BGContinuedProcessingTask, iOS 26), started by their tap.
+```
+
 Since 0.7.1 Stay Connected in the Background (Settings > Connection and Security) is on by default (Noah,
 2026-12-22). Nothing in these notes said otherwise, and the line above stays true: it asks iOS once for time as the
 app leaves with a session (`beginBackgroundTask`, about 30 seconds at most, no background mode), the Mac's sound stops

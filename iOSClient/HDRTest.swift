@@ -152,7 +152,7 @@ struct HDRTestView: View {
             let across = room.size.width > room.size.height ? 4 : 2
             VStack(spacing: 8) {
                 HStack(alignment: .top) {
-                    Text("Tap every box whose letters HDR shine brighter than its white frame. None is an answer too. Then Done.").font(.callout.bold())
+                    Text("Tap every box whose letters HDR shine brighter than its white frame. None is an answer too. Then Done.", comment: "“None”: tapping no box at all").font(.callout.bold())
                     Spacer()
                     Button("Done") { run.answered() }.buttonStyle(.borderedProminent)
                 }

@@ -55,19 +55,19 @@ enum CableAskPolicy {
 
     enum Copy {
         static func waiting(mac: String, device: String, locked: Bool) -> String {
-            locked ? "Unlock \(mac) to pair this \(device)." : "Click Allow on \(mac) to pair this \(device)."
+            locked ? String(localized: "Unlock \(mac) to pair this \(device).") : String(localized: "Click Allow on \(mac) to pair this \(device).")
         }
         static func declined(mac: String, device: String, later: Bool) -> String {
-            later ? "\(mac) didn\u{2019}t allow this \(device). It can ask again in a few minutes."
-                  : "\(mac) didn\u{2019}t allow this \(device). To ask again, unplug it and plug it back in."
+            later ? String(localized: "\(mac) didn\u{2019}t allow this \(device). It can ask again in a few minutes.")
+                  : String(localized: "\(mac) didn\u{2019}t allow this \(device). To ask again, unplug it and plug it back in.")
         }
         /// Allowed after the device asked by itself: the connection waits for a tap.
-        static func paired(mac: String) -> String { "Paired with \(mac) over the cable. Tap it to connect." }
+        static func paired(mac: String) -> String { String(localized: "Paired with \(mac) over the cable. Tap it to connect.") }
         /// VoiceOver's hint for the row.
-        static func hint(mac: String) -> String { "Pairs when you click Allow on \(mac), then connects." }
+        static func hint(mac: String) -> String { String(localized: "Pairs when you click Allow on \(mac), then connects.") }
         /// Under the code field, for a Mac nobody can see (DiscoveryPolicy.HomeCopy.cantSeeScreen for one that does not ask).
         static func cantSeeScreen(mac: String, device: String) -> String {
-            "Can\u{2019}t see \(mac)\u{2019}s screen? Connect this \(device) to it with a cable, then click Allow on the Mac through Screen Sharing."
+            String(localized: "Can\u{2019}t see \(mac)\u{2019}s screen? Connect this \(device) to it with a cable, then click Allow on the Mac through Screen Sharing.")
         }
     }
 }

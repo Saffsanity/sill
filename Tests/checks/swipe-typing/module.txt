@@ -1,0 +1,13 @@
+# Compiled as one module by ../module.py, each file's `import StreamProtocol` dropped, with main.swift: Swipe to Type's words, matcher,
+# rules and recorder, with the board, the fingers and the key row's names of keys they are built on. DEBUG for the recorder.
+Sources/StreamProtocol/*.swift
+iOSClient/KeyChords.swift
+iOSClient/TextComposition.swift
+iOSClient/FunctionKeys.swift
+iOSClient/LaptopKeyboard.swift
+iOSClient/LaptopKeys.swift
+iOSClient/SwipeWords.swift
+iOSClient/SwipeMatcher.swift
+iOSClient/SwipeToType.swift
+iOSClient/SwipeRecorder.swift
+flags: -package-name sill -D DEBUG

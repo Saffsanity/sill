@@ -1,0 +1,16 @@
+# 90 fps among the Frame Rate's choices (docs/steps/2026-12-24-fps-90.md) on the agents' Duo (iOS 27.1): the first screen of Settings with
+# 90 chosen, closed and open, its footnote where the screen counts as a 120 Hz one, the largest type, right to left; the narrowest
+# phones' widths, where four choices must still fit; a Mac that says no rates (60 and 120 alone); the Connection Test's page.
+#   Scripts/harness-photos.sh Scripts/harness-photos/fps-90-duo.cases
+cover-90         -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillFrameRate 90 -SillScreenFPS 120 --pose=closed-upright
+cover-90-60hz    -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillFrameRate 90 --pose=closed-upright
+cover-90-ax3     -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillFrameRate 90 -SillScreenFPS 120 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --pose=closed-upright
+cover-older-mac  -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase nodirect -SillFrameRate 90 --pose=closed-upright
+side-90          -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillFrameRate 90 -SillScreenFPS 120 --pose=closed-side
+flat-90          -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillFrameRate 90 -SillScreenFPS 120
+flat-120         -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillScreenFPS 120
+flat-90-rtl      -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillFrameRate 90 -SillScreenFPS 120 -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES
+narrow-393       -SillLayout 393x852 -SillSettings 1 -SillFrameRate 90 -SillScreenFPS 120
+narrow-375       -SillLayout 375x667 -SillSettings 1 -SillFrameRate 90
+narrow-320       -SillLayout 320x568 -SillSettings 1 -SillFrameRate 90
+flat-test        -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest weak

@@ -25,7 +25,9 @@ import StreamProtocol
 /// Refusals, backoffs and handshakes that never finished are counted and reported at most once a
 /// minute, one line each per door. Devices' connections that never finish theirs one after another,
 /// with none through since, are a run (StallRun, issue #314): the third in a row is said in the menu
-/// (`onStalls`) and the log, and at the home door the server replaces its listener once.
+/// (`onStalls`) and the log, and at the home door the server replaces its listener once. The log then
+/// says, in a line of its own, whether macOS's own log has its network filter failing inside this
+/// process (FilterLog, FilterSigns).
 ///
 /// Admitted sessions pass the device gate here, one place for both doors (DeviceGate; with the
 /// floor above "0" the hello, the first message inside TLS, is read before anything is registered,
@@ -179,6 +181,32 @@ final class Door {
             self?.verify(fp, alpn) ?? false
         }
     }
+
+    /// The observer below TLS on this door's listener (TLSGroupObserver; docs/post-quantum-plan.md,
+    /// step 1): one line per connection saying which key-exchange group its handshake negotiated,
+    /// what the device offered, and the hellos' sizes; 20 a minute at most (TLSHello.Lines), but every
+    /// one on a test host, whose gate counts them. Nothing else changes: it reads the two hellos
+    /// in plain and steps aside, and it never refuses a connection.
+    func observeKeyExchange(_ params: NWParameters) {
+        let door = kind == .home ? "Home door" : "Remote door"
+        TLSGroupObserver.add(to: params) { [keyExchangeLines, testHost] o, remote in
+            var from = ""
+            if case .hostPort(let host, _)? = remote { from = " (\(StreamServer.addressText(host).text))" }
+            let line = "\(door): \(TLSHello.logLine(o))\(from)"
+            if let written = testHost ? line : keyExchangeLines.take(line, now: Self.clock()) { print(written) }
+        }
+    }
+
+    /// The door's TLSHello.Lines, for every listener it has (a report comes on its connection's queue).
+    private final class KeyExchangeLines: @unchecked Sendable {
+        private let lock = NSLock()
+        private var lines = TLSHello.Lines()
+        func take(_ line: String, now: Double) -> String? {
+            lock.lock(); defer { lock.unlock() }
+            return lines.take(line, now: now)
+        }
+    }
+    private let keyExchangeLines = KeyExchangeLines()
 
     // MARK: Admission
 
@@ -371,7 +399,7 @@ final class Door {
             switch self.kind {
             case .remote:
                 guard let paired = snapshot.paired[fp] else { c.cancel(); return }
-                let label = OriginPolicy.label(origin, interface: p.interface, serviceName: p.interface.flatMap { snapshot.serviceNames[$0] }) ?? "by address"
+                let label = OriginPolicy.label(origin, interface: p.interface, serviceName: p.interface.flatMap { snapshot.serviceNames[$0] }) ?? String(localized: "by address")
                 server.serve(c, route: .remote(origin: origin, label: label, fingerprint: fp, name: paired), hello: hello,
                              admitted: { print("Remote client connected: \(paired) \(label) (\(endpoint))") })
             case .home:
@@ -621,6 +649,9 @@ final class Door {
             let replacing = replace && kind == .home && server?.replaceStalledListener() == true
             if replacing { stallRun.replaced(now: now) }
             print(StallRun.sayLine(door: door, count: stallRun.count, from: DoorPolicy.names(stallRun.from), replacing: replacing))
+            // What macOS's own log has of its network filter inside this process, in a line of its own a moment later:
+            // the reporters of #314 found the cause there, with Terminal (FilterSigns). Off this queue.
+            FilterLog.read(last: StallRun.span) { print(FilterSigns.line(door: door, $0, minutes: Int(StallRun.span / 60))) }
             onStalls?(true)
         case .noHelp: print(StallRun.noHelpLine(door: door))
         }

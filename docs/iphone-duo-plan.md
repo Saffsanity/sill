@@ -327,6 +327,7 @@ Each one a default the approval left open, reversible in a line or two (where is
    it (0–455), the window bar, keys and trackpad from 496; the drawer and the Settings panel hang
    from the bar, below the fold. With the software keyboard up (#215, 2026-10-27, below), the key row
    alone between the fold and the keyboard's glass, the window bar hidden until the keyboard goes.
+   Open flat and upright too with Use When Open Flat on (Noah, 2026-12-27; `LaptopFlat`, `DuoPosture.asLaptop`).
    With the controls hidden (Full Screen) the hinge does not count (Noah, 2026-12-21: "Laptop mode should only be
    used when it's not in full screen; otherwise, the [state] of the hinge should not matter"): the book and laptop
    poses lay out as open flat, the picture, its room and the Virtual Desktop's size alike (`DuoPosture.forLayout`);

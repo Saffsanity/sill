@@ -1,0 +1,17 @@
+# A key row of one's own (KeyRowLayout; Noah, 2026-12-27) on the agents' iPhone (iPhone 17), iOS 27.3.
+#   Scripts/harness-photos.sh Scripts/harness-photos/key-row-own-iphone.cases --device iphone --sheet
+same-off              -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSound on
+same-arrows-2         -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSound on -Sill.arrowKeys 1 -SillKeyScroll 2
+row-calls             -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSound on -SillMicCase waiting -SillCameraCase idle -SillKeyRowPreset calls
+row-code-1            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSound on -SillKeyRowPreset code
+row-code-2            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSound on -SillKeyRowPreset code -SillKeyScroll 2
+row-slides            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSound on -SillKeyRowPreset slides
+editor-own            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsScroll keys -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor own --wait=5
+editor-code-menu      -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsScroll keys -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor code,menu --wait=5
+# Bar and Keys, the page of its own in Settings, and the menus with it among them.
+page                  -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsPage bar -SillSound on --wait=5
+# The hint, a step at a time (KeyRowHint.once), and in words with Reduce Motion or VoiceOver.
+hint-1                -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsPage bar -SillSound on -SillKeyRowEditor own -SillKeyRowHint 1 --wait=5
+hint-2                -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsPage bar -SillSound on -SillKeyRowEditor own -SillKeyRowHint 2 --wait=5
+hint-3                -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsPage bar -SillSound on -SillKeyRowEditor own -SillKeyRowHint 3 --wait=5
+hint-4                -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsPage bar -SillSound on -SillKeyRowEditor own -SillKeyRowHint 4 --wait=5
