@@ -89,6 +89,8 @@ enum TerminalPairing {
         var expiresIn: Int?
         var ended: Ending?
         var device: String?
+        /// With the offer: this Mac's name for Sill, which devices list (Settings › General's Name), not the computer's.
+        var mac: String?
     }
 
     static func encodeLine<T: Encodable>(_ value: T) -> Data {

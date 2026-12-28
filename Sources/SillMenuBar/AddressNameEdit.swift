@@ -4,8 +4,9 @@ import StreamProtocol
 /// The Address name field's editing (Settings › Remote Access › Internet; issue #511). The name was saved on Return alone:
 /// Tab, another tab of Settings or the window's close left what was typed in the field, unsaved, and the next launch
 /// forgot it. Now the field saves whenever it is left, a name that is no address stays in it with what is wrong with it,
-/// and Esc puts the saved name back. Pure (Foundation and StreamProtocol's AddressParser), checked by
-/// Tests/checks/address-name; the pane (RemoteAccessPane) says when the field is left.
+/// and Esc puts the saved name back. And the row's own words (`needed`, `title`, `help`): where the router did not say its
+/// internet address, they ask for it. Pure (Foundation and StreamProtocol's AddressParser), checked by
+/// Tests/checks/address-name; the pane (RemoteAccessPane) says when the field is left and whether the router said.
 struct AddressNameEdit: Equatable {
     /// What was typed and not saved; nil while the field shows the saved name.
     private(set) var typed: String?
@@ -36,6 +37,27 @@ struct AddressNameEdit: Equatable {
 
     /// Esc: the saved name again.
     mutating func cancel() { typed = nil; problem = nil }
+
+    // MARK: The row's words
+
+    /// Whether this field is the only way the devices get the address a port forward opens: the router was asked for its
+    /// internet address and did not say (`routerSilent`, HostStatus.Router.noAnswer), and no name is saved. The row then
+    /// asks for the address in so many words. Issue #511, its second half: with such a router an iPhone away from home had
+    /// the Mac's own IPv6 address alone, which most routers let nothing in to, the port forward on the router's IPv4
+    /// address was never dialed, and nothing on the Mac said that the address belongs in this field.
+    static func needed(routerSilent: Bool, saved: String) -> Bool {
+        routerSilent && saved.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// The row's title: optional only while the devices have the address another way, or need none.
+    static func title(needed: Bool) -> String { needed ? "Address name" : "Address name (optional)" }
+
+    /// The words under the title.
+    static func help(needed: Bool) -> String {
+        needed
+            ? "Your router didn’t say its internet address, so your devices can’t learn it. Enter it here as the router’s settings show it, or the router’s dynamic DNS name. Add :port if the router forwards a different outside port."
+            : "If your router has a dynamic DNS name, enter it so your devices keep finding this Mac when your internet address changes. Add :port if the router forwards a different outside port."
+    }
 
     /// What is wrong with a name, in the pane's words; nil for a good one, and for none.
     static func problem(_ name: String) -> String? {
