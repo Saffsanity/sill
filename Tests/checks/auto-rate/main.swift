@@ -276,7 +276,7 @@ do {
     var r = R(); r.says(1, automatic: false, asks: 120)
     eq(feed(&r, 1, b, 60), [], "a device that did not ask, on a bad connection: no step"); eq([r.asks(1, 120), r.ids.count], [120, 0], "it gets what it asks for, and is not watched")
     r.says(2, automatic: true, asks: 120); eq(feed(&r, 2, b, 8), [60], "one that did steps down"); eq([r.asks(1, 120), r.asks(2, 120)], [120, 60], "the other one beside it is not touched")
-    check(r.holds, "one is held"); eq(r.ids, [2], "and watched")
+    eq(r.asks(2, 30), 30, "never more than it asks"); check(r.holds, "one is held"); eq(r.ids, [2], "and watched")
     r = held(); r.says(1, automatic: true, asks: 120); eq(r.asks(1, 120), 60, "its viewport again, a turn: the rate stays")
     r.says(1, automatic: false, asks: 60); eq(r.asks(1, 60), 60, "a rate the person picks: exactly that"); check(!r.holds && r.ids.isEmpty, "with no rule")
     r = held(); r.says(1, automatic: false, asks: 120); eq(r.asks(1, 120), 120, "120 picked while held to 60: 120 at once"); eq(feed(&r, 1, b, 60), [], "and it stays")
