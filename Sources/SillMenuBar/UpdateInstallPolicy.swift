@@ -854,10 +854,10 @@ enum UpdateInstallPolicy {
     /// The same for its post-quantum signature.
     static func quantumWords(_ p: UpdateManifest.Problem) -> String {
         switch p {
-        case .noKey, .badKey: return "this Sill has no usable post-quantum update key"
-        case .unknownKey: return "the release is signed with a post-quantum update key this Sill doesn’t know"
-        case .badSignature, .otherManifest: return "the release’s signature with Sill’s post-quantum update key isn’t valid"
-        default: return "the release’s signature with Sill’s post-quantum update key can’t be read"
+        case .noKey, .badKey: return String(localized: "this Sill has no usable post-quantum update key")
+        case .unknownKey: return String(localized: "the release is signed with a post-quantum update key this Sill doesn’t know")
+        case .badSignature, .otherManifest: return String(localized: "the release’s signature with Sill’s post-quantum update key isn’t valid")
+        default: return String(localized: "the release’s signature with Sill’s post-quantum update key can’t be read")
         }
     }
 

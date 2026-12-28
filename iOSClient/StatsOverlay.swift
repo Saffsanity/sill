@@ -203,7 +203,7 @@ final class StatsSampler: ObservableObject {
         f.history = history
         // Network
         if let remote = client.remoteRoute {
-            f.route = String(localized: "Remote")
+            f.route = String(localized: "Remote", comment: "How a device reaches the Mac: a remote connection")
             f.remoteHow = remote.phrase
         } else {
             f.route = client.route?.word

@@ -166,7 +166,7 @@ enum DeviceFilesCopy {
     static let fromPrefix = "From "
     static func folderName(mac: String) -> String {
         let name = FileNames.clean(mac)
-        return fromPrefix + (name == FileNames.fallback && mac.isEmpty ? "Mac" : name)
+        return fromPrefix + (name == FileNames.fallback && mac.isEmpty ? String(localized: "Mac") : name)
     }
 
     /// Where they are, in this device's words, which `done` tells the Mac (`FileTransfer.place`).
@@ -246,16 +246,16 @@ enum DeviceFilesCopy {
     /// and Save to Photos.
     static let incomingResultLifetime = 12.0
 
-    static let accept = "Accept"
-    static let decline = "Decline"
+    static let accept = String(localized: "Accept")
+    static let decline = String(localized: "Decline")
     /// The first kept file, over the stream (Quick Look, which carries the system's Share).
-    static let preview = "Preview"
+    static let preview = String(localized: "Preview")
     /// The folder the files went to, in Files' own browser (FilesOverStream). A folder icon where the word has no room (ReceivedRow).
-    static let open = "Open"
+    static let open = String(localized: "Open")
     /// Open for VoiceOver, which reads it after Preview, for the word and for the icon.
-    static let openSpoken = "Open the folder"
-    static let cancelReceivingSpoken = "Cancel receiving"
-    static let cancelPickSpoken = "Stop asking for files"
+    static let openSpoken = String(localized: "Open the folder")
+    static let cancelReceivingSpoken = String(localized: "Cancel receiving")
+    static let cancelPickSpoken = String(localized: "Stop asking for files")
 
     /// Save to Photos, for the kept files that are photos or videos: "Save to Photos", "Save 3 to Photos".
     static func saveToPhotos(count: Int) -> String { count == 1 ? String(localized: "Save to Photos") : String(localized: "Save \(count) to Photos") }

@@ -645,14 +645,14 @@ enum TourPolicy {
     static let whatsNewRelease = "0.7"
 
     /// The picture's card in Trackpad mode (TouchMode.trackpad).
-    static let trackpadCardTitle = "The Picture Is a Trackpad"
+    static let trackpadCardTitle = String(localized: "The Picture Is a Trackpad")
     /// Native Touch's (TourFeatures.nativeTouch).
-    static let nativeCardTitle = "The Picture Is a Touchscreen"
+    static let nativeCardTitle = String(localized: "The Picture Is a Touchscreen")
 
     /// The title as VoiceOver reads it: its place in the run, when the run has more than one card.
     static func spokenTitle(_ copy: TourCopy, index: Int, count: Int) -> String {
         let title = copy.badge.map { "\(copy.title), \($0)" } ?? copy.title
-        return count > 1 ? "\(title), step \(index + 1) of \(count)" : title
+        return count > 1 ? String(localized: "\(title), step \(index + 1) of \(count)") : title
     }
 
     /// A step's card. ‹Mac› is the Mac's name ("your Mac" when there is none yet); ‹device› is
@@ -703,7 +703,7 @@ enum TourPolicy {
                              keysOnItsSide: keysOnItsSide, thumbnails: thumbnails, features: direct)
             var rows = [row("hand.tap", [strong("Tap"), plain(" and "), strong("drag"), plain(" as on a touchscreen: the app decides what they do.")]),
                         row("plus.magnifyingglass", [strong("Pinch"), plain(" goes to the app and doesn’t zoom the picture.")]),
-                        row("gearshape", [plain("Some apps don’t act on touches. For those, choose "), strong(TouchMode.direct.title), plain(" in Settings.")])]
+                        row("gearshape", [plain("Some apps don’t act on touches. For those, choose "), strong(verbatim: TouchMode.direct.title), plain(" in Settings.")])]
             if iPad { rows.append(row("applepencil", [strong("Apple Pencil"), plain(" works as a mouse.")])) }
             return TourCopy(title: nativeCardTitle, subtitle: touch.subtitle, rows: rows, hint: touch.hint, badge: TouchMode.native.badge)
         case .touch:

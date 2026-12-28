@@ -159,8 +159,8 @@ MUTANTS = [
      "            let before = held\n            held.insert(key.flag)\n            return .key(hidUsage: key.usage, down: true, modifiers: before.rawValue)"),
     ("the modifiers' keys come up in the order they went down", CHORDS, "return modifiers.keys.reversed().map { key in", "return modifiers.keys.map { key in"),
     ("a modifier's key comes up with its own flag", CHORDS,
-     "            held.remove(key.flag)\n            return .key(hidUsage: key.usage, down: false, modifiers: held.rawValue)",
-     "            let before = held\n            held.remove(key.flag)\n            return .key(hidUsage: key.usage, down: false, modifiers: before.rawValue)"),
+     "            if !others.contains(key.flag) { held.remove(key.flag) }\n            return .key(hidUsage: key.usage, down: false, modifiers: held.rawValue)",
+     "            let before = held\n            if !others.contains(key.flag) { held.remove(key.flag) }\n            return .key(hidUsage: key.usage, down: false, modifiers: before.rawValue)"),
     ("the right command key is no modifier", CHORDS, "case 0xE3, 0xE7: return .command", "case 0xE3: return .command"),
     ("the shift keys are control", CHORDS, "case 0xE1, 0xE5: return .shift", "case 0xE1, 0xE5: return .control"),
     # The device: its hardware keyboard

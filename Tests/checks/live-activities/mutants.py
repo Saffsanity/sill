@@ -43,7 +43,7 @@ MUTANTS = [
     ("the same told again", L, "new != last && now - at", "now - at"),
     ("a new title waits", L, "guard let last, new.title == last.title else", "guard let last else"),
     ("binary sizes", L, "(1e9, \"GB\")", "(1_073_741_824, \"GB\")"),
-    ("the island promised to an iPad", L, 'device == "iPhone" ?', 'device != "" ?'),
+    ("the island promised to an iPad", L, 'return device == "iPhone"\n', 'return device != ""\n'),
     ("heard with Share Microphone off", L, "guard shared, listens else", "guard listens else"),
     ("heard though no app listens", L, "guard shared, listens else", "guard shared else"),
     ("a call not told", L, "runs ? .heard : call ? .paused : .none", "runs || call ? .heard : .none"),

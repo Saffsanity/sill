@@ -130,8 +130,8 @@ MUTANTS = [
     ("E1 Larger Picture named where it is not", M, 'add(String(localized: "Larger Picture"), h.largerPicture)', 'add(String(localized: "Larger Picture"))'),
     ("E2 a summary's word changed", M, 'case (true, true): add(String(localized: "the camera and microphone"))', 'case (true, true): add("Share Camera, Share Microphone")'),
     ("E2b the microphone named where it is not", M, 'case (true, false): add(String(localized: "the camera"))', 'case (true, false): add("the camera and microphone")'),
-    ("E3 no capital", M, "{ capitalized(items.joined(separator: \", \")) }", "{ items.joined(separator: \", \") }"),
-    ("E4 joined with and", M, "{ capitalized(items.joined(separator: \", \")) }", "{ capitalized(items.joined(separator: \" and \")) }"),
+    ("E3 no capital", M, "{ capitalized(items.joined(separator: listSeparator)) }", "{ items.joined(separator: listSeparator) }"),
+    ("E4 joined with and", M, "{ capitalized(items.joined(separator: listSeparator)) }", "{ capitalized(items.joined(separator: \" and \")) }"),
     ("E5 the Pencil's rows named while hidden", M, 'add(String(localized: "Ignore Fingers"), h.iPad && h.pencilRowsUnder)', 'add(String(localized: "Ignore Fingers"), h.iPad)'),
     ("E6 files: get alone said as send", M, 'case (false, true): add(String(localized: "get files and photos"))', 'case (false, true): add("send files and photos")'),
     ("E7 Stats for Nerds left out of the summary", M, '            add(String(localized: "Stats for Nerds"))\n', ''),
@@ -191,14 +191,14 @@ MUTANTS = [
     # The stack.
     ("L1 Live Activities where no kind is", M, "case .liveActivities: return h.liveActivities", "case .liveActivities: return true"),
     ("L2 Live Activities away from Stay Connected", M, ".name, .keepInBackground, .liveActivities, .unlock]", ".name, .liveActivities, .keepInBackground, .unlock]"),
-    ("L3 the menu does not name it", M, "            add(\"Live Activities\", h.liveActivities)\n", ""),
+    ("L3 the menu does not name it", M, '            add(String(localized: "Live Activities"), h.liveActivities)\n', ""),
     ("T1 Connection Test not first", M, "if all.contains(.connectionTest) { mac = [.connectionTest] + mac }", "if all.contains(.connectionTest) { mac += [.connectionTest] }"),
     ("T2 the test runs on behind another page", P, "            if top == .test { client.connectionTester.stop() }\n", ""),
     ("T3 All Figures goes back to Connection", M, "self == .test ? String(localized: \"Connection\") : String(localized: \"Test\")", "String(localized: \"Connection\")"),
     ("H1 the 16 MB stack gone from one build", X, '"-Wl,-stack_size,0x1000000",', '"-Wl,-dead_strip",'),
     # Set Up Sill Again.
-    ("D17 the setup not in About and Help's summary", M, '            add("setup", h.setup)\n', ""),
-    ("D18 the setup in it on a Mac too", M, 'add("setup", h.setup)', 'add("setup")'),
+    ("D17 the setup not in About and Help's summary", M, '            add(String(localized: "setup", comment: "In the line under About and Help: Set Up Sill Again"), h.setup)\n', ""),
+    ("D18 the setup in it on a Mac too", M, 'Set Up Sill Again"), h.setup)', 'Set Up Sill Again"))'),
     ("D19 the setup's key lands nowhere", M, 'case "tour", "setup": return .tour', 'case "tour": return .tour'),
 ]
 originals = {k: open(os.path.join(ROOT, v), encoding="utf-8").read() for k, v in FILES.items()}

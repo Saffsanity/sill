@@ -702,7 +702,7 @@ private struct StreamingPane: View {
             Section {
                 Toggle("Send audio (beta)", isOn: $settings.config.sendAudio)
                 if settings.config.sendAudio, let sound = model.coordinator?.status.snapshot.audio, let problem = sound.problem {
-                    Warning(sound.leftOff ? String(localized: "Sill \(problem).") : String(localized: "Sill \(problem). The picture is unaffected."))
+                    Warning(sound.leftOff ? String(localized: "Sill couldn’t get the sound: macOS didn’t answer. It’s off until a device connects again.") : String(localized: "Sill \(problem). The picture is unaffected."))
                 }
             } footer: {
                 Footnote(String(localized: "Beta. Devices play the sound of what you stream: all of the streamed window’s app, or every app for the Desktop. The Mac keeps playing it too. A connected iPhone or iPad can also turn this on or off from Sill’s settings there, and mute it for itself alone. Nothing is recorded."))
@@ -978,7 +978,7 @@ struct VirtualDesktopSection: View {
                 ForEach(VirtualDesktopSize.choiceIDs, id: \.self) { id in
                     Text(Self.sizeTitle(id)).tag(id)
                 }
-                Text("Custom…").tag(Self.customTag)
+                Text("Custom…", comment: "A choice of Resolution: a size of one’s own").tag(Self.customTag)
             }
             if customOpen {
                 customEntry
@@ -1047,7 +1047,7 @@ struct VirtualDesktopSection: View {
         Toggle("Retina (half as many points each way)", isOn: $retina)
         LabeledContent("Refresh Rate") {
             HStack(spacing: 6) {
-                TextField("Automatic", text: $rateText, prompt: Text("Automatic")).labelsHidden().frame(width: 84).multilineTextAlignment(.trailing)
+                TextField(Self.automaticRate, text: $rateText, prompt: Text(Self.automaticRate)).labelsHidden().frame(width: 84).multilineTextAlignment(.trailing)
                 Text("Hz")
             }
         }
@@ -1115,6 +1115,11 @@ struct VirtualDesktopSection: View {
     static func rates(including hz: Int) -> [Int] {
         VirtualDesktopSize.rateChoices.contains(hz) || !VirtualDesktopSize.rateAllowed(hz) ? VirtualDesktopSize.rateChoices
             : VirtualDesktopSize.rateChoices + [hz]
+    }
+
+    /// In the empty field of Custom…'s refresh rate.
+    private static var automaticRate: String {
+        String(localized: "Automatic (Refresh Rate)", defaultValue: "Automatic", comment: "Refresh Rate: the device’s own")
     }
 
     /// "Match the device", "Same as main display (1512 × 982)", "1920 × 1080 (Retina)".
