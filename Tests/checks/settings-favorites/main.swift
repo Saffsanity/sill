@@ -300,6 +300,26 @@ let four = ["Share Clipboard", "Paste on Mac Right Away", "Include Images", "Pas
 check("a note of four rows, each its own sentences, the rest the first's", four.map { SettingsSearch.about($0, in: clip, titles: four).count } == [1, 1, 1, 0]
       && SettingsSearch.about(four[0], in: clip, titles: four) == ["Text you copy is ready."])
 
+// The search's keyboard through a turn or a fold.
+do {
+    var k = SettingsSearch.Keyboard()
+    check("nothing typed in: none comes back", !k.comesBack(at: 0) && !k.comesBack(at: 100))
+    k.changed(false, at: 1)
+    check("a field that never had it lost nothing", !k.comesBack(at: 1))
+    k.changed(true, at: 2)
+    check("it has it: the next layout's field too, however long after", k.comesBack(at: 2) && k.comesBack(at: 900))
+    k.changed(false, at: 900)
+    check("lost to the fold's first layout, it comes back in the second", k.comesBack(at: 900) && k.comesBack(at: 900.6))
+    k.changed(false, at: 900.9)
+    check("counted from when it was lost, not from the last word of it", !k.comesBack(at: 901.7) && k.comesBack(at: 901))
+    k.changed(true, at: 901); k.changed(false, at: 950)
+    check("gone a while before the fold, it stays away", !k.comesBack(at: 952))
+    k.changed(true, at: 960); k.putAway(); k.changed(false, at: 960.1)
+    check("put away for a menu that opened, it stays away through a fold right after", !k.comesBack(at: 960.2))
+    k.changed(true, at: 961)
+    check("and is itself again when the field is tapped", k.comesBack(at: 970))
+}
+
 // MARK: - The words
 
 typealias Copy = SettingsFavorites.Copy
@@ -378,8 +398,12 @@ check("Done tapped as a row lands leaves it in its new place", views.contains(" 
 check("a second finger on another handle neither takes nor drops the row carried", views.contains("dropped: { if taken == setting { drop($0) } })"))
 check("the pane asks that rule where the keyboard is", views.contains("        return SettingsFavorites.keyboardTop(here, in: window.bounds)\n"))
 check("the page goes along only while it can", views.contains("guard way(1) != 0 else { stop(); return }") && views.contains("guard next != page.contentOffset.y else { stop(); return }"))
-check("a turn or a fold between one list and two pages leaves the search its keyboard", panel.contains("            let typing = seeking\n")
-      && panel.contains("                .onChange(of: layout.arrangement) {\n                    guard typing else { return }\n                    seeking = false\n                    DispatchQueue.main.async { seeking = true }\n"))
+check("a turn or a fold between one list and two pages leaves the search its keyboard",
+      panel.contains("                .onChange(of: layout.arrangement) {\n                    guard searchKeyboard.comesBack(at: ProcessInfo.processInfo.systemUptime) else { return }\n                    if layout.arrangement == .oneColumn { uncoverSearch() }\n                    seeking = false\n                    DispatchQueue.main.async { seeking = true }\n")
+      && panel.contains("                .onChange(of: seeking) { _, has in\n                    searchKeyboard.changed(has, at: ProcessInfo.processInfo.systemUptime)\n"))
+check("folded to one list, no menu's page lies over the search that is typed in", part(panel, "    private func uncoverSearch() {").contains("        withTransaction(still) { page = nil }\n")
+      && part(panel, "    private func uncoverSearch() {").contains("if !deep.isEmpty { client.connectionTester.stop(); deep = [] }"))
+check("a menu opened by hand keeps the keyboard down through the next fold", part(panel, "    private func leaveFavorites() {").contains("        searchKeyboard.putAway()\n"))
 check("nothing moves under Reduce Motion", panel.contains("private var favoritesMotion: Animation? { reduceMotion ? nil : .easeOut(duration: 0.28) }"))
 
 // The search over the list of menus (Noah, 2026-12-25: "a search bar that actually surfaces the toggle instead of just a link to the
