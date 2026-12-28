@@ -62,7 +62,9 @@ Sill has layouts of its own.
   Audio Recording. On your
   iPhone or iPad, Sill asks for Local Network, to find your Mac, and for the
   camera when you scan your Mac's pairing code (you can type the code
-  instead).
+  instead). If you turn on Share Camera or Share Microphone, it asks for
+  those too: apps on your Mac can then use them, and they go to your Mac and
+  nowhere else.
 - Your Mac and your device on the same network, joined by a USB cable, or near
   each other with Direct Wireless Connection on. Away from home, your own VPN,
   such as Tailscale, with Remote Access on.
