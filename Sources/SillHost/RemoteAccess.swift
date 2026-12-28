@@ -123,6 +123,27 @@ package final class RemoteAccess {
     private var requestKey: Data?
     private var requestExpiry: Task<Void, Never>?
     private var olderDeviceAt: Date?
+
+    // MARK: Pairing over the cable, asked on this Mac (CableAsk)
+
+    /// The switch, as HostConfig has it.
+    private var cableByItself = false
+    private var cableQuestions = CableQuestions()
+    /// What each question's Allow pairs, the interface its device is plugged into, and the devices' connections kept open
+    /// for the answer (`PairRequest.waits`; the newest few).
+    private struct CableWaiter {
+        let attempt: Door.PairAttempt
+        let cable: CableLink.Ancestry
+        let interface: String
+        var replies: [@Sendable (PairResult) -> Void] = []
+    }
+    private var cableWaiters: [Int: CableWaiter] = [:]
+    static let maxCableReplies = 4
+    /// The question on screen (one that was up when this Mac locked stays, behind the lock screen).
+    private var cableQuestion: RemoteStatus.CableQuestion?
+    private var cableLooks: Task<Void, Never>?
+    /// Why the last pairing over the cable was not saved.
+    private var cableSaveProblem: String?
     /// The doors at which devices' connections stall one after another now (StallRun).
     private var stalling: Set<DoorPolicy.Door> = []
 
@@ -147,6 +168,10 @@ package final class RemoteAccess {
     /// A person paired a device with the code or the QR code this Mac showed; never a pairing over the cable, which needs nobody at
     /// this Mac. QuantumDesk: the one moment a post-quantum key that cannot be used gives way to a new one.
     var onPairedWithCode: ((_ name: String) -> Void)?
+    /// Shows this question about a device on the cable, or takes the one on screen away (nil); answered with
+    /// `answerCableQuestion`. Set before the coordinator attaches: without it (SillHost) nothing here can ask, and a device
+    /// on the cable gets the code.
+    package var onCableQuestion: ((RemoteStatus.CableQuestion?) -> Void)?
     /// The sessions a change cuts off (Remove, Require pairing turned on, Remote Access or internet
     /// access turned off), named as `closeSessions` names them: the coordinator marks them revoked at
     /// once, on the main actor as the change is decided (security scan finding 10, the review of
@@ -196,7 +221,8 @@ package final class RemoteAccess {
 
     /// Called by the coordinator's init, before the server starts: the TXT record (the tag, and
     /// `p` on a TLS home door, from `requirePairing`) goes into the first registration.
-    func attach(server: StreamServer, status: HostStatus, macName: String, requirePairing: Bool) {
+    func attach(server: StreamServer, status: HostStatus, macName: String, requirePairing: Bool,
+                cablePairsByItself: Bool) {
         self.server = server
         self.status = status
         self.macName = NameRules.macName(macName).isEmpty ? "Mac" : NameRules.macName(macName)
@@ -204,6 +230,7 @@ package final class RemoteAccess {
         homeTLS = server.homeTLS
         if case .closed(let why) = server.homeMode { homeUnavailable = why }
         self.requirePairing = requirePairing
+        cableByItself = cablePairsByItself
         askLimits = AskLimits(seconds: AskLimits.testSeconds(testHost: testHost, environment: ProcessInfo.processInfo.environment))
         guard let identity else { publish(); return }
         let tls = homeTLS, box = trust, version = advertisedVersion
@@ -212,7 +239,8 @@ package final class RemoteAccess {
         let ethernet = EthernetWatch(onChange: { [weak server] offer in server?.ethernetChanged(EthernetOffer.line(offer)) })
         server.txtRecord = { [weak server] in
             identity.txtRecord(homeDoor: tls ? HomeDoorTXT.value(requirePairing: box.snapshot.requirePairing) : nil, version: version,
-                               ethernet: ethernet.said.flatMap { said in server?.port.map { EthernetTXT.Place(address: said.address, port: $0, link: said.link) } })
+                               ethernet: ethernet.said.flatMap { said in server?.port.map { EthernetTXT.Place(address: said.address, port: $0, link: said.link) } },
+                               cableAsks: tls && box.snapshot.cableAsks)
         }
         server.recordNamesPort = { ethernet.said != nil }
         self.ethernet = ethernet
@@ -229,7 +257,7 @@ package final class RemoteAccess {
         let judgeHere: (Door.PairAttempt, @escaping @Sendable (PairResult) -> Void) -> Void = { [weak self] attempt, reply in
             Task { @MainActor in
                 guard let self else { reply(PairResult(ok: false, reason: PairResult.closed)); return }
-                reply(self.judge(attempt))
+                reply(self.judge(attempt, reply))
             }
         }
         door.onPairAttempt = judgeHere
@@ -260,10 +288,12 @@ package final class RemoteAccess {
     package func apply(_ config: HostConfig) {
         guard identity != nil else { announceHomeDoor(); publish(); return }
         let wasOn = remoteAccess, wasInternet = internetAccess, wasRequired = requirePairing
+        let askedOverCable = cableByItself
         remoteAccess = config.remoteAccess
         remotePort = config.remotePort
         internetAccess = config.remoteAccess && config.internetAccess
         requirePairing = config.requirePairing
+        cableByItself = config.cablePairsByItself
         if wasOn, !remoteAccess {
             if let w = window.current, w.forRemote { window.close(.cancelled); windowClosed(.cancelled, reopen: false) }
             print("Remote access off.")
@@ -279,8 +309,10 @@ package final class RemoteAccess {
             door?.closeSessions(Goodbye.internetOff, matching: { $0.origin == .internet },
                                 line: { name, endpoint in "Internet access off: disconnecting \(name) at \(endpoint)." })
         }
+        if homeTLS, requirePairing != wasRequired || cableByItself != askedOverCable {
+            server?.updateService()      // `p` and `c` in the TXT record, in place
+        }
         if homeTLS, requirePairing != wasRequired {
-            server?.updateService()      // `p` in the TXT record, in place
             if requirePairing {
                 // The snapshot already refuses unpaired keys at the next handshake; these are the
                 // ones admitted while it was off.
@@ -341,6 +373,35 @@ package final class RemoteAccess {
         }
         do { try store.saveRequirePairing(record); return nil } catch {
             print("Require pairing: couldn’t save it \(keyPlace) (\(error)).")
+            return "\(error)"
+        }
+    }
+
+    /// Pair over the USB cable without asking, as the identity store keeps it (CableAsk.Record): on only when the record
+    /// carries this Mac's own signature; off, with a line, when it cannot be read or is another's.
+    package func storedCablePairing() -> Bool {
+        guard let store, let identity else { return false }
+        let record: Data?
+        do { record = try store.loadCablePairing() } catch {
+            print("Pairing over the cable: couldn’t read its setting \(keyPlace) (\(error)); this Mac asks.")
+            return false
+        }
+        let on = CableAsk.Record.decode(record, macID: identity.macID, verify: { identity.verifyRecord($0, signature: $1) })
+        if !on, let record, record != CableAsk.Record.off {
+            print("Pairing over the cable: the setting \(keyPlace) isn’t signed by this Mac’s key; this Mac asks.")
+        }
+        return on
+    }
+
+    /// Saves it, on signed by this Mac's key. Nil when saved; otherwise why not.
+    package func saveCablePairing(_ byItself: Bool) -> String? {
+        guard let store, let identity else { return identityProblem ?? "no identity" }
+        guard let record = CableAsk.Record.encode(byItself: byItself, macID: identity.macID, sign: { identity.signRecord($0) }) else {
+            print("Pairing over the cable: couldn’t sign its setting with this Mac’s key \(keyPlace).")
+            return "this Mac’s key couldn’t sign it"
+        }
+        do { try store.saveCablePairing(record); return nil } catch {
+            print("Pairing over the cable: couldn’t save its setting \(keyPlace) (\(error)).")
             return "\(error)"
         }
     }
@@ -708,14 +769,18 @@ package final class RemoteAccess {
     /// Judges one kind 19 (a door hands it over; the reply goes back to it). An ask never reaches
     /// the window, whose unknown methods count as wrong codes: at home the ask rule decides, and
     /// the remote door never gets this far with one (it answers `closed` itself). A proof at the
-    /// remote door counts only for a window that door runs for.
-    private func judge(_ attempt: Door.PairAttempt) -> PairResult {
+    /// remote door counts only for a window that door runs for. `reply` is kept only for a device that waits while this Mac
+    /// asks its person (`question`): what this returns then says `waiting`.
+    private func judge(_ attempt: Door.PairAttempt, _ reply: @escaping @Sendable (PairResult) -> Void) -> PairResult {
         guard let identity else { return PairResult(ok: false, reason: PairResult.closed) }
         if attempt.request.method == PairRequest.ask {
             guard attempt.door == .home else { return PairResult(ok: false, reason: PairResult.closed) }
-            return ask(attempt, identity)
+            return ask(attempt, identity, reply)
         }
         if attempt.request.method == PairRequest.cancel {
+            if attempt.door == .home {
+                withdrawCableQuestion(key: attempt.deviceFingerprint, "no longer needs an answer")
+            }
             if attempt.door == .home { withdraw(asker: attempt.deviceFingerprint, name: Self.displayName(attempt.request), display: attempt.display) }
             return PairResult(ok: false, reason: PairResult.closed)
         }
@@ -746,6 +811,7 @@ package final class RemoteAccess {
                   + "with \(attempt.request.method == PairRequest.qr ? "the QR code" : "the code").")
             pairingState = .paired(device.displayName)
             requestAnswered(by: attempt.deviceFingerprint)
+            withdrawCableQuestion(key: attempt.deviceFingerprint, "paired with the code")
             windowClosed(.used, reopen: true)
             onPairedWithCode?(device.displayName)
             return PairResult(ok: true, proof: Base64URL.encode(proofM), macID: identity.macID, name: macName,
@@ -785,12 +851,35 @@ package final class RemoteAccess {
     // MARK: The ask (docs/home-pairing-plan.md §4.2, §4.6)
 
     /// An ask at the home door: "pair me, now if you can, else show me your code".
-    private func ask(_ a: Door.PairAttempt, _ identity: HostIdentity) -> PairResult {
+    /// Over the cable CableAsk judges it first: with Pair over the USB cable without asking off, this Mac asks its person.
+    private func ask(_ a: Door.PairAttempt, _ identity: HostIdentity, _ reply: @escaping @Sendable (PairResult) -> Void) -> PairResult {
+        let device = a.cable?.serial.map(CableLink.deviceID)
+        let otherKey = device.map { id in
+            cableQuestions.otherKey(device: id, key: a.deviceFingerprint)
+                || DoorPolicy.otherKeyOfDevice(id, fingerprint: Base64URL.encode(a.deviceFingerprint),
+                                               paired: paired.map { ($0.fingerprint, $0.cableDevice) })
+        } ?? false
+        let judged = CableAsk.judge(onCable: a.cable != nil && a.request.cable == true && !otherKey, byItself: cableByItself,
+                                    keyPaired: isPaired(a.deviceFingerprint), canAsk: onCableQuestion != nil,
+                                    plugged: a.request.plugged == true,
+                                    refusal: device.flatMap { cableQuestions.refusal(device: $0, session: a.cable?.session, now: monotonic()) })
+        let pairsNow: Bool
+        switch judged {
+        case .rule(let cable):
+            pairsNow = cable
+        case .nothing:
+            return PairResult(ok: false, reason: PairResult.closed)
+        case .declined(let pause):
+            return CableAsk.declined(pause: pause, mac: macName, kind: a.cable?.productName ?? "device")
+        case .question:
+            guard let cable = a.cable, let device else { return PairResult(ok: false, reason: PairResult.closed) }
+            return question(a, cable, device: device, reply)
+        }
         let name = Self.displayName(a.request)
         let from = a.origin == .direct ? String(localized: "nearby") : (a.fromThisMac || a.origin == .loopback ? String(localized: "on this Mac") : String(localized: "on this network"))
         let asker = PairingWindow.DeviceAsk(fingerprint: a.deviceFingerprint, source: a.display, from: from)
         let verdict = decideAsk(name: name, display: a.display, asker: asker, fromThisMac: a.fromThisMac,
-                                cable: a.cable, cableClaimed: a.request.cable == true,
+                                cable: a.cable, cableClaimed: a.request.cable == true, pairsNow: pairsNow,
                                 askerWords: DeviceNames.asker(own: SafeText.label(a.request.name), model: a.request.model.map { SafeText.label($0) }))
         guard verdict == .pairNow, let cable = a.cable else {
             return PairResult(ok: false, reason: DoorPolicy.reason(verdict))
@@ -801,10 +890,11 @@ package final class RemoteAccess {
     /// The ask rule for one ask (or a kind 21 from an unpaired session: no cable), its line, and
     /// what it does: a window opened for it, the open one's code printed again on the CLI, the
     /// menu's request. Returns the rule's verdict; `pairNow` is the caller's to carry out.
-    /// `askerWords`: the menu's words for the device (DeviceNames.asker; nil: the short of `name`, a kind 21's model
+    /// `pairsNow`: whether the cable pairs by itself here (CableAsk). `askerWords`: the menu's words for the device (DeviceNames.asker; nil: the short of `name`, a kind 21's model
     /// description).
     private func decideAsk(name: String, display: String, asker: PairingWindow.DeviceAsk, fromThisMac: Bool,
-                           cable: CableLink.Ancestry?, cableClaimed: Bool, askerWords: String? = nil) -> DoorPolicy.Ask {
+                           cable: CableLink.Ancestry?, cableClaimed: Bool, pairsNow: Bool = true,
+                           askerWords: String? = nil) -> DoorPolicy.Ask {
         let now = monotonic()
         let deviceID = cable?.serial.map(CableLink.deviceID)
         let fingerprint = Base64URL.encode(asker.fingerprint)
@@ -816,12 +906,12 @@ package final class RemoteAccess {
         let asDevice = DoorPolicy.testAsksAsDevice(testHost: testHost, environment: ProcessInfo.processInfo.environment)
         let thisMac = fromThisMac && !asDevice
         let quietSince = askLimits.quietSince(fingerprint: asker.fingerprint, source: asker.source, now: now)
-        let verdict = DoorPolicy.ask(unlocked: SessionLock.shared.unlocked, cableSeen: cable != nil,
+        let verdict = DoorPolicy.ask(unlocked: SessionLock.shared.unlocked, cableSeen: cable != nil && pairsNow,
                                      cableClaimed: cableClaimed, otherKeyOfDevice: otherKey, windowOpen: window.isOpen,
                                      fromThisMac: thisMac, quiet: quietSince != nil,
                                      recentDeviceWindows: askLimits.recentWindows(now: now))
         logAsk(verdict, name: name, display: display, source: asker.source, now: now, cable: cable,
-               otherKey: otherKey, cableClaimed: cableClaimed, quietSince: quietSince)
+               otherKey: otherKey, cableClaimed: cableClaimed, pairsNow: pairsNow, quietSince: quietSince)
         switch verdict {
         case .pairNow:
             break
@@ -842,8 +932,9 @@ package final class RemoteAccess {
     /// says why), then the snapshot, the line, the app's notice, and kind 20 ok with `method`
     /// "cable". A key already on the list gets the same ok with no line and no notice, and nothing
     /// saved but its device if it had none: a device that lost its saved Macs asks once more, and
-    /// an app asking in a loop shows nothing.
-    private func pairOverCable(_ a: Door.PairAttempt, _ cable: CableLink.Ancestry, _ identity: HostIdentity) -> PairResult {
+    /// an app asking in a loop shows nothing. `notice` false after Allow: the person who clicked it knows.
+    private func pairOverCable(_ a: Door.PairAttempt, _ cable: CableLink.Ancestry, _ identity: HostIdentity,
+                               notice: Bool = true) -> PairResult {
         let ok = PairResult(ok: true, macID: identity.macID, name: macName, recognitionKey: Base64URL.encode(identity.recognitionKey),
                             method: PairResult.cable)
         let fingerprint = Base64URL.encode(a.deviceFingerprint)
@@ -873,6 +964,7 @@ package final class RemoteAccess {
         next.append(device)
         do { try store?.savePaired(next) } catch {
             print("Cable pairing: \(device.displayName) at \(a.display) not paired: the paired devices could not be saved (\(error)).")
+            cableSaveProblem = "\(error)"
             return PairResult(ok: false, reason: PairResult.openOnMac)
         }
         paired = next
@@ -880,8 +972,120 @@ package final class RemoteAccess {
         publish()
         print("Paired \(device.displayName) (key \(RemoteIdentity.shortName(a.deviceFingerprint))…) over the USB cable (\(a.display)).")
         pairedNow()
-        onCablePaired?(device.displayName, fingerprint)
+        if notice { onCablePaired?(device.displayName, fingerprint) }
         return ok
+    }
+
+    // MARK: The question on this Mac (CableAsk)
+
+    /// This Mac asks its person about the device on the cable: one question per device, shown while the Mac is unlocked,
+    /// behind any other. Asking again while it is up adds nothing but a connection to answer on.
+    private func question(_ a: Door.PairAttempt, _ cable: CableLink.Ancestry, device: String,
+                          _ reply: @escaping @Sendable (PairResult) -> Void) -> PairResult {
+        guard let (id, new) = cableQuestions.ask(device: device, session: cable.session, key: a.deviceFingerprint) else {
+            return PairResult(ok: false, reason: PairResult.closed)       // its other key is asked about (judge says so first)
+        }
+        let unlocked = SessionLock.shared.unlocked, waits = a.request.waits == true
+        if new {
+            let interface = a.display.split(separator: "%").dropFirst().first.map(String.init) ?? a.interface ?? ""
+            cableWaiters[id] = CableWaiter(attempt: a, cable: cable, interface: interface)
+            print("Cable pairing: \(Self.displayName(a.request)) at \(a.display) asked to pair; "
+                  + (unlocked ? "asking on this Mac." : "asking once this Mac is unlocked."))
+        }
+        if waits {
+            cableWaiters[id]?.replies.append(reply)
+            if (cableWaiters[id]?.replies.count ?? 0) > Self.maxCableReplies {
+                cableWaiters[id]?.replies.removeFirst()(PairResult(ok: false, reason: PairResult.closed))
+            }
+        }
+        presentCableQuestion()
+        lookAtCables()
+        return CableAsk.waiting(unlocked: unlocked, waits: waits, mac: macName)
+    }
+
+    /// The first question on screen while this Mac is unlocked; none when there is none. One already up stays while it locks.
+    private func presentCableQuestion() {
+        let first = cableQuestions.first
+        if let up = cableQuestion, up.id == first?.id { return }
+        var next: RemoteStatus.CableQuestion?
+        if let first, SessionLock.shared.unlocked, let w = cableWaiters[first.id] {
+            let kind = w.cable.productName ?? "iPhone or iPad"
+            let asker = DeviceNames.asker(own: SafeText.label(w.attempt.request.name), model: nil)
+            next = RemoteStatus.CableQuestion(id: first.id, asker: asker.hasPrefix("\u{201C}") ? asker : nil, kind: kind)
+        }
+        guard next != cableQuestion else { return }
+        cableQuestion = next
+        publish()
+        onCableQuestion?(next)
+    }
+
+    /// Allow or Don't Allow, for question `id`; nothing when it is no longer up or this Mac is locked. Returns why an
+    /// allowed device was not saved; the question then stays.
+    package func answerCableQuestion(_ id: Int, allow: Bool) -> String? {
+        guard let identity, cableQuestion?.id == id, SessionLock.shared.unlocked, let w = cableWaiters[id] else { return nil }
+        let name = Self.displayName(w.attempt.request)
+        guard isPluggedIn(w) else {
+            withdrawCableQuestion(key: w.attempt.deviceFingerprint, "was unplugged")
+            return nil
+        }
+        let answer: PairResult
+        let now = monotonic()
+        if allow {
+            cableSaveProblem = nil
+            answer = pairOverCable(w.attempt, w.cable, identity, notice: false)
+            guard answer.ok else { return cableSaveProblem ?? "no reason given" }
+            _ = cableQuestions.answer(id, allow: true, now: now)
+        } else {
+            let q = cableQuestions.answer(id, allow: false, now: now)
+            let pause = q.map { cableQuestions.refusal(device: $0.device, session: $0.session, now: now) == .pause } ?? false
+            answer = CableAsk.declined(pause: pause, mac: macName, kind: w.cable.productName ?? "device")
+            askLimits.closedUnused(fingerprint: w.attempt.deviceFingerprint, source: w.attempt.display, now: now)
+            print("Cable pairing: \(name) at \(w.attempt.display) wasn’t allowed on this Mac.")
+        }
+        closeCableQuestion(id, answer)
+        return nil
+    }
+
+    /// The question of `key`'s device goes without an answer, and nothing is paired.
+    private func withdrawCableQuestion(key: Data, _ why: String) {
+        guard let q = cableQuestions.withdraw(key: key) else { return }
+        if let w = cableWaiters[q.id] { print("Cable pairing: \(Self.displayName(w.attempt.request)) \(why); no longer asking.") }
+        closeCableQuestion(q.id, PairResult(ok: false, reason: PairResult.closed))
+    }
+
+    private func closeCableQuestion(_ id: Int, _ answer: PairResult) {
+        for reply in cableWaiters.removeValue(forKey: id)?.replies ?? [] { reply(answer) }
+        presentCableQuestion()
+    }
+
+    private func isPluggedIn(_ w: CableWaiter) -> Bool {
+        server?.homeDoor?.cableNow(w.interface)?.serial == w.cable.serial
+    }
+
+    /// While a question waits, and only then, a look at its cable every `lookEvery` seconds (a registry read): unplugging
+    /// the device takes the question away.
+    private func lookAtCables() {
+        guard cableLooks == nil else { return }
+        cableLooks = Task { @MainActor [weak self] in
+            while let self, !self.cableQuestions.waiting.isEmpty {
+                try? await Task.sleep(for: .seconds(CableQuestions.lookEvery))
+                let waiters = self.cableWaiters
+                for q in self.cableQuestions.look({ q in waiters[q.id].map(self.isPluggedIn) ?? false }) {
+                    if let w = waiters[q.id] { print("Cable pairing: \(Self.displayName(w.attempt.request)) was unplugged; no longer asking.") }
+                    self.closeCableQuestion(q.id, PairResult(ok: false, reason: PairResult.closed))
+                }
+            }
+            self?.cableLooks = nil
+        }
+    }
+
+    /// This Mac was locked or unlocked: a waiting question comes up at the unlock, and the devices that wait hear what
+    /// their person has to do now.
+    func lockChanged() {
+        guard !cableWaiters.isEmpty else { return }
+        presentCableQuestion()
+        let now = CableAsk.waiting(unlocked: SessionLock.shared.unlocked, waits: true, mac: macName)
+        for w in cableWaiters.values { for reply in w.replies { reply(now) } }
     }
 
     /// A device paired over the cable: the window its own ask opened, if it is still up and the home
@@ -895,7 +1099,7 @@ package final class RemoteAccess {
     /// One line per ask (§4.11), at most one a minute per source address: a stranger asking in a
     /// loop would otherwise fill the log. Nothing for a pairing (its own line says so).
     private func logAsk(_ verdict: DoorPolicy.Ask, name: String, display: String, source: String, now: Double,
-                        cable: CableLink.Ancestry?, otherKey: Bool, cableClaimed: Bool, quietSince: Double?) {
+                        cable: CableLink.Ancestry?, otherKey: Bool, cableClaimed: Bool, pairsNow: Bool, quietSince: Double?) {
         if verdict == .pairNow { return }
         if let last = askLineAt[source], now - last < Self.askLineSpacing { return }
         askLineAt = askLineAt.filter { now - $0.value < Self.askLineSpacing }
@@ -915,7 +1119,8 @@ package final class RemoteAccess {
         }
         if verdict != .locked, let cable {
             let product = cable.productName ?? "device"
-            let why = otherKey ? "another key of this \(product) is paired" : (cableClaimed ? "it couldn’t be paired by itself" : "it didn’t find the cable on its side")
+            let why = otherKey ? "another key of this \(product) is paired"
+                : !pairsNow ? "this Mac doesn’t pair over the cable by itself" : (cableClaimed ? "it couldn’t be paired by itself" : "it didn’t find the cable on its side")
             print("Cable pairing: \(name) at \(display) not paired by itself (\(why)); \(outcome).")
         } else {
             print("Pairing: \(name) at \(display) asked to pair; \(outcome).")
@@ -1123,6 +1328,7 @@ package final class RemoteAccess {
         let open = window.isOpen, remoteOpen = remoteWindowOpen, on = remoteAccess, internet = internetAccess
         let required = requirePairing
         let names = reach?.serviceNames ?? [:]
+        let asks = !cableByItself && onCableQuestion != nil
         trust.update {
             $0.paired = map
             $0.pairingOpen = open
@@ -1130,6 +1336,7 @@ package final class RemoteAccess {
             $0.remoteAccess = on
             $0.internetAccess = internet
             $0.requirePairing = required
+            $0.cableAsks = asks
             $0.serviceNames = names
         }
     }
@@ -1171,6 +1378,7 @@ package final class RemoteAccess {
                                   identityProblem: identityProblem, homeDoor: homeDoor, pairingRequest: pairingRequest,
                                   olderDeviceAt: olderDeviceAt)
         remote.connectionsStall = !stalling.isEmpty
+        remote.cableQuestion = cableQuestion
         status.update { $0.remote = remote }
     }
 

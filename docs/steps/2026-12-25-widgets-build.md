@@ -72,3 +72,6 @@ Verified and not verified: the pull request says.
 - **Sill itself is no app to open** (Noah: "remove the ability to launch Sill in the widget"): his tap on it crashed Sill for Mac (`sill-never-itself`). It is on no shelf,
   one written before included, and not remembered; the next app takes its place. A square widget set to it is its Mac's Desktop, in its words and by its tap; a wide
   one drawn before has the old icon until iOS draws it again, and that icon's link opens the Desktop.
+- 2026-12-27, on Noah's iPhone Duo with build 4403: **the mend of a tap on an app holds** ("The widget opened Chrome"; "Otherwise launching apps from the widget
+  works flawlessly"). So iOS follows the icon's own link once it is drawn in full color. This is the device's word the notes above waited for.
+- 2026-12-28: Desktop, while the Virtual Desktop shows, goes to the Mac's main display now (docs/steps/2026-12-28-widget-desktop.md).

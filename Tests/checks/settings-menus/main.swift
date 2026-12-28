@@ -43,7 +43,7 @@ for row in settings {
 check("the first screen's settings: Quality, Resolution and Frame Rate (one card) and Full Screen, nothing else",
       M.firstScreenRows.filter { $0.kind == .setting } == [.stream, .fullScreen])
 check("the first screen: the callouts, the card, Full Screen, Favorites, the menus, the version", M.firstScreenRows == [.notices, .stream, .fullScreen, .favorites, .menus, .version])
-check("fifty-four settings in all: the fifty-one, the Keys group in three, and Key Row", settings.count == 54)
+check("fifty-five settings in all: the fifty-one, the Keys group in three, Key Row, and Autocorrect and Suggestions", settings.count == 55)
 check("no page lists what the screens place themselves (the menus, the version, This iPad, the problem, the line while loading)",
       Page.allCases.allSatisfy { p in !M.rows(p).contains { [.favorites, .menus, .version, .deviceHeading, .problem, .macStatus, .notices].contains($0) } })
 check("page(of:) agrees", settings.allSatisfy { r in M.page(of: r).map { M.rows($0).contains(r) } ?? M.firstScreenRows.contains(r) })
@@ -55,7 +55,7 @@ let expected: [Page: [Row]] = [
     .sound: [.sendAudio, .camera, .microphone],
     .touch: [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .gestures, .pinch],
     .bar: [.keyRow, .rowKeys, .hideAa, .thumbnailHold, .hideThumbnails],
-    .keyboard: [.textFields, .clipboard, .laptopKeys, .keys],
+    .keyboard: [.textFields, .suggestions, .clipboard, .laptopKeys, .keys],
     .controllers: [.gameController],
     .pencil: [.pencil],
     .files: [.sendFiles, .getFiles, .syncFolder],
@@ -140,7 +140,7 @@ all.macSettings = true; all.virtualDesktop = true; all.hdr = true; all.directWir
 all.microphone = true; all.iPad = true; all.pencilRowsUnder = true; all.pictureInPicture = true; all.largerPicture = true
 all.hideThumbnails = true; all.arrowKeys = true; all.macKeyCommands = true; all.touchMode = true; all.clipboard = true
 all.sendFiles = true; all.getFiles = true; all.syncFolder = true; all.camera = true; all.unlock = true; all.liveActivities = true; all.fullScreen = true
-all.appIcon = true; all.duo = true; all.aroundCamera = true; all.fastScreen = true; all.language = true
+all.appIcon = true; all.duo = true; all.laptopKeyboard = true; all.aroundCamera = true; all.fastScreen = true; all.language = true
 check("everything: every row shows but the line while loading", Row.allCases.allSatisfy { M.shows($0, all) == ($0 != .macStatus) })
 
 // An iPhone on a new Mac: no Pencil, no Look but the icon, no Mac key commands.
@@ -150,9 +150,9 @@ phone.microphone = true; phone.pictureInPicture = true; phone.largerPicture = tr
 phone.arrowKeys = true; phone.clipboard = true; phone.sendFiles = true; phone.getFiles = true; phone.camera = true
 phone.unlock = true; phone.liveActivities = true; phone.appIcon = true
 check("an iPhone: every menu but Apple Pencil", M.menus(phone) == Page.allCases.filter { $0 != .pencil })
-var pad = phone; pad.iPad = true; pad.largerPicture = false; pad.hideThumbnails = false; pad.arrowKeys = false
+var pad = phone; pad.iPad = true; pad.largerPicture = false; pad.hideThumbnails = false; pad.arrowKeys = false; pad.laptopKeyboard = true
 check("an iPad: all twelve", M.menus(pad) == Page.allCases)
-var duo = phone; duo.duo = true; duo.aroundCamera = true; duo.appIcon = false
+var duo = phone; duo.duo = true; duo.laptopKeyboard = true; duo.aroundCamera = true; duo.appIcon = false
 check("a Duo where iOS cannot change the icon: Look for Around the Camera", M.menus(duo).contains(.look))
 var bare = phone; bare.appIcon = false; bare.duo = false
 check("neither the icon nor the Duo: no Look; Aa is with the bar", !M.menus(bare).contains(.look) && M.content(.bar, bare).device.contains(.hideAa))
@@ -269,20 +269,20 @@ check("Touch and Trackpad", M.summary(.touch, all, device: "iPad") == "Touch Mod
 check("Touch and Trackpad on a Mac (no Touch Mode)", M.summary(.touch, { var h = all; h.touchMode = false; return h }(), device: "iPad")
       == "Trackpad Speed, Hold, Then Drag, scrolling, gestures, pinch")
 check("Keyboard and Dictation", M.summary(.keyboard, all, device: "iPad") 
-      == "Text fields, the clipboard, Laptop Keyboard, the Apps list, dictated line breaks, ⌘ shortcuts")
-check("Keyboard and Dictation: Laptop Keyboard on an iPhone Duo alone", M.summary(.keyboard, duo, device: "iPhone").contains("Laptop Keyboard")
-      && !M.summary(.keyboard, phone, device: "iPhone").contains("Laptop Keyboard") && !M.summary(.keyboard, pad, device: "iPad").contains("Laptop Keyboard"))
-check("Laptop Keyboard's section stays with the keyboard, on a Duo alone", M.page(of: .laptopKeys) == .keyboard && M.shows(.laptopKeys, duo) && !M.shows(.laptopKeys, phone)
-      && !M.shows(.laptopKeys, pad) && !Row.laptopKeys.macs)
+      == "Text fields, autocorrect, the clipboard, Laptop Keyboard, the Apps list, dictated line breaks, ⌘ shortcuts")
+check("Keyboard and Dictation: Laptop Keyboard on an iPhone Duo and an iPad", M.summary(.keyboard, duo, device: "iPhone").contains("Laptop Keyboard")
+      && !M.summary(.keyboard, phone, device: "iPhone").contains("Laptop Keyboard") && M.summary(.keyboard, pad, device: "iPad").contains("Laptop Keyboard"))
+check("Laptop Keyboard's section stays with the keyboard, on a Duo and an iPad", M.page(of: .laptopKeys) == .keyboard && M.shows(.laptopKeys, duo) && !M.shows(.laptopKeys, phone)
+      && M.shows(.laptopKeys, pad) && !Row.laptopKeys.macs)
 // Start in Full Screen and Shake to Show Controls are Picture and Display's again (Noah, 2026-12-27): nothing of full screen here.
 check("Bar and Keys", M.summary(.bar, all, device: "iPhone") == "Your keys, arrow keys, function keys, the Sound key, modifier keys, the Aa button, thumbnails"
       && M.summary(.bar, pad, device: "iPad") == "Your keys, function keys, the Sound key, modifier keys, the Aa button, thumbnails"
       && M.page(of: .startInFullScreen) == .picture && M.page(of: .shake) == .picture)
-check("Keyboard and Dictation on an iPad without the clipboard", M.summary(.keyboard, pad, device: "iPad").hasPrefix("Text fields, the clipboard, the Apps list")
+check("Keyboard and Dictation on an iPad without the clipboard", M.summary(.keyboard, pad, device: "iPad").hasPrefix("Text fields, autocorrect, the clipboard, Laptop Keyboard, the Apps list")
       && M.summary(.keyboard, { var h = pad; h.clipboard = false; return h }(), device: "iPad")
-      == "Text fields, the Apps list, dictated line breaks")
+      == "Text fields, autocorrect, Laptop Keyboard, the Apps list, dictated line breaks")
 check("Keyboard for Text Fields on every device and Mac, an older one too", [all, phone, pad, duo, older].allSatisfy { h in
-    [Row.textFields].allSatisfy { M.shows($0, h) && !$0.macs && $0.kind == .setting } })
+    [Row.textFields, .suggestions].allSatisfy { M.shows($0, h) && !$0.macs && $0.kind == .setting } })
 check("Game Controllers", M.summary(.controllers, all, device: "iPad") == "A connected controller, the touch controller")
 check("Apple Pencil", M.summary(.pencil, all, device: "iPad") == "Pressure and tilt, Ignore Fingers, smoothing")
 check("Apple Pencil, the rows under it hidden", M.summary(.pencil, pad, device: "iPad") == "Pressure and tilt")
@@ -340,7 +340,7 @@ for key in M.anchorKeys {
 let landings: [String: Row] = ["touch": .touchMode, "thanks": .thanks, "mic": .microphone, "gamepad": .gameController,
                                "mute": .sendAudio, "pip": .pictureInPicture, "vdesk": .virtualDesktop, "fill": .virtualDisplay, "commands": .keys,
                                "fullscreen": .fullScreen, "name": .name, "files": .sendFiles, "camera": .camera, "typing": .hideThumbnails,
-                               "stats": .statsForNerds, "textfields": .textFields, "keys": .rowKeys, "keyrow": .keyRow, "laptop": .laptopKeys, "dictation": .keys, "shake": .shake, "hinge": .hingeDown, "aa": .hideAa, "language": .language, "setup": .tour, "evenmotion": .evenMotion]
+                               "stats": .statsForNerds, "textfields": .textFields, "suggestions": .suggestions, "keys": .rowKeys, "keyrow": .keyRow, "laptop": .laptopKeys, "dictation": .keys, "shake": .shake, "hinge": .hingeDown, "aa": .hideAa, "language": .language, "setup": .tour, "evenmotion": .evenMotion]
 for (key, row) in landings { check("\(key) lands on \(row.rawValue)", M.anchor(key) == row) }
 check("Full Screen's key: the first screen", M.startPage(page: nil, scroll: "fullscreen") == nil)
 check("-SillSettingsPage names a page, and wins", M.startPage(page: "look", scroll: "touch") == .look
@@ -377,7 +377,7 @@ check("on two pages side by side, each page's rows SettingsMenus' too, in one li
       panel.contains("let leaves = SettingsMenus.leaves(page, deep), level = leaves.count - 2")
       && panel.contains("let list = SettingsMenus.rows(leaf, here)") && panel.contains("rowsWithFoot(leaf == .first, footBottom:")
       && panel.contains("way: SettingsMenus.back(leaves), hint: SettingsMenus.backHint(leaves)")
-      && panel.contains("motion: pageMotion, held: keyRowShown ? nil : heldPull,\n                            covered: keyRowShown, back: goBack) { shows in"))
+      && panel.contains("motion: pageMotion, held: keyRowShown ? nil : heldPull,\n                            covered: keyRowShown || tourRun != nil, back: goBack) { shows in"))
 check("in one list the Mac's rows, then this device's", panel.contains("                        rows(content.mac)\n                        rows(content.device)\n"))
 check("no two parts by hand anywhere in the panel", !panel.contains("aroundFold"))
 check("the search over the list of menus on two pages, under the header in one list, what it finds in the list's place, no Disconnect with it",
@@ -476,7 +476,7 @@ check("Connection Test's pages are given the way back too", panel.contains("moti
       && panel.components(separatedBy: "motion: pageMotion, back: goBack, held: heldPull").count == 2)
 check("the key row's editor over Bar and Keys in one list, over both pages where there are two, each way back its own",
       panel.contains("SettingsPager(page: keyRowPage, first: AnyView(spanned(l, page)), over: keyRowEditor(l),")
-      && panel.contains("SettingsPager(page: keyRowPage, first: AnyView(book(l)), over: keyRowEditor(l),") && panel.contains("nests: true, moves: true)")
+      && panel.contains("SettingsPager(page: keyRowPage, first: AnyView(book(l)), over: keyRowEditor(l),") && panel.contains("nests: true, covered: tourRun != nil, moves: true)")
       && panel.components(separatedBy: "motion: pageMotion, back: goBack, held: keyRowShown ? heldPull : nil").count == 3
       && panel.contains("withAnimation(pageMotion) { page = .bar; deep = []; keyRowShown = true }"))
 

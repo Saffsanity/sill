@@ -95,6 +95,10 @@ usage: sillclient.py PORT [seconds] [desktop|none|window:ID] [flags...]
                      without --hello) says textFocus 1. Each kind 64 received prints its time and JSON; the summary's
                      TEXTFOCUS line gives them all. Each window list prints textFocus= when it says it. Clicks: --tap=X,Y@T
   --text-focus-off@T a kind 64 {"stop":true} T seconds in (the switch turned off): no more after it
+  --text-places@T    a kind 64 {"places":true} T seconds in (Autocorrect and Suggestions on): each kind 64 after it also says
+                     the kind of place
+  --correct=JSON@T   a kind 56 JSON T seconds in (DictatedBreak: a device's checked correction, {"after":" teh","backspaces":2,
+                     "text":"he ","otherwise":" "}); each kind 56 the host answers is printed
   --text-focus-on@T  a kind 64 {} T seconds in (the switch turned on again; without --text-focus a host sends none)
   --gesture=NAME[,FINGERS]@T  send a trackpad gesture (kind 28) T seconds in: swipeUp, swipeDown,
                      swipeLeft, swipeRight, pinch or spread, and 3 or 4 fingers (3 when left out)
@@ -279,6 +283,9 @@ Pairing at home (a TLS home door: SillHost --pairing, or the bare app; PORT is t
                      key (or --pin's), and print kind 20. An ok with method "cable" is accepted only for
                      =cable: its macID must be the Mac's key's and its recognition key 32 bytes; the Mac
                      is saved, then the session runs
+  --pair-waits=S     with --pair-ask=cable: the device waits for the person at the Mac ("waits": true), S seconds
+                     at most, printing each kind 20 that says another follows ("ASK waiting: …")
+  --pair-plugged     with --pair-ask=cable: nobody tapped, the device asked as it was plugged in ("plugged": true)
   --then-code=FILE   after "shown", read the code from FILE (waiting up to 5 s for 12 digits) and pair with
                      it over the same door, pinned to the key the ask saw; with --pair-url instead, pair by
                      the link after "shown"
@@ -290,8 +297,8 @@ Pairing at home (a TLS home door: SillHost --pairing, or the bare app; PORT is t
   --pair-v=N         the kind 19's v (1 unless given): a host answers any other closed, with no try
                      counted (the compatibility floor: a later method or proof comes with a later v)
   --expect-pair=R    the pairing's last kind 20 must be R: ok (a proof checked), cable, shown, openOnMac,
-                     locked, closed, code, busy, expired or stopped; prints EXPECT-PAIR ok or EXPECT-PAIR
-                     FAIL (exit 1). A match that is not a pairing ends the run with exit 0
+                     locked, closed, code, busy, expired, stopped, asking or declined; prints EXPECT-PAIR ok
+                     or EXPECT-PAIR FAIL (exit 1). A match that is not a pairing ends the run with exit 0
 A device's microphone (kind 48; docs/microphone-plan.md): the window list's line ends in microphone=N when
 the host says it, and each kind 16's line in mic=STATE (mic=- for none). As a device, this client sends:
   --mic=FILE@T       from T, its offer (type 1, the first with {"claim":true}) while the last kind 16 takes one (none
@@ -390,16 +397,16 @@ TIMED = ("set", "raw17", "raw9", "pick", "fps-after", "room-after", "view-after"
          "send-file", "cancel-files", "raw49", "raw34", "pick-files", "cancel-receive", "unlock",
          "mic", "mic-claim", "mic-end", "mic-flood", "mic-formats", "raw48",
          "camera-claim", "camera-stop", "camera-pause", "raw46",
-         "nerd-stats-off", "nerd-stats-on", "text-focus-off", "text-focus-on", "app-dates", "mac-key", "raw67")
+         "nerd-stats-off", "nerd-stats-on", "text-focus-off", "text-focus-on", "text-places", "correct", "app-dates", "mac-key", "raw67")
 # A device's microphone (kind 48): the flags that send it, only to a --synthetic host on this Mac.
 MIC_SENDS = ("mic", "mic-claim", "mic-end", "mic-flood", "mic-formats", "raw48")
 INPUT = ("move", "tap", "key", "input")
 # What --gesture may send: TrackpadGesture's six names (Gesture.swift). Anything else goes with --raw28.
 GESTURES = ("swipeUp", "swipeDown", "swipeLeft", "swipeRight", "pinch", "spread")
-VALUED = ("host", "device", "big-payload", "flood", "identity", "pair-url", "pair-code", "pin", "hello", "hello-delay", "then-code",
+VALUED = ("host", "device", "big-payload", "flood", "identity", "pair-url", "pair-code", "pin", "hello", "hello-delay", "then-code", "pair-waits",
           "pair-hold", "expect-pair", "pair-v", "expect-menus", "ping", "dump", "room", "panel", "screen", "files-window", "expect-files", "files-pace",
           "accept-files", "expect-received", "receive-pace", "sync-dir", "pad-script", "expect-mic", "camera", "camera-corrupt", "camera-pad", "app-icon")
-PAIR_RESULTS = ("ok", "cable", "shown", "openOnMac", "locked", "closed", "code", "busy", "expired", "stopped")
+PAIR_RESULTS = ("ok", "cable", "shown", "openOnMac", "locked", "closed", "code", "busy", "expired", "stopped", "asking", "declined")
 # Sends that read or press the host's menus: only against a host started with the fixture's pid.
 MENU_SENDS = ("fetch", "press", "raw25", "raw27")
 
@@ -705,9 +712,15 @@ def ask(cable, pin=None):
     s, fp_mac = tls_connect("sill-pair/1", pin)
     req = {"v": pair_v, "method": "ask", "proof": "", "name": device, "model": "sillclient"}
     if cable: req["cable"] = True
+    if cable and pair_waits: req["waits"] = True
+    if cable and pair_plugged: req["plugged"] = True
     s.sendall(msg(19, json.dumps(req).encode()))
+    until = time.time() + (pair_waits or 15)
     try:
         m = read_message(s, 15)
+        while pair_waits and m is not None and m[0] == 20 and json.loads(m[1]).get("waiting"):
+            r = json.loads(m[1]); print(f"  pairResult: {json.dumps(r, sort_keys=True)}"); print(f"ASK waiting: {r.get('reason')}", flush=True)
+            m = read_message(s, max(0.1, until - time.time()))
     except (OSError, ssl.SSLError) as e:
         print(f"ASK FAIL: {e}"); return None, fp_mac
     s.close()
@@ -801,14 +814,14 @@ try:
     port = number(pos[0], "PORT"); dur = number(pos[1], "seconds", float) if len(pos) > 1 else 12
     sel = source(pos[2] if len(pos) > 2 else "desktop")
     for i, a in enumerate(flags):
-        bare = re.fullmatch(r"--(stop-ping|stop-read|pairing-wanted|keyframe|next-display|show-virtual|recording|recording-off|cancel-files|pick-files|cancel-receive|mic-claim|mic-end|mic-flood|camera-claim|camera-stop|nerd-stats-off|nerd-stats-on|text-focus-off|text-focus-on)@([^=]*)", a)     # timed flags without a value
+        bare = re.fullmatch(r"--(stop-ping|stop-read|pairing-wanted|keyframe|next-display|show-virtual|recording|recording-off|cancel-files|pick-files|cancel-receive|mic-claim|mic-end|mic-flood|camera-claim|camera-stop|nerd-stats-off|nerd-stats-on|text-focus-off|text-focus-on|text-places)@([^=]*)", a)     # timed flags without a value
         name, _, body = (bare.group(1), "", "@" + bare.group(2)) if bare else a[2:].partition("=")
         if name in TIMED:
             text, at, t = body.rpartition("@")
             if not at: raise ValueError(f"--{name}: no @T (seconds in) in {a!r}")
             if name in ("stop-ping", "stop-read", "pairing-wanted", "keyframe", "next-display", "show-virtual", "recording", "recording-off", "cancel-files", "pick-files",
                         "cancel-receive", "mic-claim", "mic-end", "mic-flood", "camera-claim", "camera-stop",
-                        "nerd-stats-off", "nerd-stats-on", "text-focus-off", "text-focus-on") and text:
+                        "nerd-stats-off", "nerd-stats-on", "text-focus-off", "text-focus-on", "text-places") and text:
                 raise ValueError(f"--{name}@T takes no value")
             if name == "camera-pause" and text not in CAMERA_PAUSES: raise ValueError(f"--camera-pause: one of {', '.join(CAMERA_PAUSES)}")
             if name == "raw46":
@@ -869,7 +882,7 @@ try:
         elif a not in ("--junk", "--stats", "--tls", "--pads", "--expect-tls-fail", "--menus", "--pointer", "--audio", "--no-select", "--pair-ask",
                        "--off-console-view", "--camera-pace", "--wall", "--decline-files", "--ignore-files", "--desktop-pick", "--start-virtual", "--start-outright", "--hdr", "--sync-until-still", "--sync-flat",
                        "--nerd-stats", "--nerd-stats-ask", "--text-focus",
-                       "--clipboard", "--clipboard-images", "--pair-ask=cable", "--pair-cancel") and not a.startswith(("--fps=", "--expect=")):
+                       "--clipboard", "--clipboard-images", "--pair-ask=cable", "--pair-cancel", "--pair-plugged") and not a.startswith(("--fps=", "--expect=")):
             raise ValueError(f"unknown flag {a!r}")
     # --pad-script: a type 1 per line.
     script = next((a.partition("=")[2] for a in flags if a.startswith("--pad-script=")), None)
@@ -896,6 +909,9 @@ try:
     pair_ask = "--pair-ask" in flags or "--pair-ask=cable" in flags
     pair_cancel = "--pair-cancel" in flags
     ask_cable = "--pair-ask=cable" in flags
+    pair_waits = number(valued("pair-waits"), "--pair-waits", float) if valued("pair-waits") else None
+    pair_plugged = "--pair-plugged" in flags
+    if (pair_waits or pair_plugged) and not ask_cable: raise ValueError("--pair-waits and --pair-plugged need --pair-ask=cable")
     then_code = valued("then-code"); expect_pair = valued("expect-pair")
     pair_v = number(valued("pair-v"), "--pair-v") if valued("pair-v") is not None else 1
     pair_hold = number(valued("pair-hold"), "--pair-hold", float) if valued("pair-hold") else None
@@ -1711,6 +1727,10 @@ def fire(e, now):
     elif name in ("text-focus-off", "text-focus-on"):
         s.sendall(msg(64, b'{"stop":true}' if name == "text-focus-off" else b"{}"))
         print(f"  sent text focus {'stop' if name == 'text-focus-off' else 'on'} at {at}")
+    elif name == "text-places":
+        s.sendall(msg(64, b'{"places":true}')); print(f"  asked for the kind of place at {at}")
+    elif name == "correct":
+        s.sendall(msg(56, json.dumps(json.loads(text)).encode())); print(f"  sent kind 56 ({text}) at {at}")
     elif name in ("nerd-stats-off", "nerd-stats-on"):
         s.sendall(msg(58, b'{"stop":true}' if name == "nerd-stats-off" else b"{}"))
         print(f"  sent stats {'stop' if name == 'nerd-stats-off' else 'ask'} at {at}")
@@ -1975,6 +1995,7 @@ while time.time() - t0 < dur:
                   + (f" camera={d['camera']}" if "camera" in d else "")
                   + (f" stats={d['stats']}" if "stats" in d else "")
                   + (f" textFocus={d['textFocus']}" if "textFocus" in d else "")
+                  + (f" dictatedBreaks={d['dictatedBreaks']}" if "dictatedBreaks" in d else "")
                   + (f" battery={battery_word(d['macBattery'])} at {time.time()-t0:.1f}s" if "macBattery" in d else ""))
             if sync_dir is not None and "sync" in d: sync["host"] = d.get("sync")
             if sync_dir is not None and (d.get("sync") or 0) >= 1 and not sync["listed"]: sync_list()
@@ -1992,6 +2013,9 @@ while time.time() - t0 < dur:
         elif kind == 67:
             # The Mac's answer to one of its own keys, or a toggle that changed (MacKeyAnswer).
             print(f"  macKey at {now - t0:.2f}s: {json.dumps(json.loads(payload), sort_keys=True, ensure_ascii=False)}")
+        elif kind == 56:
+            # The answer to a dictated line break's ask, or a correction not typed (DictatedBreak).
+            print(f"  kind 56 at {now - t0:.2f}s: {payload.decode('utf-8', 'replace')}")
         elif kind == 63:
             # When the Mac's apps were last used or updated (AppDates).
             d = json.loads(payload)

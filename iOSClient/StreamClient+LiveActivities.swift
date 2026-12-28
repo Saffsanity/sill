@@ -130,6 +130,19 @@ extension StreamClient {
         microphoneUpdate()
     }
 
+    /// The Mac's sound goes on with this window's microphone, away from the screen (LiveActivities.hearsMac): played here, and
+    /// asked of the Mac, which was told that nobody hears it. After each look at the card.
+    func liveSoundChanged() {
+        let on = LiveActivities.hearsMac(microphone: liveMicrophone, goesOn: LiveActivityKeeper.shared.goesOn(self))
+        guard on != liveSound else { return }
+        liveSound = on
+        sound.setInCall(on)
+        updateTakes()
+        #if DEBUG
+        print("live: the Mac's sound \(on ? "goes on with the microphone" : "stops as Sill is left")")
+        #endif
+    }
+
     // MARK: The way back
 
     /// Away from the screen this session has iOS's 30 seconds and no more (LiveActivities.Window.waits).

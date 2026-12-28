@@ -184,9 +184,9 @@ enum SetupCopy {
     /// Settings › About and Help, under Take the Tour and What’s New, and VoiceOver's hint on it.
     static let settingsTitle = String(localized: "Set Up Sill Again")
     static func settingsHint(device: String) -> String { String(localized: "Asks Sill’s first questions for this \(device) again.") }
-    /// Under the three rows.
+    /// Under the four rows.
     static func settingsFootnote(device: String) -> String {
-        String(localized: "A short tour of Sill’s controls on this \(device), what’s new, and Sill’s first questions again.")
+        String(localized: "Short tours of Sill’s controls and Settings on this \(device), what’s new, and Sill’s first questions again.")
     }
 }
 

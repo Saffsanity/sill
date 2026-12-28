@@ -35,6 +35,10 @@ public enum MacKey: String, CaseIterable, Sendable {
     /// A new Quick Note, Notification Center and Control Center, by the Mac's own shortcuts for them, which need the fn key
     /// that no device can send.
     case quickNote, notificationCenter, controlCenter
+    /// Force Quit's window, Game Overlay and Siri's look at a part of the screen, each "done" only once the Mac shows it.
+    case forceQuit, gameOverlay, askSiri
+    /// The whole Mac between light and dark.
+    case darkMode
 
     /// Whether the key has an on and an off, which `MacKeyAnswer.on` says.
     public var isToggle: Bool { self == .muteMic || self == .stayAwake }

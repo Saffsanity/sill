@@ -154,6 +154,16 @@ device keeps working with Macs from the first public build on, or each says why
   `f` has the keyboard and still takes ⇧Return as a new line (at most 4,000 of each), else
   `{"dropped":f}`, after which the device forgets what it typed. Nothing of the field's text, app or kind
   goes to the device. Every field optional; a later generation says 2 and goes only to a host that says so.
+  Generation 2 (branch ios-suggestions, 2026-12-27): `{"after":a,"backspaces":b,"text":t,"otherwise":o}`, device → host, only to
+  a host whose list says `dictatedBreaks` 2 or more: a correction by the device's own keyboard, typed only while the text before
+  the cursor ends with `a`, which the device typed there (at most 200 characters, `b` never more than they are); else `o` alone is
+  typed (what the person pressed) and `{"dropped":0}` answers. The host reads those characters to compare them, and keeps, logs and
+  sends nothing of them; it holds other input 0.3 s at most meanwhile. A host of generation 1 is never sent one.
+  Generation 3 (branch tap-suggestions-mac, 2026-12-28): the same message for a word picked on the device (Word Suggestions), with
+  `"blind":true`, only to a host whose list says `dictatedBreaks` 3 or more: where the field cannot be read at all the host types it
+  unchecked, as it typed every device's before; never where it read something else, nor where the app gave no answer in time. Such a
+  host also takes away a field's own completion, selected behind the cursor, before any checked edit, and a second one waits its turn.
+  To a host that says less a picked word goes as kind 8's text, backspaces first. A device of generation 2 reads 3 as 2.
 - Stats for Nerds (kind 58, MacStats.swift, docs/stats-plan.md; branch stats-nerds), once a public build carries it: the
   hello's `stats` and the window list's `stats` (1: the device shows the Mac's figures; the host sends them); a device's
   kind 58 goes only to a host whose list says `stats` 1 or more, `{}` to subscribe its connection and `{"stop":true}` to
@@ -209,9 +219,14 @@ device keeps working with Macs from the first public build on, or each says why
   state unchanged or not; a device that does not know it reads the state again. A device brings its keyboard up on `tap`
   alone. Never a field's text, name, place or app. The window list's `textFocus` (1, in a locked Mac's list too): the host
   says taps and reads a device's kind 64; left out by every host before, to which a device sends none. Device → host:
-  `{"stop":true}` (its switch off, and Swipe to Type wanting no word of it) and `{}` (either on again), which a connection
+  `{"stop":true}` (its switch off, and neither Swipe to Type nor Word Suggestions wanting word of it) and `{}` (either on again), which a connection
   starts as; anything else, or past 4 KB, changes nothing. `secure` covers a terminal's text too while the terminal keeps what is
   typed from other apps (since branch swipe-typing; before, false there). A later generation says 2 in both places.
+  The window list's `textFocus` 2 (branch ios-suggestions, 2026-12-27): a
+  device may ask `{"places":true}`, which a host of 1 reads as `{}`; each ask says all of it anew. Only to a connection that asked,
+  kind 64 then says `place`, "text", "search", "code" or "closed" (a word a device does not know is a place it corrects nothing in),
+  never beside `secure`, and `empty` true while nothing is written in a "text" place. The hello's `textFocus` stays 1: the ask is
+  what opts in. Still never a field's text, name or app.
 - Start on the Virtual Desktop (DesktopDisplays.swift; branch start-on-virtual), once a public build carries it: the hello's
   `desktopStart` (1: the device's own switch is on as it connects, or a quick launch goes to the Virtual Desktop,
   QuickOpenPolicy; left out otherwise, and on a connection a running session moves to) and the window list's `desktopStart` (1: this host starts such a device on the Virtual Desktop when
@@ -239,6 +254,16 @@ device keeps working with Macs from the first public build on, or each says why
   their meanings (`PairResult.knownReasons`: a later reason comes with its `message`, which 1.0
   devices show as it is); an ok without a proof only as `method` "cable", to an ask that claimed
   the cable; and pairing is never refused for the device's age.
+- Pairing over the USB cable with a question on the Mac (CableAsk, CableAskPolicy, 2026-12-27): no new kind and no new
+  `v`. The Bonjour TXT key `c` is "1" while the Mac asks its person before it pairs a device on the cable, and left out
+  otherwise; a device from before skips it, and with a Mac that says none a device does as it always did: a tap asks, and
+  that Mac pairs it by itself. Kind 19 gains `waits` (the device keeps the connection open for the answer) and `plugged`
+  (nobody tapped; sent only to a Mac that said `c`), both only on an `ask` with `cable`, and skipped by a Mac from before.
+  To a device that said `waits`, and to no other, the Mac sends a kind 20 with `waiting` true before the last one, its
+  `reason` `asking` or `locked`, again whenever that changes. The two new reasons, `asking` and `declined`, always carry
+  their `message` for a device that did not say `waits`: a device from before shows "Click Allow on Mac mini, then tap
+  Mac mini again." and is paired at that tap, or "Mac mini didn't allow this iPad. …"; locked, it gets `locked` as before.
+  An ok is still `method` "cable" with no proof, to an ask that claimed the cable.
 - Files (kinds 34 and 49, docs/files-plan.md, 0.7.0): kind 49's `reason` is a String, and a reason a
   build does not know is shown by its `message` (FilesCopy.reasonLine's unknown case, on both ends), so
   a later reason always comes with its words in `message`: `dark` (0.8, a device's Get Files nobody
@@ -411,7 +436,7 @@ device keeps working with Macs from the first public build on, or each says why
 - The keys of a device's key row that the Mac does itself (kind 67, MacKeys.swift; branch key-row-mac-keys), once a public build
   carries it: the window list's `macKeys`, the names of those this host does now (`shortcut`, `soundOutput`, `muteMic`, `switchApp`,
   `leftHalf`, `rightHalf`, `fill`, `nextDisplay`, `open`, `stayAwake`, `ejectDisks`, `pickColor`, `sleep`, `stageManager`, `quickNote`, `notificationCenter`,
-  `controlCenter`), left out
+  `controlCenter`, `forceQuit`, `gameOverlay` on macOS 26 and later, `askSiri` on 27 and later, `darkMode` on a macOS that has the call for it), left out
   by every host before, by one no device can pair with and while the Mac is locked. A device's kind 67, JSON `MacKeyAsk` (`key`, `n`
   its own number for the ask, `look` true to ask how a key stands or what it can be given and do nothing, `with` what it is done with,
   `on` for a toggle), only for a key the last list names, 8 KB at most; the host's, JSON `MacKeyAnswer` to that device alone, one for
@@ -445,8 +470,8 @@ device keeps working with Macs from the first public build on, or each says why
   `main`), and its check fails the source that has one without its line, a second line for one number or name, a held number
   made a case, a field retyped or renamed, a required field added to a message that shipped, a case added without its gate,
   and anything that was on main and is gone: such a line says `never`, and its number or name is not used again. The numbers
-  held for work being built are lines there too (29 to 31, 33 and 35 to 42, 52 and 53, 59, 60 and 61); the list in
-  StreamMessage.swift stays for the reader of that file and is not what is checked. And what the first public build does
+  held for work being built are lines there too (29 to 31, 33 and 35 to 42, 52 and 53, 60 and 61); 59 is claimed, for
+  Trackpad Only (#558). The list in StreamMessage.swift stays for the reader of that file and is not what is checked. And what the first public build does
   with all of it is compiled, not only argued: `Tests/checks/wire-floor` keeps Sill 0.3.0's own readers (`floor.swift`, the
   tag's types, never edited) and gives them each of that build's messages as this build writes it with every registered
   field set at once: it must read each exactly as it reads one of its own time, and this build must read 0.3.0's.

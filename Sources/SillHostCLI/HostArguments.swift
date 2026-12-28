@@ -10,6 +10,7 @@ enum HostArgument: String, ArgumentName {
     case remote = "--remote"
     case internet = "--internet"
     case pairing = "--pairing"
+    case pairCable = "--pair-cable"
     case name = "--name"
     case directWireless = "--direct-wireless"
     case audio = "--audio"
@@ -65,7 +66,7 @@ enum HostArgument: String, ArgumentName {
 
     var value: ArgumentValue {
         switch self {
-        case .synthetic, .internet, .pairing, .directWireless, .audio, .noClipboard, .noClipboardImages, .noFiles, .letDevicesUnlock, .noDeviceShortcuts,
+        case .synthetic, .internet, .pairing, .pairCable, .directWireless, .audio, .noClipboard, .noClipboardImages, .noFiles, .letDevicesUnlock, .noDeviceShortcuts,
              .offConsoleView, .virtualDisplay, .noFillPicture, .noHeadlessDisplay, .noVirtualDesktopApps, .virtualDesktopOnlyWhileShown, .printReachability, .printCable,
              .printWindows, .encoderSelfTest, .penSelfTest, .virtualDisplaySelfTest:
             return .none
@@ -110,6 +111,7 @@ enum HostArgument: String, ArgumentName {
         case .remote: "also take paired devices away from home, on PORT or any free one; the code prints here"
         case .internet: "with --remote: also from outside this Mac's networks and VPNs"
         case .pairing: "devices at home pair first; the code prints here"
+        case .pairCable: "with --pairing: a device on the USB cable pairs by itself; without it, it gets the code"
         case .name: "this Mac's name for Sill"
         case .directWireless: "also reach devices with no network in common, over peer-to-peer Wi-Fi"
         case .audio: "send the Mac's sound to devices that play it (a beta)"
