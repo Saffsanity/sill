@@ -111,6 +111,11 @@ final class StreamServer {
         /// Remote clients: a frame was dropped for it and a keyframe should be asked for, when
         /// `remoteKeyframeDue` (at most every 2 s across all remote clients, later beside a home one).
         var keyframeWanted = false
+        /// It asks for fewer frames than the stream has (DevicePace); nil: every frame. And the frame left out for it last, with how many were by then:
+        /// it goes out after all when nothing newer comes.
+        var pace: DevicePace?
+        var kept: (() -> Void)?
+        var leftOut = 0
         /// When a message was last handed to it (TLS clients skip a tick right after one).
         var lastSentAt: TimeInterval = 0
         /// Its connection is TLS: every remote session, and every home session at a TLS home door.
@@ -229,13 +234,30 @@ final class StreamServer {
         var pictureBackAt = -Double.infinity
         var lastTakesPrint = 0.0  // CFAbsoluteTime of the last line that says so, to rate-limit the log
         var textFocusOn = false
+        /// It asked for the kind of place too (TextFocusAsk.places); one that did not is sent none.
+        var textFocusPlaces = false
         var lastTextFocus: TextFocus?
         /// Connection Test (kind 62): its hello said it takes the kind; and its frames wait while a speed is measured.
         var takesTest = false
         var testHolds = false
         /// Its kind 66 came: one a connection is judged.
         var proofSeen = false
+        /// TEST ONLY (SILL_TEST_LINK): the made-up weak link its bytes cross; nil on every other host.
+        var weakLink: TestLink?
         init(_ c: NWConnection) { connection = c }
+
+        /// Its connection's own `send` and `receive`; a test host's cross the made-up link first.
+        func send(content data: Data, completion: NWConnection.SendCompletion) {
+            guard let weakLink else { connection.send(content: data, completion: completion); return }
+            weakLink.send(content: data, size: StreamServer.wireBytes(data.count), completion: completion)
+        }
+        func receive(minimumIncompleteLength least: Int, maximumLength most: Int, completion: @escaping TestLink.Received) {
+            guard let weakLink else {
+                connection.receive(minimumIncompleteLength: least, maximumLength: most, completion: completion)
+                return
+            }
+            weakLink.receive(minimumIncompleteLength: least, maximumLength: most, completion: completion)
+        }
     }
 
     /// How much of one device's files may wait for FileHub before its receive loop waits too: four times
@@ -323,6 +345,8 @@ final class StreamServer {
     /// carried rate is first measured. Called on the network queue, from the once-a-second sweep and
     /// `resetLinks`.
     var onClientLinkChanged: ((NWConnection, LinkJudge.Verdict) -> Void)?
+    /// Network queue: a device's picture is looked at by nobody from now on (its person left Sill: DeviceTakes), or is again (`takes`).
+    var onPictureTaken: ((NWConnection, _ takes: Bool) -> Void)?
     /// The Mac's pointer (PointerWatch): who moves it, sampled at each tick and, while it moves over
     /// the source and a device is sent it, at the stream's frame rate; every device that is not
     /// moving it is sent where it is (kind 26). Set before `start()`.
@@ -417,7 +441,7 @@ final class StreamServer {
             if client.encrypted, now - client.lastSentAt < Self.tickInterval { continue }
             // The USB cable has no radio to keep awake.
             if client.encrypted, client.onCable { continue }
-            client.connection.send(content: data, completion: .contentProcessed { _ in })   // not counted as inflight
+            client.send(content: data, completion: .contentProcessed { _ in })   // not counted as inflight
             client.handed += Self.wireBytes(data.count)
         }
         Stats.shared.bump("net.tick")
@@ -462,7 +486,7 @@ final class StreamServer {
             guard report != client.lastPointer else { continue }
             client.lastPointer = report
             let data = StreamMessage(kind: .macPointer, timestamp: now, isKeyframe: false, payload: Wire.encode(report)).serialized()
-            client.connection.send(content: data, completion: .contentProcessed { _ in })   // not counted as inflight
+            client.send(content: data, completion: .contentProcessed { _ in })   // not counted as inflight
             client.handed += Self.wireBytes(data.count)
             client.lastSentAt = now
             Stats.shared.bump("ptr.sent")
@@ -852,10 +876,13 @@ final class StreamServer {
     }
 
     /// TEST ONLY (SILL_TEST_LOOPBACK): `params` accept only on the loopback interface, bound to
-    /// 127.0.0.1 on `port` (any when nil). Both doors' listeners.
+    /// 127.0.0.1 on `port` (any when nil), or, while lo0 stands in for the USB cable (SILL_TEST_CABLE_INTERFACE=lo0,
+    /// CableLink), to lo0's own link-local address: this Mac alone either way. Both doors' listeners.
     static func bindToLoopback(_ params: NWParameters, port: NWEndpoint.Port?) {
         params.requiredInterfaceType = .loopback
-        params.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: port ?? .any)
+        var host = NWEndpoint.Host.ipv4(.loopback)
+        if ProcessInfo.processInfo.environment["SILL_TEST_CABLE_INTERFACE"] == "lo0", let a = IPv6Address("fe80::1%lo0") { host = .ipv6(a) }
+        params.requiredLocalEndpoint = .hostPort(host: host, port: port ?? .any)
     }
 
     /// The listener's handlers. Each first checks that `l` is still the listener, so the callbacks
@@ -1494,6 +1521,7 @@ final class StreamServer {
         client.connectedAt = Date().timeIntervalSince1970
         client.lastHeardAt = client.connectedAt
         client.catalog = CatalogHold(now: ProcessInfo.processInfo.systemUptime)
+        if let weakLink { client.weakLink = TestLink(weakLink, connection: client.connection, queue: queue) }
         heard(ObjectIdentifier(client.connection))
         clients[ObjectIdentifier(client.connection)] = client
         // Another device's picture comes before a test.
@@ -1595,14 +1623,15 @@ final class StreamServer {
     /// whose connection the stream and the catalog share. A connection that was never registered
     /// closes with `closeWithGoodbye`. On `queue`.
     func goodbye(_ goodbye: Goodbye, to connection: NWConnection, within: TimeInterval = 0.25) {
-        Self.sayGoodbye(payload: Wire.encode(goodbye), on: connection, queue: queue, within: within)
+        Self.sayGoodbye(payload: Wire.encode(goodbye), on: connection, link: clients[ObjectIdentifier(connection)]?.weakLink, queue: queue, within: within)
     }
 
     /// A kind 22 with this payload, then the close. On `queue`.
-    private static func sayGoodbye(payload: Data, on connection: NWConnection, queue: DispatchQueue, within: TimeInterval) {
+    private static func sayGoodbye(payload: Data, on connection: NWConnection, link: TestLink?, queue: DispatchQueue, within: TimeInterval) {
         let data = StreamMessage(kind: .goodbye, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
                                  payload: payload).serialized()
-        connection.send(content: data, completion: .contentProcessed { _ in connection.cancel() })
+        let sent = NWConnection.SendCompletion.contentProcessed { _ in connection.cancel() }
+        if let link { link.send(content: data, size: wireBytes(data.count), completion: sent) } else { connection.send(content: data, completion: sent) }
         queue.asyncAfter(deadline: .now() + within) { connection.cancel() }
     }
 
@@ -1617,7 +1646,7 @@ final class StreamServer {
                                      payload: Wire.encode(goodbye)).serialized()
             for client in clients.values where client.connection.state == .ready {
                 group.enter()
-                client.connection.send(content: data, completion: .contentProcessed { _ in group.leave() })
+                client.send(content: data, completion: .contentProcessed { _ in group.leave() })
             }
             group.leave()
         }
@@ -1966,6 +1995,7 @@ final class StreamServer {
         heardLock.lock(); heardAt[id] = nil; inputAt[id] = nil; heardLock.unlock()
         pointerWatch?.clientLeft(id)
         print("Client left: \(client.connection.endpoint)")
+        if let link = client.weakLink { print(link.summary) }
         let now = Date().timeIntervalSince1970
         onClientDisconnected?(client.connection, DarkenPolicy.Departure(byMac: client.endedByMac, heardAgo: now - client.lastHeardAt,
                                                                        stuckFor: client.pendingBytes > 0 || client.sendFailed ? now - client.lastProgressAt : 0))
@@ -1988,6 +2018,7 @@ final class StreamServer {
             for client in clients.values {
                 client.needsKeyframe = true
                 client.awaitingFirstKeyframe = true
+                client.kept = nil
                 client.catalog.pictureDue(now: ProcessInfo.processInfo.systemUptime)
             }
         }
@@ -2061,6 +2092,10 @@ final class StreamServer {
     /// before the server starts.
     var testCableMbps: Int?
 
+    /// TEST ONLY (SILL_TEST_LINK, TestLinkShape.read): the weak link each device's bytes cross, both ways. Set before the
+    /// server starts.
+    var weakLink: TestLinkShape?
+
     /// The Mac's end of a client's link in kind 58's words; nil away from home and where it cannot be told.
     private func linkWord(_ client: Client) -> String? {
         guard !client.route.isRemote else { return nil }
@@ -2103,14 +2138,16 @@ final class StreamServer {
 
     /// A device that takes kind 64 wants it from now on (its hello, or its own switch on again) or no longer (off): the
     /// coordinator looks at the Mac's focus only while one does, and tells it what is so now. On the network queue.
-    var onTextFocusWanted: ((NWConnection, Bool) -> Void)?
+    /// `places`: and the kind of place, only while that device's own switch asks (TextPlacePolicy).
+    var onTextFocusWanted: ((NWConnection, _ on: Bool, _ places: Bool) -> Void)?
 
     /// On `queue`.
-    private func textFocusAsked(_ on: Bool, by client: Client) {
-        guard client.takesTextFocus, on != client.textFocusOn else { return }
+    private func textFocusAsked(_ on: Bool, places: Bool = false, by client: Client) {
+        guard client.takesTextFocus, on != client.textFocusOn || places != client.textFocusPlaces else { return }
         client.textFocusOn = on
+        client.textFocusPlaces = places
         client.lastTextFocus = nil
-        onTextFocusWanted?(client.connection, on)
+        onTextFocusWanted?(client.connection, on, places)
     }
 
     /// A stable focus change, the current state for a connection that wants it from now on, or a tap for the one that
@@ -2120,8 +2157,7 @@ final class StreamServer {
     /// `why` and `joined`: for the log (TextFocusWhy, TextFocusLines).
     func sendTextFocus(_ focus: TextFocus, to connection: NWConnection? = nil, why: String?, joined: Bool = false) {
         let target = connection.map(ObjectIdentifier.init)
-        let data = StreamMessage(kind: .textFocus, timestamp: Date().timeIntervalSince1970,
-                                 isKeyframe: false, payload: Wire.encode(focus)).serialized()
+        let now = Date().timeIntervalSince1970
         queue.async { [self] in
             guard !lockGate.withholds(.textFocus) else {
                 for client in clients.values { client.lastTextFocus = nil }
@@ -2130,10 +2166,11 @@ final class StreamServer {
             }
             var sent = false
             for (id, client) in clients where target == nil || target == id {
+                let focus = client.textFocusPlaces ? focus : focus.withoutPlace
                 guard client.textFocusOn, !client.revoked, !client.evicted, client.connection.state == .ready,
                       focus.tap == true || client.lastTextFocus != focus else { continue }
                 client.lastTextFocus = focus.state
-                send(data, to: client)
+                send(StreamMessage(kind: .textFocus, timestamp: now, isKeyframe: false, payload: Wire.encode(focus)).serialized(), to: client)
                 sent = true
             }
             // Log only: adding keyboard hints must not add bytes to the CLI's stdout.
@@ -2200,7 +2237,7 @@ final class StreamServer {
         client.lastSentAt = Date().timeIntervalSince1970
         client.handed += Self.wireBytes(data.count)
         client.pendingBytes += data.count
-        client.connection.send(content: data, completion: .contentProcessed { [weak self, weak client] _ in
+        client.send(content: data, completion: .contentProcessed { [weak self, weak client] _ in
             guard let client else { return }
             client.pendingBytes -= data.count
             client.takenThisSecond += data.count
@@ -2353,6 +2390,7 @@ final class StreamServer {
     /// On `queue`: how far into everything it was handed (`Client.handed`) this device has acknowledged, by TCP's count of
     /// what it has not; nil when TCP does not say. What the connection has not taken yet is not even sent.
     private func reached(_ client: Client) -> Int? {
+        if let link = client.weakLink { return client.handed - client.pendingBytes - link.unacknowledged }
         guard let tcp = client.connection.metadata(definition: NWProtocolTCP.definition) as? NWProtocolTCP.Metadata else { return nil }
         return client.handed - client.pendingBytes - Int(tcp.availableSendBuffer)
     }
@@ -2367,7 +2405,7 @@ final class StreamServer {
 
     private func receiveLoop(_ client: Client) {
         let c = client.connection
-        c.receive(minimumIncompleteLength: StreamMessage.headerLength, maximumLength: StreamMessage.headerLength) { [weak self] data, _, isComplete, error in
+        client.receive(minimumIncompleteLength: StreamMessage.headerLength, maximumLength: StreamMessage.headerLength) { [weak self] data, _, isComplete, error in
             guard let self else { return }
             guard let data, let header = StreamMessage.parseHeader(data) else {
                 // EOF or a read error: the client closed (or was killed). Nothing else would notice
@@ -2515,7 +2553,7 @@ final class StreamServer {
                 } else if header.kind == .textFocus {
                     // Text focus: the device's own switch, from one whose hello said it takes the kind (`textFocusAsked`);
                     // anything else changes nothing. Read here, never by the coordinator.
-                    if let on = TextFocusAsk.wants(payload) { self.textFocusAsked(on, by: client) }
+                    if let on = TextFocusAsk.wants(payload) { self.textFocusAsked(on, places: TextFocusAsk.wantsPlaces(payload), by: client) }
                 } else if header.kind == .connectionTest {
                     // Connection Test: a device's step or its padding, from one whose hello said it takes the kind.
                     if client.takesTest { self.testMessage(payload, from: client) }
@@ -2558,6 +2596,7 @@ final class StreamServer {
         if client.takes.takesPicture != before.takesPicture {
             saysTakes(client, client.takes.takesPicture ? "takes the picture again" : "takes no picture for now")
             pictureTaken(by: client)
+            onPictureTaken?(client.connection, client.takes.takesPicture)
         } else if client.audioCodec != nil, client.takes.takesSound != before.takesSound {
             saysTakes(client, client.takes.takesSound ? "takes the sound again" : "takes no sound for now")
         }
@@ -2633,7 +2672,7 @@ final class StreamServer {
     private func readPayload(_ client: Client, length: Int, into buffer: PayloadBuffer?, deliver: @escaping (Data) -> Void) {
         let c = client.connection
         let want = min(length - (buffer?.data.count ?? 0), Self.payloadPiece)
-        c.receive(minimumIncompleteLength: want, maximumLength: want) { [weak self] data, _, isComplete, error in
+        client.receive(minimumIncompleteLength: want, maximumLength: want) { [weak self] data, _, isComplete, error in
             guard let self else { return }
             guard let data, !data.isEmpty else {
                 if isComplete || error != nil { c.cancel() }
@@ -2684,9 +2723,45 @@ final class StreamServer {
     /// nothing of it goes out but the placeholder (a frame withheld here is never counted against a link).
     /// `hdr`: a 10-bit picture in an HDR curve, which goes to no device that did not say it takes one: the coordinator
     /// starts the stream again in 8 bits for it (HDRPolicy), and it waits for that stream's first keyframe.
-    func broadcast(_ message: StreamMessage, picture: LockPolicy.Picture? = nil, hdr: Bool = false) {
+    ///
+    /// `note`: a frame's own word for the devices that ask for fewer (DevicePace): one no later frame needs is left out for them as their rate says.
+    /// It is kept, and goes to that device alone (`only`) when no newer one came in time: the last frame of a movement always arrives.
+    func broadcast(_ message: StreamMessage, picture: LockPolicy.Picture? = nil, hdr: Bool = false, note: HEVCEncoder.Note? = nil) {
         let data = message.serialized()
+        queue.async { self.pass(message, data, picture: picture, hdr: hdr, note: note, only: nil) }
+    }
+
+    /// Each device's own frame rate (`asks`), of a stream of `stream` a second (DevicePace). Thread-safe.
+    func setPaces(_ asks: [ObjectIdentifier: Int], stream: Int) {
         queue.async { [self] in
+            for (id, client) in clients {
+                let pace = DevicePace(asks: asks[id] ?? stream, stream: stream)
+                guard pace?.rate != client.pace?.rate || pace?.stream != client.pace?.stream else { continue }
+                client.pace = pace
+            }
+        }
+    }
+
+    /// On `queue`: whether this frame is left out for `client`, which asks for fewer than there are; then it is kept for `DevicePace.wait`.
+    private func leavesOut(_ client: Client, note: HEVCEncoder.Note, key: Bool, again: @escaping () -> Void) -> Bool {
+        client.kept = nil
+        guard client.pace?.came(note.pts, key: key, leavable: note.leavable) == false, let wait = client.pace?.wait else { return false }
+        Stats.shared.bump("net.paced")
+        client.kept = again
+        client.leftOut += 1
+        let n = client.leftOut
+        queue.asyncAfter(deadline: .now() + wait) { [weak client] in
+            guard let client, client.leftOut == n, let kept = client.kept else { return }
+            client.kept = nil
+            client.pace?.keptGoes()
+            kept()
+        }
+        return true
+    }
+
+    /// On `queue`: `message` (`data`, on the wire) to every device it is for, or to `only`.
+    private func pass(_ message: StreamMessage, _ data: Data, picture: LockPolicy.Picture?, hdr: Bool, note: HEVCEncoder.Note?, only: ObjectIdentifier?) {
+        do {     // the body as it stood inside `broadcast`
             if lockGate.withholds(message.kind, picture: picture) { withheld(message.kind, for: nil); return }
             // An icon or a thumbnail: a device away gets it behind its picture (CatalogHold).
             let item = CatalogHold.item(message.kind, message.payload)
@@ -2717,7 +2792,7 @@ final class StreamServer {
                 }
                 if wantKeyframe { onKeyframeNeeded?() }
             }
-            for client in clients.values where client.connection.state == .ready && !client.evicted {
+            for (id, client) in clients where client.connection.state == .ready && !client.evicted && (only == nil || only == id) {
                 if let item, holds(item, data, for: client) { continue }
                 // Nobody sees its picture now (DeviceTakes): it comes back with a keyframe (`pictureTaken`).
                 if message.kind == .frame || message.kind == .parameterSets, !client.takes.takesPicture {
@@ -2748,6 +2823,11 @@ final class StreamServer {
                     client.needsKeyframe = true
                     continue
                 }
+                // It asks for fewer frames than there are, and no later one needs this one (DevicePace). Not counted against its link.
+                if message.kind == .frame, only == nil, let note, !client.needsKeyframe || message.isKeyframe,
+                   leavesOut(client, note: note, key: message.isKeyframe, again: { [weak self] in
+                       self?.pass(message, data, picture: picture, hdr: hdr, note: note, only: id)
+                   }) { continue }
                 // Too far behind, or no longer reading: dropped once, before this frame is queued for it.
                 if message.kind == .frame, evicts(client, now: now, uptime: uptime) { continue }
                 if message.kind == .frame, client.route.isRemote {
@@ -2860,7 +2940,7 @@ final class StreamServer {
         client.handed += Self.wireBytes(data.count)
         client.pendingBytes += data.count
         client.lastSentAt = Date().timeIntervalSince1970
-        client.connection.send(content: data, completion: .contentProcessed { [weak self, weak client] _ in
+        client.send(content: data, completion: .contentProcessed { [weak self, weak client] _ in
             guard let self, let client else { return }
             client.imageBytesInFlight = 0
             client.pendingBytes -= data.count
@@ -2975,7 +3055,7 @@ final class StreamServer {
         if client.pendingBytes == 0 { client.lastProgressAt = client.lastSentAt }
         client.handed += Self.wireBytes(data.count)
         client.pendingBytes += data.count
-        client.connection.send(content: data, completion: .contentProcessed { [weak self, weak client] error in
+        client.send(content: data, completion: .contentProcessed { [weak self, weak client] error in
             guard let client else { return }
             client.audioUnsent -= 1
             if error == nil { client.lastProgressAt = Date().timeIntervalSince1970 } else { client.sendFailed = true }
@@ -3250,7 +3330,7 @@ final class StreamServer {
             client.handed += Self.wireBytes(count)
             client.pendingBytes += count
             client.lastSentAt = Date().timeIntervalSince1970
-            client.connection.send(content: b.piece, completion: .contentProcessed { [weak self, weak client] _ in
+            client.send(content: b.piece, completion: .contentProcessed { [weak self, weak client] _ in
                 guard let client else { return }
                 b.waiting -= count; b.taken += count
                 client.pendingBytes -= count
@@ -3339,7 +3419,7 @@ final class StreamServer {
             lastFrameAt = ProcessInfo.processInfo.systemUptime
             client.frameTimes.handed(at: ProcessInfo.processInfo.systemUptime, keyframe: isKeyframe)
         }
-        client.connection.send(content: data, completion: .contentProcessed { [weak self, weak client] error in
+        client.send(content: data, completion: .contentProcessed { [weak self, weak client] error in
             guard let client else { return }
             client.inflight -= 1
             if error == nil { client.lastProgressAt = Date().timeIntervalSince1970 } else { client.sendFailed = true }

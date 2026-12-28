@@ -19,9 +19,25 @@ import Foundation
 /// takes ⇧Return as a new line: these backspaces, then this text, its line breaks as ⇧Return". Else the host
 /// types none of it and answers `{"dropped":3}`, and the device forgets what it typed.
 /// Nothing of the field's own text, its app's name or its kind ever goes to the device: only the number.
+/// Generation 2 (docs/steps/2026-12-27-ios-suggestions.md), device → host, a checked correction, the device's own keyboard
+/// mending a word it typed: `{"after":" teh","backspaces":2,"text":"he ","otherwise":" "}`: "only while the text before the
+/// cursor ends with `after`, which I typed: these backspaces, then this text. Else type `otherwise` alone (what the person
+/// pressed)" and `{"dropped":0}` comes back, and the device forgets what it typed. The host reads that much of the field to
+/// compare and says nothing of it.
+/// Generation 3 (docs/steps/2026-12-28-tap-suggestions-mac.md), device → host, the same for a word picked on the device (Word
+/// Suggestions), with `"blind":true`: "and where you cannot read the field at all, type it unchecked, as I would have". Such a host
+/// also takes away what a field completed by itself behind the cursor and selected (an address bar) before it makes a checked edit.
 public struct DictatedBreak: Codable, Equatable, Sendable {
     /// What a host takes (`WindowList.dictatedBreaks`): 1, the ask, its answer and the guarded edit.
     public static let generation = 1
+    /// What a host that also takes a checked correction says.
+    public static let checkedGeneration = 2
+    /// What a host says that also takes `blind`, and takes a field's own completion away first.
+    public static let completionGeneration = 3
+    /// The most characters a checked correction may compare.
+    public static let maxAfter = 200
+    /// `dropped` for a checked correction, which has no field's number (those begin at 1).
+    public static let checkedDropped = 0
     /// The most backspaces or characters a guarded edit carries; a longer one is refused whole.
     public static let maxEdit = 4_000
 
@@ -39,11 +55,35 @@ public struct DictatedBreak: Codable, Equatable, Sendable {
     public var text: String?
     /// Host → device: a guarded edit for this field went nowhere.
     public var dropped: Int?
+    /// Device → host, a checked correction: what the device typed last, its end at the cursor.
+    public var after: String?
+    /// Device → host with `after`: what the person typed with it, which goes even where the correction does not.
+    public var otherwise: String?
+    /// Device → host with `after`: true, and the host types it unchecked where the field cannot be read at all. Never where it was
+    /// read and something else stands there, or where the app gave no answer in time.
+    public var blind: Bool?
 
     public init(ask: Int? = nil, answer: Int? = nil, field: Int? = nil, backspaces: Int? = nil, text: String? = nil,
-                dropped: Int? = nil) {
+                dropped: Int? = nil, after: String? = nil, otherwise: String? = nil, blind: Bool? = nil) {
         self.ask = ask; self.answer = answer; self.field = field
         self.backspaces = backspaces; self.text = text; self.dropped = dropped
+        self.after = after; self.otherwise = otherwise; self.blind = blind == true ? true : nil
+    }
+
+    /// Whether this is a checked correction the host may type: it takes back something, and never more than it compares.
+    public var isChecked: Bool {
+        guard let after, field == nil, ask == nil, answer == nil, dropped == nil, let count = backspaces else { return false }
+        return count >= 1 && count <= after.count && after.count <= Self.maxAfter
+            && (text?.count ?? 0) <= Self.maxEdit && (otherwise?.count ?? 0) <= Self.maxAfter
+    }
+
+    /// What a checked correction types: where `matches`, its backspaces and its text; else what the person pressed alone.
+    /// Its line breaks go as Return, as typed text's do. `completed`: the field selected its own completion behind the cursor,
+    /// which one backspace more, the first, takes away whole.
+    public func checkedEvents(matches: Bool, completed: Bool = false) -> [InputEvent] {
+        guard isChecked else { return [] }
+        let typed = (matches ? text : otherwise) ?? ""
+        return Array(repeating: .text("\u{8}"), count: matches ? (backspaces ?? 0) + (completed ? 1 : 0) : 0) + (typed.isEmpty ? [] : [.text(typed)])
     }
 
     /// Whether this is a guarded edit (device → host) the host may type: a field, backspaces or text, and

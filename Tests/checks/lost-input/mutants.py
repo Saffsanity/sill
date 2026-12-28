@@ -10,8 +10,8 @@ C, I, T, L, O = S + "StreamCoordinator.swift", S + "InputInjector.swift", S + "N
 SCAN = [
     # A new way out that says nothing
     ("a new guard in the coordinator says nothing", C, "            cursorShapes.used()\n", "            cursorShapes.used()\n            guard !switching else { return }\n"),
-    ("a new early return as a touch comes", C, "        if let on = frame.on { nativeTouch.asks(on, id) }\n", "        if let on = frame.on { nativeTouch.asks(on, id) }\n        if shuttingDown { return }\n"),
-    ("a new continue among the held input", C, "        for item in held {\n", "        for item in held {\n            if switching { continue }\n"),
+    ("a new early return as a touch comes", C, "        guard let fingers = frame.touches else { return }\n", "        if shuttingDown { return }\n        guard let fingers = frame.touches else { return }\n"),
+    ("a new continue among the held input", C, "        for (n, item) in held.enumerated() {\n", "        for (n, item) in held.enumerated() {\n            if switching { continue }\n"),
     ("a new guard in the injector", I, "        if !dryRun { countTyped(\"in.text\", string.count) }\n", "        guard !string.isEmpty else { return }\n        if !dryRun { countTyped(\"in.text\", string.count) }\n"),
     ("a new way out of Native Touch's rules", T, "        heardAt = now\n        var next", "        heardAt = now\n        if fingers.count > 5 { return [] }\n        var next"),
     ("a second one like a line that is passed", C, "            guard let self else { return }\n            let deadline = CFAbsoluteTimeGetCurrent() + 2\n", "            guard let self else { return }\n            guard let self else { return }\n            let deadline = CFAbsoluteTimeGetCurrent() + 2\n"),
@@ -52,7 +52,9 @@ MODULE = [
     ("another device's fingers, silent", T, "            lose(.touchOtherDevice, session)\n", ""),
     ("off the display taken for the same again", T, "            off = off || outside.contains(f.id)\n", ""),
     ("a landing off the display, silent", T, "                    off = true\n", ""),
-    ("the same again, silent", T, "            if !off { lose(.touchSame, session) }\n", ""),
+    ("the same again, silent", T, "            if !off, !unknown { lose(.touchSame, session) }\n", ""),
+    ("a finger that never landed taken for one at rest", T, "        if unknown { lose(.touchNeverLanded, session) }\n", ""),
+    ("a finger off the display said to have never landed", T, "} else if !outside.contains(f.id) {", "} else {"),
     ("taken back with nothing down", T, "        if !down.isEmpty { lose(.touchTakenBack, owner) }\n", "        lose(.touchTakenBack, owner)\n"),
     ("told twice", T, "        defer { lost = [] }\n", ""),
     ("the first one draws beside itself", S + "PenTablet.swift", "tipDown && owner != nil && owner != device }", "tipDown && owner != nil }"),

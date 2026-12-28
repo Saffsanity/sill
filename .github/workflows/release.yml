@@ -63,7 +63,7 @@ jobs:
     if: vars.SILL_SIGN_IN_CI != 'true'
     # As in ci.yml: the image with Xcode 27 (macOS 27, public preview).
     runs-on: xcode-27
-    timeout-minutes: 150 # as ci.yml's build job: the pure checks alone took 85 minutes in CI on 2026-12-24
+    timeout-minutes: 240 # the pure checks, one after another here, took 74 to 121 minutes in 0.8's waves (2026-12-28)
     env:
       # With Sill Camera, as the publish job builds it: what is checked here is what ships, but for its signature.
       SILL_CAMERA_EXTENSION: '1'
@@ -155,7 +155,7 @@ jobs:
     # environment that does not exist makes it, with no rule and no secret: the first step stops there.
     environment: release
     runs-on: xcode-27
-    timeout-minutes: 180 # the pure checks took 85 minutes in CI on 2026-12-24; then two builds and Apple, twice
+    timeout-minutes: 330 # the pure checks took 74 to 121 minutes in 0.8's waves (2026-12-28); then two builds and Apple, twice. GitHub ends any job at 360
     permissions:
       contents: write # the GitHub Release, with this repository's own token
     env:

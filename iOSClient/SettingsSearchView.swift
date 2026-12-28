@@ -43,13 +43,13 @@ struct SettingsFound: View {
                         VStack(alignment: .leading, spacing: 0) {
                             row(hit.setting)
                             if let line = hit.line {
-                                MarkedText(text: SettingsSearch.excerpt(line, typed, mac: mac), typed: typed, mac: mac, once: true)
+                                MarkedText(text: SettingsSearch.excerpt(line, typed), typed: typed, once: true)
                                     .font(.footnote)
                                     .foregroundStyle(Palette.muted)
                                     .lineLimit(1)
                                     .padding(.horizontal, 14)
                                     .padding(.bottom, 10)
-                                    .accessibilityLabel(line)
+                                    .accessibilityLabel(SettingsSearch.shown(line))
                             }
                         }
                         .overlay(alignment: .top) { if hit != group.hits.first { RowDivider() } }
@@ -65,7 +65,7 @@ struct SettingsFound: View {
             let here = marks && opened == menu
             Button { open(menu, group.hits.first?.setting) } label: {
                 HStack(spacing: 7) {
-                    MarkedText(text: menu.title, typed: typed, mac: mac)
+                    MarkedText(text: menu.title, typed: typed)
                     Image(systemName: "chevron.forward").font(.caption2.weight(.semibold)).accessibilityHidden(true)
                 }
                 .font(.footnote.weight(.medium))
@@ -97,17 +97,15 @@ struct SettingsFound: View {
 /// same settings are here, the same rows stand, so none goes from under the finger that turns its switch.
 final class SettingsSearchKept {
     private var search: SettingsSearch?
-    private var mac = ""
     private var last: (typed: String, settings: [SettingsMenus.Setting], hits: [SettingsSearch.Hit], groups: [SettingsSearch.Group])?
 
-    func hits(_ entries: [SettingsSearch.Entry], typed: String, mac: String) -> [SettingsSearch.Hit] { look(entries, typed, mac).hits }
-    func groups(_ entries: [SettingsSearch.Entry], typed: String, mac: String) -> [SettingsSearch.Group] { look(entries, typed, mac).groups }
+    func hits(_ entries: [SettingsSearch.Entry], typed: String) -> [SettingsSearch.Hit] { look(entries, typed).hits }
+    func groups(_ entries: [SettingsSearch.Entry], typed: String) -> [SettingsSearch.Group] { look(entries, typed).groups }
 
-    private func look(_ entries: [SettingsSearch.Entry], _ typed: String, _ mac: String) -> (hits: [SettingsSearch.Hit], groups: [SettingsSearch.Group]) {
+    private func look(_ entries: [SettingsSearch.Entry], _ typed: String) -> (hits: [SettingsSearch.Hit], groups: [SettingsSearch.Group]) {
         let settings = entries.map(\.setting)
-        if let last, last.typed == typed, last.settings == settings, self.mac == mac { return (last.hits, last.groups) }
-        if search?.entries != entries || self.mac != mac { search = SettingsSearch(entries, mac: mac) }
-        self.mac = mac
+        if let last, last.typed == typed, last.settings == settings { return (last.hits, last.groups) }
+        if search?.entries != entries { search = SettingsSearch(entries) }
         let hits = search?.hits(typed) ?? [], groups = search?.groups(typed) ?? []
         last = (typed, settings, hits, groups)
         return (hits, groups)
@@ -119,7 +117,14 @@ final class SettingsSearchKept {
 /// What is typed in the search over the list of menus, for the rows it finds.
 struct SettingsSought: Equatable {
     let typed: String
-    let mac: String
+    /// The names of the settings found that have the Mac's name in them, as they are read: each with that name's marks
+    /// (SettingsSearch.naming).
+    let named: [String: String]
+
+    init(typed: String, found: [SettingsSearch.Group]) {
+        self.typed = typed
+        named = Dictionary(found.flatMap(\.hits).filter { $0.entry.shown != $0.entry.title }.map { ($0.entry.shown, $0.entry.title) }) { $1 }
+    }
 }
 
 private struct SettingsSoughtKey: EnvironmentKey {
@@ -141,7 +146,7 @@ struct RowName: View {
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        if let sought { MarkedText(text: text, typed: sought.typed, mac: sought.mac) } else { Text(text) }
+        if let sought { MarkedText(text: sought.named[text] ?? text, typed: sought.typed) } else { Text(text) }
     }
 }
 
@@ -159,6 +164,7 @@ struct SettingsSearchField: View {
                 .foregroundStyle(Palette.muted)
                 .accessibilityHidden(true)
             TextField("", text: $typed, prompt: Text(SettingsFavorites.Copy.search).foregroundColor(Palette.muted))
+                .typedOnLaptopKeyboard()
                 .font(.subheadline)
                 .foregroundStyle(Palette.text)
                 .textFieldStyle(.plain)
@@ -196,23 +202,23 @@ struct SettingsSearchField: View {
     }
 }
 
-/// Words with what was typed marked in them (SettingsSearch.marks).
+/// Words with what was typed marked in them (SettingsSearch.marks), the marks round the Mac's name left out.
 struct MarkedText: View {
     let text: String
     let typed: String
-    let mac: String
     /// The first alone, in a line that may be cut: its "…" is drawn as what it stands for, and was marked with a word out of sight.
     var once = false
 
     var body: some View { Text(marked) }
 
     private var marked: AttributedString {
-        var out = AttributedString(text)
-        for range in SettingsSearch.marks(text, typed, mac: mac).prefix(once ? 1 : .max) {
-            if let from = AttributedString.Index(range.lowerBound, within: out), let to = AttributedString.Index(range.upperBound, within: out) {
-                out[from..<to].backgroundColor = Palette.accent.opacity(0.26)
-            }
+        var out = AttributedString(), at = text.startIndex
+        for range in SettingsSearch.marks(text, typed).prefix(once ? 1 : .max) {
+            var found = AttributedString(SettingsSearch.shown(text[range]))
+            found.backgroundColor = Palette.accent.opacity(0.26)
+            out += AttributedString(SettingsSearch.shown(text[at..<range.lowerBound])) + found
+            at = range.upperBound
         }
-        return out
+        return out + AttributedString(SettingsSearch.shown(text[at...]))
     }
 }
