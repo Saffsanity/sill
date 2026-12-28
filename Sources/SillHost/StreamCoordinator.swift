@@ -257,6 +257,8 @@ package final class StreamCoordinator {
             pointer.setGeometry(pointerGeometry(), fps: fps)   // also on a restart of the same source
             menuTargetChanged()                     // the menus' app follows the source (only for devices that asked)
             audioFollow()                           // and the sound (the same app keeps its stream)
+            nativeTouch.sourceChanged()             // fingers that were on the picture before are taken back
+            pushNativeTouch()                       // and the touchscreen follows to the display shown
         }
     }
     /// The source `select` is going to and its caller's reason (SourceChange), while it runs; nil outside it.
@@ -784,6 +786,19 @@ package final class StreamCoordinator {
     /// Devices' game controllers (kind 55, PadHub; docs/game-controller-plan.md): every state on its own queue,
     /// `sill.pad`. The main actor pushes the switch, the lock and the sessions (`pushPadContext`).
     let pads: PadHub
+    /// Native touch (kind 57, NativeTouchHub): the touchscreen made for the display shown, for a device that asks. Does nothing
+    /// unless NativeTouchPolicy.key is set (`pushNativeTouch`).
+    let nativeTouch: NativeTouchHub
+    /// What the window list says of it: nil while it is not turned on.
+    private var nativeTouchSaid: Int?
+    /// Counts landings and lifts, so a pointer move that waits for a lift (`pointerFollowsFinger`) knows it is still the last.
+    private var nativeLift = 0
+    /// The pointer's way after a touch as last said in the log (`pointerFollowsFinger`).
+    private var nativeTouchPointerSaid: NativeTouchPolicy.PointerFollow?
+    /// The lock's reading at the last push to NativeTouchHub (`pushNativeTouch`).
+    private var nativeTouchLock: LockPolicy.Reading = .unlocked
+    /// The devices with a finger down as a finger, and where a touch that may be a tap landed.
+    private var touching: [ObjectIdentifier: (at: CFAbsoluteTime, x: Double, y: Double, one: Bool)] = [:]
     /// The devices whose hello says they send their controllers and read the Mac's answer (Hello.gamepads).
     private var padTakers = Set<ObjectIdentifier>()
     /// TEST ONLY (a test host): SILL_TEST_SYNC_FLAT=1, the list says `sync` 1 and every round is the top level alone, as
@@ -952,11 +967,13 @@ package final class StreamCoordinator {
         // Game controllers (PadHub): a synthetic host never makes a device (SILL_TEST_PADS=log prints each report);
         // any other makes one only with the entitlement in its own signature (VirtualPads).
         let padHook = PadHub.testHook(synthetic: synthetic, environment: env)
+        let touchHook = NativeTouchHub.testHook(synthetic: synthetic, environment: env)
+        nativeTouch = NativeTouchHub(synthetic: synthetic, testHook: touchHook.value)
         let focusHook = TextFocusTestApp.read(synthetic: synthetic, picture: Self.testPatternRect, environment: env)
         testHookLines = [path.line, software.line, inputLog.line, userActive.line, keyframeIgnore.line, desktopFail.line,
                          noScreen.line, firewallTest.line, displayAsleep.line, displaysHook.line, testHeadless.line,
                          guardHook.line, cameraHook.line, penClock.line, micHook.line, cable.line].compactMap { $0 } + vdHook.lines + [vdSteps.line, encoderHook.line, appsHook.line].compactMap { $0 } + fileHooks.lines
-            + [padHook.line, focusHook.line].compactMap { $0 }
+            + [padHook.line, touchHook.line, focusHook.line].compactMap { $0 }
         status = HostStatus()
         isSillApp = PrivacyPolicy.locksForReal(synthetic: synthetic, bundled: !testHooks)
         let keptTest = isSillApp ? UserDefaults.standard.data(forKey: ConnectionTestNote.key).flatMap { Wire.decode(ConnectionTestNote.self, from: $0) } : nil     // as it was cleaned
@@ -1258,6 +1275,8 @@ package final class StreamCoordinator {
                 self.routes[id] = nil
                 self.lastPairingWanted[id] = nil
                 self.connections[id] = nil
+                self.touching[id] = nil
+                self.nativeTouch.gone(id)
                 self.appsAndIconsSent.remove(id)
                 self.lastPublished[id] = nil
                 self.linkReports[id] = nil
@@ -1347,11 +1366,11 @@ package final class StreamCoordinator {
             return Self.activePID(trustAppKit: self.appKitLoop)
         }
         textFocus.mayRead = { [weak self] in self?.lockAllowed.pointer == true }
-        textFocus.onSend = { [weak self] send in
+        textFocus.onSend = { [weak self] send, why in
             switch send {
-            case .state(let focus): self?.server.sendTextFocus(focus)
+            case .state(let focus): self?.server.sendTextFocus(focus, why: why?.words)
             case .tap(let focus, let device):
-                if let connection = self?.connections[device] { self?.server.sendTextFocus(focus.tapped, to: connection) }
+                if let connection = self?.connections[device] { self?.server.sendTextFocus(focus.tapped, to: connection, why: why?.words) }
             }
         }
         server.onTextFocusWanted = { [weak self] connection, on in Task { @MainActor in self?.textFocusWanted(by: connection, on) } }
@@ -1412,6 +1431,13 @@ package final class StreamCoordinator {
         pads.onPlayers = { [weak self] players in
             let words = players.map { PadCopy.playerWords($0) }
             Task { @MainActor in self?.status.update { $0.controllerPlayers = words } }
+        }
+        nativeTouch.onSay = { [weak self] value in
+            Task { @MainActor in
+                guard let self, self.nativeTouchSaid != nil, self.nativeTouchSaid != value else { return }
+                self.nativeTouchSaid = value
+                self.broadcastList()
+            }
         }
         // A device's pick (its Get Files): the Open panel. A test host answers it with SILL_TEST_FILES_PICK's files.
         files.onPick = { [weak self] id, transfer in
@@ -1914,7 +1940,7 @@ package final class StreamCoordinator {
         // test host; under the AppKit loop again as they come and go while a device is connected.
         catalog.start(volumes: !synthetic)
         if appKitLoop && !synthetic { catalog.watchVolumes() }
-        if appKitLoop && !synthetic { catalog.watchSpaces(); appDates.watch() }
+        if appKitLoop && !synthetic { catalog.watchSpaces(); appDates.watch(WindowCatalog.used) }
         // The only startup line Direct Wireless adds, and only when it is on: the default path
         // prints what it always printed.
         if config.directWireless {
@@ -2748,7 +2774,8 @@ package final class StreamCoordinator {
                 deliver(input, in: .null, from: sender)
             } else if let pen, injector.penStillGoes(pen) {
                 deliver(pen: pen, in: .null, from: sender)
-            } else if message.kind == .input || message.kind == .gesture || message.kind == .pen {
+            } else if message.kind == .input || message.kind == .gesture || message.kind == .pen || message.kind == .touches {
+                if message.kind == .touches { nativeTouch.gone(sender) }      // its fingers are taken back
                 Stats.shared.bump("in.revoked")
             }
             return
@@ -2882,6 +2909,9 @@ package final class StreamCoordinator {
             if landsElsewhere(), !injector.penStillGoes(pen) { Stats.shared.bump("in.away"); return }
             deliver(pen: pen, in: rect, from: device)
             if let event { textFocusInput(event, in: rect, from: device); desktopInputMayActivate(event) }
+        case .touches:
+            guard let frame = Wire.decode(TouchFrame.self, from: message.payload)?.checked() else { Stats.shared.bump("touch.skipped"); return }
+            tookTouches(frame, from: connection, reading: reading)
         case .gesture:
             // A three- or four-finger gesture (docs/trackpad-gestures-plan.md §7.4), which the Mac
             // turns into its own shortcut. At most `gesturesPerSecond` a second per connection: a
@@ -3069,7 +3099,7 @@ package final class StreamCoordinator {
             // actor, and sent to that device alone. Nothing while locked, as the app list (the gate withholds one under way).
             guard let ask = AppDatesAsk.read(message.payload), !lockReading.locked, !arrived.locked else { return }
             appDates.asked(ask.of, by: sender, places: catalog.installedPaths,
-                           front: appKitLoop ? NSWorkspace.shared.frontmostApplication?.bundleIdentifier : nil) { [weak self] dates in
+                           front: appKitLoop ? NSWorkspace.shared.frontmostApplication.flatMap { WindowCatalog.used($0) ?? $0.bundleIdentifier } : nil) { [weak self] dates in
                 self?.server.send(StreamMessage(kind: .appDates, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
                                                 payload: Wire.encode(dates)), to: connection)
             }
@@ -3413,6 +3443,10 @@ package final class StreamCoordinator {
             request = .gesture
         case .clipboard:
             request = LockPolicy.clipboardRequest(clip)
+        case .touches:
+            // Fingers are input as kind 8 is: a paired session's land at a locked screen (Noah, 2026-12-25), nobody's off
+            // console. Nothing of them lets anything go: a lock takes the touches back (NativeTouchState.update).
+            request = .input(letsGo: false)
         case .dictatedBreak:
             // Typing, as kind 8's text is: from whom the reading lets type, and nothing of it lets anything go.
             request = .input(letsGo: false)
@@ -3546,7 +3580,7 @@ package final class StreamCoordinator {
               let target = viewportFitSize else { return nil }
         if let hold = stageHold, hold.matches(window.windowID, owner: window.owningApplication?.processID) {
             if hold.blocksFitting(to: target) { return nil }
-            stageHold = nil
+            if hold.endsWithFit { stageHold = nil }
         }
         let current = Self.liveBounds(of: window.windowID)?.size ?? window.frame.size
         if abs(current.width - target.width) <= 2, abs(current.height - target.height) <= 2 { return nil }
@@ -3633,9 +3667,11 @@ package final class StreamCoordinator {
         if retryStage, virtualDisplay, stage.disabledReason == nil, lockAllowed.virtualDisplay,
            case .window(let id) = active {
             let owner = catalog.window(id: id)?.owningApplication?.processID ?? streamedPID?.pid
-            if let hold = stageHold, hold.matches(id, owner: owner), hold.blocksStaging { return }
-            await select(active)
-            return
+            // One that would not go to Sill's display is not tried again for a turn or a text size: fitted where it is, below.
+            if !(stageHold.map { $0.matches(id, owner: owner) && $0.blocksStaging } ?? false) {
+                await select(active)
+                return
+            }
         }
         // A locked Mac sizes no window (LockPolicy): the one streaming at the lock gives way to the placeholder.
         // Nor does the off-console view (Accessibility acts in a session nobody at the device can use).
@@ -4880,7 +4916,8 @@ package final class StreamCoordinator {
             capture.onFrame = { [testPicture] pixelBuffer, pts in if !testPicture.holds(pixelBuffer) { enc.encode(pixelBuffer, pts: pts) } }
             try await capture.start(filter: filter, width: width, height: height, fps: fps, displayHz: displayHz, sillsDisplay: refresh.sills,
                                     showsCursor: false, sourceRect: sourceRect,
-                                    scaleWords: CaptureScale.words(knob: captureScale, displayScale: displayScale), hdr: hdr)
+                                    scaleWords: CaptureScale.words(knob: captureScale, displayScale: displayScale), hdr: hdr,
+                                    of: captureOf(source, staged: sourceRect != nil && asItIs == nil), again: restartOf == source)
             // Nothing is awaited from here to `active`: a stop of the stream before this line fails the start, one after it
             // finds `active` set and is started again (CaptureStart, #646).
             try capture.commit()
@@ -4914,6 +4951,14 @@ package final class StreamCoordinator {
         // Frames can reach the encoder while `capture.start` is still awaiting, so its watchdog
         // may already have fired, and that report was ignored (no current encoder yet).
         if enc.isDead { Task { @MainActor in await self.encoderHung(enc) } }
+    }
+
+    /// What the log's line of a picture's start and stop names (CaptureAsk).
+    private func captureOf(_ source: StreamSource, staged: Bool) -> CaptureAsk.Of {
+        guard case .window(let id) = source else { return .desktop(display: desktopStreamDisplay, sills: desktopOnSills(desktopStreamDisplay)) }
+        if staged { return .window(display: stage.scDisplay?.displayID, sills: true) }
+        let display = Self.display(under: id)
+        return .window(display: display, sills: display.map { desktopOnSills($0) } ?? false)
     }
 
     // MARK: Bringing the target forward
@@ -5525,7 +5570,11 @@ package final class StreamCoordinator {
         // what the device sees. Nothing is read while no device wants it.
         let running = active != .none && !placeholderStreams && lockAllowed.pointer && !textFocusTakers.isEmpty
             && (!synthetic || textFocus.isTest)
-        if !running { textFocus.running = false }
+        if !running {
+            textFocus.stopped = active == .none ? .nothingStreams : placeholderStreams ? .lockedPicture : !lockAllowed.pointer ? .locked
+                : textFocusTakers.isEmpty ? .nobodyAsks : .testHost
+            textFocus.running = false
+        }
         let pid: pid_t?
         if case .window(let id) = active {
             if virtualDisplay, let placement = stage.placement, placement.windowID == id {
@@ -5558,7 +5607,7 @@ package final class StreamCoordinator {
     private func sendTextFocus(to connection: NWConnection) {
         guard lockAllowed.pointer else { return }
         // Always send the current state on joining, even false. StreamServer enforces opt-in.
-        server.sendTextFocus(textFocus.current, to: connection)
+        server.sendTextFocus(textFocus.current, to: connection, why: textFocus.why?.words, joined: true)
     }
 
     // MARK: The Mac's menus (MenuMirror; docs/menu-bar-plan.md §4.5)
@@ -5576,10 +5625,10 @@ package final class StreamCoordinator {
             return nil
         case .window(let id):
             if virtualDisplay, let p = stage.placement, p.windowID == id {
-                return p.pid == WindowCatalog.ownPID ? nil : Self.menuTarget(pid: p.pid, window: id)
+                return p.pid == WindowCatalog.ownPID ? nil : menuTarget(pid: p.pid, window: id)
             }
             guard let app = catalog.window(id: id)?.owningApplication, app.processID != WindowCatalog.ownPID else { return nil }
-            return Self.menuTarget(pid: app.processID, window: id)
+            return menuTarget(pid: app.processID, window: id)
         case .desktop:
             return desktopMenuTarget()
         }
@@ -5590,14 +5639,16 @@ package final class StreamCoordinator {
     private func desktopMenuTarget() -> MenuMirror.Target? {
         if synthetic {
             guard let pid = testMenuPID, MenuReader.alive(pid) else { return nil }
-            return Self.menuTarget(pid: pid)
+            return menuTarget(pid: pid)
         }
         guard let pid = Self.activePID(trustAppKit: appKitLoop), pid != WindowCatalog.ownPID else { return nil }
-        return Self.menuTarget(pid: pid)
+        return menuTarget(pid: pid)
     }
 
-    /// One name for an app whichever source names it (the window list's and AppKit's can differ).
-    private static func menuTarget(pid: pid_t, window: CGWindowID? = nil) -> MenuMirror.Target {
+    /// One name for an app whichever source names it (the window list's and AppKit's can differ); a helper's menus are those of the
+    /// app its windows are listed under (ShownApp).
+    private func menuTarget(pid: pid_t, window: CGWindowID? = nil) -> MenuMirror.Target {
+        if let its = catalog.helps(pid) { return MenuMirror.Target(pid: pid, app: its.name, bundleID: its.bundleID, window: window) }
         let app = NSRunningApplication(processIdentifier: pid)
         return MenuMirror.Target(pid: pid, app: app?.localizedName ?? "pid \(pid)", bundleID: app?.bundleIdentifier, window: window)
     }
@@ -6352,14 +6403,15 @@ package final class StreamCoordinator {
             } else {
                 filter = SCContentFilter(display: display, excludingWindows: [])   // the CLI: no Sill app to leave out
             }
-            return .source(AudioCapture(filter: filter, queue: audio.queue), line: "Audio: capturing the whole Mac's sound (every app but Sill).")
+            return .source(AudioCapture(filter: filter, queue: audio.queue, of: .macSound(display: display.displayID)), line: "Audio: capturing the whole Mac's sound (every app but Sill).")
         case .app(let pid, let displayID, let name):
             // The display the key names while it is still Sill's, else the one `appAudioDisplay` gives now.
             guard let display = (stage.scDisplay.flatMap { $0.displayID == displayID ? $0 : nil }) ?? appAudioDisplay else { return .failed("no display to capture from") }
             let onStage = display.displayID == stage.scDisplay?.displayID ? " on virtual display \(display.displayID)" : ""
             guard let app = await runningApplication(pid) else { return .failed("\(name) is not among the apps ScreenCaptureKit lists") }
             let filter = SCContentFilter(display: display, including: [app], exceptingWindows: [])
-            return .source(AudioCapture(filter: filter, queue: audio.queue), line: "Audio: capturing \(name)'s sound (every window of it)\(onStage).")
+            let of = CaptureAsk.Of.appSound(display: display.displayID, sills: display.displayID == stage.scDisplay?.displayID || desktopOnSills(display.displayID))
+            return .source(AudioCapture(filter: filter, queue: audio.queue, of: of), line: "Audio: capturing \(name)'s sound (every window of it)\(onStage).")
         }
     }
 
@@ -6409,6 +6461,7 @@ package final class StreamCoordinator {
         darken.quit()        // and its screen is lit at once
         files.quit()                 // every transfer stopped, its partial files deleted
         pads.quit()                  // every game controller removed
+        nativeTouch.quit()
         appDates.quit()              // when each app was last in front, as far as not written yet
         injector.releaseAll()
         server.goodbyeAll(Goodbye(reason: Goodbye.quit), within: 0.1)
@@ -7496,12 +7549,20 @@ package final class StreamCoordinator {
             return true
         }
         let app = appName(bundleID)
-        guard let pid = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.processIdentifier else { return false }
-        // Off the main thread: an app still launching may not answer for a second at a time.
-        let windows = await AppReach.run(on: AppReach.waited) { WindowSizer.appWindows(pid: pid) }
-        guard virtualDesktopBounds() == vd else { return false }        // gone or resized meanwhile: the next look
+        guard let own = WindowCatalog.running(bundleID)?.processIdentifier else { return false }
         let screens = WindowSizer.displayFrames()
-        let choice = VirtualDesktopApps.choose(windows.map(\.window), virtualDesktop: vd, among: screens)
+        var pid = own
+        var windows: [WindowSizer.AppWindow] = []
+        var choice = VirtualDesktopApps.Choice.none
+        // The app's own process, then a helper of its that draws its windows (ShownApp): the first with one to bring.
+        for process in catalog.processes(of: bundleID, own: own) {
+            pid = process
+            // Off the main thread: an app still launching may not answer for a second at a time.
+            windows = await AppReach.run(on: AppReach.waited) { WindowSizer.appWindows(pid: process) }
+            guard virtualDesktopBounds() == vd else { return false }        // gone or resized meanwhile: the next look
+            choice = VirtualDesktopApps.choose(windows.map(\.window), virtualDesktop: vd, among: screens)
+            if choice != .none { break }
+        }
         guard choice != .none else { return false }
         desktopLaunches.took(bundleID)
         func appWindow(_ id: CGWindowID) -> WindowSizer.AppWindow? { windows.first { $0.window.id == id } }
@@ -7555,7 +7616,7 @@ package final class StreamCoordinator {
     /// An app's name for a line: the running app's, the Apps list's, a test app's, else its bundle ID.
     private func appName(_ bundleID: String) -> String {
         if let a = testApps?.app(bundleID) { return a.name }
-        let name = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.localizedName
+        let name = WindowCatalog.running(bundleID)?.localizedName
             ?? catalog.installedApps.first { $0.bundleID == bundleID }?.name ?? bundleID
         return SafeText.label(name, limit: 64)
     }
@@ -8022,6 +8083,7 @@ package final class StreamCoordinator {
         darken.quit()        // and its screen is lit at once
         files.quit()
         pads.quit()
+        nativeTouch.quit()
         injector.releaseAll()
         restoreFits(keeping: nil)
     }
@@ -8125,11 +8187,11 @@ package final class StreamCoordinator {
                     _ = await self.desktopLaunchesLooked([bundleID])
                 }
             }
-        } else if let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first {
-            if await comesBack(running) {
+        } else if let running = WindowCatalog.running(bundleID) {
+            if await comesBack(running, bundleID) {
                 print(DesktopBring.unminimizedLine(app: appName(bundleID), device: device))
             } else {
-                askForWindow(running)
+                askForWindow(running, bundleID)
                 print(DesktopBring.askedLine(app: appName(bundleID), to: target, device: device))
             }
         } else {
@@ -8180,7 +8242,7 @@ package final class StreamCoordinator {
                   DesktopBring.looksAgain(fill: self.bringFills[bundleID], waited: self.desktopLaunches.asked[bundleID] != nil,
                                           elapsed: CFAbsoluteTimeGetCurrent() - start, wait: wait) {
                 try? await Task.sleep(for: .seconds(DesktopBring.lookEvery))
-                guard !self.switching, NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first != nil else { continue }
+                guard !self.switching, WindowCatalog.running(bundleID) != nil else { continue }
                 _ = await self.desktopLaunchesLooked([bundleID])
             }
             if ours(), self.openedHidden[bundleID] != nil { self.showOpened(bundleID) }
@@ -8197,8 +8259,11 @@ package final class StreamCoordinator {
     }
 
     /// A running app asked for a window as a click on its Dock icon asks: opened again, and to the front.
-    private func askForWindow(_ running: NSRunningApplication) {
-        guard let url = running.bundleURL else { return }
+    /// By the copy macOS opens (ShownApp.opens): Steam runs from a directory macOS refuses to.
+    private func askForWindow(_ running: NSRunningApplication, _ bundleID: String) {
+        let known = [NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID), catalog.installedAppURL(for: bundleID)].map { $0?.path }
+        guard let path = ShownApp.opens(running: running.bundleURL?.path, known: known) else { return }
+        let url = URL(fileURLWithPath: path)
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
         NSWorkspace.shared.openApplication(at: url, configuration: config) { _, error in
@@ -8207,11 +8272,12 @@ package final class StreamCoordinator {
     }
 
     /// A running app with no window to bring for a device that picked it: shown again if hidden (`bringNow` found none to
-    /// place first), and a minimized window of its brought back from the Dock. False when it has none there.
-    private func comesBack(_ running: NSRunningApplication) async -> Bool {
+    /// place first), and a minimized window of its, or of a helper that draws them (ShownApp), brought back from the Dock.
+    /// False when it has none there.
+    private func comesBack(_ running: NSRunningApplication, _ bundleID: String) async -> Bool {
         if running.isHidden { running.unhide() }
-        let pid = running.processIdentifier
-        return await AppReach.run(on: AppReach.picks) { WindowSizer.unminimize(pid: pid) }
+        let pids = catalog.processes(of: bundleID, own: running.processIdentifier)
+        return await AppReach.run(on: AppReach.picks) { pids.contains { WindowSizer.unminimize(pid: $0) } }
     }
 
     /// A look at an app opened hidden that brought nothing (DesktopBring.Hidden).
@@ -8228,7 +8294,7 @@ package final class StreamCoordinator {
         case .show, .showAndAsk:
             showOpened(bundleID)
             print(DesktopBring.shownLine(app: appName(bundleID), device: device))
-            if step == .showAndAsk { askForWindow(running) }
+            if step == .showAndAsk { askForWindow(running, bundleID) }
         }
     }
 
@@ -8294,37 +8360,48 @@ package final class StreamCoordinator {
             print(said.line)
             return true
         }
-        let pid: pid_t
+        let pids: [pid_t]
         var running: NSRunningApplication?
         if let window {
             guard let p = catalog.window(id: window)?.owningApplication?.processID else { return false }
-            pid = p
-        } else if let bundleID, let r = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first {
-            pid = r.processIdentifier
+            pids = [p]
+        } else if let bundleID, let r = WindowCatalog.running(bundleID) {
+            // The app's own process, then a helper of its that draws its windows (ShownApp).
+            pids = catalog.processes(of: bundleID, own: r.processIdentifier)
             running = r
         } else {
             return false
         }
         let app = bringName(window: window, app: bundleID)
         let area = WindowSizer.visibleArea(around: target.frame).flatMap { $0.intersects(target.frame) ? $0 : nil } ?? target.frame
-        // Hidden, by Sill as it opened it or by the person: its window is placed first and shown there.
-        let isHidden = running?.isHidden == true, hidden = isHidden || bundleID.map { openedHidden[$0] != nil } ?? false
-        let ask = AppReach.Ask(window: window, pid: pid, app: app, openedHidden: hidden, isHidden: isHidden,
-                               target: target.frame, area: area, areas: WindowSizer.visibleAreas(), screens: WindowSizer.displayFrames(), fill: fill)
-        let told = await AppReach.run(on: waited ? AppReach.waited : AppReach.picks) { AppReach.bring(ask) }
-        if waited, let bundleID, desktopLaunches.asked[bundleID] == nil { return true }     // the lock, or another look, meanwhile
-        // Nothing to bring yet: no window, or, of an app still hidden or still launching, none that could be moved so far.
-        let brings: Bool
-        switch told.brought {
-        case .moved, .stayed: brings = true
-        case .refused: brings = !ask.isHidden
-        case .gone: brings = !waited
-        case nil: brings = told.choice != .none && !ask.isHidden
+        var told = AppReach.Told(choice: .none, brought: nil, knowsWindow: false, onScreen: false)
+        var brings = false, byHelper = false, knowsWindow = false, onScreen = false
+        for pid in pids where !brings {
+            byHelper = running.map { $0.processIdentifier != pid } ?? false
+            // Hidden, by Sill as it opened it or by the person: its window is placed first and shown there. A helper is a
+            // process of its own, hidden or not by itself.
+            let isHidden = (byHelper ? NSRunningApplication(processIdentifier: pid) : running)?.isHidden == true
+            let hidden = isHidden || !byHelper && bundleID.map { openedHidden[$0] != nil } ?? false
+            let ask = AppReach.Ask(window: window, pid: pid, app: app, openedHidden: hidden, isHidden: isHidden,
+                                   target: target.frame, area: area, areas: WindowSizer.visibleAreas(), screens: WindowSizer.displayFrames(), fill: fill)
+            told = await AppReach.run(on: waited ? AppReach.waited : AppReach.picks) { AppReach.bring(ask) }
+            if waited, let bundleID, desktopLaunches.asked[bundleID] == nil { return true }     // the lock, or another look, meanwhile
+            // Nothing to bring yet: no window, or, of an app still hidden or still launching, none that could be moved so far.
+            switch told.brought {
+            case .moved, .stayed: brings = true
+            case .refused: brings = !ask.isHidden
+            case .gone: brings = !waited
+            case nil: brings = told.choice != .none && !ask.isHidden
+            }
+            knowsWindow = knowsWindow || told.knowsWindow
+            onScreen = onScreen || told.onScreen
         }
         guard brings else {
-            if let bundleID, let running { lookedHidden(bundleID, running, knowsWindow: told.knowsWindow, onScreen: told.onScreen, device: device) }
+            if let bundleID, let running { lookedHidden(bundleID, running, knowsWindow: knowsWindow, onScreen: onScreen, device: device) }
             return false
         }
+        // A helper's window was brought: the app Sill opened hidden shows too, or it would stay hidden.
+        if byHelper, let bundleID, openedHidden[bundleID] != nil { showOpened(bundleID) }
         if let bundleID { desktopLaunches.took(bundleID); bringFills[bundleID] = nil; openedHidden[bundleID] = nil }
         if told.refused { Stats.shared.bump("win.activateRefused") } else if told.brought != nil { Stats.shared.bump("win.activated") }
         if told.timedOut { Stats.shared.bump("win.axTimeout") }
@@ -8937,6 +9014,8 @@ package final class StreamCoordinator {
         // and this build can make one, else 0; nothing from a host without an identity (no device can pair with the
         // CLI's plain door, so its stdout is what it was), and none while locked or off console (LockPolicy.list).
         if filesIdentity { list.gamepads = padsOn && pads.canMake ? Gamepad.generation : 0 }
+        // Native touch (NativeTouchHub): nothing unless it is turned on, and none while locked (LockPolicy.list).
+        list.nativeTouch = nativeTouchSaid
         let stops = catalog.desktopCandidates
         if !synthetic || catalog.testDisplays != nil, stops.count > 1 {
             list.desktopDisplays = stops.count
@@ -9180,6 +9259,133 @@ package final class StreamCoordinator {
                                                 takes: padTakers.contains(id)), connection)
         }
         pads.update(peers: peers)
+        pushNativeTouch()
+    }
+
+    // MARK: Native touch (kind 57, NativeTouchHub; NativeTouchPolicy's rules)
+
+    /// What NativeTouchHub knows: the switch, the Mac, the sessions, and the display shown. Pushed at the controllers' moments,
+    /// as the source changes and as a finger lands. While it is not turned on, as for everyone today, one read of a default.
+    private func pushNativeTouch() {
+        let on = nativeTouch.testHook != nil || (isSillApp && UserDefaults.standard.bool(forKey: NativeTouchPolicy.key))
+        guard on || nativeTouchSaid != nil else { return }
+        // A lock, an unlock, another user: the touches were taken back, so what lifts after it is no tap of ours.
+        if lockReading != nativeTouchLock || lockReading == .offConsole { touching = [:] }
+        nativeTouchLock = lockReading
+        let v = ProcessInfo.processInfo.operatingSystemVersion
+        nativeTouch.update(NativeTouchPolicy.Mac(on: on, macOS: synthetic ? NativeTouchPolicy.macOS : (v.majorVersion, v.minorVersion),
+                                                 entitled: nativeTouch.canMake, accessibility: synthetic || AXIsProcessTrusted(),
+                                                 lock: lockReading, dark: status.snapshot.privacyDark))
+        nativeTouch.keep(Set(connections.keys))
+        nativeTouch.update(shown: active != .none && !placeholderStreams, target: on ? nativeTouchTarget() : nil)
+        if on, nativeTouchSaid == nil { nativeTouchSaid = NativeTouch.not }
+        if !on { nativeTouchSaid = nil; broadcastList() }
+    }
+
+    /// The streamed source's rectangle, as for every input; a test host's is its test pattern's.
+    private func nativeTouchRect() -> CGRect? { nativeTouch.testHook != nil ? Self.testPatternRect : currentSourceRect() }
+
+    /// The display that rectangle is on: the Desktop's stop, or the one a window's middle is on (Sill's own for a staged one).
+    private func nativeTouchTarget() -> NativeTouchPolicy.Target? {
+        guard active != .none, let rect = nativeTouchRect(), !rect.isNull else { return nil }
+        if nativeTouch.testHook != nil {
+            return NativeTouchPolicy.Target(displayID: 1, uuid: "00000000-0000-0000-0000-000000000001", bounds: Self.testPatternRect)
+        }
+        var display = active == .desktop ? desktopStreamDisplay ?? 0 : 0
+        if display == 0 {
+            var count: UInt32 = 0
+            guard CGGetDisplaysWithPoint(CGPoint(x: rect.midX, y: rect.midY), 1, &display, &count) == .success, count == 1 else { return nil }
+        }
+        guard let uuid = CGDisplayCreateUUIDFromDisplayID(display).map({ CFUUIDCreateString(nil, $0.takeRetainedValue()) as String }) else { return nil }
+        let mm = CGDisplayScreenSize(display), mode = CGDisplayCopyDisplayMode(display)
+        let pixels = mode.map { CGSize(width: $0.pixelWidth, height: $0.pixelHeight) } ?? .zero
+        let own = [headlessDisplay, stage.display].compactMap { $0 }.first { $0.displayID == display }
+        return NativeTouchPolicy.Target(displayID: display, uuid: uuid, bounds: CGDisplayBounds(display), rotation: CGDisplayRotation(display),
+                                        pixels: pixels, backing: own.map { CGSize(width: $0.backing.wide, height: $0.backing.high) } ?? pixels,
+                                        widthMM: Double(mm.width), heightMM: Double(mm.height))
+    }
+
+    /// Whether another app's window lies over the streamed one where `event` lands. On the stage and in the Mac's full screen
+    /// nothing of another app stays in front (raiseIfInteracting).
+    private func anotherAppCovers(_ event: InputEvent) -> Bool {
+        guard case .window(let id) = active, !(virtualDisplay && stage.isStaged), asItIs == nil,
+              let point = injectorProbePoint(event), let cover = Self.topmostWindow(at: point), cover.id != id else { return false }
+        return cover.pid != catalog.window(id: id)?.owningApplication?.processID
+    }
+
+    /// A device's fingers (kind 57), from a paired device alone: a touchscreen reaches further than a posted click. A finger
+    /// that lands goes by kind 8's rules as the press it amounts to: it wakes a display that reads asleep and does no more, it
+    /// closes a view a gesture opened, and it brings the window streamed forward. Where another app's window lies over it there,
+    /// or it is on its way from another Space, this touch only brings it: a touchscreen's touches land on whatever is in front.
+    private func tookTouches(_ frame: TouchFrame, from connection: NWConnection, reading: LockPolicy.Reading) {
+        let id = ObjectIdentifier(connection)
+        guard nativeTouchSaid != nil, synthetic || sessionPaired(id) else { Stats.shared.bump("touch.refused"); return }
+        if let on = frame.on { nativeTouch.asks(on, id) }
+        guard let fingers = frame.touches else { return }
+        let now = CFAbsoluteTimeGetCurrent()
+        let first = fingers.first { $0.end == nil }
+        if let f = first, touching[id] == nil {
+            touching[id] = (now, f.x, f.y, fingers.count == 1)
+            let press = InputEvent.pointer(.leftDown, x: f.x, y: f.y)
+            let waking = displayWake.pass(press, from: id, at: now, asleep: { pressLandsAsleep(press) }).waking
+            deviceActive(waking ? .wakingPress : .message(.input, press), connection, reading: reading)
+            if waking {
+                Stats.shared.bump(DisplayWake.heldKey)
+                nativeTouch.bar(id)
+            } else {
+                pushNativeTouch()       // where the display is now, and whether it is dark
+                gestureChords.input(Self.gestureInput(press))
+                let covered = !synthetic && anotherAppCovers(press)
+                if !synthetic { raiseIfInteracting(press) }
+                if covered || landsElsewhere() || !heldInput.isEmpty || now < holdUntil { Stats.shared.bump("in.away"); nativeTouch.bar(id) }
+                nativeLift += 1         // a move still waiting for an earlier lift is not made under this finger
+            }
+        } else if let f = first {
+            if fingers.count > 1 { touching[id]?.one = false }
+            deviceActive(.message(.input, .pointer(.move, x: f.x, y: f.y)), connection, reading: reading)
+        } else if let was = touching.removeValue(forKey: id) {
+            let last = fingers.first
+            _ = displayWake.pass(.pointer(.leftUp, x: last?.x ?? was.x, y: last?.y ?? was.y), from: id, at: now, asleep: { false })
+            pointerFollowsFinger(x: last?.x ?? was.x, y: last?.y ?? was.y, from: id)        // a moment later
+            // A tap, for Keyboard for Text Fields, which asks where a device clicked.
+            if let last, last.end == TouchFrame.Finger.up, was.one, now - was.at < 0.5, hypot(last.x - was.x, last.y - was.y) < 0.02, let rect = nativeTouchRect() {
+                for action in [PointerAction.leftDown, .leftUp] { textFocusInput(.pointer(action, x: last.x, y: last.y), in: rect, from: id) }
+                desktopInputMayActivate(.pointer(.leftDown, x: last.x, y: last.y))
+            }
+        }
+        nativeTouch.took(fingers, from: id, in: nativeTouchRect() ?? .null)
+    }
+
+    /// Whether, and how, the Mac's pointer goes where the last finger lifted. A touchscreen's touches leave the pointer where
+    /// it was, and an app that reads the pointer once the touch is over finds it on whatever display it was left on (Noah,
+    /// 2026-12-25, a card game on the Virtual Desktop: "pick up a card and decide not to use it, the arrow goes to the right
+    /// side"). Three builds that moved it (a posted move at the landing and the lift, then 0.3 s after the lift) went with
+    /// taps that no longer clicked in apps that take no touches themselves ("scrolling works in Claude but I cant click on
+    /// anything"), and whether the move was the cause is NOT known. So it is a hidden choice, read at every lift and so
+    /// changed while Sill runs (NativeTouchSettings.pointerFollow): off, the default, is the first build that worked
+    /// (17:52 that day: nothing of the pointer is touched); warp moves it with no input event; move posts a plain move
+    /// `NativeTouchPolicy.pointerAfterLift` after the lift. Never a test host's pointer, nor while locked or off console.
+    private func pointerFollowsFinger(x: Double, y: Double, from id: ObjectIdentifier) {
+        nativeLift += 1
+        let mode = NativeTouchSettings.pointerFollow
+        if mode != nativeTouchPointerSaid {
+            nativeTouchPointerSaid = mode
+            print("Native Touch: the pointer after a touch: \(mode.rawValue).")
+        }
+        guard mode != .off, !synthetic, !lockReading.locked, let rect = nativeTouchRect(), !rect.isNull, rect.width > 0, rect.height > 0 else { return }
+        switch mode {
+        case .off: return
+        case .warp:
+            pointer.sillMoved()
+            CGWarpMouseCursorPosition(CGPoint(x: rect.minX + CGFloat(InputLanding.unit(x)) * rect.width, y: rect.minY + CGFloat(InputLanding.unit(y)) * rect.height))
+        case .move:
+            let lift = nativeLift
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: UInt64(NativeTouchPolicy.pointerAfterLift * 1_000_000_000))
+                guard let self, self.nativeLift == lift, self.touching[id] == nil, let rect = self.nativeTouchRect(), !rect.isNull else { return }
+                self.deliver(.pointer(.move, x: x, y: y), in: rect, from: id)
+            }
+        }
     }
 
     private func pushFilesContext() {
@@ -9527,11 +9733,12 @@ package final class StreamCoordinator {
         Task { @MainActor in
             while true {
                 try? await Task.sleep(for: .seconds(UnlockTyping.followEvery))
+                let up = await SessionLock.shared.lockScreenUp()        // never a wait on the main thread
                 guard self.connections[id] != nil, !self.shuttingDown else { return }
                 let elapsed = CFAbsoluteTimeGetCurrent() - typedAt
                 guard elapsed < UnlockTyping.followFor else { return }
                 let reading = self.lockGate.reading
-                guard let follow = UnlockTyping.follow(elapsed: elapsed, screenLockedNow: SessionLock.shared.lockScreenUpNow(),
+                guard let follow = UnlockTyping.follow(elapsed: elapsed, screenLockedNow: up,
                                                        locked: reading == .screenLocked, unlocking: self.lockGate.unlocking) else { continue }
                 print(follow == .stillLocked
                       ? "Unlock from \(device): this Mac is still locked \(Int(UnlockTyping.stillLockedAfter)) s after the typing."

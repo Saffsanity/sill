@@ -1007,7 +1007,7 @@ check(BringToDesktop().checked() == nil && BringToDesktop(window: 1, app: "a").c
 let bringMessage = StreamMessage(kind: .bringToDesktop, timestamp: 1, isKeyframe: false, payload: Wire.encode(bringWindow)).serialized()
 check(StreamMessage.parseHeader(bringMessage)?.kind == .bringToDesktop && bringMessage.first == 54, "kind 54's header parses")
 var olderHeader = bringMessage
-olderHeader[olderHeader.startIndex] = 57     // what an older build sees: a kind it does not know (57-59 are free)
+olderHeader[olderHeader.startIndex] = 59     // what an older build sees: a kind it does not know (59 is free)
 check(StreamMessage.parseHeader(olderHeader)?.kind == .unknown, "a kind a reader does not know parses as unknown, so it is skipped")
 
 // Text focus is additive; this is Hello immediately before the opt-in field was added.

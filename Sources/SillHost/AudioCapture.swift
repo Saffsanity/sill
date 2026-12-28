@@ -25,6 +25,8 @@ final class AudioCapture: NSObject, AudioSource, SCStreamOutput, SCStreamDelegat
     var onAnsweredLate: ((TimeInterval) -> Void)?
 
     private let filter: SCContentFilter
+    /// What the log says is asked for (CaptureAsk).
+    private let of: CaptureAsk.Of
     /// The pipeline's `sill.audio`: the buffers, and the thrown-away picture.
     private let queue: DispatchQueue
     /// The running stream: set and taken on the main actor (start, stop), and taken by the delegate on
@@ -43,8 +45,9 @@ final class AudioCapture: NSObject, AudioSource, SCStreamOutput, SCStreamDelegat
 
     static let stopAnswer: TimeInterval = 2
 
-    init(filter: SCContentFilter, queue: DispatchQueue) {
+    init(filter: SCContentFilter, queue: DispatchQueue, of: CaptureAsk.Of) {
         self.filter = filter
+        self.of = of
         self.queue = queue
     }
 
@@ -65,7 +68,7 @@ final class AudioCapture: NSObject, AudioSource, SCStreamOutput, SCStreamDelegat
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
         streamLock.withLock { current = stream }
         do {
-            try await AudioStart.ask(late: onAnsweredLate) { answer in stream.startCapture { answer($0) } } stopLate: { stream.stopCapture { _ in } }
+            try await AudioStart.ask(late: onAnsweredLate) { [of] answer in stream.askStart(of, again: false, answer) } stopLate: { [of] in stream.askStop(of) { _ in } }
         } catch {
             _ = take(stream)
             throw error
@@ -74,8 +77,8 @@ final class AudioCapture: NSObject, AudioSource, SCStreamOutput, SCStreamDelegat
 
     func stop() async {
         guard let stream = take() else { return }
-        try? await AnswerWithin.wait(seconds: Self.stopAnswer, what: "a sound stop") { (answer: @escaping (Result<Void, Error>) -> Void) in
-            stream.stopCapture { _ in answer(.success(())) }
+        try? await AnswerWithin.wait(seconds: Self.stopAnswer, what: "a sound stop") { [of] (answer: @escaping (Result<Void, Error>) -> Void) in
+            stream.askStop(of) { _ in answer(.success(())) }
         }
         // stopCapture returning does not mean the handler queue has drained.
         await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in queue.async { c.resume() } }

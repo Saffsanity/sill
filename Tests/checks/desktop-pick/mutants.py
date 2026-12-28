@@ -41,9 +41,9 @@ MUTANTS = [
     ("K7 a menu bar item counts", "bring", " && ($0[kCGWindowLayer as String] as? Int) == 0\n", "\n"),
     ("K8 an unseen window counts", "bring", "\n            && ($0[kCGWindowAlpha as String] as? Double ?? 1) > 0 }", " }"),
     ("K9 no time for a slow app", "bring", "    static let lookTimeout = 1.0\n", "    static let lookTimeout = 0.1\n"),
-    ("K10 a waited app asked on the main thread", "coordinator", "        let told = await AppReach.run(on: waited ? AppReach.waited : AppReach.picks) { AppReach.bring(ask) }", "        let told = AppReach.bring(ask)"),
-    ("K11 the old way's app asked on the main thread", "coordinator", "        let windows = await AppReach.run(on: AppReach.waited) { WindowSizer.appWindows(pid: pid) }", "        let windows = WindowSizer.appWindows(pid: pid)"),
-    ("K12 the Dock's windows asked on the main thread", "coordinator", "        return await AppReach.run(on: AppReach.picks) { WindowSizer.unminimize(pid: pid) }", "        return WindowSizer.unminimize(pid: pid)"),
+    ("K10 a waited app asked on the main thread", "coordinator", "            told = await AppReach.run(on: waited ? AppReach.waited : AppReach.picks) { AppReach.bring(ask) }", "            told = AppReach.bring(ask)"),
+    ("K11 the old way's app asked on the main thread", "coordinator", "            windows = await AppReach.run(on: AppReach.waited) { WindowSizer.appWindows(pid: process) }", "            windows = WindowSizer.appWindows(pid: process)"),
+    ("K12 the Dock's windows asked on the main thread", "coordinator", "        return await AppReach.run(on: AppReach.picks) { pids.contains { WindowSizer.unminimize(pid: $0) } }", "        return pids.contains { WindowSizer.unminimize(pid: $0) }"),
     ("K13 AppReach on any thread", "reach", "                dispatchPrecondition(condition: .notOnQueue(.main))\n", ""),
     # An app opened hidden
     ("H1 taken as shown while it launches", "bring", "else if done, wasHidden || onScreen { return .shown }", "else if wasHidden || onScreen { return .shown }"),
