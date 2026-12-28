@@ -199,7 +199,7 @@ public struct PadList: Codable, Equatable, Sendable {
 
     public var pads: [Pad]?
     /// True from a device whose controllers are one player (Combine Controllers, 2026-12-25), in the slot
-    /// `Gamepad.combinedSlot`: the host then keeps no other player of the device's. Left out otherwise, and a host before it
+    /// `Gamepad.combinedSlot`: the host then has no other of the device's players play. Left out otherwise, and a host before it
     /// skips it: to that one the device simply has one controller.
     public var combined: Bool?
 
