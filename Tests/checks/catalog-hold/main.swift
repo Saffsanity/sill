@@ -272,13 +272,14 @@ check("…and never before the stream's first picture", h.ready(link(picture: tr
 
 func mbit(_ m: Double) -> Double { m * 1e6 / 8 }
 func f(_ x: Double) -> String { x == .infinity ? "never" : String(format: "%.2f", x) }
-/// A device at home whose link gives back what it was handed after `rtt` and at `rate` bytes a second; everything that went, by when.
+/// A device at home whose link gives back what it was handed after `rtt` and at `rate` bytes a second, the lists (30 KB) ahead
+/// of everything; what went, and when.
 func atHome(icons: Int = 119, windows: Int = 11, rate: Double, rtt: Double, looks: Int = 200, busyUntil: Double = 0) -> (h: H, went: [(t: Double, n: Int)]) {
     var h = H(now: 0, home: true)
     h.listed((0..<windows).map { (id: UInt32($0), app: "app\($0)") })
     for i in (0..<icons).reversed() { h.hold(.icon("app\(i)"), Data(count: 6000), now: 0) }
     for w in 0..<windows { h.hold(.thumbnail(UInt32(w)), Data(count: 8000), now: 0) }
-    var put = 0.0, served = 0.0, history: [Double] = [], went: [(t: Double, n: Int)] = []
+    var put = 30_000.0, served = 0.0, history: [Double] = [], went: [(t: Double, n: Int)] = []
     for k in 0..<looks {
         let t = Double(k) * H.lookTrying
         served = min(put, served + rate * H.lookTrying); history.append(served)
