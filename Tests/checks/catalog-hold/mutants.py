@@ -78,7 +78,7 @@ RULE = [
     ("away tried too", F, "pace = home ? .trying : .paced", "pace = .trying"),
     ("the first sixteen to try it", F, "static let tryFirst = 4", "static let tryFirst = 16"),
     ("never twice as many", F, "                tries *= 2\n", ""),
-    ("a second to be there", F, "static let tryBack: Double = 0.25", "static let tryBack: Double = 1"),
+    ("a second to be there", F, "static let tryBack: Double = 0.125", "static let tryBack: Double = 1"),
     ("good at 2 Mbit/s", F, "static let openRate: Double = 2_500_000", "static let openRate: Double = 100_000"),
     ("good at 200 Mbit/s alone", F, "static let openRate: Double = 2_500_000", "static let openRate: Double = 25_000_000"),
     ("weak for good on a link TCP is silent about", F, "guard let reached = link.reached else { return open() }", "guard let reached = link.reached else { return 0 }"),

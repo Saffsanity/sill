@@ -82,8 +82,9 @@ struct CatalogHold {
     static let lookTrying: Double = 0.01
     /// The first few: about 25 KB, a fifth of a second of 1 Mbit/s.
     static let tryFirst = 4
-    /// Not there after this long: a weak link.
-    static let tryBack: Double = 0.25
+    /// Not there after this long, the lists ahead of them with them: a weak link (under about 5 Mbit/s), or one that answers
+    /// late, which the rules for a weak one also suit. What went to try it holds the picture back by less than half a second.
+    static let tryBack: Double = 0.125
     /// There at this many bytes a second: a good one (20 Mbit/s; everything is there within half a second).
     static let openRate: Double = 2_500_000
     /// Something else kept them from going for this long (a keyframe on its way): the rules for a weak link, which a good one

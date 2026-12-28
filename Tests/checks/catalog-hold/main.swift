@@ -301,7 +301,9 @@ for m in [0.5, 1.0] {
     check("home, \(m) Mbit/s: \(H.tryFirst) go, and the rest wait for the picture (\(weak.went.map(\.n)))", weak.h.pace == .paced && weak.went.map(\.n) == [H.tryFirst])
 }
 let two = atHome(rate: mbit(2), rtt: 0.04)
-check("home, 2 Mbit/s: \(two.went.map(\.n)) go before it is known for a weak one, half a second of it at most", two.h.pace == .paced && two.went.map(\.n).reduce(0, +) * 6000 <= 160_000)
+check("home, 2 Mbit/s: the same (\(two.went.map(\.n)))", two.h.pace == .paced && two.went.map(\.n) == [H.tryFirst])
+let eight = atHome(rate: mbit(8), rtt: 0.02)
+check("home, 8 Mbit/s: \(eight.went.map(\.n)) go before it is known for no good one, a fifth of a second of it", eight.h.pace == .paced && (H.tryFirst...34).contains(eight.went.map(\.n).reduce(0, +)))
 h = H(now: 0, home: true)
 for i in 0..<50 { h.hold(.icon("app\(i)"), Data(count: 6000), now: 0) }
 check("home, TCP says nothing of what arrived: all at once, as ever", h.ready(link(picture: true, reached: nil), now: 0) == 50 && h.pace == .open)
@@ -312,12 +314,12 @@ check("…for \(Int(H.tryFor)) s, then the rules for a weak link", h.ready(link(
 h = H(now: 0, home: true)
 for i in 0..<50 { h.hold(.icon("app\(i)"), Data(count: 6000), now: 0) }
 for _ in 0..<h.ready(link(reached: 0), now: 0) { _ = h.next(); h.went(end: 24_000, now: 0) }
-check("home, the first few not there after 0.24 s: still open; after 0.25 s a weak link", h.ready(link(reached: 23_999), now: 0.24) == 0 && h.pace == .trying
-      && h.ready(link(picture: true, reached: 23_999), now: 0.25) == 0 && h.pace == .paced)
+check("home, the first few not there after 0.12 s: still open; after 0.125 s a weak link", h.ready(link(reached: 23_999), now: 0.12) == 0 && h.pace == .trying
+      && h.ready(link(picture: true, reached: 23_999), now: 0.125) == 0 && h.pace == .paced)
 h = H(now: 0, home: true)
 for i in 0..<50 { h.hold(.icon("app\(i)"), Data(count: 6000), now: 0) }
 for _ in 0..<h.ready(link(reached: 0), now: 0) { _ = h.next(); h.went(end: 24_000, now: 0) }
-check("home, there after 0.24 s, no good link by its rate: twice as many", h.ready(link(reached: 24_000), now: 0.24) == 2 * H.tryFirst && h.pace == .trying)
+check("home, there after 0.12 s, no good link by its rate: twice as many", h.ready(link(reached: 24_000), now: 0.12) == 2 * H.tryFirst && h.pace == .trying)
 h = H(now: 0, home: true)
 for i in 0..<50 { h.hold(.icon("app\(i)"), Data(count: 30_000), now: 0) }
 for _ in 0..<h.ready(link(reached: 0), now: 0) { _ = h.next(); h.went(end: 120_000, now: 0) }
