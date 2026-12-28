@@ -17,11 +17,10 @@ final class FocusedField {
     private var numbers = LineBreakField.Numbers()
 
     /// The field's number and whether it takes ⇧Return as a new line; nil when nothing could be read
-    /// (Accessibility not granted, no frontmost app, no focused element).
+    /// (Accessibility not granted, no frontmost app or Sill itself, no focused element).
     func read() -> (field: Int, takesNewLine: Bool)? {
-        guard AXIsProcessTrusted(), let app = NSWorkspace.shared.frontmostApplication else { return nil }
-        let appElement = AXUIElementCreateApplication(app.processIdentifier)
-        AXUIElementSetMessagingTimeout(appElement, Self.timeout)
+        guard AXIsProcessTrusted(), let app = NSWorkspace.shared.frontmostApplication,
+              let appElement = AppElement.of(app.processIdentifier, timeout: Self.timeout) else { return nil }
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(appElement, kAXFocusedUIElementAttribute as CFString, &value) == .success,
               let value, CFGetTypeID(value) == AXUIElementGetTypeID() else {

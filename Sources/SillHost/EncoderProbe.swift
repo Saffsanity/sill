@@ -67,7 +67,7 @@ enum EncoderProbe {
         guard let enc = try? HEVCEncoder(width: 256, height: 256, fps: 30, bitrate: 1_000_000, prioritizeSpeed: true) else {
             return false   // no hardware session at all: the software encoder is the only option
         }
-        enc.onEncoded = { _, _, _ in done.signal() }
+        enc.onEncoded = { _, _, _, _ in done.signal() }
         enc.testHoldEachFrame = testHold
         let attrs: [CFString: Any] = [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
                                       kCVPixelBufferWidthKey: 256, kCVPixelBufferHeightKey: 256,
@@ -113,7 +113,7 @@ enum EncoderProbe {
             return (false, nil, elapsed())
         }
         let done = DispatchSemaphore(value: 0)
-        enc.onEncoded = { _, _, _ in done.signal() }
+        enc.onEncoded = { _, _, _, _ in done.signal() }
         enc.testHoldEachFrame = testHold
         let timed = max(1, frames)
         var timedFrom: CFAbsoluteTime = 0

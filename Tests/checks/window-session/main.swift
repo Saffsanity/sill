@@ -12,8 +12,8 @@ func check(_ what: @autoclosure () -> String, _ ok: Bool, line: Int = #line) {
     if ok { passes += 1 } else { fails += 1; print("FAIL (line \(line)): \(what())") }
 }
 let grace = W.hiddenGrace
-func session(_ connected: Bool = true, busy: Bool = false, pip: Bool = false, stays: Bool = false, files: Bool = false) -> W.Session {
-    W.Session(connected: connected, busy: busy, pictureInPicture: pip, staysConnected: stays, transferring: files)
+func session(_ connected: Bool = true, busy: Bool = false, pip: Bool = false, stays: Bool = false, files: Bool = false, microphone: Bool = false) -> W.Session {
+    W.Session(connected: connected, busy: busy, pictureInPicture: pip, staysConnected: stays, transferring: files, microphone: microphone)
 }
 
 // MARK: The rules alone
@@ -21,7 +21,7 @@ func session(_ connected: Bool = true, busy: Bool = false, pip: Bool = false, st
 check("a hidden window's session goes on for ten seconds", W.hiddenGrace == 10)
 check("the grace is longer than iOS lets Sill run on by itself in the background (about 5 s), and than the Mac waits for a silent device after that",
       W.hiddenGrace >= 5 + 4)
-for s in [session(pip: true), session(stays: true), session(files: true)] { check("kept: \(s)", W.keeps(s)) }
+for s in [session(pip: true), session(stays: true), session(files: true), session(microphone: true)] { check("kept: \(s)", W.keeps(s)) }
 check("nothing else keeps a session: not that it is up, nor a dial", !W.keeps(session()) && !W.keeps(session(false, busy: true)))
 for place in W.Place.allCases {
     for pip in [false, true] {

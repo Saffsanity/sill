@@ -65,40 +65,40 @@ package enum CableAsk {
 
     /// What a person reads. `kind`: "iPhone" or "iPad", as the cable says it, never as the device does.
     package enum Words {
-        package static let title = "Pair over the USB Cable"
+        package static let title = String(localized: "Pair over the USB Cable")
         /// `asker`: the name the device gives itself, in quotes (DeviceNames.asker); nil for none.
         package static func question(asker: String?, kind: String) -> String {
             // Two whole sentences, for the language tables.
-            guard let asker else { return "Allow this \(kind) to pair with this Mac?" }
-            return "Allow \(asker) to pair with this Mac?"
+            guard let asker else { return String(localized: "Allow this \(kind) to pair with this Mac?") }
+            return String(localized: "Allow \(asker) to pair with this Mac?")
         }
         package static func about(kind: String) -> String {
-            "This \(kind) is plugged in with a USB cable. Once paired, it can see and control this Mac, over Wi\u{2011}Fi and nearby from now on too."
+            String(localized: "This \(kind) is plugged in with a USB cable. Once paired, it can see and control this Mac, over Wi\u{2011}Fi and nearby from now on too.")
         }
-        package static func unsure(kind: String) -> String { "Don\u{2019}t know this \(kind)? Click Don\u{2019}t Allow." }
-        package static let allow = "Allow"
-        package static let dontAllow = "Don\u{2019}t Allow"
+        package static func unsure(kind: String) -> String { String(localized: "Don\u{2019}t know this \(kind)? Click Don\u{2019}t Allow.") }
+        package static let allow = String(localized: "Allow")
+        package static let dontAllow = String(localized: "Don\u{2019}t Allow")
         /// The keychain did not keep the pairing; the question stays.
         package static func notSaved(kind: String, reason: String) -> String {
-            "This \(kind) isn\u{2019}t paired: Sill couldn\u{2019}t update the keychain (\(reason)). Try again."
+            String(localized: "This \(kind) isn\u{2019}t paired: Sill couldn\u{2019}t update the keychain (\(reason)). Try again.")
         }
         /// Under "‹device› Wants to Pair" in the menu.
-        package static let menuLine = "Click to answer."
+        package static let menuLine = String(localized: "Click to answer.")
 
-        package static let toggle = "Pair over the USB cable without asking"
+        package static let toggle = String(localized: "Pair over the USB cable without asking")
         package static func footnote(byItself: Bool) -> String {
-            byItself ? "While this Mac is unlocked, an iPhone or iPad that\u{2019}s plugged in pairs by itself once this Mac is tapped in Sill on it, and can see and control this Mac from then on."
-                     : "When an iPhone or iPad with Sill open is plugged in, this Mac asks you before it pairs."
+            byItself ? String(localized: "While this Mac is unlocked, an iPhone or iPad that\u{2019}s plugged in pairs by itself once this Mac is tapped in Sill on it, and can see and control this Mac from then on.")
+                     : String(localized: "When an iPhone or iPad with Sill open is plugged in, this Mac asks you before it pairs.")
         }
         /// Under Require pairing.
         package static func requirePairing(byItself: Bool) -> String {
-            byItself ? "Each iPhone or iPad pairs once: over the USB cable by itself, or on Wi\u{2011}Fi with a code this Mac shows when the device asks. Everything devices send and receive is encrypted."
-                     : "Each iPhone or iPad pairs once: over the USB cable when you click Allow on this Mac, or on Wi\u{2011}Fi with a code this Mac shows when the device asks. Everything devices send and receive is encrypted."
+            byItself ? String(localized: "Each iPhone or iPad pairs once: over the USB cable by itself, or on Wi\u{2011}Fi with a code this Mac shows when the device asks. Everything devices send and receive is encrypted.")
+                     : String(localized: "Each iPhone or iPad pairs once: over the USB cable when you click Allow on this Mac, or on Wi\u{2011}Fi with a code this Mac shows when the device asks. Everything devices send and receive is encrypted.")
         }
         /// The switch's change that the keychain did not keep.
         package static func switchNotSaved(wanted: Bool, reason: String) -> String {
-            wanted ? "This Mac still asks: Sill couldn\u{2019}t update the keychain (\(reason)). Try again."
-                   : "This Mac asks until Sill quits: Sill couldn\u{2019}t update the keychain (\(reason)). Try again."
+            wanted ? String(localized: "This Mac still asks: Sill couldn\u{2019}t update the keychain (\(reason)). Try again.")
+                   : String(localized: "This Mac asks until Sill quits: Sill couldn\u{2019}t update the keychain (\(reason)). Try again.")
         }
 
         /// Shown word for word by a device from before the question.

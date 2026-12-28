@@ -345,6 +345,7 @@ do {
     check(j { $0.past = [96_401, 99_100, 99_200] } == .stay(.bound), "a second less does")
     check(j { $0.past = [100_000, 100_000, 100_000] } == .stay(.bound), "this very moment counts")
     check(j { $0.past = [200_000, 200_001, 200_002] } == .reopen(1), "a clock set back since: not held for a day")
+    check(j { $0.past = O.records("99000.000 stuck none\n99100.000 crash away\n99200.000 crash none\n").map(\.at) } == .stay(.bound), "crashes' reopenings count towards the bound")
 
     // A Sill that is stuck again right after every start, for a week: 3 reopenings, then none (nothing starts a next one).
     var records: [O.Record] = [], wall = 1_000_000.0, lives = 1
@@ -376,7 +377,7 @@ do {
 do {
     let r = O.Record(at: 1_766_400_000.5, why: .stuck, owed: true)
     check(r.text == "1766400000.500 stuck away", r.text)
-    for owed in [nil, true, false] as [Bool?] { for why in [O.Record.Why.stuck, .dark] {
+    for owed in [nil, true, false] as [Bool?] { for why in [O.Record.Why.stuck, .dark, .crash] {
         let x = O.Record(at: 12.25, why: why, owed: owed)
         check(O.Record(Substring(x.text)) == x, "there and back: \(x.text)")
     } }
@@ -390,6 +391,8 @@ do {
     let past = [O.Record(at: 100, why: .stuck, owed: nil), O.Record(at: 200, why: .dark, owed: true)]
     check(O.launched(past, now: 205) == past[1] && O.launched(past, now: 260) == past[1], "a launch within a minute is Sill's own")
     check(O.launched(past, now: 260.1) == nil && O.launched(past, now: 199) == nil && O.launched([], now: 5) == nil, "a later one, or none, is not")
+    // A crash's counts with the rest, but the launch after it is told by a record of its own (CrashReopen).
+    check(O.launched(past + [.init(at: 203, why: .crash, owed: true)], now: 205) == nil, "a crash's reopening is not told here")
 
     check(O.goLine(2) == "Watch: Sill quits and opens itself again now, so devices can connect again (2 of at most 3 in an hour).", O.goLine(2))
     check(O.openedLine(1) == "Watch: Sill opened itself again because its main thread had stopped answering (1 of at most 3 in an hour); the lines before say what it was in.", O.openedLine(1))
@@ -638,6 +641,32 @@ do {
         let at = coordinator.range(of: place).map { String(coordinator[$0.lowerBound...].prefix(900)) } ?? ""
         check(at.contains("MainWork.began(\"\(what)\")"), "noted as it begins: \(what)")
     }
+    // The main thread waits for no service of macOS's without a bound (the review of 2026-12-21): the lock's queue at an
+    // unlock, the controllers' at Quit, the Mac's sound service at launch, the privacy service at each change of the status.
+    // An AI agent's step does wait for the queue (`unlockedNow`), on the thread of its own that the AI's connection runs on.
+    let agents = part(lock, from: "    package func unlockedNow() -> Bool {", to: "\n    }\n"), agentHost = source("Sources/SillMenuBar/AgentHost.swift")
+    check(agents.contains("queue.sync { look(") && part(agentHost, from: "    private static func conditions(", to: "\n    }\n").contains("DispatchQueue.main.sync {"),
+          "an AI agent's step looks at the lock off the main thread, which it asks in turn")
+    let up = part(lock, from: "    package func lockScreenUpNow() -> Bool {", to: "\n    }\n")
+    check(up.contains("queue.async(") && !up.contains("queue.sync") && up.contains("done.wait(timeout: .now() + Self.upNowWait) == .success") && up.contains("            return false\n")
+          && lock.contains("private static let upNowWait = 0.5\n") && !lock.replacingOccurrences(of: agents, with: "").contains("queue.sync"), "an unlock waits half a second for the lock's queue, and no answer types nothing")
+    let follow = part(coordinator, from: "    private func followUnlock(", to: "\n    }\n")
+    check(follow.contains("let up = await SessionLock.shared.lockScreenUp()") && follow.contains("screenLockedNow: up,") && !follow.contains("lockScreenUpNow()"), "what became of it is asked for without holding the main thread")
+    let pads = part(source("Sources/SillHost/PadHub.swift"), from: "    func quit() {", to: "\n    }\n")
+    check(pads.contains("queue.async {") && !pads.contains("queue.sync") && pads.contains("done.wait(timeout: .now() + 1)"), "Quit waits a second for the controllers")
+    let feed = source("Sources/SillHost/SillMicrophoneFeed.swift")
+    let made = part(feed, from: "    init(queue: DispatchQueue, app: URL?) {", to: "\n    }\n")
+    check(made.contains("state = SillMicrophoneDevice.stateByFiles(app: app)") && !made.contains("SillMicrophoneDevice.read("), "the microphone's feed asks the Mac's sound service nothing as it is made")
+    check(part(feed, from: "    func watch() {", to: "\n    }\n").contains("        reread() "), "its first reading is on its own queue")
+    let files = part(source("Sources/SillHost/SillMicrophoneDevice.swift"), from: "    package static func stateByFiles(", to: "\n    }\n")
+    check(!files.isEmpty && files.contains("feedFound: false") && !files.contains("device(") && !files.contains("AudioObject"), "and what it says until then is the files' alone")
+    let access = source("Sources/SillMenuBar/Permissions.swift")
+    let observed = part(model, from: "    private func observePresentation() {", to: "\n    }\n")
+    let two = part(access, from: "    private func readStatus() {", to: "\n    }\n")
+    check(observed.contains("self?.permissions.refreshStatus()") && !observed.contains("permissions.refresh()"), "a change of the status reads the two permissions it shows")
+    check(two.contains("CGPreflightScreenCaptureAccess()") && two.contains("AXIsProcessTrusted()") && !two.contains("cameraAccess()") && !two.contains("RemovableVolumesAccess")
+          && !two.contains("MacClipboard") && !two.contains("AudioCaptureAccess"), "and no other")
+    check(part(access, from: "    func refresh() {", to: "\n    }\n").contains("        readStatus()\n"), "a whole look reads them too")
     let hooks = source("Sources/SillHost/TestHooks.swift")
     check(hooks.contains("\"SILL_TEST_MAIN_WATCH\", \"SILL_TEST_MAIN_STALL\", \"SILL_TEST_REOPEN\""), "the test's variables are said ignored elsewhere")
     check(source("Sources/SillHost/MainWatch.swift").contains("        if close, !stillClose {\n            close = false\n            schedule()\n        }\n"),
@@ -665,7 +694,7 @@ do {
     check(count("_exit(", reopener) == 1, "one end")
     check(part(reopener, from: "        if real {\n", to: "        return MainWatch.Reopening").contains("command = DarkenPolicy.reopenCommand(bundlePath: Bundle.main.bundleURL.path)")
           && reopener.contains("} else if testHost, let path = env[\"SILL_TEST_REOPEN\"]"), "Sill.app by the watchdog's command, a test host only with its variable")
-    check(reopener.contains("return records().last?.text == r.text"), "the count read back before anything ends")
+    check(reopener.contains("        return ReopenCount.remember(") && source("Sources/SillHost/ReopenCount.swift").contains("        return records(in: folder).last?.text == r.text\n"), "the count read back before anything ends")
     let right = part(reopener, from: "    static func putRight(dry: Bool) {", to: "\n    }\n}")
     check(right.contains("        if !dry {\n") && right.contains("VirtualStage.emergencyRestore()") && right.contains("s.keys.subtracting(modifiers).sorted() + modifiers.sorted()"),
           "a dry run posts and moves nothing; the modifiers up last; the window on Sill's display home")

@@ -93,6 +93,8 @@ final class AppModel {
     @ObservationIgnored private var napHold = NapHold.none
     /// Pairing from the terminal's socket (TerminalPairing), once the host is up.
     @ObservationIgnored private var terminalPairing: TerminalPairingServer?
+    /// AI agents' way in (AgentHost, issue #479). TEST ONLY so far: nil in Sill.app, which listens for none.
+    @ObservationIgnored private var agents: AgentServer?
     /// Recomputes the presentation when a menu item that lasts a while runs out with nothing else
     /// changing then (the older-device item's 10 minutes).
     @ObservationIgnored private var presentationExpiry: Task<Void, Never>?
@@ -161,7 +163,7 @@ final class AppModel {
         updater.hold = { [weak self] on in self?.coordinator?.holdNewSessions(on) ?? 0 }
     }
 
-    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev" }
+    nonisolated static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev" }
     static var build: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unbundled" }
 
     /// Starts the host: the same coordinator as the CLI, under the AppKit loop that is already
@@ -217,7 +219,11 @@ final class AppModel {
                 // never changes the home one (docs/remote-bundle-plan.md §5). No validated(): the host
                 // accepted only menu values, and validating here would rewrite unrelated hand-set
                 // keys (which save(changedFrom:) would then write).
+                // What a new person picked in the first-time setup on their device (SetupCarry) comes the same way, only for what
+                // nobody chose here, and is a choice from then on, the default itself included.
+                c.unchosenSettings = { [settings] in settings.unchosen }
                 c.onDeviceSettingsChange = { [settings] change, away in
+                    if change.firstSetup == true { settings.choose(firstSetup: change) }
                     settings.config = away ? settings.config.applyingAway(change) : settings.config.applying(change)
                     return settings.config
                 }
@@ -237,6 +243,8 @@ final class AppModel {
                 let terminal = TerminalPairingServer(model: self)
                 terminal.start()
                 terminalPairing = terminal
+                agents = AgentHost.server(for: self)
+                agents?.start()
                 // Sill Camera, once the host is up: with the switch on, the launch's activation request (an
                 // active Sill Camera answers at once) and Sill's feed; with it off, nothing.
                 applyCameraSwitch()
@@ -567,7 +575,7 @@ final class AppModel {
             currentPresentation()
         } onChange: { [weak self] in
             Task { @MainActor in
-                self?.permissions.refresh()
+                self?.permissions.refreshStatus()
                 self?.observePresentation()
             }
         }
