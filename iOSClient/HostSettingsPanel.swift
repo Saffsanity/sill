@@ -263,6 +263,8 @@ struct HostSettingsPanel: View {
     @State private var sought = ""
     @FocusState private var seeking: Bool
     @State private var soughtKept = SettingsSearchKept()
+    /// The same through a turn or a fold, which makes the field anew.
+    @State private var searchKeyboard = SettingsSearch.Keyboard()
     @State private var foundPlace = SettingsPlaceKeeper()
     /// Its results stand where the list does.
     private var finds: Bool { !SettingsSearch.words(sought).isEmpty }
@@ -426,8 +428,6 @@ struct HostSettingsPanel: View {
             let layout = SettingsPane.Layout(size: size, topInset: geo.safeAreaInsets.top, bottomInset: bottomInset,
                                              leadingInset: geo.safeAreaInsets.leading, trailingInset: geo.safeAreaInsets.trailing,
                                              fold: fold, rightToLeft: layoutDirection == .rightToLeft)
-            // Read as this layout is made, before a field that goes with the last one has lost the keyboard.
-            let typing = seeking
             // Across the whole width, the insets beside the stream screen too: taken here, where nothing moves, so no width
             // inside follows where a page is.
             pages(layout)
@@ -441,9 +441,16 @@ struct HostSettingsPanel: View {
                 // The search's field is another view there: it has the keyboard if the one before had it. Asked for once the old
                 // one is gone, and from false: asked for while it still reads true, nothing would change.
                 .onChange(of: layout.arrangement) {
-                    guard typing else { return }
+                    guard searchKeyboard.comesBack(at: ProcessInfo.processInfo.systemUptime) else { return }
+                    if layout.arrangement == .oneColumn { uncoverSearch() }
                     seeking = false
                     DispatchQueue.main.async { seeking = true }
+                }
+                .onChange(of: seeking) { _, has in
+                    searchKeyboard.changed(has, at: ProcessInfo.processInfo.systemUptime)
+                    #if DEBUG
+                    print("settings: the search \(has ? "has" : "does not have") the keyboard")
+                    #endif
                 }
                 // What a tapped badge says, over everything here.
                 .overlayPreferenceValue(BadgeWhy.Key.self, alignment: .topLeading) { AnyView(BadgeCardPlace(why: $0, layout: layout)) }
@@ -2496,8 +2503,19 @@ struct HostSettingsPanel: View {
     private func leaveFavorites() {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         seeking = false
+        searchKeyboard.putAway()
         closeAdding()
         editingFavorites = false
+    }
+
+    /// Two pages became one list while something is typed in the search with a menu open beside it: that menu's page would lie over the
+    /// field and what it found, the keyboard up for neither. So the first page is there, with no motion of its own under the fold's.
+    private func uncoverSearch() {
+        guard page != nil else { return }
+        if !deep.isEmpty { client.connectionTester.stop(); deep = [] }
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { page = nil }
     }
 
     /// Esc, and VoiceOver's escape on the first page: the menu to add from first, then what is typed in the search, then Settings.

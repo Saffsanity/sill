@@ -194,6 +194,32 @@ struct SettingsSearch {
     }
     static let longest = 62
 
+    // MARK: - Its keyboard
+
+    /// Whether the search still has the keyboard after a turn or a fold. One list and two pages have a field each: as one takes the
+    /// other's place the focus goes with the old one, and the new one is given it. A fold lays the pane out more than once on its way
+    /// (flat, half open, closed), and the next layout can come before the field of the one before it has the keyboard, so one lost
+    /// within `fold` was lost to the fold.
+    struct Keyboard: Equatable {
+        static let fold = 1.0
+        private var has = false
+        private var lostAt: Double?
+
+        init() {}
+
+        /// The field has it now, or not any more.
+        mutating func changed(_ now: Bool, at time: Double) {
+            if has, !now { lostAt = time }
+            has = now
+        }
+
+        /// The person went elsewhere: it is not for the next layout's field.
+        mutating func putAway() { has = false; lostAt = nil }
+
+        /// Another layout's field takes the place of the last one's at `time`: whether the keyboard is for it.
+        func comesBack(at time: Double) -> Bool { has || lostAt.map { time - $0 <= Self.fold } ?? false }
+    }
+
     // MARK: - The everyday words
 
     /// Words people type for a setting that its name does not have.
