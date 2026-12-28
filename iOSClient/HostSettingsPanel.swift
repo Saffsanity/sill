@@ -13,9 +13,8 @@ import StreamProtocol
 /// draws a fake Duo screen inside the simulator's, which a presentation would escape; and a presentation
 /// knows nothing of the half-folded crease. Its two parts are the places for rows: the Mac's (`SettingsMenus.Content`'s
 /// `mac`, under the pinned header with Done, then Disconnect, `withDisconnect`) and this device's (its `device`): one
-/// column on every screen without a fold to keep to (Noah, 2026-11-23), both parts in one scroll view with
-/// Disconnect under them; or the laptop
-/// pose's two pages, each part scrolling on its own and nothing on the fold (`SettingsPane.Layout`). Since 2026-12-25 a
+/// column on every screen without a fold to keep to (Noah, 2026-11-23), the iPhone Duo's laptop pose among them (Noah, 2026-12-25), both parts in one scroll view with
+/// Disconnect under them (`SettingsPane.Layout`). Since 2026-12-25 a
 /// large screen on its side has two pages side by side (the iPhone Duo half open like a book or flat, an iPad), which slide
 /// on as menus open (`book`, SettingsBook). Each scroll
 /// view spans its page, the whole screen in one column, its column inside it, so a drag anywhere scrolls the
@@ -239,7 +238,7 @@ struct HostSettingsPanel: View {
     /// its rows do the gestures instead.
     @State private var voiceOver = HostSettingsPanel.voiceOverRunning
     /// The Duo's fold across the stream screen, in its space, which the pane shares (StreamScreen, iOS 27.1):
-    /// the pane's parts keep off it (SettingsPane.Layout).
+    /// the pane's parts keep off it in the book pose (SettingsPane.Layout).
     @Environment(\.duoFold) private var duoFold
     /// The iPhone Duo's hinge (any other device: unknown): Around the Camera's row shows only on the Duo.
     @Environment(\.duoEnvironment) private var duoEnvironment
@@ -302,8 +301,7 @@ struct HostSettingsPanel: View {
     private var mac: String { client.macName.isEmpty ? "the Mac" : client.macName }
     /// DEBUG `-SillSettingsEnd 1`: the rows start scrolled to their end, so a photo of a short
     /// screen shows the last groups (Direct Wireless, Away from home, This iPad, Take the Tour, the version);
-    /// in the book pose's columns and the laptop pose's pages, each part at its end (the Mac's at Away from
-    /// home, this device's at the version).
+    /// in the book pose's columns each part at its end (the Mac's at Away from home, this device's at the version).
     /// `-SillSettingsScroll` below goes to its row's page and scrolls it there.
     private static var startsAtEnd: Bool {
         #if DEBUG
@@ -567,15 +565,13 @@ struct HostSettingsPanel: View {
 
     /// The header, the two parts and Disconnect where the layout puts them, in the leading-edge space (so right
     /// to left mirrors them): one column, the header pinned over both
-    /// parts and Disconnect under them, as the panel had them; or the
-    /// laptop pose's two pages, the header, the Mac's part and Disconnect above the fold and this device's part
-    /// below it. Nothing on the fold's band. Each part is laid out on its page (`page(macScroll)`, the whole
+    /// parts and Disconnect under them, as the panel had them. Two pages side by side are `book`'s. Each part is laid out on its page (`page(macScroll)`, the whole
     /// screen in one column) and its scroll view goes on into the safe area beside the screen, so it takes a drag
     /// anywhere on the pane (`macScroll`, `deviceScroll`); the header, the rows and Disconnect keep to their
     /// column inside it (`inColumn`, and the scroll view's content margins). `page`: a menu's page, or nil for the
     /// first screen; both are there while a page is over the first screen (SettingsPager).
     @ViewBuilder private func arranged(_ l: SettingsPane.Layout, _ page: SettingsMenus.Page?, _ deep: SettingsMenus.Deep? = nil) -> some View {
-        let macPage = l.page(l.macScroll), devicePage = l.page(l.deviceScroll)
+        let macPage = l.page(l.macScroll)
         let edges = l.systemEdgeEffectHidden
         // What this screen holds (SettingsMenus): the first screen's rows or the page's, the Mac's and this device's.
         // Disconnect ends the first screen alone; a page ends with its rows.
@@ -597,23 +593,6 @@ struct HostSettingsPanel: View {
         case .twoColumns:
             // Two pages side by side are `book`'s.
             EmptyView()
-        case .twoPages:
-            let sides = content.aroundFold
-            ZStack(alignment: .topLeading) {
-                VStack(spacing: 0) {
-                    header(page, deep, words: nil).inColumn(x: l.header.x - macPage.minX, width: l.header.width)
-                    rowsWithFoot(foot, footBottom: l.footBottom, bottom: 0, column: l.mac, scroll: l.macScroll, page: macPage,
-                                 screen: screen, systemEdges: edges) {
-                        rows(sides.leading)
-                    }
-                }
-                .frame(width: macPage.width, height: macPage.height)
-                .paneAt(x: macPage.minX, y: macPage.minY, in: l.size)
-                part(bottom: l.bottom, column: l.device, scroll: l.deviceScroll, page: devicePage, screen: screen,
-                     systemEdges: edges) { rows(sides.trailing) }
-                    .frame(width: devicePage.width, height: devicePage.height)
-                    .paneAt(x: devicePage.minX, y: devicePage.minY, in: l.size)
-            }
         }
     }
 
@@ -652,8 +631,8 @@ struct HostSettingsPanel: View {
 
     /// Rows, then Disconnect, in reach either way, as the panel had them: right under the rows while they fit
     /// (an iPad's tall column), else pinned under the rows' scroll view; `footBottom` under it either way
-    /// (SettingsPane.Layout's: the home indicator's room at the screen's foot, 12 pt over the laptop pose's
-    /// fold), so it never sits in that room or on the fold: the rows fit only if it is left under Disconnect too.
+    /// (SettingsPane.Layout's: the home indicator's room at the screen's foot), so it never sits in that room: the
+    /// rows fit only if it is left under Disconnect too.
     /// The rows and Disconnect in `column`, on the part's `page`; the rows' scroll view, where they scroll, is
     /// `scroll` (`part`).
     @ViewBuilder private func withDisconnect<Content: View>(footBottom: CGFloat, column: CGRect, scroll: CGRect, page: CGRect,
@@ -697,7 +676,7 @@ struct HostSettingsPanel: View {
     /// Its indicator is at its trailing edge, as in a system list whose rows keep a readable width. `bottom`: the
     /// room kept under the rows where the scroll view reaches the screen's bottom edge (the home indicator's), so
     /// they scroll under it and their last line rests above it. Its edges fade (`ScrollEdgeFade`), so a row cut by
-    /// the header, Disconnect or the fold reads as scrolled away; the rows begin under the top's fade. iOS's own
+    /// the header or Disconnect reads as scrolled away; the rows begin under the top's fade. iOS's own
     /// scroll edge effect stays off it at `systemEdges` (SettingsPane.Layout's `systemEdgeEffectHidden`: every
     /// edge), so the fade is the only one it has (`SystemEdgeEffect`).
     private func part<Content: View>(bottom: CGFloat, column: CGRect, scroll: CGRect, page: CGRect, screen: SettingsScreen,
@@ -3467,7 +3446,7 @@ private extension View {
     }
 }
 
-/// A part's top and bottom edges, where its rows scroll out of sight under the header, Disconnect or the fold:
+/// A part's top and bottom edges, where its rows scroll out of sight under the header or Disconnect:
 /// 12 pt over which they fade, so a row cut there reads as scrolled away rather than cut off (the panel cut them
 /// sharply). The rows begin 12 pt down and end in a footnote's 12 pt, so at rest nothing shows faded.
 private struct ScrollEdgeFade: ViewModifier {
@@ -3531,7 +3510,7 @@ private struct SystemEdgeEffect: ViewModifier {
 
 /// DEBUG `-SillSettingsScrollArea 1`: each scroll view's frame drawn, an orange line just inside its edges, so a
 /// still photo shows where a drag scrolls the rows (Noah, 2026-11-23: "anywhere on the screen"): the whole screen
-/// in one column, out to its edges, and each page around the fold. Where the rows fit there is no scroll view,
+/// in one column, out to its edges, and each page in the book pose. Where the rows fit there is no scroll view,
 /// and no line. Never in a release build.
 private struct ScrollAreaOutline: ViewModifier {
     private static var shown: Bool {
