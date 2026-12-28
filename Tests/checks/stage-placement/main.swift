@@ -70,9 +70,15 @@ func checkCrossings() async throws {
     precondition(unchanged == fixed)
     let refused = StageSelectionHold(window: 11, owner: 7, reason: .moveRefused)
     precondition(refused.matches(11, owner: 7) && !refused.matches(11, owner: 8) && !refused.matches(12, owner: 7))
-    precondition(refused.blocksStaging && refused.blocksFitting(to: target.size))
+    precondition(refused.blocksStaging && !refused.blocksFitting(to: target.size) && !refused.blocksFitting(to: old.size) && !refused.endsWithFit,
+                 "a refused move holds the move alone: fitted where it is, at each size, and held on")
     let restored = StageSelectionHold(window: 11, owner: 7, reason: .restored(fit: old.size))
-    precondition(!restored.blocksStaging && restored.blocksFitting(to: old.size) && !restored.blocksFitting(to: target.size))
+    precondition(restored.endsWithFit && !restored.blocksStaging && restored.blocksFitting(to: old.size) && !restored.blocksFitting(to: target.size))
+    // The coordinator's side, read as text: a turn or a text size fits such a window instead of returning.
+    let coordinator = (try? String(contentsOfFile: "Sources/SillHost/StreamCoordinator.swift", encoding: .utf8)) ?? ""
+    precondition(coordinator.contains("            if hold.blocksFitting(to: target) { return nil }\n            if hold.endsWithFit { stageHold = nil }\n"), "the hold outlives the fit")
+    precondition(coordinator.contains("$0.matches(id, owner: owner) && $0.blocksStaging } ?? false) {\n                await select(active)\n                return\n            }\n        }\n"),
+                 "a new panel tries the stage again only for a window not held")
     print("PASS fixed-sized crossing, bounded refusal, owner isolation and restored viewport")
 }
 
