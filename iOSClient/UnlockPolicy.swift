@@ -223,14 +223,12 @@ enum UnlockPolicy {
     /// Every word the feature shows. `device` is "iPhone" or "iPad".
     enum Copy {
         static func mac(_ name: String) -> String { name.isEmpty ? String(localized: "the Mac") : name }
-        /// "‹Mac›’s", or "the Mac’s".
-        static func macs(_ name: String) -> String { "\(mac(name))’s" }
 
         // Settings › This iPhone: the switch, one for each Mac, off until a password is kept.
         static func rowTitle(mac: String, method: Method) -> String { String(localized: "Unlock \(Copy.mac(mac)) with \(method.name)") }
         static let changePassword = String(localized: "Change Password…")
         static func footnote(mac: String, method: Method, device: String) -> String {
-            String(localized: "Keeps \(macs(mac)) password on this \(device), readable only with \(method.name), never with the passcode. When \(Copy.mac(mac)) is locked, tap Unlock and it types the password on its lock screen. Anyone who can pass \(method.name) on this \(device) can unlock \(Copy.mac(mac)).")
+            String(localized: "Keeps \(Copy.mac(mac))’s password on this \(device), readable only with \(method.name), never with the passcode. When \(Copy.mac(mac)) is locked, tap Unlock and it types the password on its lock screen. Anyone who can pass \(method.name) on this \(device) can unlock \(Copy.mac(mac)).")
         }
         /// Under the switch when the Mac doesn't take it (an older Sill, or its switch off).
         static func turnOnMac(mac: String) -> String {
@@ -265,7 +263,7 @@ enum UnlockPolicy {
         static let enterAgain = String(localized: "Enter Password")
         static let tryAgain = String(localized: "Try Again")
         static func lockedOut(mac: String, method: Method) -> String {
-            String(localized: "\(method.name) is locked. Type the password on \(macs(mac)) screen.")
+            String(localized: "\(method.name) is locked. Type the password on \(Copy.mac(mac))’s screen.")
         }
         /// The system sheet's reason line.
         static func reason(mac: String) -> String { String(localized: "Unlock \(Copy.mac(mac))") }
@@ -284,12 +282,12 @@ enum UnlockPolicy {
             switch result {
             case "typed": return nil
             case "unlocked": return String(localized: "\(m) was already unlocked. Nothing was typed.")
-            case "offConsole": return String(localized: "Another user is on \(macs(mac)) screen. Nothing was typed.")
+            case "offConsole": return String(localized: "Another user is on \(Copy.mac(mac))’s screen. Nothing was typed.")
             case "notPaired": return String(localized: "\(m) takes this only from a paired device.")
             case "invalid": return notValid
             case "tooSoon": return String(localized: "Wait a moment, then try again.")
             case "off": return String(localized: "Let devices unlock this Mac is off on \(m). Nothing was typed.")
-            case "untypable": return String(localized: "\(macs(mac)) keyboard has no key for a character of this password. Nothing was typed; type it on the Mac.")
+            case "untypable": return String(localized: "\(Copy.mac(mac))’s keyboard has no key for a character of this password. Nothing was typed; type it on the Mac.")
             case "capsLock": return String(localized: "Caps Lock is on at \(m). Nothing was typed.")
             default: return String(localized: "\(m) didn’t type it.")
             }

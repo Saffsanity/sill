@@ -135,6 +135,7 @@ M = [
      "            return Words(line: String(localized: \"Ready. Apps on this Mac can choose “Sill Camera”.\"), attention: false, button: nil, remove: false)"),
     ("off and installed without Remove", X, "attention: false, button: nil, remove: true)\n                : Words(line: nil", "attention: false, button: nil, remove: false)\n                : Words(line: nil"),
     ("a failure without Try Again", X, "attention: true, button: .tryAgain, remove: false)", "attention: true, button: nil, remove: false)"),
+    ("the section says another reason than the log", X, "        case 9: return String(localized: \"macOS couldn’t validate it\")", "        case 9: return String(localized: \"its signature isn’t valid\")"),
     ("two reasons the same", X, "        case 9: return \"macOS couldn’t validate it\"", "        case 9: return \"its signature isn’t valid\""),
     ("the app unnamed as empty", X, 'String(localized: "In use by \\(app.flatMap { $0.isEmpty ? nil : $0 } ?? ', 'String(localized: "In use by \\(app ?? '),
     # The dry run's script.

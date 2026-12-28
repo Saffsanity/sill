@@ -66,7 +66,8 @@ device = sorted(glob.glob("iOSClient/*.swift", root_dir=root))
 both = ["Sources/SillMenuBar/Thanks.swift", "Sources/SillMenuBar/ColorSegments.swift", "Sources/SillMenuBar/ConnectionCard.swift"]      # the iOS project compiles them too
 SIDES = {"Sill for Mac": ("Packaging/Localizable.xcstrings", shared + mac),
          "Sill for iPhone and iPad": ("iOSClient/Localizable.xcstrings", shared + device + both)}
-PROMPTS = {"Packaging/InfoPlist.xcstrings": "Packaging/Info.plist", "iOSClient/InfoPlist.xcstrings": "iOSClient/Info.plist"}
+PROMPTS = {"Packaging/InfoPlist.xcstrings": "Packaging/Info.plist", "iOSClient/InfoPlist.xcstrings": "iOSClient/Info.plist",
+           "Packaging/CameraExtension-InfoPlist.xcstrings": "Packaging/CameraExtension-Info.plist"}
 # An extension of the device's app (its widgets) is a program of its own, with a bundle of its own: it finds its words only in a
 # catalog of its own. Its sources are its folder's and those of the app's that the project compiles into it too.
 project = read("iOSClient/Sill.xcodeproj/project.pbxproj")
@@ -282,9 +283,14 @@ rule(bad, "what a Mac says over the wire, and a name the device stores, stays En
 
 # 8. macOS's and iOS's prompts, and the languages each app says it has
 bad = []
+# What make-app.sh writes into Sill for Mac's Info.plist as it makes the app: the camera's words, in a build with Sill Camera.
+later = dict(re.findall(r'-c "Add :(NS\w+UsageDescription) string ([^"]*)"', read("Scripts/make-app.sh")))
+bad += [] if later else ["Scripts/make-app.sh writes no prompt: the reader is out of date"]
 for path, plist in PROMPTS.items():
     with open(os.path.join(root, plist), "rb") as f:
         info = plistlib.load(f)
+    if plist == "Packaging/Info.plist":
+        info |= later
     prompts = catalog(path)
     bad += [f"{path} has no {k}" for k in info if k.endswith("UsageDescription") and k not in prompts]
     for k, e in prompts.items():
@@ -302,7 +308,7 @@ with open(os.path.join(root, "Packaging/Info.plist"), "rb") as f:
 regions = re.search(r"knownRegions = \((.*?)\);", project, re.S).group(1)
 listed["iOSClient"] = {r.strip(' "\n\t') for r in regions.split(",")} - {"", "Base"}
 bad = [f"{side}: lists {' '.join(sorted(has))}, {name}.xcstrings holds {' '.join(sorted(languages(f'{side}/{name}.xcstrings')))}"
-       for side, has in listed.items() for name in ("Localizable", "InfoPlist") if languages(f"{side}/{name}.xcstrings") != has]
+       for side, has in listed.items() for name in ("Localizable", "InfoPlist") + (("CameraExtension-InfoPlist",) if side == "Packaging" else ()) if languages(f"{side}/{name}.xcstrings") != has]
 rule(bad + ([] if listed["Packaging"] == listed["iOSClient"] else ["the two apps list different languages"]),
      "both apps list the languages their catalogs hold", "CFBundleLocalizations in Packaging/Info.plist, the iOS project's knownRegions")
 

@@ -313,7 +313,7 @@ enum CameraExtensionPolicy {
         return [.activate, .line("Camera extension: activation requested\(m.facts.real ? "" : " (dry run: nothing asked of macOS)")\(pending).")]
     }
 
-    /// An error in a few words, for the section's failure line and the log.
+    /// An error in a few words, for the log.
     static func reason(_ f: Failure) -> String {
         guard f.isSystemExtension else { return "error \(f.code) (\(f.domain))" }
         switch f.code {
@@ -330,6 +330,27 @@ enum CameraExtensionPolicy {
         case 11: return "the request was cancelled"
         case 12: return "a newer request took its place"
         case 13: return "an administrator has to allow it"
+        default: return "error \(f.code)"
+        }
+    }
+
+    /// The same for the section's failure line, in the app's language: the piece after “Couldn’t install Sill Camera: ”.
+    static func shownReason(_ f: Failure) -> String {
+        guard f.isSystemExtension else { return "error \(f.code) (\(f.domain))" }
+        switch f.code {
+        case 1: return String(localized: "macOS gave no reason")
+        case 2: return String(localized: "this build of Sill isn’t allowed to install it")
+        case 3: return String(localized: "Sill isn’t in the Applications folder")
+        case 4: return String(localized: "this build of Sill has no Sill Camera inside")
+        case 5: return String(localized: "its bundle has no identifier")
+        case 6: return String(localized: "another copy of it is in the way")
+        case 7: return String(localized: "macOS doesn’t know its kind of extension")
+        case 8: return String(localized: "its signature isn’t valid")
+        case 9: return String(localized: "macOS couldn’t validate it")
+        case 10: return String(localized: "this Mac’s administrator doesn’t allow it")
+        case 11: return String(localized: "the request was cancelled")
+        case 12: return String(localized: "a newer request took its place")
+        case 13: return String(localized: "an administrator has to allow it")
         default: return "error \(f.code)"
         }
     }
@@ -427,7 +448,7 @@ enum CameraExtensionPolicy {
             switch m.request {
             case .removing: return .removing
             case .removed: return .removed(afterRestart: m.removalAwaitsRestart)
-            case .removeFailed(let f): return .removeFailed(reason(f))
+            case .removeFailed(let f): return .removeFailed(shownReason(f))
             default: return .off(installed: m.facts.installedBuild != nil)
             }
         }
@@ -447,16 +468,16 @@ enum CameraExtensionPolicy {
         case .needsApproval: return .awaitingApproval
         case .rebootNeeded: return .needsRestart
         case .failed(let f):
-            guard f.isSystemExtension else { return .failed(reason(f)) }
+            guard f.isSystemExtension else { return .failed(shownReason(f)) }
             switch f.code {
             case 2, 4: return .unsupportedBuild
             case 3: return .needsApplications
             case 10: return .forbidden
-            default: return .failed(reason(f))
+            default: return .failed(shownReason(f))
             }
         case .removing: return .removing
         case .removed: return .removed(afterRestart: m.removalAwaitsRestart)
-        case .removeFailed(let f): return .removeFailed(reason(f))
+        case .removeFailed(let f): return .removeFailed(shownReason(f))
         }
     }
 
@@ -571,7 +592,7 @@ enum CameraExtensionPolicy {
     /// worked until an update. It opens Settings › Streaming, whose line says what to do. Nil in every other state.
     static func menuNotice(_ s: CameraExtensionState) -> (title: String, subtitle: String)? {
         guard s == .notFed(.notFound) else { return nil }
-        return ("Sill Camera Didn’t Start", "Settings › Streaming says how to start it.")
+        return (String(localized: "Sill Camera Didn’t Start"), String(localized: "Settings › Streaming says how to start it."))
     }
 
     // MARK: Settings › Permissions (AGENT-RULES rule 16)
