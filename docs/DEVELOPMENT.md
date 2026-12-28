@@ -2686,7 +2686,8 @@ is missing shows the English.
 - Where it is: `Packaging/Localizable.xcstrings` (Sill for Mac, compiled into
   Sill.app by `make-app.sh`) and `iOSClient/Localizable.xcstrings` (compiled
   by Xcode), with an `InfoPlist.xcstrings` beside each for the permission
-  prompts. A sentence StreamProtocol says is in both.
+  prompts (Sill Camera's one is `Packaging/CameraExtension-InfoPlist.xcstrings`).
+  A sentence StreamProtocol says is in both.
 - After changing words a person reads, run `Scripts/sync-strings.sh` and commit
   the catalogs with the change: it adds the new keys and marks the ones the
   source no longer says (`--drop-stale` takes them out). It needs Xcode, builds
@@ -2714,7 +2715,7 @@ You need a spreadsheet, not Xcode. German (`de`) as the example:
 3. `Scripts/strings.py import de de.csv` puts them into the catalogs, or says
    which rows have a placeholder wrong and changes nothing.
 4. For a new language, `Scripts/strings.py add de` lists it in both apps.
-5. `Tests/checks/localization/run.sh`, then a pull request with the four
+5. `Tests/checks/localization/run.sh`, then a pull request with the
    catalogs, `Packaging/Info.plist` and the iOS project.
 
 `Scripts/strings.py missing ja` lists what a language still lacks. A draft that no

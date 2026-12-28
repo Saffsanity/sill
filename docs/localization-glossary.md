@@ -6,9 +6,11 @@ reviewer who has read it sets it to "translated" (docs/DEVELOPMENT.md, "Adding a
 names that stay English in every language: Sill, Sill Camera, Sill Microphone, Sill Folder, Sill Recordings, Removed
 from Sill Folder, the app icons' names, and the keys as printed (esc, tab, ctrl, opt, cmd, shift).
 
-About thirty sentences stay English in every language because the source still builds them from English pieces
-(Connection Test's lines, two of the file card's, four of Unlock's that take a ready-made "‹Mac›’s"): a translation
-would show half English. They are translated once the source says them whole.
+Since 2026-12-28 Connection Test, the file card, the Sill Folder's notices and Unlock say their sentences whole, and no
+sentence of the catalogs is left in English because its source joins it from pieces. What stays English on purpose is in `Tests/checks/localization/english.txt`
+with why: Connection Test's All Figures, Copy Results and Stats for Nerds (figures and their names, so that a bug report
+reads the same in every language), Sill.log, and what a Mac sends a device of any language (its answers to a key of the key row among
+them, `MacKeyPolicy`).
 
 
 ## Words with an entry for each use
@@ -31,8 +33,19 @@ The same English, a word or a form of its own at each place (2026-12-25; the Key
 | smoothing | the picture's, Apple Pencil's lines' |
 | a device | Sill Microphone hears it (the plain key), "On a device: …" |
 | … Connected | one device by its name (the plain key), two or more |
+| Shortcut, Desktop, Sleep, Undo, Redo, Paste, Save, Reload, Close, Look Up | the name (the plain key), the word on a key of the key row |
+| Back | the back camera (the plain key), the page before (a key and the setup) |
+| Controls | the third line of Hold to Show Window Controls (the plain key), the key that opens Control Center |
+| Tab, Delete, Home | the key tab, the button, the Macs at home (the plain keys); a browser's tab, the key, a key and the home folder |
+| Code | a pairing code (the plain key), the key row for people who write code |
+| the Sill Folder | in a sentence (the plain key), as a place in a sync notice |
 | this Mac, this iPad; the Mac, the iPad in Connection Test | who does it, to whom it is done, after "to", "on", "of" |
 | ", " | a pause in the tour (the plain key), between the items of a list (ListSeparator) |
+
+A word on a key has room for about 49 points at 10.5 points' size (a key is 44 wide, with 3 of air at each side, and the word
+shrinks to 0.75 at most): eight Latin letters, four or five Chinese, Japanese or Korean ones. A longer one ends in "…". So
+the key has a shorter true word where the name is long: German Ruhe, Regler, Wechsel, Befehl, Desktop, Widerruf, Nochmal;
+Japanese 操作 (Control Center), 実行 (Shortcut), デスク (Desktop), Mac MIC; French Lancer, Contrôle; Spanish Despejar.
 
 One entry on purpose: On and Off of Share Camera and Share Microphone are the switch's state, as VoiceOver says it, and
 not the camera's; Allowed is the access that is allowed, whatever the permission; Direct, Wired and Remote are always
@@ -43,7 +56,8 @@ the connection. "Skipped" is worded without a gender.
 
 Read from all 1,204 sentences of YoshiokaAsahi (#474), which stay as written but "Open now" (below). The rest, drafted on 2026-12-25,
 follow these choices and are marked "needs review" in the catalogs. On 2026-12-26 the contributor went over a comparison of
-all the drafts with the English (#711) and reworded 34 of them, which are "translated" now: their words below come before a draft's.
+all the drafts with the English (#711) and reworded 34 of them, which are "translated" now: their words below come before a draft's. On 2026-12-28 they
+had read every Japanese draft as of 6ed71d31 (2026-12-26) and changed 16: those are "translated"; what is newer is a draft.
 
 ### Tone and form
 - Polite form (です・ます) in sentences; requests end in 〜してください; a failure is 〜できませんでした.
@@ -118,9 +132,10 @@ Places named in the new sentences use the words of this Mac's macOS 27 resources
 - App or アプリ: the OS changed; all 1,971 sentences say App.
 - ピクチャ・イン・ピクチャ (the contributor's) where today's OS writes ピクチャインピクチャ; 「他のAppからのペースト」 where it
   writes 「ほかのアプリからペースト」.
-- "Open now" was 今すぐ開く (open at once) in #474; it is a heading over the apps that are open, so 開いているApp.
+- "Open now" was 今すぐ開く (open at once) in #474; it is a heading over the apps that are open, so 開いているApp,
+  and since 2026-12-28 現在開いているApp (the contributor's).
 - New names of switches: 「映像いっぱいに表示」(Fill the Picture), 「ウインドウをデスクトップに表示」(Bring Windows to the
-  Desktop), 「外出先でも高フレームレート」(High Frame Rate Away), 「均一な動き」(Even Motion), 「カメラを左右反転」(Mirror Camera).
+  Desktop), 「外出先でも高フレームレート」(High Frame Rate Away), 「滑らかな動き」(Even Motion, the contributor's), 「カメラを左右反転」(Mirror Camera).
 
 
 ## Simplified Chinese (zh-Hans)
@@ -154,7 +169,8 @@ From the 721 sentences of zkkzkk (#308; 12 are Wangnov's from #238), which stay 
 
 From the 462 sentences of Wangnov and Ternence Fan (#238) and the 77 of Raymond Hou, who uses Sill in Taiwan and went over
 #238's (Wangnov/sill#2). Where he changed one of theirs, his stands. He marked his "needs review" himself, for a native
-reading, so they keep that mark until he says he has read them. The drafts were made from the Simplified Chinese ones:
+reading. On 2026-12-28 he named the ones he has read (seven he reworded, five of #238's, three he confirmed), which are
+"translated"; the others keep that mark until he says so. The drafts were made from the Simplified Chinese ones:
 characters by ICU's Hans-Hant, then Taiwan's words and #238's choices (a list of about 330 pairs), then read through
 sentence by sentence, and once more in Raymond Hou's words.
 
@@ -163,7 +179,7 @@ sentence by sentence, and once more in Raymond Hou's words.
 - Mac 這部 Mac; an iPhone or iPad named by kind 這台 %@; device 裝置 (一部裝置, 8 台裝置); pair 配對, code 配對碼;
   window 視窗, Desktop 桌面, Menus 選單, the bar 工具列, the key row 按鍵列, controls 控制項; picture 畫面, stream 串流,
   quality 畫質, resolution 解析度, frame rate 影格率; Settings 設定, Permissions 權限, Remote Access 遠端存取,
-  Direct Wireless Connection 無線直接連線, Send Audio 傳送音訊, clipboard 剪貼板, copy 拷貝, paste 貼上; network 網路,
+  Direct Wireless Connection 無線直連 (Raymond Hou, 2026-12-28, everywhere), Send Audio 傳送音訊, clipboard 剪貼板, copy 拷貝, paste 貼上; network 網路,
   internet 網際網路, address 位址, port 連接埠, keychain 鑰匙圈, key 金鑰; tap 點一下 ("Tap it to …" 點一下即可…), click
   按一下, swipe 滑動, scroll 捲動, trackpad 觸控式軌跡板, pointer 指標 (the text cursor 游標), with two fingers 兩指, USB cable
   USB 連接線; away from home 在外, or 遠端連線時 where it opens a sentence on what a device asks for; quit 結束, save 儲存,
@@ -177,8 +193,7 @@ sentence by sentence, and once more in Raymond Hou's words.
 - Apple's words from this Mac's macOS: 輔助使用, 螢幕錄影, 隱私權與安全性, 區域網路, 登入項目與延伸功能, 相機延伸功能,
   螢幕與系統錄音, 低耗電模式, 勿擾模式, 聽寫, 輸入方式, 功能鍵, 方向鍵, 變更鍵, 行動網路 / 行動數據, 主畫面, 鎖定畫面, 子母畫面,
   可卸除式卷宗, 指揮中心, Dock, Finder, 垃圾桶, Face ID, Touch ID, AirDrop, Caps Lock, Spotlight.
-- For a reviewer: a converted draft can keep a mainland turn of phrase that nobody has caught; 工具列 for Sill's bar; five of #238's
-  sentences still say "點一下它以…" or 傳輸線, where Raymond Hou's say 點一下即可 and 連接線.
+- For a reviewer: a converted draft can keep a mainland turn of phrase that nobody has caught; 工具列 for Sill's bar.
 
 
 ## German (de)
@@ -211,7 +226,7 @@ No contributor wrote German: all the sentences are drafts, marked "needs review"
 - For a reviewer: the tour's bold words are nouns or infinitives so that the pieces after them read as one sentence
   („Ziehen bewegt den Zeiger, Tippen klickt dort, wo er ist.“); „dieser Reihe“ for "this row" stands after "in".
 - Need a photo (the plan's l10n-room): Einstellungen and Schreibtisch under the bar's icons (the plan measured 73 and
-  68 pt in a 66 pt button), Wechseln and Mikro on the key row, Überspringen in the tour, Auf- oder Zuziehen as a
+  68 pt in a 66 pt button), Wechsel and Mikro on the key row, Überspringen in the tour, Auf- oder Zuziehen as a
   gesture's name, Eingeschaltet lassen, Halten zeigt Fenstertasten (the Settings row measured in three lines).
 
 
