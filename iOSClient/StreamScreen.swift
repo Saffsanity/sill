@@ -326,6 +326,7 @@ struct StreamScreen: View {
     /// This device's Larger Picture switch (the Settings panel's This iPhone; docs/larger-picture-plan.md).
     /// It acts only while a window streams (`largerPictureNow`).
     @AppStorage(StreamClient.largerPictureKey) private var largerPicture = false
+    @AppStorage(StreamFrameRate.ownKey) private var ownFrameRate = 0
     @AppStorage(StreamFrameRate.highFrameRateAwayKey) private var highFrameRateAway = StreamFrameRate.highFrameRateAwayDefault
     /// This device's touch mode on the stream picture (`TouchMode`, issue #178): Direct Touch by default.
     @AppStorage(TouchMode.defaultsKey) private var touchModeRaw: String?
@@ -643,6 +644,8 @@ struct StreamScreen: View {
                     let onPad = tourTargets[.trackpad] != nil
                     HDRNoticeCard(mac: client.macName.isEmpty ? String(localized: "the Mac") : client.macName, rate: fps, about: about,
                                   levers: HDRLever.offered(rate: fps, captureScale: state.settings.captureScale, paired: state.takesVirtualDesktop),
+                    HDRNoticeCard(mac: client.macName.isEmpty ? "the Mac" : client.macName, rate: fps, about: about,
+                                  levers: HDRLever.offered(rate: fps, about: about, rates: client.frameRates, captureScale: state.settings.captureScale, paired: state.takesVirtualDesktop),
                                   choose: { client.changeSettings($0.change); client.hdrNotice.close() },
                                   close: { withAnimation(.easeOut(duration: 0.2)) { client.hdrNotice.close() } })
                         .frame(maxWidth: onPad ? HDRNoticeCard.widest : HDRNoticeCard.inPicture)
@@ -908,8 +911,9 @@ struct StreamScreen: View {
         }
         // The move home uses the screen's rate, while VPN and internet routes also follow the local preference.
         .onChange(of: client.remoteRoute) { _, _ in sendViewport() }
-        .onChange(of: highFrameRateAway) { _, _ in
-            if client.remoteRoute?.capsFrameRateByDefault == true { sendViewport() }
+        // This device's own Frame Rate too, everywhere (one `onChange` for both: the compiler gives up on a longer chain).
+        .onChange(of: [ownFrameRate, highFrameRateAway ? 1 : 0]) { old, new in
+            if old[0] != new[0] || client.remoteRoute?.capsFrameRateByDefault == true { sendViewport() }
         }
         // The link's line over the stream (§6.7): a report arriving or clearing, or the panel, the
         // drawer or the pairing overlay opening or closing over it.

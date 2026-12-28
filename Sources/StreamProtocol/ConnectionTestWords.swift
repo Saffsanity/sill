@@ -19,6 +19,8 @@ public extension ConnectionTest {
         public var onDevice: Bool
         /// "iOS" or "iPadOS".
         public var system: String
+        /// The Frame Rates the device's row has, so that no other is advised (SettingsChoices.even).
+        public var frameRates = SettingsChoices.maxFPSBefore080
 
         /// A name as it stands inside a sentence, by what it does there: another language changes the words round it
         /// ("dieser Mac", "diesen Mac", "auf diesem Mac"), and a name as such stays the same everywhere.
@@ -34,23 +36,23 @@ public extension ConnectionTest {
         }
 
         /// On the device: `kind` is "iPhone" or "iPad".
-        public static func device(_ kind: String, mac: String) -> Viewer {
+        public static func device(_ kind: String, mac: String, frameRates: [Int] = SettingsChoices.maxFPSBefore080) -> Viewer {
             Viewer(device: String(localized: "This \(kind)"), mac: mac,
                    deviceInside: Inside(subject: String(localized: "this device (who does it)", defaultValue: "this \(kind)", comment: "“this iPad” as who does it: “60 fps: this iPad shows …”"),
                                         object: String(localized: "this device (to whom it is done)", defaultValue: "this \(kind)", comment: "“this iPad” as whom it is done to: “Move this iPad closer to the router.”"),
                                         after: String(localized: "this \(kind)")),
-                   macInside: Inside(name: mac), onDevice: true, system: system(kind))
+                   macInside: Inside(name: mac), onDevice: true, system: system(kind), frameRates: frameRates)
         }
         /// In Sill for Mac, with the device's name there.
-        public static func mac(device: String, kind: String) -> Viewer {
+        public static func mac(device: String, kind: String, frameRates: [Int] = SettingsChoices.maxFPSBefore080) -> Viewer {
             Viewer(device: device, mac: String(localized: "This Mac"), deviceInside: Inside(name: device),
                    macInside: Inside(subject: String(localized: "this Mac (who does it)", defaultValue: "this Mac", comment: "As who does it: “when this Mac is less busy”"),
                                      object: String(localized: "this Mac (to whom it is done)", defaultValue: "this Mac", comment: "As whom it is done to: “Let this Mac cool down.”"),
                                      after: String(localized: "this Mac", comment: "After “to”, “on”, “of”, “from”: “Turn off Low Power Mode on this Mac.”")),
-                   onDevice: false, system: system(kind))
+                   onDevice: false, system: system(kind), frameRates: frameRates)
         }
         /// The copied text's: no name of either.
-        public static func nobody(_ kind: String) -> Viewer {
+        public static func nobody(_ kind: String, frameRates: [Int] = SettingsChoices.maxFPSBefore080) -> Viewer {
             Viewer(device: kind, mac: String(localized: "Mac"),
                    deviceInside: Inside(subject: String(localized: "the device (who does it)", defaultValue: "the \(kind)", comment: "“the iPad” as who does it: “60 fps: the iPad shows …”"),
                                         object: String(localized: "the device (to whom it is done)", defaultValue: "the \(kind)", comment: "“the iPad” as whom it is done to: “Move the iPad closer to the router.”"),
@@ -58,7 +60,7 @@ public extension ConnectionTest {
                    macInside: Inside(subject: String(localized: "the Mac (who does it)", defaultValue: "the Mac", comment: "As who does it: “when the Mac is less busy”"),
                                      object: String(localized: "the Mac (to whom it is done)", defaultValue: "the Mac", comment: "As whom it is done to: “Let the Mac cool down.”"),
                                      after: String(localized: "the Mac (after to, on, of)", defaultValue: "the Mac", comment: "After “to”, “on”, “of”, “from”: “Speed to the Mac”")),
-                   onDevice: false, system: system(kind))
+                   onDevice: false, system: system(kind), frameRates: frameRates)
         }
         private static func system(_ kind: String) -> String { kind == "iPad" ? "iPadOS" : "iOS" }
         /// The device's kind by its model identifier: "iPad" for one of those, else "iPhone".
@@ -411,7 +413,7 @@ public extension ConnectionTest {
                 if let fits = fits(r) {
                     add((out.isEmpty ? "Choose \(fits.name): " : "Until then, choose \(fits.name): ") + why)
                 } else if (r.picture.fps ?? 0) > 60 {
-                    add("Choose 60 fps: " + why)
+                    add("Choose \(rateThatFits(r, of: v.frameRates)) fps: " + why)
                 } else {
                     add((cable ? "Try another USB cable: " : "Use the USB cable, or a faster network: ") + why)
                 }
@@ -427,7 +429,10 @@ public extension ConnectionTest {
                 case .mac:
                     let why = String(localized: "\(v.macInside.subject) keeps up with \(whole(encoded)) of \(whole(sent)) frames a second.")
                     if let e = r.picture.encodeMs, let fps = r.picture.fps, e > 1000 / Double(max(fps, 1)) {
-                        let ways = [r.picture.standard == true ? nil : String(localized: "choose Standard resolution"), r.picture.prioritized == true ? nil : String(localized: "turn on Prioritize Encoding Speed")].compactMap { $0 }
+                        // A rate this Mac was measured to hold first, and then no switch that costs something of the picture.
+                        let holds = rateTheEncoderHolds(r, of: v.frameRates)
+                        let ways = (holds.map { [String(localized: "choose \($0) fps"), r.picture.standard == true ? nil : String(localized: "Standard resolution")] }
+                            ?? [r.picture.standard == true ? nil : String(localized: "choose Standard resolution"), r.picture.prioritized == true ? nil : String(localized: "turn on Prioritize Encoding Speed")]).compactMap { $0 }
                         let how = !ways.isEmpty ? ways.joined(separator: ", or ") : fast ? String(localized: "choose 60 fps") : nil
                         if let how { add(how.prefix(1).uppercased() + how.dropFirst() + ": " + why) }
                     } else {
@@ -562,10 +567,10 @@ public extension ConnectionTest {
         // MARK: Copy Results
 
         /// Every figure as text, for a bug report: no name of a person, a machine or a network, and no address. `when` is the
-        /// test's time as the caller writes it.
-        public static func copyText(_ r: Report, when: String) -> String {
+        /// test's time as the caller writes it, `frameRates` the viewer's.
+        public static func copyText(_ r: Report, when: String, frameRates: [Int] = SettingsChoices.maxFPSBefore080) -> String {
             let clean = r.cleaned()
-            let v = Viewer.nobody(Viewer.kind(ofModel: clean.device.model))
+            let v = Viewer.nobody(Viewer.kind(ofModel: clean.device.model), frameRates: frameRates)
             var lines = ["Sill Connection Test", when, "Overall: \(headline(clean)). \(answer(clean, v))"]
             for s in figures(clean, v) {
                 lines += ["", "\(s.title): \(word(s.verdict, of: s.part))"] + s.rows.map { "\($0.name): \($0.value)" }

@@ -379,6 +379,18 @@ device keeps working with Macs from the first public build on, or each says why
   it can be made), whatever else the change holds. A device sends one only to a Mac that said `unchosen` on this connection, once a
   connection, and keeps the answer for a Mac that does not: **an older Mac is never sent it, so its setting is never overwritten**, and
   nothing is said there. An older device skips the key and sends no mark.
+- Frame Rate's 40 and 80 fps (2026-12-27): the same way in the same key, no new field: `SettingsChoices.maxFPS` is 30, 40, 60, 80 and
+  120. A Mac without them says 30, 60 and 120, or nothing, so no device asks it for 40 or 80; a device without them offers the three it
+  knows of the five a Mac says and shows a 40 or an 80 the Mac holds with no segment selected. The stream's rate itself is a number both
+  ends have always taken (a 75 Hz monitor's 75), so an older device plays a stream of 40 or 80. **90** was this choice in test builds
+  from 2026-12-24 to 27 and in no release: it is no choice of Sill's now. A Mac refuses it from a device as any rate it does not
+  list ("frame rate limit 90", its old value kept), a list that names it is read without it, and a 90 a test build kept is 80
+  (`SettingsChoices.today`). As a number in a viewport or a stream it is a rate like any other, a monitor's 90 among them.
+- Each device's own Frame Rate (2026-12-27): no new field. A device asks for it in its viewport's `fps`, which every Mac has
+  always taken, and changes the Mac's Frame Rate (kind 17) only to raise it to a rate it would hold. A Mac before sends every device the highest rate
+  asked; an older device's pick still sets the Mac's Frame Rate. While the devices' rates differ the encoder may put half its frames in
+  a second temporal layer (HEVC's own, in its parameter sets), which every device's decoder takes; frames of that layer are left out for the
+  slower one, and kind 16's `stream.fps` says each device the rate it is sent.
 - Whose size the Virtual Desktop has (2026-12-22, Sill for Mac 0.7.1): kind 16's `virtualDesktopState` says
   `matchesDevice`, optional: true while it follows the device ("This device"), false with a size the person chose on the
   Mac or the main display's. A Mac before says nothing, and a device takes that as true; an older device skips the key.
