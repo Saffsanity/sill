@@ -1,0 +1,7 @@
+# Sound in the key row (SoundKey) on an iPad mini upright, in a narrow window (its split row), and the line over the picture.
+#   Scripts/harness-photos.sh Scripts/harness-photos/sound-key-ipad-mini.cases --device ipad-mini
+mini-on               -SillLayout 744x1133 -SillSound on -SillActive desktop
+mini-four             -SillLayout 744x1133 -SillSound on -SillMicCase waiting -SillCameraCase idle -SillActive desktop
+mini-compact          -SillLayout 500x710 -SillIdiom pad -SillSound on -SillMicCase waiting -SillCameraCase idle
+mini-slide-over       -SillLayout 375x710 -SillIdiom pad -SillSound muted
+told-mini             -SillLayout 744x1133 -SillSound on -SillActive desktop -SillSoundOffAt 2 --wait=4.5

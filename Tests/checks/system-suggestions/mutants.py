@@ -38,10 +38,9 @@ M = [
     # A turn.
     ("backspaces eat what the Mac has first", S, "if !typed.isEmpty { typed.removeLast() } else if !mended.isEmpty", "if !mended.isEmpty"),
     ("what is typed after belongs to the word", S, "if deleted > 0, mended.isEmpty, typed.isEmpty { mended = text } else { typed += text }", "if deleted > 0 { mended += text } else { typed += text }"),
-    ("typed text a correction", S, "            guard deleted > 0 else { return .text(new) }\n", ""),
     ("the person's backspace checked", S, "            guard !new.isEmpty else { return .backspaces(deleted) }     // the person's own\n", ""),
     ("the whole word again", S, "let same = zip(old, new).prefix { $0 == $1 }.count", "let same = 0"),
-    ("a word finished is a correction", S, "            guard gone > 0 else { return .text(text) }\n", ""),
+    ("typed text and a word finished are corrections", S, "            guard gone > 0 else { return .text(text) }      // typed, or a word finished\n", ""),
     ("the space lost with the word", S, '(Self.ending(old).isEmpty ? Self.ending(mended) : "") + typed', "typed"),
     ("the end of the word twice", S, '(Self.ending(old).isEmpty ? Self.ending(mended) : "") + typed', "Self.ending(mended) + typed"),
     ("what came after lost", S, '(Self.ending(old).isEmpty ? Self.ending(mended) : "") + typed', '(Self.ending(old).isEmpty ? Self.ending(mended) : "")'),

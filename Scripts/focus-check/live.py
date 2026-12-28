@@ -162,7 +162,7 @@ def corrections(out):
     and a checked correction, typed only where what stands before the cursor is what the device typed."""
     fields = "field 0.1,0.1,0.4,0.05;mends 0.1,0.3,0.4,0.05;code 0.1,0.5,0.4,0.05;search 0.1,0.7,0.4,0.05;password 0.6,0.1,0.3,0.05"
     host = Host(out, "corrections", fields)
-    def typed(text, at): return "--input=" + json.dumps({"text": text}) + f"@{at}"
+    def typed(text, at): return "--input=" + json.dumps({"text": {"_0": text}}) + f"@{at}"
     def correct(after, back, text, otherwise, at):
         return "--correct=" + json.dumps({"after": after, "backspaces": back, "text": text, "otherwise": otherwise}) + f"@{at}"
     try:
@@ -201,13 +201,13 @@ def picks(out):
     the host's own clock, at 10 s) stops it, and a field that cannot be read takes it unchecked."""
     fields = "completes 0.1,0.1,0.4,0.05;field 0.1,0.3,0.4,0.05;silent 0.1,0.7,0.4,0.05;+10 p"
     host = Host(out, "picks", fields)
-    def typed(text, at): return "--input=" + json.dumps({"text": text}) + f"@{at}"
+    def typed(text, at): return "--input=" + json.dumps({"text": {"_0": text}}) + f"@{at}"
     def pick(after, back, text, at, **more):
         return "--correct=" + json.dumps(dict({"after": after, "backspaces": back, "text": text, "blind": True}, **more)) + f"@{at}"
     def backs(): return sum("Test input: key 51 down" in l for l in host.lines)
     counts = {}
     try:
-        g = client(out, "g", host.port, 20, "--text-focus", "--no-select", f"--tap={FIELD}@2", typed("hel", 3), pick("hel", 2, "at ", 4),
+        g = client(out, "g", host.port, 20, "--text-focus", f"--tap={FIELD}@2", typed("hel", 3), pick("hel", 2, "at ", 4),
                    pick("hat ", 1, "", 4.01), typed(",", 4.02),                         # a comma straight behind it closes up
                    "--tap=0.2,0.32@6", typed("hel", 7), pick("hel", 1, "llo ", 13.5),   # a letter came at the Mac meanwhile
                    "--tap=0.2,0.72@15", typed("hel", 16), pick("hel", 1, "llo ", 17), pick("hel", 1, "llo ", 18, blind=False))

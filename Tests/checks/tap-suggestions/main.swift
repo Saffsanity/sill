@@ -427,8 +427,9 @@ d.press(0x2A)
 check(d.shown.first == "the", "and the word goes on with the next tap")
 d = desk { $0.type("the "); }
 check(d.tap.shelf.shows && !d.tap.shelf.live && d.tap.shelf.words == ["there", "then", "they"], "between two words they stay, deaf: no flash of the controls")
+let faded = d.tap.shelf
 d.choose(0)
-check(d.text == "the ", "a tap on one then does nothing")
+check(d.text == "the " && d.tap.shelf == faded, "a tap on one then does nothing: nothing typed, and the controls do not flash up")
 d.tap.due(at: d.time + TapShelf.between)
 check(!d.tap.shelf.shows, "for a moment only")
 d = desk { $0.type("the"); $0.tap.putAway() }
@@ -523,12 +524,12 @@ check(client.contains("if message.dropped == DictatedBreak.checkedDropped { self
 let host = read("Sources/SillHost/StreamCoordinator.swift"), looker = read("Sources/SillHost/TextFocusWatcher.swift"), reader = read("Sources/SillHost/TextFocusReader.swift")
 check(host.contains("list.dictatedBreaks = DictatedBreak.completionGeneration") && host.contains("textFocus.check(after: b.after ?? \"\", blind: b.blind == true)")
       && host.contains("b.checkedEvents(matches: matches, completed: verdict == .completed)") && host.contains("heldInput = Array(held[(n + 1)...])\n                return lookThenType(b, from: connection)"), "the Mac says so, looks, takes a completion away, and a second one waits its turn")
-check(looker.contains("if isTerminal(app), blind { return .unreadable }") && looker.contains("let app = appToAsk() else { return .noAnswer }") && reader.contains("CaretCheck.isCompletion(role: role")
+check(looker.contains("if isTerminal(app), blind { return .unreadable }") && looker.contains("case .app(let app) = appToAsk(), OwnApp.asksFocus(front: app, ownKey: NSApp?.keyWindow != nil) else { return .noAnswer }") && reader.contains("CaretCheck.isCompletion(role: role")
       && reader.contains("return selected.length > 0 ? .completed(text) : .text(text)"), "a terminal is not read, another app in front is not typed into")
 check(glue.contains("tapsTimer = next.until.map") && glue.components(separatedBy: "tapsTimer = ").count == 2 && !rules.contains("Timer") && !rules.contains("Task"), "one wait, and only while they show")
 for name in ["print(", "UserDefaults.", "write(", "note(", "Log"] { check(!rules.contains(name), "the letters are never stored nor logged: \(name)") }
-check(panel.contains("if laptopKeyboard { TapSuggestionsRows(offered: TextFocus.hostSays(client.hostTextFocus), mac: mac) }") && panel.contains("book.want(now || swipe)")
-      && panel.contains("swipe: now) || now) }"), "its row, and the words stay while either wants them")
+check(panel.contains("Rows { one(.wordSuggestions) }.padding(.top, 10)\n                TapSuggestionsNotes()") && panel.contains("SwipeWordBook.shared.want(now || swipe)")
+      && panel.contains("swipe: now) || now)\n"), "its row, and the words stay while either wants them")
 
 print(failures == 0 ? "tap-suggestions: \(checks) checks passed" : "tap-suggestions: \(failures) of \(checks) checks FAILED")
 exit(failures == 0 ? 0 : 1)

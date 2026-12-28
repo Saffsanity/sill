@@ -229,7 +229,7 @@ let took = link.range(of: "proxy.suggestions.took(said)"), raise = link.range(of
 check(took != nil && raise != nil && took!.lowerBound < raise!.lowerBound, "the place is taken in before a keyboard comes up for it")
 check(link.contains("let focus = StreamClient.textFieldKeyboardOn ? said : said.state"), "with Keyboard for Text Fields off a tap brings up and moves nothing")
 check(client.contains("textFocusPlaces = false\n        textFocusStopped = false\n        updateTextFocusAsk()"), "a new connection is asked anew")
-check(panel.contains("client.updateTextFocusAsk()\n                client.onTextField?(.suggestionsSwitched)"), "the switch asks the Mac, and the keyboard follows")
+check(panel.contains("client.updateTextFocusAsk()\n            client.onTextField?(.suggestionsSwitched)"), "the switch asks the Mac, and the keyboard follows")
 
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

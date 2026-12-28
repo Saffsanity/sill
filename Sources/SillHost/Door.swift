@@ -25,7 +25,9 @@ import StreamProtocol
 /// Refusals, backoffs and handshakes that never finished are counted and reported at most once a
 /// minute, one line each per door. Devices' connections that never finish theirs one after another,
 /// with none through since, are a run (StallRun, issue #314): the third in a row is said in the menu
-/// (`onStalls`) and the log, and at the home door the server replaces its listener once.
+/// (`onStalls`) and the log, and at the home door the server replaces its listener once. The log then
+/// says, in a line of its own, whether macOS's own log has its network filter failing inside this
+/// process (FilterLog, FilterSigns).
 ///
 /// Admitted sessions pass the device gate here, one place for both doors (DeviceGate; with the
 /// floor above "0" the hello, the first message inside TLS, is read before anything is registered,
@@ -179,6 +181,32 @@ final class Door {
             self?.verify(fp, alpn) ?? false
         }
     }
+
+    /// The observer below TLS on this door's listener (TLSGroupObserver; docs/post-quantum-plan.md,
+    /// step 1): one line per connection saying which key-exchange group its handshake negotiated,
+    /// what the device offered, and the hellos' sizes; 20 a minute at most (TLSHello.Lines), but every
+    /// one on a test host, whose gate counts them. Nothing else changes: it reads the two hellos
+    /// in plain and steps aside, and it never refuses a connection.
+    func observeKeyExchange(_ params: NWParameters) {
+        let door = kind == .home ? "Home door" : "Remote door"
+        TLSGroupObserver.add(to: params) { [keyExchangeLines, testHost] o, remote in
+            var from = ""
+            if case .hostPort(let host, _)? = remote { from = " (\(StreamServer.addressText(host).text))" }
+            let line = "\(door): \(TLSHello.logLine(o))\(from)"
+            if let written = testHost ? line : keyExchangeLines.take(line, now: Self.clock()) { print(written) }
+        }
+    }
+
+    /// The door's TLSHello.Lines, for every listener it has (a report comes on its connection's queue).
+    private final class KeyExchangeLines: @unchecked Sendable {
+        private let lock = NSLock()
+        private var lines = TLSHello.Lines()
+        func take(_ line: String, now: Double) -> String? {
+            lock.lock(); defer { lock.unlock() }
+            return lines.take(line, now: now)
+        }
+    }
+    private let keyExchangeLines = KeyExchangeLines()
 
     // MARK: Admission
 
@@ -371,7 +399,7 @@ final class Door {
             switch self.kind {
             case .remote:
                 guard let paired = snapshot.paired[fp] else { c.cancel(); return }
-                let label = OriginPolicy.label(origin, interface: p.interface, serviceName: p.interface.flatMap { snapshot.serviceNames[$0] }) ?? "by address"
+                let label = OriginPolicy.label(origin, interface: p.interface, serviceName: p.interface.flatMap { snapshot.serviceNames[$0] }) ?? String(localized: "by address")
                 server.serve(c, route: .remote(origin: origin, label: label, fingerprint: fp, name: paired), hello: hello,
                              admitted: { print("Remote client connected: \(paired) \(label) (\(endpoint))") })
             case .home:
@@ -404,7 +432,8 @@ final class Door {
     /// held back toward its deadline), then DoorPolicy.pairing says how it is treated: judged on the
     /// main actor (an ask at home, or a proof for the pairing window), or, for an ask at the remote
     /// door and for a request of a later generation (`v` not 1) at either, answered `closed` here
-    /// with no try counted. One kind 20 back, then closed once that is sent (or after 250 ms). A
+    /// with no try counted. One kind 20 back, then closed once that is sent (or after 250 ms); to a
+    /// device that waits for this Mac's person (`PairRequest.waits`), one more before it. A
     /// device that goes away before its kind 19 is not refused, only closed. Pairing is never
     /// refused for the device's age (DeviceGate judges sessions only): a device too old for this
     /// Mac's sessions can still pair, and hears the update notice when it connects.
@@ -434,6 +463,12 @@ final class Door {
                     queue.async {
                         let message = StreamMessage(kind: .pairResult, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
                                                     payload: Wire.encode(result)).serialized()
+                        // The device waits for this Mac's person (CableAsk): another kind 20 follows on this connection,
+                        // which whoever holds `reply` keeps until then.
+                        if result.waiting == true {
+                            c.send(content: message, completion: .contentProcessed { _ in })
+                            return
+                        }
                         c.send(content: message, completion: .contentProcessed { _ in c.cancel() })
                         queue.asyncAfter(deadline: .now() + 0.25) { c.cancel() }
                     }
@@ -469,6 +504,14 @@ final class Door {
     func cableDevice(of c: NWConnection) -> CableLink.Ancestry? {
         guard kind == .home, let s = Self.source(of: c) else { return nil }
         return cableDevice(s, ownAddresses: InterfaceSnapshot.ownAddresses())
+    }
+
+    /// What is at the other end of the cable on interface `scope` now, read afresh: a question about a device leaves when
+    /// it is unplugged (CableQuestions.look). Any thread.
+    func cableNow(_ scope: String) -> CableLink.Ancestry? {
+        if let cableStandIn, scope == cableStandIn { return CableLink.testAncestry }
+        let a = InterfaceSnapshot.readCable(scope).ancestry
+        return CableLink.isPhoneOrPadCable(a) ? a : nil
     }
 
     private func cableDevice(_ s: (bytes: [UInt8], scope: String?, display: String), ownAddresses: Set<[UInt8]>) -> CableLink.Ancestry? {
@@ -606,6 +649,9 @@ final class Door {
             let replacing = replace && kind == .home && server?.replaceStalledListener() == true
             if replacing { stallRun.replaced(now: now) }
             print(StallRun.sayLine(door: door, count: stallRun.count, from: DoorPolicy.names(stallRun.from), replacing: replacing))
+            // What macOS's own log has of its network filter inside this process, in a line of its own a moment later:
+            // the reporters of #314 found the cause there, with Terminal (FilterSigns). Off this queue.
+            FilterLog.read(last: StallRun.span) { print(FilterSigns.line(door: door, $0, minutes: Int(StallRun.span / 60))) }
             onStalls?(true)
         case .noHelp: print(StallRun.noHelpLine(door: door))
         }
