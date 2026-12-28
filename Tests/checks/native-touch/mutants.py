@@ -63,6 +63,11 @@ MUTANTS = [
     ("the touchscreen goes under a finger", P, "out += takeBack() + [.remove]; screen = .none", "out += [.remove]; screen = .none"),
     ("the reason said each time", P, "        if no != lineSaid, no != .nothingShown {", "        if no != .nothingShown {"),
     ("a line for nothing shown", P, "        if no != lineSaid, no != .nothingShown {", "        if no != lineSaid {"),
+    ("gone, said while another is being made", P, "        guard screen == .none else { return nil }\n", ""),
+    ("gone, said beside its reason", P, "        case .some: return nil\n", "        case .some(let no): return no.words\n"),
+    ("gone for want of a device, said to be Sill's quitting", P, '(asking.isEmpty ? "no device', '(!asking.isEmpty ? "no device'),
+    ("gone with nothing shown, not said", P, 'case .nothingShown?: return "Native Touch: the touchscreen is gone: " + NativeTouchPolicy.No.nothingShown.words', "case .nothingShown?: return nil"),
+    ("a device that leaves said to ask", P, '(on ? "asks for it."', '(!on ? "asks for it."'),
     ("Sill quits with the touchscreen there", P, "        return back + [.remove]\n", "        return back\n"),
     # The fingers
     ("the same fingers reported again", P, "        guard !next.isEmpty, next != was", "        guard !next.isEmpty, true || next != was"),

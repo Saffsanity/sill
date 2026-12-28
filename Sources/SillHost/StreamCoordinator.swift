@@ -872,6 +872,9 @@ package final class StreamCoordinator {
     private var ghostOwed: (touch: TitleBarTouch, device: ObjectIdentifier)?
     /// Devices whose fingers were down as the lock changed: no title bar's until they have all left.
     private var staleFingers: Set<ObjectIdentifier> = []
+    /// The devices that ask for the touchscreen now (`TouchFrame.on`), for the log alone: a press of one that comes as the
+    /// mouse's is counted (`touch.asPointer`).
+    private var nativeTouchAsking: Set<ObjectIdentifier> = []
     private var titleBarSaid: NativeTouchTitleBar.Choice?
     /// TEST ONLY: SILL_TEST_TITLE_BAR (NativeTouchSettings.testTitleBar).
     private let testTitleBar: NativeTouchTitleBar.Choice?
@@ -1398,6 +1401,7 @@ package final class StreamCoordinator {
                 self.titleBarLetsGo(id)
                 self.touching[id] = nil
                 self.staleFingers.remove(id)
+                self.nativeTouchAsking.remove(id)
                 self.nativeTouch.gone(id)
                 self.sharpIconsSent[id] = nil
                 LostInputs.forget(id)
@@ -3105,6 +3109,7 @@ package final class StreamCoordinator {
             // A synthetic host acts on nothing: it posts no event (InputInjector.dryRun), so it
             // activates and raises nothing either.
             if !synthetic { raiseIfInteracting(event, from: device) }
+            if nativeTouchAsking.contains(device), case .pointer(.leftDown, _, _) = event { Stats.shared.bump("touch.asPointer") }
             if landsElsewhere(), !injector.isUpOfSomethingDown(event) {
                 LostInputs.count(.away, from: device, person: Self.isAnAct(event))
                 return
@@ -10496,7 +10501,7 @@ package final class StreamCoordinator {
         nativeTouch.keep(Set(connections.keys))
         nativeTouch.update(shown: active != .none && !placeholderStreams, target: on ? nativeTouchTarget() : nil)
         if on, nativeTouchSaid == nil { nativeTouchSaid = NativeTouch.not }
-        if !on { titleBarLetsGo(); nativeTouchSaid = nil; broadcastList() }
+        if !on { titleBarLetsGo(); nativeTouchSaid = nil; nativeTouchAsking = []; broadcastList() }
     }
 
     /// The streamed source's rectangle, as for every input; a test host's is its test pattern's.
@@ -10539,6 +10544,9 @@ package final class StreamCoordinator {
         guard nativeTouchSaid != nil, synthetic || sessionPaired(id) else { LostInputs.count(.touchRefused, from: id); return }
         if let on = frame.on {
             if !on { titleBarLetsGo(id) }
+            if on ? nativeTouchAsking.insert(id).inserted : nativeTouchAsking.remove(id) != nil {
+                print(NativeTouchPolicy.asks(on, device: deviceName(id: id)))
+            }
             nativeTouch.asks(on, id)
         }
         guard let fingers = frame.touches else { return }
@@ -10652,6 +10660,8 @@ package final class StreamCoordinator {
             if let was {
                 Stats.shared.bump("touch.titleClick")
                 print(NativeTouchTitleBar.went(was, depth: title.depth, app: title.window.app, on: title.on))
+            } else {
+                Stats.shared.bump("touch.titleNone")        // the device took it back, or no longer names it: nothing was clicked
             }
             titleBarLeft(title, was: was ?? .touch, lifted: was != nil, from: id)
             return true

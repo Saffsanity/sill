@@ -43,7 +43,7 @@ def verdict(ok, what):
     print(("ok   " if ok else "FAIL ") + what, flush=True)
 
 
-def play(out, label, seconds, frames, env, during=None):
+def play(out, label, seconds, frames, env, during=None, more=()):
     """One host and one client showing the test pattern; `frames`: (T, TouchFrame). The host's lines and the client's text."""
     lines = []
     e = {**{k: v for k, v in os.environ.items() if not k.startswith("SILL_")}, **BASE_ENV, **env}
@@ -59,7 +59,7 @@ def play(out, label, seconds, frames, env, during=None):
             found = re.findall(r"127\.0\.0\.1:(\d+) \(LISTEN\)", r)
             if found: port = found[0]; break
         if port is None: raise SystemExit(f"{label}: no listening port: {lines[-5:]}")
-        args = [f"--raw57={json.dumps(f).encode().hex()}@{t}" for t, f in frames]
+        args = [f"--raw57={json.dumps(f).encode().hex()}@{t}" for t, f in frames] + list(more)
         if during: threading.Thread(target=during, daemon=True).start()
         c = subprocess.run([sys.executable, "-I", CLIENT, port, str(seconds), "desktop", *args], capture_output=True, text=True,
                            timeout=seconds + 30, env=e)
@@ -92,7 +92,7 @@ def main():
     back = [(4.0, {"touches": [f(4, .1, .1)]}), (4.1, {"touches": [f(4, .1, .1, "cancel")]})]
     left = [(4.5, {"touches": [f(5, .9, .9)]})]
     junk = [(4.2, {"touches": [f(1, .1, .1), f(1, .2, .2)]}), (4.25, {"touches": [f(77, .1, .1)]}), (4.3, {})]
-    lines, text, said = play(out, "fingers", 8, [(2.0, {"on": True})] + tap + pinch + back + junk + left + [(6.5, {"on": False})], log)
+    lines, text, said = play(out, "fingers", 8, [(2.0, {"on": True})] + tap + pinch + back + junk + left + [(6.5, {"on": False})], log, more=["--tap=0.5,0.5@5.8"])
     verdict(asked(said) == [1, 2, 1], f"fingers: the list says 1 once something streams, then 2 once asked, then 1: {said}")
     want = ["1 down 0.2500,0.5000", "1 lifted 0.2500,0.5000",
             "2 down 0.4000,0.5000", "2 down 0.4000,0.5000; 3 down 0.6000,0.5000", "2 down 0.4500,0.5000; 3 down 0.5500,0.5000",
@@ -106,6 +106,12 @@ def main():
     said_cancelled = [l for l in lines if "was cancelled by the device, so macOS makes no click of it" in l]
     verdict(len(said_cancelled) == 1, f"fingers: the one the device cancelled is said, once, and no other: {said_cancelled}")
     verdict(sum("Test touch: touchscreen for display" in l for l in lines) == 1 and sum("Test touch: touchscreen removed" in l for l in lines) == 1, "fingers: one touchscreen, made and removed")
+
+    asks = [l.split("Native Touch: ", 1)[1] for l in lines if re.search(r"Native Touch: .* asks for it|Native Touch: the touchscreen is gone", l)]
+    verdict(len(asks) == 3 and asks[0].endswith(" asks for it.") and "no longer asks for it" in asks[1] and asks[2] == "the touchscreen is gone: no device asks for it now.",
+            f"fingers: the log says who asks, who no longer does, and that the touchscreen is gone, once each: {asks}")
+    clicks = sum(int(n) for l in lines for n in re.findall(r"touch\.asPointer (\d+)", l))
+    verdict(clicks == 1, f"fingers: a click sent as the mouse's while it asks is counted: {clicks}")
 
     lines, text, said = play(out, "gone", 4, [(2.0, {"on": True}), (3.8, {"touches": [f(1, .5, .5)]})], log)
     got = reports(lines); order = [l for l in lines if l.startswith("Test touch: report") or l.startswith("Test touch: touchscreen removed")]
