@@ -82,7 +82,7 @@ struct FoundMac: Identifiable, Hashable {
     /// word (`homeWord`): how its Mac is reachable (`method`), "Not paired" or "Update Sill", or nil.
     /// With the Mac's version beside a word that says how it is reached (#496): "Wi‑Fi · 0.7.1".
     var word: String? {
-        route == .remote ? "Remote" : homeWord.word.map { VersionTXT.beside($0, version: version, saysRoute: homeWord.saysRoute) }
+        route == .remote ? String(localized: "Remote", comment: "How a device reaches the Mac: a remote connection") : homeWord.word.map { VersionTXT.beside($0, version: version, saysRoute: homeWord.saysRoute) }
     }
 }
 
@@ -104,13 +104,31 @@ enum SessionRoute: Equatable {
 final class StreamClient: ObservableObject {
     // Connection. The setters of what the connect screen shows are internal: the DEBUG harness
     // seeds them.
+    enum StatusKind {
+        case searchingNetwork, searchingNearby, localNetworkPermission, homeAsk, message
+
+        var followsDiscovery: Bool {
+            self == .searchingNetwork || self == .searchingNearby || self == .localNetworkPermission
+        }
+        var isQuietSearch: Bool { self == .searchingNetwork || self == .searchingNearby }
+    }
+    // Discovery and pairing own their status lines by kind, independently of the displayed words.
+    private(set) var statusKind: StatusKind = .searchingNetwork
     @Published var status = StreamClient.lookingOnNetwork {
         didSet {
+            statusKind = .message
+            if notice != nil { notice = nil }
             #if DEBUG
             if status != oldValue { print("status: \(status)") }    // the simulator tests read the status line here
             #endif
         }
     }
+
+    func setStatus(_ text: String, kind: StatusKind) {
+        status = text
+        statusKind = kind
+    }
+
     /// The connect screen's rows (DiscoveryPolicy.rows): every Mac the network browser lists, then
     /// those seen only over peer-to-peer Wi-Fi.
     @Published var macs: [FoundMac] = []
@@ -231,7 +249,11 @@ final class StreamClient: ObservableObject {
     /// Pair This iPad…'s ask over a session at home that speaks TLS (`askOverStream`): the line the
     /// overlay shows under its title, from what the Mac answered; nil over any other session, where
     /// kind 21 asks as before (a plain door always opens a window for it).
-    @Published var overlayAskLine: String?
+    @Published var overlayAskLine: String? {
+        didSet { overlayAskIsPending = false }
+    }
+    // The initial request stays silent; an answer's words do not decide whether it is pending.
+    var overlayAskIsPending = false
     /// That ask's dial while it runs, and, once the Mac showed a code for it, where the overlay's
     /// Cancel withdraws it (`endOverlayAsk`).
     var overlayAskDialer: HomeDialer?
@@ -253,9 +275,9 @@ final class StreamClient: ObservableObject {
 
     /// The connect screen's idle status lines: only these follow the nearby search and Local Network
     /// access (updateDiscovery); any other status (a disconnect, a failure) stays as it was set.
-    static let lookingOnNetwork = "Looking for Macs on this network"
-    static let lookingNearby = "Looking for Macs on this network and nearby"
-    static let allowLocalNetwork = "To find your Mac, allow Local Network for Sill in Settings."
+    static var lookingOnNetwork: String { String(localized: "Looking for Macs on this network") }
+    static var lookingNearby: String { String(localized: "Looking for Macs on this network and nearby") }
+    static var allowLocalNetwork: String { String(localized: "To find your Mac, allow Local Network for Sill in Settings.") }
 
     // Switcher catalog, as the host sends it. Published on main.
     /// The session's title for the Mac (MacTitles.session): this device's own name for it (Rename…) while the
@@ -519,15 +541,18 @@ final class StreamClient: ObservableObject {
     var lastViewport: Viewport?
 
     // The Mac's sound (kind 43; docs/audio-plan.md §7.5, StreamClient+Audio.swift, AudioOutput).
-    /// This device's mute, the Settings panel's Mute switch (right under Send Audio; off by default): local, remembered
+    /// This device's mute, the Settings panel's Mute switch (right under Send Audio; off by default) and the key row's Sound (SoundKey): local, remembered
     /// (`Sill.soundMuted`; the switch saves it through `setSoundMuted`), told to the Mac only as the
     /// sound not taken now (`updateTakes`), so it is not sent. Main thread.
     @Published var soundMuted = UserDefaults.standard.bool(forKey: StreamClient.soundMutedKey) {
         didSet { if soundMuted != oldValue { sound.setMuted(soundMuted); updateTakes() } }
     }
-    /// Whether the Mac had sound (`macHasSound`) when a move handed the session over: the panel's Mute
-    /// switch stays until the new connection's first kind 16 says (the same Mac). Nil outside a move. Main.
+    /// Send Audio as it was (`sendsSound`) when a move handed the session over: the panel's Mute switch and the key row's
+    /// Sound stay as they are until the new connection's first kind 16 says (the same Mac). Nil outside a move. Main.
     var soundAcrossMove: Bool?
+    /// The line that the sound is off for every device shows (SoundKey.tellsOff), and what takes it away. Main thread.
+    @Published var soundOffNotice = false
+    var soundOffExpiry: DispatchWorkItem?
     /// The sound's output: its queue, the playout, the decoder and the engine. The panel's refresh is
     /// this device's screen's, as the viewport reads it (`screenMaximumFPS`: the scene's screen, not
     /// `UIScreen.main`), once, as the client is made on the main thread.
@@ -1160,10 +1185,9 @@ final class StreamClient: ObservableObject {
     /// The Mac's own words from the goodbye that ended the last session, when it was a notice
     /// ("update", or a reason this build does not know): the connect screen's status line
     /// (GoodbyePolicy), and for "update" the App Store link under it, shown while the status line
-    /// still says it: the next status (a tap, a dial, Forget) takes the link away. Cleared by the
-    /// next session's tear-down.
+    /// still says it: the next status (a tap, a dial, Forget) takes the link away via status.didSet.
+    /// Also cleared by the next session's tear-down.
     struct Notice: Equatable {
-        let text: String
         var storeLink = false
     }
     @Published var notice: Notice?
@@ -1203,6 +1227,10 @@ final class StreamClient: ObservableObject {
     /// this connection's Mac was told to stop looking (TextFieldKeyboard.ask); each connection starts on.
     @Published var hostTextFocus: Int?
     var textFocusStopped = false
+    /// The Mac's last word of its cursor on this connection, for Swipe to Type; no field until it says one, nor once told to stop.
+    var textField = TextFocus(editable: false)
+    /// Swipe to Type wants that word, with Keyboard for Text Fields off too (LaptopKeyboardPlace).
+    var swipeAsksTextFocus = false
     var macStats: (figures: MacStats, at: TimeInterval)?
     var keyframeAsks = 0
     @Published var hostProtocol: Int?
@@ -1226,6 +1254,15 @@ final class StreamClient: ObservableObject {
     /// Whether this session's Mac takes a press of the function row as its icons say (`WindowList.specialKeys`: 1, SpecialKey);
     /// nil from a Mac before it and while it is locked, which gets the plain F1 to F12. Cleared with the session.
     @Published var hostSpecialKeys: Int?
+    /// What this session's Mac types with each key where that is not a US keyboard's (`WindowList.keyLegends`): the caps of
+    /// Sill's own keyboard in the laptop pose (LaptopKeyboard, #403). Nil for a US layout and from a Mac before it.
+    @Published var hostKeyLegends: KeyLegends?
+    /// Whether this session's Mac takes a combination by its key's character (`WindowList.combinations`: 1, KeyCombination);
+    /// nil from one before it, and from a locked one. Read as one is sent. Cleared with the session.
+    var hostCombinations: Int?
+    /// What a key the Mac did itself has to say (KeyRowMac.Notice), over the picture for a moment. Main thread.
+    @Published var keyNotice: KeyRowMac.Notice?
+    var keyNoticeExpiry: DispatchWorkItem?
     /// Whether this session's Mac repeats a key held down (`WindowList.keyRepeat`, KeyRepeat on the host):
     /// 1 from a Mac with key repeat, 2 from one that also has the ISO keyboards' two extra keys (ISOKeys),
     /// nil from one before key repeat. The stream's input view sends a hardware keyboard's characters as
@@ -1241,6 +1278,12 @@ final class StreamClient: ObservableObject {
     /// in this session, by `AppDates.of`, so the list opened again shows its last order at once. Cleared with the session.
     @Published var hostAppDates: Int?
     @Published var appDates: [String: AppDates] = [:]
+    /// The keys of the key row that this session's Mac does itself (kind 67, MacKeyLink): which it offers, how its toggles
+    /// stand, and what is asked of it. An object of its own, never published here: only the keys watch it.
+    let macKeys = MacKeyLink()
+    #if DEBUG
+    var macKeyScriptRan = false
+    #endif
     /// The stream's input view's handler of the Mac's kind 56, on the main queue (`dictatedBreakLink`).
     private var dictatedBreakReceived: ((DictatedBreak) -> Void)?
     /// Whether this session's Mac shows that a device records the stream (`WindowList.recordings`, #284): 1 from a
@@ -1659,6 +1702,7 @@ final class StreamClient: ObservableObject {
         // The hello is built here, on the main thread: it reads UIDevice (the device's name), which
         // the network queue, where connections become ready and send it, must not be first to touch.
         _ = Self.helloBase
+        linkMacKeys()
         AppIconNow.refresh()                // iOS's own word for the app icon, which the hello carries too
         #if DEBUG
         // The person's input alone (kinds 8, 28, 45 and 57): the viewport, the settings and the pings wait for nobody.
@@ -2649,10 +2693,14 @@ final class StreamClient: ObservableObject {
         if showsNearbyHint != out.showHint { showsNearbyHint = out.showHint }
         // "…and nearby" while the nearby search runs, but not under the hint: the line in Search
         // Nearby's place says it there (ConnectScreen), and the status would only repeat it.
-        if [Self.lookingOnNetwork, Self.lookingNearby, Self.allowLocalNetwork].contains(status) {
-            let idle = localNetworkDenied ? Self.allowLocalNetwork
-                : (out.browseNearby && !out.showHint ? Self.lookingNearby : Self.lookingOnNetwork)
-            if status != idle { status = idle }
+        if statusKind.followsDiscovery {
+            let kind: StatusKind = localNetworkDenied ? .localNetworkPermission
+                : (out.browseNearby && !out.showHint ? .searchingNearby : .searchingNetwork)
+            if statusKind != kind {
+                let text = kind == .localNetworkPermission ? Self.allowLocalNetwork
+                    : (kind == .searchingNearby ? Self.lookingNearby : Self.lookingOnNetwork)
+                setStatus(text, kind: kind)
+            }
         }
         discoveryRecheck?.cancel()
         discoveryRecheck = nil
@@ -2936,7 +2984,7 @@ final class StreamClient: ObservableObject {
         sessionKeyForgotten() // …and which Mac this is, until its connection shows its key
         goodbye = nil
         LastCloseKeeper.shared.dials(true)
-        status = peerToPeer ? "Connecting to \(name) directly…" : "Connecting to \(name)…"
+        status = peerToPeer ? String(localized: "Connecting to \(name) directly…") : String(localized: "Connecting to \(name)…")
         #if DEBUG
         if trust.tls { print("home: dialing \(name) over TLS, \(DiscoveryPolicy.pin(trust) == .anyKey ? "any key" : "pinned")") }
         #endif
@@ -3007,7 +3055,7 @@ final class StreamClient: ObservableObject {
                 // A tap's dial says so; the automatic reconnect's keeps its own line (DiscoveryPolicy.
                 // reconnectLine), which would otherwise flip with every dial.
                 DispatchQueue.main.async {
-                    if self.connection === c, self.reconnect == nil { self.status = "Waiting for \(name)…" }
+                    if self.connection === c, self.reconnect == nil { self.status = String(localized: "Waiting for \(name)…") }
                 }
                 // A connection that never gets past waiting would block every reconnect path
                 // (they all require `connection == nil`): give it five seconds, then let it go. Its
@@ -3105,7 +3153,7 @@ final class StreamClient: ObservableObject {
         askedNearby = false
         sessionClock.began(at: Date())
         pinRefusedRows = []
-        status = "Connected to \(name)"
+        status = String(localized: "Connected to \(name)")
         updateDiscovery()   // stops the nearby browser; the network one keeps running
         #if DEBUG
         if let endpoint, let test = UserDefaults.standard.string(forKey: "SillMoveTest") {
@@ -3299,7 +3347,7 @@ final class StreamClient: ObservableObject {
         let now = ProcessInfo.processInfo.systemUptime
         lastMoveAttempt = now
         lastMoveUp = now
-        status = "Switching to Wi\u{2011}Fi…"
+        status = String(localized: "Switching to Wi\u{2011}Fi…")
         if let first = firstDial(for: mac) {
             #if DEBUG
             print("discovery: moving the session to the network on \(first.via)")
@@ -3386,7 +3434,7 @@ final class StreamClient: ObservableObject {
         homeInfo.moveStarted()
         homeMoveViewport = lastViewport.map { v -> Viewport in
             var home = v
-            home.fps = StreamClient.wantedFPS()
+            home.fps = StreamClient.wantedFPS(own: ownFrameRate)
             return home
         }
         if let first = firstDial(for: mac) {
@@ -3851,8 +3899,8 @@ final class StreamClient: ObservableObject {
         lastPongAt = ProcessInfo.processInfo.systemUptime
         sessionCameIn(ethernet)
         setRoute(from: c.currentPath, fresh: true)   // the new connection's, which carries the session now
-        status = "Connected to \(hostName)"
-        soundAcrossMove = macHasSound
+        status = String(localized: "Connected to \(hostName)")
+        soundAcrossMove = sendsSound
         settings.reset()
         resetSetupCarry()
         hdrNotice = HDRNotice()
@@ -3893,6 +3941,7 @@ final class StreamClient: ObservableObject {
         takesSaid = .everything
         updateTakes()
         // Keyboard for Text Fields: likewise, a connection starts on, so a switch that is off is said again.
+        textField = TextFocus(editable: false)
         textFocusStopped = false
         updateTextFocusAsk()
         // The Mac sends its menus only to a connection that asked, and answers a request on the
@@ -3962,7 +4011,7 @@ final class StreamClient: ObservableObject {
             endSession()
             return
         }
-        if connected { status = "Connected to \(hostName)" }
+        if connected { status = String(localized: "Connected to \(hostName)") }
         switch move.kind {
         case .fromRemote:
             // Still remote. A move that did not complete: the next try waits DiscoveryPolicy.upWait,
@@ -4697,6 +4746,7 @@ final class StreamClient: ObservableObject {
         connection = nil
         c?.cancel()
         tearDown(status: Self.lookingOnNetwork)
+        setStatus(Self.lookingOnNetwork, kind: .searchingNetwork)
         updateDiscovery()
         continueQuickOpen()     // a quick launch to another Mac waited for this one's end
     }
@@ -4763,6 +4813,54 @@ final class StreamClient: ObservableObject {
                        : "tiles: the keyframe came \(ms) ms after the ask; the picture from it")
         #endif
         finishDisconnect()
+    }
+
+    /// How a tap on Save to Photos ended (a key of a row of one's own, KeyRowKey.Act.savePicture).
+    enum SavedPicture: Equatable { case saved, refused, failed }
+
+    /// The picture as it is now, whole: a keyframe asked for (kind 44, as the picture's own recovery asks) and decoded here. Nothing new
+    /// is said to the Mac; one from before kind 44 sends none, and there is none to give. `done` on the main thread, once. Main thread.
+    func pictureNow(_ done: @escaping (CGImage?) -> Void) {
+        guard active != .none else { done(nil); return }
+        let asked = CACurrentMediaTime()
+        sendKeyframeRequest()
+        queue.async { [weak self] in self?.pictureNow(after: asked, until: asked + 3, done) }
+    }
+
+    /// The first keyframe that came after `asked`, looked for ten times a second until `until`. On `queue`.
+    private func pictureNow(after asked: Double, until: Double, _ done: @escaping (CGImage?) -> Void) {
+        guard let kept = lastKeyframe, kept.arrival > asked else {
+            guard CACurrentMediaTime() < until else { DispatchQueue.main.async { done(nil) }; return }
+            queue.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.pictureNow(after: asked, until: until, done) }
+            return
+        }
+        KeyframePicture.make(frame: kept.frame, parameterSets: kept.parameterSets, bound: 6, whole: true) { result in
+            DispatchQueue.main.async { done(try? result.get()) }
+        }
+    }
+
+    /// That picture into Photos, with the add-only access the files use. Main thread.
+    func savePicture(_ done: @escaping (SavedPicture) -> Void) {
+        pictureNow { picture in
+            guard let picture else { done(.failed); return }
+            DispatchQueue.global(qos: .userInitiated).async {
+                let file = FileManager.default.temporaryDirectory.appendingPathComponent("Sill \(UUID().uuidString).png")
+                guard let png = UIImage(cgImage: picture).pngData(), (try? png.write(to: file)) != nil else {
+                    DispatchQueue.main.async { done(.failed) }
+                    return
+                }
+                DispatchQueue.main.async {
+                    PhotoSaver.save([file]) { end in
+                        try? FileManager.default.removeItem(at: file)
+                        switch end {
+                        case .saved: done(.saved)
+                        case .denied: done(.refused)
+                        case .failed: done(.failed)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /// The tile's picture of `macID`: the keyframe kept (`lastKeyframe`), decoded off the main thread
@@ -4928,11 +5026,14 @@ final class StreamClient: ObservableObject {
         takesSaid = .everything
         hostTextFocus = nil
         textFocusStopped = false
+        textField = TextFocus(editable: false)
         macStats = nil
         keyframeAsks = 0
         hostPinch = nil
         hostInputSource = nil
         hostSpecialKeys = nil
+        hostKeyLegends = nil
+        hostCombinations = nil
         hostCapsLockSwitches = false
         hostPencil = nil
         hostGamepads = nil
@@ -4942,6 +5043,7 @@ final class StreamClient: ObservableObject {
         hostDictatedBreaks = nil
         hostAppDates = nil
         appDates = [:]
+        macKeys.ended()
         hostRecordings = nil
         hostDesktopPick = nil
         hostDesktopStart = nil
@@ -5022,6 +5124,8 @@ final class StreamClient: ObservableObject {
         resetSetupCarry()
         hdrNotice = HDRNotice()
         soundAcrossMove = nil
+        soundOffNotice = false
+        keyNotice = nil
         settingsProblem = nil
         sessionClock.ended()
         settingsExpiry?.cancel()
@@ -5405,6 +5509,13 @@ final class StreamClient: ObservableObject {
         case .inputSource: guard InputSource.macTakes(hostInputSource) else { UnsentInput.note(.noSuchInput); return }
         // Nor a key of the function row as its icon says (`specialKeys`, SpecialKey).
         case .specialKey: guard SpecialKey.macTakes(hostSpecialKeys) else { UnsentInput.note(.noSuchInput); return }
+        // A combination by its character goes to a Mac that takes one (`combinations`, KeyCombination); any other gets the key
+        // a US keyboard has it on, pressed as it always was.
+        case .combination(let character, let modifiers):
+            guard KeyCombination.macTakes(hostCombinations) else {
+                KeyChord.usPress(character, with: KeyModifiers(rawValue: modifiers)).forEach { sendInput($0, byPerson: byPerson) }
+                return
+            }
         default: break
         }
         // Every input passes here, a hover and a flick's coast included: the tour's rule counts it
@@ -5807,6 +5918,7 @@ final class StreamClient: ObservableObject {
         case .key(let usage, let down, _): pointerNote(.other, "key \(usage) \(down ? "down" : "up")")
         case .inputSource: pointerNote(.other, "a keyboard switch")
         case .specialKey(let name, _): pointerNote(.other, "the \(name) key")
+        case .combination: pointerNote(.other, "a combination")
         case .magnify(let phase, let x, let y, _): pointerNote(.scroll(CGPoint(x: x, y: y)), "a pinch's \(phase)")
         case .rotate(let phase, let x, let y, _): pointerNote(.scroll(CGPoint(x: x, y: y)), "a turn's \(phase)")
         }
@@ -6057,10 +6169,16 @@ final class StreamClient: ObservableObject {
                 if self.hostPinch != list.pinch { self.hostPinch = list.pinch }
                 self.hostInputSource = list.inputSource
                 if self.hostSpecialKeys != list.specialKeys { self.hostSpecialKeys = list.specialKeys }
+                if self.hostKeyLegends != list.keyLegends { self.hostKeyLegends = list.keyLegends }
+                self.hostCombinations = list.combinations
                 if self.hostCapsLockSwitches != (list.capsLockSwitches == true) { self.hostCapsLockSwitches = list.capsLockSwitches == true }
                 self.hostKeyRepeat = list.keyRepeat
                 self.hostDictatedBreaks = list.dictatedBreaks
                 if self.hostAppDates != list.appDates { self.hostAppDates = list.appDates }
+                self.macKeys.listed(list.macKeys)
+                #if DEBUG
+                self.runMacKeyScript()      // -SillMacKey
+                #endif
                 if self.hostRecordings != list.recordings { self.hostRecordings = list.recordings }
                 if self.hostDesktopPick != list.desktopPick { self.hostDesktopPick = list.desktopPick }
                 if self.hostDesktopStart != list.desktopStart { self.hostDesktopStart = list.desktopStart }
@@ -6220,6 +6338,14 @@ final class StreamClient: ObservableObject {
             DispatchQueue.main.async {
                 guard self.connection === from, self.appDates[answer.of] != answer else { return }
                 self.appDates[answer.of] = answer
+            }
+        case .macKey:
+            // The Mac's answer to one of its own keys, or a toggle that changed (MacKeyLink).
+            guard let answer = MacKeyAnswer.read(data) else { return }
+            let from = connection
+            DispatchQueue.main.async {
+                guard self.connection === from else { return }
+                self.macKeys.received(answer)
             }
         case .dictatedBreak:
             // The Mac's answer to a dictated line break's ask, or a correction it dropped (DictatedBreaks.swift):
@@ -6545,6 +6671,7 @@ extension StreamClient {
         // As it came, for when this device learns, or forgets, which Mac this is; then as this Mac may be believed.
         settingsAsSent = sent
         let state = MacTrust.heard(sent, proven: !macUnproven)
+        soundSettingsCame(state)     // before the ledger, which then has only the new word
         let refused = settings.receive(state)
         if let fps = state.stream?.fps { sound.setStreamFPS(fps); displayView.streamRate = fps }
         microphoneStateChanged(state.microphone)
@@ -6630,7 +6757,8 @@ extension StreamClient {
         if mockFrozen { return }
         #endif
         if settings.expire(now: ProcessInfo.processInfo.systemUptime, timeout: settingsTimeout) {
-            settingsProblem = "\(macName.isEmpty ? "The Mac" : macName) didn’t answer. Try again."
+            settingsProblem = macName.isEmpty ? String(localized: "The Mac didn’t answer. Try again.")
+                : String(localized: "\(macName) didn’t answer. Try again.")
         }
         scheduleSettingsExpiry()   // a later pick, or a timeout that grew with the RTT
     }

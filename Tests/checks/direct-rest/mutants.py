@@ -33,7 +33,7 @@ MUTANTS = [
     ("U9 off is always an answer", RULE, "            if hintDue(now: now) { answered = true }\n            unusedSince = nil", "            answered = true\n            unusedSince = nil"),
     ("U10 noted while off", RULE, "if unusedSince != nil { unusedSince = now }", "unusedSince = now"),
     # the words
-    ("C1 the cost unsaid", RULE, "        + \"While no device is connected, this Mac’s Wi\\u{2011}Fi pauses for a moment about twice a second. \"\n", ""),
+    ("C1 the cost unsaid", RULE, ' While no device is connected, this Mac’s Wi\\u{2011}Fi pauses for a moment about twice a second.', ''),
     ("C2 the second device unsaid", RULE, "; no other device can connect directly until that one leaves", ""),
     # the wiring
     ("W1 a rest disconnects direct devices", SERVER, "        if !direct.on { disconnectPeerToPeerClients() }\n    }\n\n    /// On `queue`, once the setting", "        if !peerToPeer { disconnectPeerToPeerClients() }\n    }\n\n    /// On `queue`, once the setting"),

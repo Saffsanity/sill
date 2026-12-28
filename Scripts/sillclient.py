@@ -62,6 +62,11 @@ usage: sillclient.py PORT [seconds] [desktop|none|window:ID] [flags...]
                      which the host answers nothing; its answer is printed, "appDates at 2.10s: of=used 17 dates, 0 system"
   --show-virtual@T   send kind 47 with the Virtual Desktop's name (DesktopDisplays.ask), as a widget's Virtual does, under the
                      same rule as --next-display
+  --mac-key=NAME[=WITH]@T  send kind 67 (a key of a device's key row that the Mac does itself: MacKey's names, "soundOutput",
+                     "open=getsill.app", "stayAwake=on") T seconds in; "NAME?" only looks at it. Numbered 1, 2, 3…; each answer is
+                     printed, "macKey at 2.10s: {…}", and each window list prints macKeys= when it names any. Only to a --synthetic
+                     host on this Mac, which says what it was asked and does nothing
+  --raw67=HEX@T      send kind 67 with exactly these bytes, on the same terms
   --next-display@T   send kind 47 (the Desktop button's tap while the Desktop streams, empty) T seconds in:
                      the Desktop moves to the Mac's next stop (DesktopDisplays). Only to a --synthetic host on
                      this Mac, whose stops are SILL_TEST_DISPLAYS' (any other host would step this Mac's own
@@ -154,8 +159,11 @@ The Mac's pointer (kind 26; docs/pointer-visibility-plan.md):
                      keyRepeat= when the host says it (2: also the ISO keyboards' two extra keys, ISOKeys),
                      inputSource= where its input source follows a device's keyboard and capsLockSwitches=1 while its
                      own Caps Lock switches it (InputSource; --input='{"inputSource":{"language":"en-US"}}@T'),
+                     keyLegends= what its layout types with each key, bare|with shift, where that is not a US one
                      and specialKeys= where it takes the function row as its icons say (SpecialKey;
-                     --input='{"specialKey":{"name":"volumeUp","modifiers":0}}@T')
+                     --input='{"specialKey":{"name":"volumeUp","modifiers":0}}@T',
+                     and combinations= where it takes one by its character (KeyCombination;
+                     --input='{"combination":{"character":"z","modifiers":1048576}}@T')
   --input=JSON@T     this literal kind 8 payload T seconds in (split on the last @), as written: an
                      input the flags above do not make, such as a scroll or a scroll gesture's phase
                      ({"scrollGesture":{"_0":"began","x":0.5,"y":0.5}}); one kind 8 message
@@ -382,7 +390,7 @@ TIMED = ("set", "raw17", "raw9", "pick", "fps-after", "room-after", "view-after"
          "send-file", "cancel-files", "raw49", "raw34", "pick-files", "cancel-receive", "unlock",
          "mic", "mic-claim", "mic-end", "mic-flood", "mic-formats", "raw48",
          "camera-claim", "camera-stop", "camera-pause", "raw46",
-         "nerd-stats-off", "nerd-stats-on", "text-focus-off", "text-focus-on", "app-dates")
+         "nerd-stats-off", "nerd-stats-on", "text-focus-off", "text-focus-on", "app-dates", "mac-key", "raw67")
 # A device's microphone (kind 48): the flags that send it, only to a --synthetic host on this Mac.
 MIC_SENDS = ("mic", "mic-claim", "mic-end", "mic-flood", "mic-formats", "raw48")
 INPUT = ("move", "tap", "key", "input")
@@ -786,6 +794,7 @@ flags = [a for a in args if a.startswith("--")]
 # after the stream has started.
 events = []
 unlock_token = 0
+mac_key_n = 0            # kind 67 (--mac-key)
 holds = []     # (from, to) seconds in: a key held (--key=USAGE,HOLD@T), while pings go four a second
 try:
     if not pos: raise ValueError("no PORT (usage: sillclient.py PORT [seconds] [desktop|none|window:ID] [flags...])")
@@ -932,6 +941,10 @@ try:
     if any(e[2] == "unlock" for e in events):
         if host not in ("127.0.0.1", "::1", "localhost") or not synthetic_listener(port):
             raise ValueError(f"--unlock only goes to a --synthetic host on this Mac, which posts nothing; nothing on port {port} is one.")
+    # The keys the Mac does itself likewise: any other host would do them to this Mac.
+    if any(e[2] in ("mac-key", "raw67") for e in events):
+        if host not in ("127.0.0.1", "::1", "localhost") or not synthetic_listener(port):
+            raise ValueError(f"--mac-key and --raw67 only go to a --synthetic host on this Mac, which does nothing; nothing on port {port} is one.")
     # A gesture likewise: a --synthetic host logs the shortcut it would post and posts nothing
     # (docs/trackpad-gestures-plan.md §7.4); any other host would post it on this Mac.
     if any(e[2] in ("gesture", "raw28") for e in events):
@@ -1675,6 +1688,16 @@ def fire(e, now):
         s.sendall(msg(21)); print(f"  sent kind 21 (pairing wanted) at {at}")
     elif name == "app-dates":
         s.sendall(msg(63, json.dumps({"of": text}).encode())); print(f"  sent kind 63 (the apps' dates, {text}) at {at}")
+    elif name == "mac-key":
+        global mac_key_n; mac_key_n += 1
+        key, _, given = text.partition("=")
+        ask = {"key": key.rstrip("?"), "n": mac_key_n}
+        if key.endswith("?"): ask["look"] = True
+        if given in ("on", "off"): ask["on"] = given == "on"
+        elif given: ask["with"] = given
+        s.sendall(msg(67, json.dumps(ask).encode())); print(f"  sent kind 67 (key {text}, number {mac_key_n}) at {at}")
+    elif name == "raw67":
+        s.sendall(msg(67, bytes.fromhex(text))); print(f"  sent kind 67 ({len(text) // 2} raw bytes) at {at}")
     elif name == "keyframe":
         s.sendall(msg(44)); print(f"  sent kind 44 (keyframe request) at {at}")
     elif name == "unlock":
@@ -1929,6 +1952,8 @@ while time.time() - t0 < dur:
                   + (f" inputSource={d['inputSource']}" if "inputSource" in d else "")
                   + (f" capsLockSwitches={1 if d['capsLockSwitches'] else 0}" if "capsLockSwitches" in d else "")
                   + (f" specialKeys={d['specialKeys']}" if "specialKeys" in d else "")
+                  + (f" keyLegends={''.join(d['keyLegends']['bare'])}|{''.join(d['keyLegends']['shifted'])}" if d.get("keyLegends") else "")
+                  + (f" combinations={d['combinations']}" if "combinations" in d else "")
                   + (f" desktopDisplays={d['desktopDisplays']}" if "desktopDisplays" in d else "")
                   + (f" desktopDisplay={d['desktopDisplay']}" if "desktopDisplay" in d else "")
                   + (f" desktopVirtual={d['desktopVirtual']}" if "desktopVirtual" in d else "")
@@ -1944,6 +1969,7 @@ while time.time() - t0 < dur:
                   + (f" sync={d['sync']}" if "sync" in d else "")
                   + (f" unlockTyping={d['unlockTyping']}" if "unlockTyping" in d else "")
                   + (f" gamepads={d['gamepads']}" if "gamepads" in d else "")
+                  + (f" macKeys={','.join(d['macKeys'])}" if "macKeys" in d else "")
                   + (f" nativeTouch={d['nativeTouch']}" if "nativeTouch" in d else "")
                   + (f" microphone={d['microphone']}" if "microphone" in d else "")
                   + (f" camera={d['camera']}" if "camera" in d else "")
@@ -1963,6 +1989,9 @@ while time.time() - t0 < dur:
             # Whether the cursor on the Mac stands in a text field, and whether this client's click was in it (TextFocus).
             focus_heard.append([round(now - t0, 2), json.loads(payload)])
             print(f"  textFocus at {now - t0:.2f}s: {payload.decode('utf-8', 'replace')}")
+        elif kind == 67:
+            # The Mac's answer to one of its own keys, or a toggle that changed (MacKeyAnswer).
+            print(f"  macKey at {now - t0:.2f}s: {json.dumps(json.loads(payload), sort_keys=True, ensure_ascii=False)}")
         elif kind == 63:
             # When the Mac's apps were last used or updated (AppDates).
             d = json.loads(payload)

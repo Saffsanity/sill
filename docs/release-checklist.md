@@ -1348,12 +1348,13 @@ minutes). Apple charges nothing for notarization or TestFlight.
 ## Releasing from GitHub Actions
 
 Two workflows run on GitHub's own Macs. `.github/workflows/ci.yml` checks every pull request and
-every push to `main` (not a change to documents, the site or the design files alone): it builds
+every push to `main` (not a change to documents, the site or the design files alone), on five Macs side by side: it builds
 the Mac side with `swift build -c release`, makes the app bundle with Sill Camera inside for both
 architectures and checks it (`Scripts/camera-check/package.sh --universal`: signed for nobody, nothing
-installed or kept), runs the pure checks (`Tests/checks/run-all.sh`),
+installed or kept), runs the pure checks, a third on each of three (`Tests/checks/run-all.sh --shard`),
 builds the iOS app for the simulator without signing, and runs the CLI where it needs no capture or
-encoder. `.github/workflows/release.yml` runs when a tag `v<version>` is pushed, or by hand (Actions
+encoder. "Build and check", at the end, is green only when all of that passed; it is the one to look at, and
+appears in a run's list once the five have ended. `.github/workflows/release.yml` runs when a tag `v<version>` is pushed, or by hand (Actions
 › Release › Run workflow) with such a tag. Both use no secret until you turn signing on, and then
 only release.yml's publish job, in the environment `release` (Secrets and variables). A third,
 `.github/workflows/testflight.yml`, runs only by hand: TestFlight from GitHub Actions, above. A
@@ -1675,7 +1676,8 @@ GitHub's prices on 2026-09-25 ([runner pricing](https://docs.github.com/en/billi
 - The TestFlight workflow (by hand only) takes about 5 minutes a run, under 10: some 50 included
   minutes, or about $0.30 once they are gone.
 - One CI run takes about 10 minutes (under 15; about an hour since 0.7.1, whose pure checks are
-  136; 107 minutes on 2026-12-26, 83 of them the 197 pure checks, before those compiled in one pass): about $0.60 once the included minutes are gone,
+  136; 107 minutes on 2026-12-26, 83 of them the 197 pure checks, before those compiled in one pass; 95 to 155 for 0.8's waves, and since 2026-12-28 the same
+  work on five Macs at once, 26 to 41 minutes by those waves' times, not yet seen on GitHub): about $0.60 once the included minutes are gone,
   and about 100 included minutes before that, so the month's included minutes cover some 15 to 20
   runs on Free. Each push to a pull request (drafts too) is a run, which cancels the one its older
   commit still has; each push to main is a run nothing cancels. A busy day of pushes can still
@@ -1704,8 +1706,8 @@ software on it can change. `macos-latest` is macOS 26 with Xcode 26.0.1 to 26.6,
 has Xcode 16.0 to 16.4 and 26.0.1 to 26.3; Sill has not been built with those. A step
 (`.github/actions/select-xcode`, asked for version 27) selects the newest Xcode 27 that is not a
 beta and prints `xcodebuild -version`: on today's image that is Xcode 27.0 (27A266a), since the
-image installs 27.1 under a name that says beta. CI's build job takes it for the Mac side (SwiftPM,
-the pure checks, the CLI) and, right before the iOS app, asks again for version 27.1 with
+image installs 27.1 under a name that says beta. CI takes it for the Mac side (SwiftPM, the CLI) and
+the pure checks, and in the iOS app's job asks for version 27.1 with
 `allow-beta`: the newest 27.1 that is not a beta, else its newest release candidate or beta (with
 a notice; today `Xcode_27.1_beta.app`), because the iOS app needs the iOS 27.1 SDK
 (docs/iphone-duo-plan.md). The mutants job asks for 27. On an image without an Xcode 27, CI warns

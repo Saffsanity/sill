@@ -64,6 +64,8 @@ config.shareFiles = !arguments.has(.noFiles)
 // lock screen. Off by default, as in Sill.app. A --synthetic host posts nothing (its test log says one line, never
 // the keys). Without the flag the output is what it always was.
 config.unlockByDevices = arguments.has(.letDevicesUnlock)
+// `SillHost --no-device-shortcuts`: Devices Can Run Your Shortcuts off for this run (kind 67, MacKeyHub), on without it.
+config.shortcutsByDevices = !arguments.has(.noDeviceShortcuts)
 
 // `SillHost --audio`: Send Audio for this run, a beta (docs/audio-plan.md): every connected device that
 // plays the Mac's sound (its hello lists a codec) gets the streamed app's sound, or every app's for the
@@ -184,7 +186,7 @@ config.headlessDisplay = !arguments.has(.noHeadlessDisplay)
 // docs/virtual-desktop-plan.md; HostConfig.virtualDesktop): a desktop of Sill's own after this Mac's screens, the Desktop
 // button's last stop, made while a device shows it and 5 s after (--virtual-desktop-wait). By default the size and rate of the device that shows it
 // (`device`); `main` the main display's mode, or a size from Sill for Mac's list ("1920x1080@2"), and a rate after a colon
-// (30, 60, 120). Off by default, as in Sill.app (Settings › Displays). Runs the AppKit loop as --virtual-display does (every
+// (30, 60, 80, 120). Off by default, as in Sill.app (Settings › Displays). Runs the AppKit loop as --virtual-display does (every
 // display Sill makes needs it). A paired device can turn it off and on for the run. Without it the output is as it was.
 let virtualDesktopFlag = arguments.has(.virtualDesktop)
 if virtualDesktopFlag {

@@ -6,7 +6,7 @@
 apps-off-cover     -SillLayout 466x678 -SillHinge closed -SillHardwareKeyboard 0 -SillDrawerOpenAt 2 --pose=closed-upright --wait=6
 apps-on-cover      -SillLayout 466x678 -SillHinge closed -SillHardwareKeyboard 0 -SillDrawerOpenAt 2 -Sill.appsKeyboard 1 --pose=closed-upright --wait=6
 apps-attached-cover -SillLayout 466x678 -SillHinge closed -SillHardwareKeyboard 1 -SillDrawerOpenAt 2 --pose=closed-upright --wait=6
-row-cover          -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsScroll keys --pose=closed-upright --wait=5
+row-cover          -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsScroll dictation --pose=closed-upright --wait=5
 apps-off-flat      -SillLayout 669x951 -SillHinge flat -SillHardwareKeyboard 0 -SillDrawerOpenAt 2 --wait=6
 apps-on-flat       -SillLayout 669x951 -SillHinge flat -SillHardwareKeyboard 0 -SillDrawerOpenAt 2 -Sill.appsKeyboard 1 --wait=6
-row-flat-on        -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll keys -Sill.appsKeyboard 1 --wait=5
+row-flat-on        -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll dictation -Sill.appsKeyboard 1 --wait=5

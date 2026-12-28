@@ -18,7 +18,7 @@ MUTANTS = [
      "package static func removable(_ s: State) -> Bool { s != .unavailable }"),
     ("restart offered as install", "            case .notLoaded: return restart\n", "            case .notLoaded: return install\n"),
     ("a straight quote", "\"Sill Microphone isn’t installed.", "\"Sill Microphone isn't installed."),
-    ("the detail uncut", "return head + \" \" + String(detail.prefix(200))", "return head + \" \" + detail"),
+    ("the detail uncut", "return head + gapBetween + String(detail.prefix(200))", "return head + gapBetween + detail"),
     ("quote leaves a quote", "s.replacingOccurrences(of: \"'\", with: \"'\\\\''\")", "s.replacingOccurrences(of: \"'\", with: \"\\\\'\")"),
     ("AppleScript backslashes unescaped", ".replacingOccurrences(of: \"\\\\\", with: \"\\\\\\\\\")", ""),
     ("AppleScript quotes unescaped", ".replacingOccurrences(of: \"\\\"\", with: \"\\\\\\\"\")", ""),

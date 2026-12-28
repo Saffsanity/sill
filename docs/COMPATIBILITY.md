@@ -209,8 +209,9 @@ device keeps working with Macs from the first public build on, or each says why
   state unchanged or not; a device that does not know it reads the state again. A device brings its keyboard up on `tap`
   alone. Never a field's text, name, place or app. The window list's `textFocus` (1, in a locked Mac's list too): the host
   says taps and reads a device's kind 64; left out by every host before, to which a device sends none. Device → host:
-  `{"stop":true}` (its switch off) and `{}` (on again), which a connection starts as; anything else, or past 4 KB, changes
-  nothing. A later generation says 2 in both places.
+  `{"stop":true}` (its switch off, and Swipe to Type wanting no word of it) and `{}` (either on again), which a connection
+  starts as; anything else, or past 4 KB, changes nothing. `secure` covers a terminal's text too while the terminal keeps what is
+  typed from other apps (since branch swipe-typing; before, false there). A later generation says 2 in both places.
 - Start on the Virtual Desktop (DesktopDisplays.swift; branch start-on-virtual), once a public build carries it: the hello's
   `desktopStart` (1: the device's own switch is on as it connects, or a quick launch goes to the Virtual Desktop,
   QuickOpenPolicy; left out otherwise, and on a connection a running session moves to) and the window list's `desktopStart` (1: this host starts such a device on the Virtual Desktop when
@@ -241,7 +242,9 @@ device keeps working with Macs from the first public build on, or each says why
 - Files (kinds 34 and 49, docs/files-plan.md, 0.7.0): kind 49's `reason` is a String, and a reason a
   build does not know is shown by its `message` (FilesCopy.reasonLine's unknown case, on both ends), so
   a later reason always comes with its words in `message`: `dark` (0.8, a device's Get Files nobody
-  could see on a dark Mac) is the first, `tookTooLong` (0.7.1, nobody used its panel for 3 minutes) the second. The op
+  could see on a dark Mac) is the first, `tookTooLong` (0.7.1, nobody used its panel for 3 minutes) the second. Those words go in English whatever language the Mac is set to
+  (`FilesCopy.wireLine`), as every sentence a Mac sends for a device to show: the two may differ in language and in version
+  (Tests/checks/localization). The op
   `picking` (0.7.1) answers a device's own `pick`: its Open panel is up, `inPicture` or on the Mac's screen; a device before
   it ignores the op and goes on saying to choose on the Mac.
 - The Sill Folder (docs/files-sync-plan.md, the files-sync draft): no new kind. Kind 49 gains the ops
@@ -281,12 +284,22 @@ device keeps working with Macs from the first public build on, or each says why
   whose window list says `specialKeys` 1 or more, by a name of `SpecialKey`'s: the twelve are never renamed, a
   later one needs a later generation, and a host presses nothing for a name it does not know. To any other
   host, and to a locked Mac, whose list leaves the field out, the same key of the device sends the plain F1 to
-  F12, keys every host has had since the first public build.
-  A scroll gesture's and its
-  coast's beginning (`InputEvent.scrollGesture`, #334, 2026-12-21) may carry `reversed`, true when the device's
-  Reverse Scrolling turned its deltas against the fingers; it goes to every host, since one from before skips a
-  field it does not know (`Tests/checks/scroll-mark` decodes it as such a host does), and without it, as from
-  every device before, the deltas follow the fingers.
+  F12, keys every host has had since the first public build. A Mac whose keyboard layout is not a US one says
+  what each key types in its window list (`keyLegends`, `KeyLegends`, #403, 2026-12-21), for the caps of the
+  keyboard a device draws itself: a device from before skips the field, and without it a device draws a US
+  keyboard. The order of its two arrays is `KeyLegends.order`, never changed; more keys would join at the end.
+  A scroll gesture's and its coast's beginning (`InputEvent.scrollGesture`, #334, 2026-12-21) may carry
+  `reversed`, true when the device's Reverse Scrolling turned its deltas against the fingers; it goes to every
+  host, since one from before skips a field it does not know (`Tests/checks/scroll-mark` decodes it as such a
+  host does), and without it, as from every device before, the deltas follow the fingers.
+- A combination by its key's character (`InputEvent.combination`, `KeyCombination`; branch key-row-join, 2026-12-27), once a public
+  build carries it: `{"combination":{"character":"z","modifiers":1048576}}` in kind 8, one press down and up, goes only to a host whose
+  window list says `combinations` 1 or more. `character` is one character, a letter small, `modifiers` those that are part of the
+  combination (`key`'s bits); the Mac presses the key that has it on its own keyboard layout and adds the Shift or Option the layout
+  needs for it. A host from before says nothing and could not decode the case: a device sends it the key a US keyboard has the
+  character on, as `key` events around its modifiers' own, exactly as every device did before. An older device sends those to any host,
+  and each presses the place they name, as ever. Left out of the list while the Mac is locked, where a device sends keys. A key with no
+  character (an arrow, Escape, F5), Space, Return, Tab and a hardware keyboard's keys stay `key`, by their place.
 - A device is refused, never served wrong. A host that can no longer serve older devices raises
   `DeviceGate.minimumDeviceVersion` ("0" today) by the plan's §4.6, and they get kind 22 "update"
   before anything else. A device from 2026-09-25 on that receives it shows the host's message word
@@ -360,6 +373,18 @@ device keeps working with Macs from the first public build on, or each says why
   it can be made), whatever else the change holds. A device sends one only to a Mac that said `unchosen` on this connection, once a
   connection, and keeps the answer for a Mac that does not: **an older Mac is never sent it, so its setting is never overwritten**, and
   nothing is said there. An older device skips the key and sends no mark.
+- Frame Rate's 40 and 80 fps (2026-12-27): the same way in the same key, no new field: `SettingsChoices.maxFPS` is 30, 40, 60, 80 and
+  120. A Mac without them says 30, 60 and 120, or nothing, so no device asks it for 40 or 80; a device without them offers the three it
+  knows of the five a Mac says and shows a 40 or an 80 the Mac holds with no segment selected. The stream's rate itself is a number both
+  ends have always taken (a 75 Hz monitor's 75), so an older device plays a stream of 40 or 80. **90** was this choice in test builds
+  from 2026-12-24 to 27 and in no release: it is no choice of Sill's now. A Mac refuses it from a device as any rate it does not
+  list ("frame rate limit 90", its old value kept), a list that names it is read without it, and a 90 a test build kept is 80
+  (`SettingsChoices.today`). As a number in a viewport or a stream it is a rate like any other, a monitor's 90 among them.
+- Each device's own Frame Rate (2026-12-27): no new field. A device asks for it in its viewport's `fps`, which every Mac has
+  always taken, and changes the Mac's Frame Rate (kind 17) only to raise it to a rate it would hold. A Mac before sends every device the highest rate
+  asked; an older device's pick still sets the Mac's Frame Rate. While the devices' rates differ the encoder may put half its frames in
+  a second temporal layer (HEVC's own, in its parameter sets), which every device's decoder takes; frames of that layer are left out for the
+  slower one, and kind 16's `stream.fps` says each device the rate it is sent.
 - Whose size the Virtual Desktop has (2026-12-22, Sill for Mac 0.7.1): kind 16's `virtualDesktopState` says
   `matchesDevice`, optional: true while it follows the device ("This device"), false with a size the person chose on the
   Mac or the main display's. A Mac before says nothing, and a device takes that as true; an older device skips the key.
@@ -383,6 +408,20 @@ device keeps working with Macs from the first public build on, or each says why
   a new pairing clears it, and only after one does a side show another key than before (QuantumKeyPolicy). With a pin, a wrong proof or another key ends the session: the Mac says goodbye "removed" with its words in `message`, the device marks the
   Mac as one with a new key. A missing proof is never refused, only shown: an older Sill put back on either side stays usable. Kinds 19
   and 20 are untouched. Nothing about the key exchange itself (KeyExchange, step 2) is on the wire: each side reads its own hellos.
+- The keys of a device's key row that the Mac does itself (kind 67, MacKeys.swift; branch key-row-mac-keys), once a public build
+  carries it: the window list's `macKeys`, the names of those this host does now (`shortcut`, `soundOutput`, `muteMic`, `switchApp`,
+  `leftHalf`, `rightHalf`, `fill`, `nextDisplay`, `open`, `stayAwake`, `ejectDisks`, `pickColor`, `sleep`, `stageManager`, `quickNote`, `notificationCenter`,
+  `controlCenter`), left out
+  by every host before, by one no device can pair with and while the Mac is locked. A device's kind 67, JSON `MacKeyAsk` (`key`, `n`
+  its own number for the ask, `look` true to ask how a key stands or what it can be given and do nothing, `with` what it is done with,
+  `on` for a toggle), only for a key the last list names, 8 KB at most; the host's, JSON `MacKeyAnswer` to that device alone, one for
+  each ask with its `n` (`done`, `on`, `why`, `say`, `items` of `id` and `name`, `more`), 256 KB at most, and one without `n` when a
+  toggle that connection asked about was changed by something else. A key's name is never renamed or used again; a later key is one
+  more name and needs no generation, for a device asks only for what the list names and a host answers a name it does not know with
+  `why` "unknown". `why` "waiting": the Mac has not done it yet and still may, and nothing more comes for that `n`. `why` is a string: a reason a device does not know is shown by its `say`. Honoured from a paired session on an
+  unlocked Mac alone, ten a second. An older device never asks and skips the key in the list; an older host names none and is asked
+  nothing. An app to open stays kind 7, and a key that is only a combination stays kind 8, by its
+  character to a host that takes that (`combinations`), else as keys, which every host takes.
 - Names (docs/names-plan.md), once a public build carries them: the hello's and the stats' `name` are
   optional strings, a device's own name, sent only on a session pinned to a saved Mac's key ("" there
   for none; left out on every other session), which a host shows only for a key on its trust list,
