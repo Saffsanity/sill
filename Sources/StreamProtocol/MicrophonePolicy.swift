@@ -12,8 +12,9 @@ import Foundation
 ///   chosen one (the one used last among those in front), and kind 16 not saying no (`takesOffers`; none yet
 ///   counts as yes). The first offer after the person turned the switch on carries `claim`.
 /// - Records and sends packets only while it offers, kind 16 says `inUse` with a codec it makes, Sill is in
-///   front, no call holds the audio, and a microphone is there: so nothing records before an app on the Mac
-///   uses Sill Microphone, and nothing in the background.
+///   front or its Live Activity lets the microphone go on (LiveActivities.Board, the device's: begun in front, its card
+///   standing), no call holds the audio, and a microphone is there: so nothing records before an app on the Mac
+///   uses Sill Microphone, and nothing in the background without a card that says so.
 /// - Says `pause` with its offer while it cannot record (in the background, a call, no input), an end
 ///   (type 3) when its switch goes off, and an end too when the Mac says `inUse` to a connection that does not
 ///   offer (another window took over, the switch went off while the Mac was locked): the Mac never waits for
@@ -54,7 +55,8 @@ public enum MicrophonePolicy {
         public var locked = false
         /// The Mac's kind 16 `microphone` for this connection; nil before one came, and from a Mac without it.
         public var state: MicrophoneState?
-        /// This window's scene is foreground active (Picture in Picture does not count).
+        /// This window's scene is foreground active (Picture in Picture does not count), or its microphone goes on under
+        /// Sill's Live Activity (LiveActivityKeeper.goesOn).
         public var foreground = true
         /// This window is the one the microphone goes from (`chosen`).
         public var chosen = true

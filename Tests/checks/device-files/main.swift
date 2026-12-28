@@ -78,6 +78,8 @@ final class Mac {
     var gives = true
     /// A slow Mac: each part holds its reading this long (microseconds), so a transfer lasts.
     var partDelay: useconds_t = 0
+    /// Called as each part is read, before the device can hear of it. Set before a transfer.
+    var onPart: (() -> Void)?
     /// A slow link from the Mac: the room after each of its parts comes this much later (seconds), so a transfer
     /// to the device lasts.
     var roomDelay = 0.0
@@ -122,7 +124,9 @@ final class Mac {
         }
         let ready = DispatchSemaphore(value: 0)
         listener.stateUpdateHandler = { if case .ready = $0 { ready.signal() } }
-        listener.newConnectionHandler = { [unowned self] c in self.accept(c) }
+        // Weak: on a slow machine a connection may be told of once its scene is over and this stand-in is gone (`unowned`
+        // crashed the check there, on GitHub's run of #713).
+        listener.newConnectionHandler = { [weak self] c in if let self { self.accept(c) } else { c.cancel() } }
         listener.start(queue: queue)
         ready.wait()
     }
@@ -176,6 +180,7 @@ final class Mac {
 
     private func got(_ h: StreamHeader, _ payload: Data, _ c: NWConnection, _ n: Int) {
         lock.lock(); read.append((h.kind, payload.count, n, now())); lock.unlock()
+        if h.kind == .fileChunk { onPart?() }
         if h.kind == .fileChunk { while !parts.take() { usleep(200) } }
         if h.kind == .fileChunk, partDelay > 0 { usleep(partDelay) }
         if h.kind == .fileChunk || h.kind == .fileTransfer {
@@ -304,25 +309,22 @@ final class Device {
     func stop() { connection.cancel() }
 }
 
-/// The largest unacknowledged share seen while `run` lasts, sampled every millisecond.
+/// The largest unacknowledged share seen until `finish`: looked at as the Mac reads each part, so as often as there are parts
+/// however fast or slow the machine. (Until 2026-12-27 by a clock, every millisecond: a slow runner gave it 10 looks in all.)
 final class InFlight {
+    private let mac: Mac
     private let lock = NSLock()
     private var most: UInt64 = 0
-    private var going = true
     private var samples = 0
-    init(_ d: Device) {
-        Thread.detachNewThread { [self] in
-            while true {
-                lock.lock(); let go = going; lock.unlock()
-                guard go else { return }
-                if let p = d.files.progress {
-                    lock.lock(); most = max(most, p.sent - p.acked); samples += 1; lock.unlock()
-                }
-                usleep(1_000)
-            }
+    init(_ d: Device, _ mac: Mac) {
+        self.mac = mac
+        mac.onPart = { [weak self, weak d] in
+            guard let self, let p = d?.files.progress else { return }
+            self.lock.lock(); self.most = max(self.most, p.sent - p.acked); self.samples += 1; self.lock.unlock()
         }
     }
-    func finish() -> (most: UInt64, samples: Int) { lock.lock(); defer { lock.unlock() }; going = false; return (most, samples) }
+    /// The transfer is over, so no part is being read.
+    func finish() -> (most: UInt64, samples: Int) { mac.queue.sync { mac.onPart = nil }; lock.lock(); defer { lock.unlock() }; return (most, samples) }
 }
 
 func phases(_ d: Device) -> [String] {
@@ -392,7 +394,7 @@ do {
                  ("twenty.bin", 20_000_000)]
     let urls = sizes.map { make(src, $0.0, $0.1) }
     dev.files.windowOverride = 128 * 1024
-    let flight = InFlight(dev)
+    let flight = InFlight(dev, mac)
     let began = now()
     dev.send(zip(sizes, urls).map { DeviceFiles.Source(url: $1, name: $0.0) })
     let end = dev.end()
@@ -407,7 +409,8 @@ do {
     check(zip(sizes, urls).allSatisfy { (try? Data(contentsOf: mac.folder.appendingPathComponent($0.0))) == (try? Data(contentsOf: $1)) },
           "each byte for byte its source")
     check(staged(mac.folder).isEmpty, "nothing left in the staging folder")
-    check(seen.most <= 128 * 1024 && seen.samples > 10, "never more than the window unacknowledged: at most \(seen.most) bytes in \(seen.samples) samples")
+    // Looked at at every part: 1 of one.bin's, 1, 2, 46 and 306 of the others'.
+    check(seen.most <= 128 * 1024 && seen.samples == 356, "never more than the window unacknowledged: at most \(seen.most) bytes in \(seen.samples) samples")
     check(end?.acked == end?.total && end?.total == UInt64(sizes.map(\.1).reduce(0, +)) && end?.fraction == 1, "every byte acknowledged")
     check(phases(dev) == ["preparing", "offering", "sending", "finishing", "done"], "its phases: \(phases(dev))")
     let parts = mac.messages.filter { $0.kind == .fileChunk }
@@ -417,14 +420,14 @@ do {
                  Double(end?.total ?? 0) / 1e6 / max(took, 0.001), seen.most))
     // A second transfer on the same session, one part at a time (a window smaller than a part).
     dev.files.windowOverride = 1
-    let flight1 = InFlight(dev)
+    let flight1 = InFlight(dev, mac)
     let small = make(src, "five.bin", 5_000_000)
     dev.send([DeviceFiles.Source(url: small, name: "five.bin")])
     _ = waitFor(60) { dev.snapshots.filter { $0.isOver }.count == 2 }
     let seen1 = flight1.finish()
     if case .done? = dev.last?.phase {} else { check(false, "the second transfer is done: \(String(describing: dev.last?.phase))") }
     check((try? Data(contentsOf: mac.folder.appendingPathComponent("five.bin"))) == (try? Data(contentsOf: small)), "kept whole")
-    check(seen1.most <= UInt64(FileFlow.chunkBytes), "a window under a part: one part at a time (\(seen1.most))")
+    check(seen1.most <= UInt64(FileFlow.chunkBytes) && seen1.samples == 77, "a window under a part: one part at a time (\(seen1.most) in \(seen1.samples) looks)")
     dev.stop(); mac.stop()
 }
 
@@ -564,6 +567,8 @@ do {
     dev.send([DeviceFiles.Source(url: big, name: "big.bin")])
     check(waitFor(60) { dev.acked >= 500_000 }, "under way: \(why(dev, mac))")
     let old = dev.connection!
+    // The stand-in's queue is late, as on a slow machine: it is told of the second connection once this scene is over.
+    mac.queue.async { usleep(300_000) }
     let other = dev.dial(mac) { dev.link.connection = $0; dev.link.prove($0, true) }   // a move without a fence: the session's connection is another
     let end = dev.end(5)
     mac.parts.set(nil)

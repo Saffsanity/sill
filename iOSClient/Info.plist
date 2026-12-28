@@ -33,8 +33,19 @@
 	</array>
 	<!-- Picture in Picture (docs/picture-in-picture-plan.md): AVKit takes a picture into iOS's floating
 	     window, and keeps the app running while it shows, only with the audio background mode (Xcode's
-	     "Audio, AirPlay, and Picture in Picture"). Nothing else uses it: Sill's sound still stops in the
-	     background unless that window plays it (PictureInPicturePolicy.soundHeard). -->
+	     "Audio, AirPlay, and Picture in Picture"). Sill's sound still stops in the background unless that
+	     window plays it (PictureInPicturePolicy.soundHeard). The microphone uses it too: shared by the person
+	     and heard by an app on the Mac, it goes on after Sill leaves, under its Live Activity
+	     (LiveActivities.Board: no card, no microphone). -->
+	<!-- Files on their way (docs/live-activities-plan.md): from iOS 26 a transfer the person began goes on after Sill has left
+	     the screen, with iOS's own card (ContinuedTransfer, BGContinuedProcessingTask), each under a name of its own. -->
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER).files.*</string>
+	</array>
+	<!-- Sill's own Live Activity: the microphone's card (LiveActivityKeeper, SillWidgets' SillLiveActivity). -->
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

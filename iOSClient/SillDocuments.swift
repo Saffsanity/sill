@@ -84,12 +84,19 @@ enum SillDocuments {
     /// The keyboard's record of a development build (KeyboardRecorder, InputOverlay.swift): when the keyboard came and
     /// from where, never what was typed; read from the device with `devicectl device copy from`. No released build has it.
     static var keyboardLog: URL { documents.appendingPathComponent("keyboard-flash.log") }
+    /// Where a development build keeps the videos of the keyboard's marks (KeyboardTrapClip: `keyboard-flash-….mp4`, the
+    /// screen's last seconds at a mark, a few of them at most): beside the record. No released build has it.
+    static var keyboardClips: URL { documents }
+    /// The same for quick launch (QuickOpenRecorder, StreamClient+QuickOpen.swift): what came of each widget's link.
+    static var quickOpenLog: URL { documents.appendingPathComponent("quick-open.log") }
     #endif
 
     /// Where files from a Mac are written until whole and checked (DeviceInbox).
-    static var incoming: URL {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+    static var incoming: URL { support.appendingPathComponent("Sill/Incoming", isDirectory: true) }
+
+    /// The app's own folder for what it keeps, which the Files app never shows.
+    static var support: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appendingPathComponent("Library/Application Support", isDirectory: true)
-        return support.appendingPathComponent("Sill/Incoming", isDirectory: true)
     }
 }
