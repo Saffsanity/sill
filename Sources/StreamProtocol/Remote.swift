@@ -53,12 +53,15 @@ public struct MacInfo: Codable, Hashable, Sendable {
     public var internet: Bool
     /// In dial order; empty while Remote Access is off and no pairing window is open.
     public var addresses: [MacAddress]
+    /// What kind of Mac it is, in MacKind's words ("macmini"), so a device draws that Mac's own shape. Since 2026-12-25;
+    /// absent from an older Mac and from one that cannot tell, and then no particular Mac is drawn.
+    public var kind: String?
 
     public init(v: Int = 1, macID: String, name: String, issuedAt: Double, remoteAccess: Bool, remotePort: Int,
-                internet: Bool, addresses: [MacAddress]) {
+                internet: Bool, addresses: [MacAddress], kind: String? = nil) {
         self.v = v; self.macID = macID; self.name = name; self.issuedAt = issuedAt
         self.remoteAccess = remoteAccess; self.remotePort = remotePort; self.internet = internet
-        self.addresses = addresses
+        self.addresses = addresses; self.kind = kind
     }
 }
 
