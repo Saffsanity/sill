@@ -133,6 +133,11 @@ MUTANTS = [
     ("the spacing's end still within it", "since < KeyframeRecovery.spacing", "since <= KeyframeRecovery.spacing"),
     ("the Mac's 1 s for the recovery's 2", "since < KeyframeRecovery.spacing", "since < 1"),
     ("a longer wait", "static let freshKeyframeWait: TimeInterval = 0.3", "static let freshKeyframeWait: TimeInterval = 3"),
+    ("a row as tall as its shortest tile", "let height = row.max() ?? 0", "let height = row.min() ?? 0"),
+    ("a row as tall as its first tile", "let height = row.max() ?? 0", "let height = row.first ?? 0"),
+    ("every row as tall as the tallest of all", "let height = row.max() ?? 0", "let height = heights.max() ?? 0"),
+    ("no room between the rows", "y += height + spacing", "y += height"),
+    ("the tiles' widths without the room between them", "(width - (n - 1) * spacing) / n", "width / n"),
 ]
 caught = 0
 for name, old, new in MUTANTS:

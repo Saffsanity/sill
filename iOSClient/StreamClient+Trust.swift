@@ -44,7 +44,14 @@ extension StreamClient {
         guard always || now != macTrustSaid else { return }
         let was = macTrustSaid
         macTrustSaid = now
-        if let c = connection { sessionLink.prove(c, now != nil) }
+        if let c = connection {
+            sessionLink.prove(c, now != nil)
+            // A connection that has just become the session's: what its own handshake agreed on.
+            if always {
+                keyExchange = TLSGroupObserver.keyExchange(of: c, dialed: true)
+                quantumStanding = .none     // proved on each connection anew (StreamClient+QuantumIdentity)
+            }
+        }
         guard connection != nil else { return }
         #if DEBUG
         if now != was || always { print("trust: this session's Mac is \(now.map { "\($0), by its key" } ?? "not one this device paired with")") }
@@ -73,6 +80,8 @@ extension StreamClient {
     /// The session is over, or another begins: nothing of its Mac is known.
     func sessionKeyForgotten() {
         sessionKey = nil
+        keyExchange = nil
+        quantumStanding = .none
         settingsAsSent = nil
         macTrustSaid = nil
         SharedSwitches.sessionEnded(self)
@@ -186,7 +195,7 @@ extension StreamClient {
 
     /// This device's name as the menu, VoiceOver and Settings say it.
     static var device: String { DuoLayout.phoneArrangement ? "iPhone" : "iPad" }
-    private var mac: String { client.map { $0.macName.isEmpty ? "the Mac" : $0.macName } ?? "the Mac" }
+    private var mac: String { client.map { $0.macName.isEmpty ? String(localized: "the Mac") : $0.macName } ?? String(localized: "the Mac") }
 
     /// The two switches of Sound's menu, as Settings turns them: this device's Mute, and Send Audio for every device.
     var muted: Bool { client?.soundMuted ?? false }

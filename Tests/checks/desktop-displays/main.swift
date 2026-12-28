@@ -389,6 +389,40 @@ check(!D.startsOnVirtual(asked: true, idle: true, chosen: nil, among: c), "its s
 check(!D.startsOnVirtual(asked: true, idle: true, chosen: nil, among: D.candidates([vd], main: 66, virtualDesktop: true)),
       "a Mac with no screen: one stop, nothing to start on")
 check(!D.startsOnVirtual(asked: true, idle: true, chosen: nil, among: []), "no stop at all: none")
+// A quick launch asks for it outright (2026-12-27).
+check(D.startOutright == 2 && D.startOffered(host: D.startOutright), "said as 2 in the hello, which a host from before reads as the switch")
+for stops in [withVD, madeVD] {
+    check(stops.allSatisfy { D.startsOnVirtual(asked: true, idle: true, chosen: $0.uuid, among: stops, outright: true) }
+          && D.startsOnVirtual(asked: true, idle: true, chosen: nil, among: stops, outright: true), "outright: there whatever stop still stands")
+    check(!D.startsOnVirtual(asked: true, idle: false, chosen: nil, among: stops, outright: true) && !D.startsOnVirtual(asked: false, idle: true, chosen: nil, among: stops, outright: true),
+          "never over a stream, nor unasked")
+}
+check(!D.startsOnVirtual(asked: true, idle: true, chosen: nil, among: c, outright: true), "outright, and none to start on")
+
+// MARK: The Virtual Desktop by name (Noah, 2026-12-27: a widget's Virtual "only works from Desktop 2")
+
+check(D.byNameGeneration == 1, "a host says it takes it")
+eq(D.ask(Data()), .next, "nothing in it: the button's next stop, as every device has sent it")
+eq(D.ask(D.virtualDesktopAsk), .virtualDesktop, "the Virtual Desktop's")
+eq(String(decoding: D.virtualDesktopAsk, as: UTF8.self), #"{"stop":"virtual"}"#, "as the wire has it")
+eq(D.ask(Data(#"{"stop":"virtual","later":1}"#.utf8)), .virtualDesktop, "with a later key")
+for odd in [#"{"stop":"main"}"#, #"{"stop":2}"#, #"{"number":2}"#, "{}", "x", #"{"stop":"virtual"}"# + String(repeating: " ", count: 300)] {
+    eq(D.ask(Data(odd.utf8)), .unknown, "\(odd.prefix(24)): nothing is done, never a step")
+}
+for stops in [withVD, madeVD] {
+    let n = D.virtualNumber(in: stops)!
+    check(n == stops.count, "the last stop")
+    for (i, s) in stops.enumerated() where i + 1 != n {
+        eq(D.toVirtual(desktop: true, streaming: s.id, among: stops), .goes, "from display \(i + 1), next in line or not")
+    }
+    eq(D.toVirtual(desktop: false, streaming: stops[0].id, among: stops), .goes, "from a window, or from nothing")
+    eq(D.toVirtual(desktop: false, streaming: stops[n - 1].id, among: stops), .goes, "from a window, the Desktop left on it")
+    eq(D.toVirtual(desktop: true, streaming: nil, among: stops), .goes, "from a display that is no stop any more")
+}
+eq(D.toVirtual(desktop: true, streaming: madeVD.last!.id, among: madeVD), .stays, "it shows: nothing, and no step to another")
+eq(D.toVirtual(desktop: true, streaming: 1, among: c), .stays, "none to go to, the Desktop shows: nothing")
+eq(D.toVirtual(desktop: false, streaming: 1, among: c), .desktop, "none to go to, from a window: the Desktop")
+check(D.askWaits >= 3 && D.askWaits <= 10, "it waits for a display being made, not for ever")
 eq(D.resolve(chosen: D.virtualDesktopChoice, among: withVD, mainOnly: true)?.id, 1, "locked: started on it, the main display shows until the unlock")
 // The stop the list names: while nothing streams, the one the Desktop starts on.
 eq(D.listed(streaming: 1, idle: true, chosen: D.virtualDesktopChoice, among: withVD, mainOnly: false), withVD.count, "starting on it, not made yet: the list says it already")

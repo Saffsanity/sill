@@ -3,6 +3,7 @@ Sources/StreamProtocol/Clipboard.swift
 Sources/StreamProtocol/ClipboardPolicy.swift
 Sources/StreamProtocol/ISOKeys.swift
 Sources/StreamProtocol/Input.swift
+Sources/StreamProtocol/KeyLegends.swift
 Sources/StreamProtocol/LanguageKeys.swift
 Sources/StreamProtocol/MacBattery.swift
 Sources/StreamProtocol/MacKeys.swift

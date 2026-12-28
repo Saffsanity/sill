@@ -56,6 +56,8 @@ let shownFold = laptopFold.offsetBy(dx: 0, dy: -82)
 check(DuoPosture(hinge: .partiallyOpen, fold: shownFold).info(in: size(669, 869)) == .known(rect(0, 373.5, 669, 40)), "in the reader's own space")
 check(FoldInfo.known(bookFold).verticalBand == bookFold && FoldInfo.known(bookFold).horizontalBand == nil, "the book pose's fold is vertical")
 check(FoldInfo.known(laptopFold).horizontalBand == laptopFold && FoldInfo.known(laptopFold).verticalBand == nil, "the laptop pose's is horizontal")
+check(FoldInfo.inferred.barReachesEnds && !FoldInfo.known(nil).barReachesEnds && !FoldInfo.known(bookFold).barReachesEnds,
+      "the sideways bar's colour to the screen's ends: every device without a hinge, never the Duo")
 check(FoldInfo.inferred.band == nil && FoldInfo.known(nil).band == nil && FoldInfo.known(bookFold).band == bookFold, "band")
 check(FoldInfo.known(rect(0, 0, 40, 40)).horizontalBand != nil && FoldInfo.known(rect(0, 0, 40, 40)).verticalBand == nil, "a square counts as across")
 // The stream screen hides the status bar on the inner display in every pose (Noah's pick,
@@ -281,6 +283,18 @@ for (button, thumb) in [(CGFloat(56), CGFloat(80)), (64, 92), (66, 104)] { for b
     if !ok { check(false, "a bar's room: \(at)") }
     checks += 1
 } } }
+// Without Aa (AaButton) and nothing in its place: every other button as it stands beside it, the thumbnails with its room.
+for (button, thumb) in [(CGFloat(56), CGFloat(80)), (64, 92), (66, 104)] { for others in 3...5 { for w in stride(from: CGFloat(292), through: 1_400, by: 0.5) {
+    let with = DuoPosture.barRoom(width: w, buttons: others + 1, buttonWidth: button, gap: 12, thumbWidth: thumb)
+    let r = DuoPosture.barRoom(withoutAa: others, width: w, buttonWidth: button, gap: 12, thumbWidth: thumb), n = CGFloat(others)
+    var ok = abs(n * r.buttonWidth + (r.strip.map { $0 + n * r.gap } ?? (n - 1) * r.gap) - w) < 1e-6    // the row filled, no hole
+    if with.strip != nil { ok = ok && r.strip != nil && r.buttonWidth == with.buttonWidth && r.gap == with.gap }
+    else { ok = ok && r == DuoPosture.barRoom(width: w, buttons: others, buttonWidth: button, gap: 12, thumbWidth: thumb) }
+    if !ok { check(false, "without Aa, \(others) of \(button) in \(w): \(r), beside it \(with)") }
+    checks += 1
+} } }
+check(DuoPosture.barRoom(withoutAa: 5, width: 516, buttonWidth: 66, gap: 12, thumbWidth: 104) == Room(buttonWidth: 58, gap: 8, strip: 186),
+      "a narrow window on an iPad, 560 wide: 58 pt buttons with Aa and without")
 // Only while the Desktop streams, as upright.
 for (w, fold, regular) in [(CGFloat(951), FoldInfo.known(nil), true), (951, .known(bookFold), true), (594, .known(nil), false),
                            (1194, .inferred, true), (400, .inferred, false)] {

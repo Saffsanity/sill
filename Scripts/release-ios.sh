@@ -664,9 +664,55 @@ check_app() {
     value="$(plist_value DTPlatformVersion "$plist")" || value=""
     [ -n "$value" ] && version_at_least "$value" "$xcode_minimum" \
         || fail "$app was built with the iOS ${value:-(unknown)} SDK, and the iPhone Duo's layouts need the iOS $xcode_minimum SDK (Xcode $xcode_minimum; docs/iphone-duo-plan.md)."
+    check_extensions "$app" "$version" "$build"
     if [ "$quiet" = 0 ]; then
-        say "Checked its Sill.app: $version ($build), $bundle_id, the iOS $value SDK, ITSAppUsesNonExemptEncryption NO, the Local Network, Bonjour (_sill._tcp) and camera entries, the Files keys, PrivacyInfo.xcprivacy"
+        say "Checked its Sill.app: $version ($build), $bundle_id, the iOS $value SDK, ITSAppUsesNonExemptEncryption NO, the Local Network, Bonjour (_sill._tcp) and camera entries, the Files keys, PrivacyInfo.xcprivacy, and its widgets (SillWidgets.appex)"
     fi
+}
+
+# The App Group the app and its widgets share (iOSClient/QuickOpen.swift): without it in both signatures no widget knows a
+# Mac, and nothing else says so. One line for each that lacks it.
+app_group="group.me.saffer.sill"
+group_problems() {
+    local app="$1" part held
+    for part in "$app" "$app"/PlugIns/*.appex; do
+        [ -d "$part" ] || continue
+        held="$(codesign -d --entitlements - --xml "$part" 2>/dev/null | plutil -extract 'com\.apple\.security\.application-groups' json -o - - 2>/dev/null)" || held=""
+        [[ "$held" == *"\"$app_group\""* ]] || printf '\n%s' "${part##*/} is signed without the App Group $app_group, so the widgets would know no Mac (docs/release-checklist.md, The widgets' App Group)"
+    done
+}
+
+# An archive made without signing holds no entitlements, and the export asks Apple only for those the archive's signatures
+# name: the app and its extensions are signed here with nobody's identity, for their entitlements alone. The export signs
+# them again, and `group_problems` looks at what came of it.
+name_entitlements() {
+    local app="$1" ext
+    for ext in "$app"/PlugIns/*.appex; do
+        [ -d "$ext" ] || continue
+        codesign --force --sign - --entitlements "iOSClient/$(basename "$ext" .appex)/$(basename "$ext" .appex).entitlements" "$ext" 2>/dev/null \
+            || fail "codesign can't put the entitlements of ${ext##*/} into the archive."
+    done
+    codesign --force --sign - --entitlements iOSClient/Sill.entitlements "$app" 2>/dev/null || fail "codesign can't put Sill's entitlements into the archive."
+}
+
+# The app's extensions (PlugIns/*.appex): the widgets and the control (SillWidgets, iOSClient/SillWidgets) must be
+# there, each under the app's bundle ID, at the app's version and build (App Store Connect refuses a mismatch), with
+# its own privacy manifest.
+check_extensions() {
+    local app="$1" version="$2" build="$3" ext plist value
+    [ -d "$app/PlugIns/SillWidgets.appex" ] || fail "$app has no PlugIns/SillWidgets.appex: the widgets and the Control Center control would be missing."
+    for ext in "$app"/PlugIns/*.appex; do
+        [ -d "$ext" ] || continue
+        plist="$ext/Info.plist"
+        value="$(plist_value CFBundleIdentifier "$plist")" || value=""
+        [[ "$value" == "$bundle_id".* ]] || fail "$ext has the bundle ID '$value', not one under $bundle_id."
+        value="$(plist_value CFBundleShortVersionString "$plist")" || value=""
+        [ "$value" = "$version" ] || fail "$ext is version '$value', but the app is $version: give the SillWidgets target the app's MARKETING_VERSION."
+        value="$(plist_value CFBundleVersion "$plist")" || value=""
+        [ "$value" = "$build" ] || fail "$ext is build '$value', but the app is $build: give the SillWidgets target the app's CURRENT_PROJECT_VERSION."
+        [ -f "$ext/PrivacyInfo.xcprivacy" ] || fail "$ext has no PrivacyInfo.xcprivacy (ITMS-91053)."
+        plutil -lint -s "$ext/PrivacyInfo.xcprivacy" || fail "$ext/PrivacyInfo.xcprivacy is not a valid property list."
+    done
 }
 
 # Apple's required-reason APIs as a binary shows them, "<category> <symbol|selector> <name>":
@@ -752,6 +798,11 @@ check_required_reasons() {
     if [ -n "$missing" ]; then
         warn "the binary uses required-reason APIs that no privacy manifest declares:$missing. App Store Connect refuses such an upload (ITMS-91053): add each category and its reason to iOSClient/PrivacyInfo.xcprivacy (docs/app-store-metadata.md §4 and the privacy manifest's note in docs/LAYOUT.md)."
     fi
+    # Each extension's binary against its own manifest (the widgets: iOSClient/SillWidgets/PrivacyInfo.xcprivacy).
+    local ext
+    for ext in "$app"/PlugIns/*.appex; do
+        if [ -d "$ext" ]; then say "In ${ext##*/}:"; check_required_reasons "$ext"; fi
+    done
 }
 
 # One privacy manifest in words.
@@ -833,6 +884,7 @@ check_ipa() {
     if [ "$value" != false ]; then problems="$problems"$'\n'"it carries get-task-allow, which App Store Connect refuses (a development signature)"; fi
     value="$(plist_value application-identifier "$entitlements")" || value=""
     if [ "$value" != "$team.$bundle_id" ]; then problems="$problems"$'\n'"it is signed as '$value', not $team.$bundle_id"; fi
+    problems="$problems$(group_problems "$app")"
     profile="$unpacked/profile.plist"
     if [ ! -f "$app/embedded.mobileprovision" ]; then
         name="none"; kind="missing"
@@ -885,6 +937,7 @@ make_archive() {
         run_logged "$out/archive.log" xcodebuild -project "$project" -scheme "$scheme" -destination 'generic/platform=iOS' \
             -configuration Release -archivePath "$archive" archive CODE_SIGNING_ALLOWED=NO ${overrides[@]+"${overrides[@]}"} \
             || { explain_failure "$out/archive.log" "The archive"; exit 1; }
+        name_entitlements "$archive/Products/Applications/Sill.app"
     fi
     archived_version="$(plist_value ApplicationProperties:CFBundleShortVersionString "$archive/Info.plist")" || archived_version="?"
     archived_build="$(plist_value ApplicationProperties:CFBundleVersion "$archive/Info.plist")" || archived_build="?"
