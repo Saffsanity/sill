@@ -70,9 +70,11 @@ final class HostSettings {
         static let darkenWait = "darkenWait", darkenHidesPointer = "darkenHidesPointer"
         static let virtualDesktopApps = "virtualDesktopApps"
         static let fillPicture = "fillPicture"
+        static let followsFullScreenApps = "followsFullScreenApps"
         /// HDR (HostConfig.hdr): "off" or "pq"; "hlg", which a test build of 2026-12-23 could save, is SDR.
         static let hdr = "hdr"
         static let virtualDesktopWait = "virtualDesktopWait"
+        static let virtualDesktopOnlyWhileShown = "virtualDesktopOnlyWhileShown"
         static let darkenCoversDrops = "darkenCoversDrops", darkenVoiceOverLocks = "darkenVoiceOverLocks"
         static let lockNotAfterUnlockHere = "lockNotAfterUnlockHere"
         static let darkenSilencesSpeakers = "darkenSilencesSpeakers"
@@ -361,6 +363,8 @@ final class HostSettings {
             Key.virtualDesktopApps: base.virtualDesktopApps,
             // On, like the CLI (issue #518): an app that can't go as small as the picture fills it; a saved key wins.
             Key.fillPicture: base.fillPicture,
+            // On, like the CLI (Noah, 2026-12-25): the device follows from one app in full screen to the one it brings forward.
+            Key.followsFullScreenApps: base.followsFullScreenApps,
             // Off, like the CLI (Noah, 2026-12-23: "HDR should default to off for time being also"); a word it does not know is off too.
             Key.hdr: base.hdr.rawValue,
             // On, like the CLI with an identity: a paired device's files, kept in Downloads › Sill.
@@ -368,10 +372,12 @@ final class HostSettings {
             Key.unlockByDevices: base.unlockByDevices,
             // Off, like the CLI: a device's controller becomes a game controller here only once turned on.
             Key.deviceControllers: base.deviceControllers,
-            // Kept 5 s once no device shows it (or 30), like the CLI (Noah, 2026-11-29: "a choice in Settings of 5 or 30
-            // seconds, with 5 as the default"). Seconds, as saved: a value that is neither reads as 5. A key no Sill for Mac
-            // saved before, so every Mac starts at 5, one that had the Virtual Desktop on included.
+            // Kept 30 s once its devices are gone (or 5), unlike the CLI (Noah, 2026-12-26; 5 s from 2026-11-29 until then).
+            // Seconds, as saved: a value that is neither reads as 30. Saved only when its picker changes, so a Mac whose user
+            // never touched it goes to 30, and one whose user picked a wait keeps it.
             Key.virtualDesktopWait: base.virtualDesktopWait.rawValue,
+            // Off, like the CLI (Noah, 2026-12-24): it stays while a device that showed it is connected.
+            Key.virtualDesktopOnlyWhileShown: base.virtualDesktopOnlyWhileShown,
             // Run 9 of PR #400, on like the CLI: 30 s after a dropped connection, VoiceOver starting locks the dark Mac,
             // and the lock spares a visit unlocked here at the Mac (with darkening on).
             Key.darkenCoversDrops: base.darkenCoversDrops,
@@ -443,7 +449,9 @@ final class HostSettings {
                             // alone, never set by a device.
                             deviceCamera: defaults.bool(forKey: Key.deviceCamera),
                             cameraFillsUpright: defaults.bool(forKey: Key.cameraFillsUpright)).validated()
+        saved.virtualDesktopOnlyWhileShown = defaults.bool(forKey: Key.virtualDesktopOnlyWhileShown)
         saved.fillPicture = defaults.bool(forKey: Key.fillPicture)
+        saved.followsFullScreenApps = defaults.bool(forKey: Key.followsFullScreenApps)
         saved.hdr = HDRChoice.read(defaults.string(forKey: Key.hdr))
         config = saved
         darkenOnlyAway = defaults.bool(forKey: Key.darkenOnlyAway)
@@ -506,12 +514,18 @@ final class HostSettings {
         if config.virtualDesktopApps != old.virtualDesktopApps { defaults.set(config.virtualDesktopApps, forKey: Key.virtualDesktopApps) }
         if config.hdr != old.hdr { defaults.set(config.hdr.rawValue, forKey: Key.hdr) }
         if config.fillPicture != old.fillPicture { defaults.set(config.fillPicture, forKey: Key.fillPicture) }
+        if config.followsFullScreenApps != old.followsFullScreenApps {
+            defaults.set(config.followsFullScreenApps, forKey: Key.followsFullScreenApps)
+        }
         if config.shareFiles != old.shareFiles { defaults.set(config.shareFiles, forKey: Key.shareFiles) }
         if config.syncFolder != old.syncFolder { defaults.set(config.syncFolder, forKey: Key.syncFolder) }
         if config.unlockByDevices != old.unlockByDevices { defaults.set(config.unlockByDevices, forKey: Key.unlockByDevices) }
         if config.deviceControllers != old.deviceControllers { defaults.set(config.deviceControllers, forKey: Key.deviceControllers) }
         if config.filesFolder != old.filesFolder {
             if let folder = config.filesFolder { defaults.set(folder, forKey: Key.filesFolder) } else { defaults.removeObject(forKey: Key.filesFolder) }
+        }
+        if config.virtualDesktopOnlyWhileShown != old.virtualDesktopOnlyWhileShown {
+            defaults.set(config.virtualDesktopOnlyWhileShown, forKey: Key.virtualDesktopOnlyWhileShown)
         }
         if config.virtualDesktopWait != old.virtualDesktopWait { defaults.set(config.virtualDesktopWait.rawValue, forKey: Key.virtualDesktopWait) }
         if config.darkenCoversDrops != old.darkenCoversDrops { defaults.set(config.darkenCoversDrops, forKey: Key.darkenCoversDrops) }

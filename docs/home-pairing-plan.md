@@ -1338,7 +1338,9 @@ New attention items (first group, orange):
 
 - **goodbye `removed`**, or -9825/-9829 right after `.ready` on a pinned home dial: the saved Mac is
   `revoked`; no automatic reconnect; status "Mac mini removed this ‹iPad›. Tap it to pair again.";
-  its row reads "Not paired" (on the cable, "Wired").
+  its row reads "Not paired" (on the cable, "Wired"). A reset can take that refusal along (the Mac closes
+  with the device's hello unread): then the device asks once more on a connection that says nothing
+  (`askWhyReset`, 2026-12-26).
 - **goodbye `pairingRequired`:** status "Mac mini now asks devices to pair. Tap it to pair this
   ‹iPad›."; no automatic reconnect; the row reads "Not paired" once the new TXT record arrives.
 - **-9825 or -9829 on an unsaved `p=0` session** (its TXT record was stale: Require pairing is on
