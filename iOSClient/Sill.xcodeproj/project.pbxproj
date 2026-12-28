@@ -175,9 +175,11 @@
 		A1000001000000000000AD53 /* ColorSegments.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FD53 /* ColorSegments.swift */; };
 		A1000001000000000000A5E1 /* SettingsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F5E1 /* SettingsPane.swift */; };
 		A1000001000000000000A64A /* TextFieldKeyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F64A /* TextFieldKeyboard.swift */; };
+		A1000001000000000000A5B1 /* SystemSuggestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F5B1 /* SystemSuggestions.swift */; };
 		A1000001000000000000A64B /* TextFieldKeyboardLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F64B /* TextFieldKeyboardLink.swift */; };
 		A1000001000000000000A9F3 /* KeyboardTrap.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F9F3 /* KeyboardTrap.swift */; };
 		A1000001000000000000A9F4 /* KeyboardTrapRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F9F4 /* KeyboardTrapRules.swift */; };
+		A1000001000000000000A5B2 /* SystemSuggestionsLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F5B2 /* SystemSuggestionsLink.swift */; };
 		A1000001000000000000A5ED /* SettingsMenus.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F5ED /* SettingsMenus.swift */; };
 		A1000001000000000000A6B0 /* SettingsHarness.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F6B0 /* SettingsHarness.swift */; };
 		A1000001000000000000A6B1 /* SettingsPlace.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F6B1 /* SettingsPlace.swift */; };
@@ -475,9 +477,11 @@
 		A1000001000000000000FD53 /* ColorSegments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ColorSegments.swift; path = ../Sources/SillMenuBar/ColorSegments.swift; sourceTree = SOURCE_ROOT; };
 		A1000001000000000000F5E1 /* SettingsPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsPane.swift; sourceTree = "<group>"; };
 		A1000001000000000000F64A /* TextFieldKeyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextFieldKeyboard.swift; sourceTree = "<group>"; };
+		A1000001000000000000F5B1 /* SystemSuggestions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemSuggestions.swift; sourceTree = "<group>"; };
 		A1000001000000000000F64B /* TextFieldKeyboardLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextFieldKeyboardLink.swift; sourceTree = "<group>"; };
 		A1000001000000000000F9F3 /* KeyboardTrap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardTrap.swift; sourceTree = "<group>"; };
 		A1000001000000000000F9F4 /* KeyboardTrapRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardTrapRules.swift; sourceTree = "<group>"; };
+		A1000001000000000000F5B2 /* SystemSuggestionsLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemSuggestionsLink.swift; sourceTree = "<group>"; };
 		A1000001000000000000F5ED /* SettingsMenus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsMenus.swift; sourceTree = "<group>"; };
 		A1000001000000000000F6B0 /* SettingsHarness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsHarness.swift; sourceTree = "<group>"; };
 		A1000001000000000000F6B1 /* SettingsPlace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsPlace.swift; sourceTree = "<group>"; };
@@ -739,9 +743,11 @@
 				A1000001000000000000FD53 /* ColorSegments.swift */,
 				A1000001000000000000F5E1 /* SettingsPane.swift */,
 				A1000001000000000000F64A /* TextFieldKeyboard.swift */,
+				A1000001000000000000F5B1 /* SystemSuggestions.swift */,
 				A1000001000000000000F64B /* TextFieldKeyboardLink.swift */,
 				A1000001000000000000F9F3 /* KeyboardTrap.swift */,
 				A1000001000000000000F9F4 /* KeyboardTrapRules.swift */,
+				A1000001000000000000F5B2 /* SystemSuggestionsLink.swift */,
 				A1000001000000000000F5ED /* SettingsMenus.swift */,
 				A1000001000000000000F6B0 /* SettingsHarness.swift */,
 				A1000001000000000000F6B1 /* SettingsPlace.swift */,
@@ -1162,9 +1168,11 @@
 				A1000001000000000000AD53 /* ColorSegments.swift in Sources */,
 				A1000001000000000000A5E1 /* SettingsPane.swift in Sources */,
 				A1000001000000000000A64A /* TextFieldKeyboard.swift in Sources */,
+				A1000001000000000000A5B1 /* SystemSuggestions.swift in Sources */,
 				A1000001000000000000A64B /* TextFieldKeyboardLink.swift in Sources */,
 				A1000001000000000000A9F3 /* KeyboardTrap.swift in Sources */,
 				A1000001000000000000A9F4 /* KeyboardTrapRules.swift in Sources */,
+				A1000001000000000000A5B2 /* SystemSuggestionsLink.swift in Sources */,
 				A1000001000000000000A5ED /* SettingsMenus.swift in Sources */,
 				A1000001000000000000A6B0 /* SettingsHarness.swift in Sources */,
 				A1000001000000000000A6B1 /* SettingsPlace.swift in Sources */,

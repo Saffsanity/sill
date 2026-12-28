@@ -104,7 +104,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   gives its app icon, `appIcon`: ASCII letters and digits, 40 at most; issue #495);
   `TextFocus.swift` (kind 64, pull request #500's: `TextFocus`, whether the cursor on the Mac
   stands in a text field, a password's or not, and `tap`, that this device's own click was in it; `TextFocusAsk`, the
-  device's switch off and on; `Hello.textFocus`, `WindowList.textFocus`); `Goodbye` (Remote.swift) carries `message`,
+  device's switch off and on; `TextPlace`, the four words for the kind of place, to a device that asks with `places`;
+  `Hello.textFocus`, `WindowList.textFocus`); `Goodbye` (Remote.swift) carries `message`,
   `minimumVersion` and `reconnect` too, and `WindowList` the host's
   `hostVersion` and `protocol`. `MacMenu.swift` — the Mac's menus (kinds 24,
   25 and 27): `MacMenu` (a top level, or the answer to one fetch or press),
@@ -252,7 +253,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   field when ⇧Return is a new line there, and a correction across such a break,
   `events` typing its backspaces then its text with line breaks as ⇧Return, which
   the Mac types only while that field has the keyboard, else `dropped`), sent
-  only to a host whose `WindowList.dictatedBreaks` is 1 or more; checked in
+  only to a host whose `WindowList.dictatedBreaks` is 1 or more, and, to one of 2, a checked correction of
+  the device's own keyboard (`after`, `otherwise`, `checkedEvents`); checked in
   `Tests/checks/line-break-field` and `Tests/checks/soft-newlines`.
   `Pen.swift` — `PenInput` and
   `PenSample` (kind 45, device → host: an Apple Pencil on the stream as a pen,
@@ -544,6 +546,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `TextFocusTracker`, what is said to whom, and `TextFocusDebouncer`, 120 ms; `Tests/checks/text-focus`),
   `TextFocusWhy` (why a device is told "none", "editable" or a tap, in the log's words: a role and macOS's answer, never a
   field's text; pure, `Tests/checks/log-lines`),
+  `TextPlacePolicy.swift` (pure: the kind of place, `TextFocus.place`, by the app and the element, a person's own two lists, and
+  `CaretCheck`, whether a device's correction still has its word before the cursor; the same check),
   `TextFocusTestHook` (TEST ONLY: a synthetic host's made-up text fields, `SILL_TEST_TEXT_FOCUS`), `StreamServer`
   (Network.framework + Bonjour `_sill._tcp`, both
   directions, keepalive, ping echo, client-stats print; in Sill.app a failed home listener built again
@@ -2236,6 +2240,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `KeyboardTrapClip`, the whole screen's last seconds at a mark by ScreenCaptureKit, iOS 27 on a device alone, with
   `-SillKeyboardTrapClip 1`. `Tests/checks/keyboard-trap`; pbxproj A9F3/F9F3 and A9F4/F9F4. `Scripts/keyboard-record.py`
   reads a record: each mark as a timeline, and what is worth a look),
+  `SystemSuggestions` (Autocorrect and Suggestions, Settings › Keyboard and Dictation, off unless turned on,
+  `Sill.systemSuggestions`: what iOS's keyboard is asked for in each kind of place, `traits`; `Turn`, one turn's edits as one
+  correction, checked by a Mac that can; `SentenceLead`, what iOS is told stands before what was typed, so it makes no capital in
+  the middle of a sentence; pure, `Tests/checks/system-suggestions`; pbxproj A5B1/F5B1) with its glue `SystemSuggestionsLink`
+  (the InputOverlayProxy's: the Mac's word on the place in, the traits out; pbxproj A5B2/F5B2),
   `DictatedLines` (with that switch on, each dictated line goes to the Mac once: iOS
   takes a finished phrase back whole and hands it over again, and of a text written on
   lines the Mac has for good only what follows them is typed, `rest`; what was taken

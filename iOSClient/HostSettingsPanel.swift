@@ -227,6 +227,8 @@ struct HostSettingsPanel: View {
     /// This device's Keyboard for Text Fields (TextFieldKeyboard): off unless turned on, read by the stream screen at each
     /// tap; a change tells the Mac to go on looking or to stop.
     @AppStorage(TextFieldKeyboard.key) private var textFieldKeyboard = TextFieldKeyboard.defaultOn
+    /// This device's Autocorrect and Suggestions (SystemSuggestions): off unless turned on.
+    @AppStorage(SystemSuggestions.key) private var systemSuggestions = SystemSuggestions.defaultOn
     /// This iPhone's Hide Thumbnails While Typing (PhoneKeyboardLift.switchKey): off unless turned on, read by
     /// the stream screen held upright while the keyboard is up, never sent; offered on an iPhone alone.
     @AppStorage(PhoneKeyboardLift.switchKey) private var hideThumbnailsWhileTyping = PhoneKeyboardLift.defaultOn
@@ -1603,6 +1605,7 @@ struct HostSettingsPanel: View {
         case .gestures: return AnyView(gesturesRows)
         case .pinch: return AnyView(pinchRows)
         case .textFields: return AnyView(textFieldsRow)
+        case .suggestions: return AnyView(suggestionsRow)
         case .hideThumbnails: return AnyView(hideThumbnailsRow)
         case .clipboard: return AnyView(clipboardRows)
         case .keyRow: return AnyView(keyRowRow)
@@ -1682,6 +1685,7 @@ struct HostSettingsPanel: View {
         case .pinch: return AnyView(pinchControl)
         case .rotate: return AnyView(rotateControl)
         case .textFields: return AnyView(textFieldsControl)
+        case .suggestions: return AnyView(suggestionsControl)
         case .hideThumbnails: return AnyView(hideThumbnailsControl)
         case .clipboard: return AnyView(clipboardControl)
         case .pasteRightAway: return AnyView(pasteRightAwayControl)
@@ -2175,6 +2179,18 @@ struct HostSettingsPanel: View {
         .padding(.vertical, 6)          // two lines on the Duo's cover and at larger text
         .rowFrame()
         .onChange(of: textFieldKeyboard) { _, _ in client.updateTextFocusAsk() }
+    }
+
+    @ViewBuilder private var suggestionsControl: some View {
+        Toggle(isOn: $systemSuggestions) {
+            RowName(SystemSuggestions.Copy.title).foregroundStyle(Palette.text)
+        }
+        .padding(.vertical, 6)          // two lines on the Duo's cover and at larger text
+        .rowFrame()
+        .onChange(of: systemSuggestions) { _, _ in
+            client.updateTextFocusAsk()
+            client.onTextField?(.suggestionsSwitched)
+        }
     }
 
     @ViewBuilder private var hideThumbnailsControl: some View {
@@ -2703,6 +2719,7 @@ struct HostSettingsPanel: View {
         case .pinch: return PinchRouting.title
         case .rotate: return PinchRouting.rotateTitle(mac: mac)
         case .textFields: return TextFieldKeyboard.Copy.title
+        case .suggestions: return SystemSuggestions.Copy.title
         case .hideThumbnails: return PhoneKeyboardLift.Copy.title
         case .clipboard: return ClipboardPolicy.Copy.switchTitle
         case .pasteRightAway: return ClipboardPolicy.Copy.rightAwayTitle(mac: mac)
@@ -2822,6 +2839,7 @@ struct HostSettingsPanel: View {
             ? PinchRouting.zoomOnMacTitle(mac: mac) : PinchRouting.zoomPictureTitle
         case .rotate: return on(rotateOnMac)
         case .textFields: return on(textFieldKeyboard)
+        case .suggestions: return on(systemSuggestions)
         case .hideThumbnails: return on(hideThumbnailsWhileTyping)
         case .clipboard: return on(clipboardOn)
         case .pasteRightAway: return on(pasteRightAway)
@@ -2912,6 +2930,7 @@ struct HostSettingsPanel: View {
         case .pinch: return [PinchRouting.footnote(mac: mac, device: device, macTakesPinch: macTakesPinch)]
         case .rotate: return [PinchRouting.rotateFootnote]
         case .textFields: return [TextFieldKeyboard.Copy.footnote(mac: mac)]
+        case .suggestions: return [SystemSuggestions.Copy.footnote(mac: mac, device: device)]
         case .hideThumbnails: return [PhoneKeyboardLift.Copy.footnote]
         case .clipboard, .pasteRightAway, .clipboardImages, .paste:
             let titles = [SettingsMenus.Setting.clipboard, .pasteRightAway, .clipboardImages, .paste].map { title($0, mac: mac) }
@@ -3635,6 +3654,17 @@ struct HostSettingsPanel: View {
     /// keyboard of the laptop pose (LaptopKeyboard.Situation.takesPlace). The switch itself stays as it is set.
     private func laptopKeyboardLine(_ line: String) -> String {
         laptopKeyboard && duoEnvironment.hinge != .unknown ? sentenceGap + line : ""
+    }
+
+    /// Autocorrect and Suggestions (SystemSuggestions). A Mac that does not say the kind of place has it all the same, with a
+    /// line that says what that means.
+    @ViewBuilder private var suggestionsRow: some View {
+        let knows = TextFocus.hostSaysPlaces(client.hostTextFocus)
+        Rows {
+            one(.suggestions)
+        }
+        if !knows { Footnote(text: SystemSuggestions.Copy.olderMac(mac: mac), warning: true) }
+        Footnote(text: SystemSuggestions.Copy.footnote(mac: mac, device: device), top: knows ? 6 : 0)
     }
 
     /// Hide Thumbnails While Typing (PhoneKeyboardLift): the thumbnails' row of an iPhone held upright while the keyboard

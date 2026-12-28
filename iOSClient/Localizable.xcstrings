@@ -5607,6 +5607,65 @@
         }
       }
     },
+    "%@ has an older Sill that can’t tell where you’re typing, so this is on for passwords, Terminal, and code too. Update Sill on %@ to fix that." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ hat ein älteres Sill, das nicht erkennt, wo du schreibst. Deshalb ist dies auch bei Passwörtern, im Terminal und in Code an. Aktualisiere Sill auf %2$@, um das zu beheben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ has an older Sill that can’t tell where you’re typing, so this is on for passwords, Terminal, and code too. Update Sill on %2$@ to fix that."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ tiene un Sill más antiguo que no sabe dónde escribes, así que esto también actúa en contraseñas, en Terminal y en código. Actualiza Sill en %2$@ para solucionarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ a une version plus ancienne de Sill qui ne sait pas où vous écrivez : cette option agit donc aussi dans les mots de passe, Terminal et le code. Mettez à jour Sill sur %2$@ pour y remédier."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@のSillは古く、どこに入力しているかを判別できないため、パスワード、ターミナル、コードでも働きます。解決するには、%2$@のSillをアップデートしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@의 Sill이 이전 버전이어서 어디에 입력하는지 알 수 없으므로 암호, 터미널, 코드에서도 동작합니다. 해결하려면 %2$@의 Sill을 업데이트하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ tem um Sill mais antigo que não sabe onde você está digitando, então isto também funciona em senhas, no Terminal e em código. Atualize o Sill em %2$@ para resolver."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ 上的 Sill 较旧，无法判断你在哪里输入，因此在密码、“终端”和代码中也会启用。请在 %2$@ 上更新 Sill 以解决此问题。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ 上的 Sill 版本較舊，無法判斷你在哪裡輸入，因此在密碼、「終端機」和程式碼中也會啟用。請更新 %2$@ 上的 Sill 以解決此問題。"
+          }
+        }
+      }
+    },
     "%@ has four controllers already." : {
       "localizations" : {
         "de" : {
@@ -19610,6 +19669,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "在 %lld fps 下，串流會得到「畫質」位元率的兩倍。"
+          }
+        }
+      }
+    },
+    "Autocorrect and Suggestions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Autokorrektur und Vorschläge"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Autocorrección y sugerencias"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Correction automatique et suggestions"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "自動修正と入力候補"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "자동 수정 및 제안"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Correção Automática e Sugestões"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "自动纠正与建议"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "自動修正與建議"
           }
         }
       }
@@ -92664,6 +92775,65 @@
         }
       }
     },
+    "Your %@’s keyboard suggests words and fixes typos when you type on %@, just like in your other apps. You’ll see a word change on %@ right after you type it, and the keyboard gets a little taller. It stays off for passwords, search boxes, Terminal, and code, and with a keyboard connected." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Die Tastatur deines %1$@ schlägt Wörter vor und korrigiert Tippfehler, wenn du auf %2$@ schreibst, genau wie in deinen anderen Apps. Ein Wort ändert sich auf %3$@, kurz nachdem du es getippt hast, und die Tastatur wird etwas höher. Bei Passwörtern, Suchfeldern, Terminal und Code sowie mit angeschlossener Tastatur bleibt das aus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your %1$@’s keyboard suggests words and fixes typos when you type on %2$@, just like in your other apps. You’ll see a word change on %3$@ right after you type it, and the keyboard gets a little taller. It stays off for passwords, search boxes, Terminal, and code, and with a keyboard connected."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "El teclado de tu %1$@ sugiere palabras y corrige erratas cuando escribes en %2$@, igual que en tus otras apps. Verás cambiar una palabra en %3$@ justo después de escribirla, y el teclado es un poco más alto. No actúa en contraseñas, campos de búsqueda, Terminal ni código, ni con un teclado conectado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Le clavier de votre %1$@ suggère des mots et corrige les fautes de frappe quand vous écrivez sur %2$@, comme dans vos autres apps. Un mot peut changer sur %3$@ juste après sa saisie, et le clavier est un peu plus haut. Inactif pour les mots de passe, les champs de recherche, Terminal et le code, ainsi qu’avec un clavier connecté."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@で入力するとき、ほかのAppと同じように、お使いの%1$@のキーボードが単語の候補を表示し、入力ミスを修正します。入力した直後に%3$@上の単語が変わることがあり、キーボードは少し高くなります。パスワード、検索欄、ターミナル、コードの入力中と、キーボードの接続中は働きません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@에서 입력할 때 다른 앱에서처럼 사용자의 %1$@ 키보드가 단어를 제안하고 오타를 수정합니다. 입력한 직후 %3$@에서 단어가 바뀌는 것을 볼 수 있으며, 키보드가 조금 더 높아집니다. 암호, 검색 필드, 터미널, 코드에서와 키보드가 연결되어 있을 때는 동작하지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O teclado do seu %1$@ sugere palavras e corrige erros de digitação quando você escreve em %2$@, como nos seus outros apps. Você verá uma palavra mudar em %3$@ logo depois de digitá-la, e o teclado fica um pouco mais alto. Não funciona em senhas, campos de busca, no Terminal nem em código, nem com um teclado conectado."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在 %2$@ 上输入时，你的 %1$@ 键盘会像在其他 App 中一样建议字词并纠正错字。字词输入后，你会看到它在 %3$@ 上随即改变，键盘也会稍微变高。输入密码、使用搜索栏、“终端”或编写代码时，以及连接了键盘时不适用。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在 %2$@ 上輸入時，你的 %1$@ 鍵盤會像在其他 App 中一樣建議字詞並修正錯字。字詞輸入後，你會看到它在 %3$@ 上隨即改變，鍵盤也會稍微變高。輸入密碼、使用搜尋欄位、「終端機」或撰寫程式碼時，以及連接了鍵盤時不適用。"
+          }
+        }
+      }
+    },
     "Your Home Screen changes when you continue." : {
       "localizations" : {
         "de" : {
@@ -95012,6 +95182,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "方向鍵"
+          }
+        }
+      }
+    },
+    "autocorrect" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Autokorrektur"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "autocorrección"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "correction automatique"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "自動修正"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "자동 수정"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "correção automática"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "自动纠正"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "自動修正"
           }
         }
       }

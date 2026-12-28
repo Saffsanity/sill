@@ -24,6 +24,8 @@ struct PenLink {
 struct DictatedBreakLink {
     /// Whether the session's Mac answers kind 56 (`WindowList.dictatedBreaks` 1 or more), asked at each edit.
     var macAnswers: () -> Bool = { false }
+    /// Whether it also takes a checked correction (SystemSuggestions.macChecks).
+    var macChecks: () -> Bool = { false }
     /// One kind 56 message, behind the input already on its way.
     var send: (DictatedBreak) -> Void = { _ in }
     /// Where the Mac's answers and drops go: the input view's handler, on the main queue.
@@ -96,6 +98,12 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     private var sendingTyped = false
     /// A trim of what was typed waits for the next turn of the main queue (`typed`).
     private var trimQueued = false
+    /// Autocorrect and Suggestions (SystemSuggestions, off unless turned on): what the keyboard is asked for now, this turn's
+    /// edits, which go as one at its end (`turnQueued`), and what iOS is told stands before what was typed (SentenceLead).
+    private(set) var keyTraits = SystemSuggestions.Traits.bare
+    private var turn = SystemSuggestions.Turn()
+    private var turnQueued = false
+    private var lead = SentenceLead()
     /// The composition in progress, drawn over the picture: the Mac has none of it until it is chosen.
     private lazy var compositionLabel: UILabel = {
         let label = PaddedLabel()
@@ -1332,9 +1340,13 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     @objc var smartDashesType: UITextSmartDashesType = .no
     @objc var spellCheckingType: UITextSpellCheckingType = .no
     @objc var inlinePredictionType: UITextInlinePredictionType = .no
+    var isSecureTextEntry = false
+    // Autocorrect and Suggestions changes three of these (`applyKeyTraits`): the corrections, the capitals, the password
+    // keyboard. The rest stay as they are: this view draws no text, so nothing could underline a word or show one in gray, and
+    // quotes and dashes are the Mac app's own.
     // Nor any of iPadOS's newer helpers that rewrite text already typed: what this view remembers is the
     // Mac's (TextComposition), and a rewrite of it would go out as backspaces and retyping there. Only an
-    // input method or dictation revises it.
+    // input method, dictation or, with that switch on, iOS's own correction (SystemSuggestions.Turn) revises it.
     @available(iOS 18.0, *)
     @objc var writingToolsBehavior: UIWritingToolsBehavior { get { .none } set {} }
     @available(iOS 18.0, *)
@@ -1446,7 +1458,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             softNewlinesGate.answered(ask, field: message.field, in: &composition)
         } else if message.dropped != nil {
             note("Mac: correction dropped")
-            Self.textinput("the Mac typed no correction across a dictated line break: forgetting what was typed")
+            Self.textinput("the Mac typed no " + (message.dropped == DictatedBreak.checkedDropped ? "correction, as something else stands there now"
+                                                  : "correction across a dictated line break") + ": forgetting what was typed")
             forgetTyped()
         }
     }
@@ -1547,7 +1560,13 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// one a latch is spent on); the text system's document keeps its own.
     private func typedActions(_ actions: [SoftNewlines.Action], capitals: RowTyping.Capitals? = nil) {
         var capitals = capitals ?? RowTyping.capitals(latched: [], locked: lockedModifiers)
+        let gathers = SystemSuggestions.gathers(keyTraits, language: textInputMode?.primaryLanguage,
+                                                dictating: UITextInputContext.current().isDictationInputExpected)
+        if !actions.isEmpty { keyboardProxy?.suggestions.typed() }
         for action in actions {
+            if gathers, gather(action, &capitals) { continue }
+            sendTurn()      // in order: what this turn typed before it
+            follow(action)
             switch action {
             case .text(let typed):
                 let text = capitals.taken(by: typed, language: textInputMode?.primaryLanguage)
@@ -1580,6 +1599,10 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             }
         }
         showComposition()
+        if keyTraits.secure, !actions.isEmpty {
+            // A password field: nothing typed is kept, not to the next key.
+            DispatchQueue.main.async { [weak self] in if self?.keyTraits.secure == true { self?.forgetTyped() } }
+        }
         if composition.wantsTrim, !trimQueued {
             trimQueued = true
             DispatchQueue.main.async { [weak self] in
@@ -1590,6 +1613,98 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
                 self.changeUnasked { $0.trim(); return [] }
             }
         }
+    }
+
+    // MARK: Autocorrect and Suggestions (SystemSuggestions)
+
+    /// Text or a backspace of this turn, kept for its end (`sendTurn`); false for anything else, which goes by itself.
+    private func gather(_ action: SoftNewlines.Action, _ capitals: inout RowTyping.Capitals) -> Bool {
+        switch action {
+        case .text(let typed): turn.take(.text(capitals.taken(by: typed, language: textInputMode?.primaryLanguage)))
+        case .backspaces(let count): turn.take(.backspaces(count))
+        case .softNewline, .ask, .guarded: return false
+        }
+        if !turnQueued {
+            turnQueued = true
+            DispatchQueue.main.async { [weak self] in self?.sendTurn() }
+        }
+        return true
+    }
+
+    /// An edit that goes by itself, dictation's say: what a later correction is compared with has it too.
+    private func follow(_ action: SoftNewlines.Action) {
+        guard keyTraits.corrects else { return }
+        switch action {
+        case .text(let text): turn.went(backspaces: 0, text: text)
+        case .backspaces(let count): turn.went(backspaces: count, text: "")
+        case .softNewline: turn.went(backspaces: 0, text: "\n")
+        case .guarded(_, let backspaces, let text): turn.went(backspaces: backspaces, text: text)
+        case .ask: break
+        }
+    }
+
+    /// This turn's edits go to the Mac, a correction of iOS's as one (SystemSuggestions.Turn): at the turn's end, and before
+    /// anything else of this view's or that moves the Mac's caret.
+    private func sendTurn() {
+        turnQueued = false
+        guard let sent = turn.flush(checks: dictatedBreaks.macChecks(), allowed: keyboardProxy?.suggestions.wanted.corrects ?? keyTraits.corrects) else { return }
+        switch sent {
+        case .text(let text):
+            Self.textinput("sent \(text.debugDescription)")
+            send(.text(text))
+        case .backspaces(let count):
+            Self.textinput("sent \(count) backspace" + (count == 1 ? "" : "s"))
+            for _ in 0..<count { send(.text("\u{8}")) }
+        case .rewrite(let backspaces, let text):
+            Self.textinput("sent a correction: \(backspaces) backspaces, \(text.debugDescription)")
+            for _ in 0..<backspaces { send(.text("\u{8}")) }
+            if !text.isEmpty { send(.text(text)) }
+        case .checked(let after, let backspaces, let text, let otherwise):
+            Self.textinput("sent a correction for after \(after.debugDescription) alone: \(backspaces) backspaces, \(text.debugDescription); else \(otherwise.debugDescription)")
+            dictatedBreaks.send(DictatedBreak(backspaces: backspaces, text: text, after: after, otherwise: otherwise.isEmpty ? nil : otherwise))
+        case .refused(let otherwise):
+            Self.textinput("a correction not sent: the place takes none now")
+            if !otherwise.isEmpty { send(.text(otherwise)) }
+            forgetTyped()
+        }
+    }
+
+    /// The person's own keyboard is on screen: a change of what it is asked for has to be read by iOS (KeyboardFrameMonitor).
+    var showsOwnKeyboard: Bool { isFirstResponder && !holdsForHardwareKeyboard }
+    /// Something is being composed or dictated, which reading the input views again would end.
+    var isMidInput: Bool { composition.isComposing || UITextInputContext.current().isDictationInputExpected }
+
+    /// What the keyboard is asked for, as the place wants it now; iOS reads it as this view takes the keyboard or its input
+    /// views are read again. True when it changed.
+    @discardableResult
+    func applyKeyTraits() -> Bool {
+        let want = keyboardProxy?.suggestions.wanted ?? .bare
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: "SillKeyboardTraits") != nil { return false }
+        #endif
+        KeyboardFrameMonitor.shared.traitsHeight = want.height
+        guard want != keyTraits else { return false }
+        sendTurn()
+        keyTraits = want
+        turn = SystemSuggestions.Turn(onMac: composition.sent)
+        autocorrectionType = want.corrects ? .default : .no
+        autocapitalizationType = want.capitals ? .sentences : .none
+        isSecureTextEntry = want.secure
+        #if DEBUG
+        let line = "the keyboard is asked for " + (want.secure ? "passwords" : want.corrects ? "corrections and suggestions" : "Sill's own traits")
+        print("keyboard: " + line)
+        KeyboardRecorder.note(line)
+        #endif
+        if want.secure { forgetTyped() }
+        leadChanged()
+        return true
+    }
+
+    /// Whether iOS is to take what is typed next for a sentence's start: settled where this side's text begins, never inside it.
+    func leadChanged() {
+        let want = SentenceLead.wanted(keyTraits, empty: keyboardProxy?.suggestions.empty ?? false)
+        guard want != lead.on, composition.length == 0 else { return }
+        changeUnasked { _ in self.lead.on = want; return [] }
     }
 
     /// The Mac's caret is about to move some other way than typing (a click, an arrow, a shortcut, a pick,
@@ -1608,6 +1723,10 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         if softNewlinesGate.due != nil {
             typedActions(softNewlinesGate.flushPendingAsHard(in: &composition))
             syncSoftNewlinesTimer()
+        }
+        sendTurn()
+        defer {
+            if keyTraits != .bare { sendTurn(); turn = SystemSuggestions.Turn(); leadChanged() }
         }
         guard !composition.sent.isEmpty || composition.isComposing else { return }
         if let marked = composition.marked {
@@ -1714,6 +1833,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     func setHoldsForHardwareKeyboard(_ automatic: Bool) {
         guard automatic != holdsForHardwareKeyboard else { return }
         applyInputViews(automatic: automatic)
+        applyKeyTraits()
         #if DEBUG
         if isFirstResponder { KeyboardTrap.shared.asked("the input views reloaded, for " + (automatic ? "nothing drawn" : "the person's keyboard")) }
         #endif
@@ -1728,6 +1848,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         let automatic = askedAutomatic ?? (keyboardProxy?.unpromptedKindIsAutomatic(for: self) ?? false)
         let before = holdsForHardwareKeyboard
         applyInputViews(automatic: automatic)
+        applyKeyTraits()
         #if DEBUG
         if !automatic, KeyboardShowPath.stallBefore > 0 {
             print("keyboard: -SillKeyboardStallBefore: the main thread held \(KeyboardShowPath.stallBefore) ms before the ask")
@@ -1795,6 +1916,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             releaseForwardedKeys()
             follow.letGo()
             commitComposition("resigned")
+            sendTurn()
             keyboardProxy?.resigned(self)
             KeyboardFrameMonitor.shared.holds(self, false)
             if isFocused { setNeedsFocusUpdate() }      // the focus goes with the keyboard (PictureFocus)
@@ -2306,13 +2428,16 @@ extension InputOverlayView {
     func text(in range: UITextRange) -> String? {
         guard let range = offsets(range)?.range else { return nil }
         note("read", range: range.length)
-        let length = composition.length
+        let length = lead.length + composition.length
         let lower = min(range.location, length), upper = min(range.location + range.length, length)
-        return (composition.document as NSString).substring(with: NSRange(location: lower, length: upper - lower))
+        return (lead.shown + composition.document as NSString).substring(with: NSRange(location: lower, length: upper - lower))
     }
 
     func replace(_ range: UITextRange, withText text: String) {
-        guard let (range, taken) = offsets(range) else { return }
+        guard let (asked, taken) = offsets(range) else { return }
+        // Of the characters iOS was told stand before what was typed (SentenceLead) nothing is the Mac's.
+        if lead.isBackspace(asked, with: text) { return deleteBackward() }
+        let range = lead.fromSystem(asked), text = lead.own(text, for: asked)
         note("replace", text: text, range: range.length)
         refreshGate()
         Self.textinput("replace (\(range.location),\(range.length)) with \(text.debugDescription)"
@@ -2325,13 +2450,14 @@ extension InputOverlayView {
     }
 
     var selectedTextRange: UITextRange? {
-        get { Range(composition.selectedRange, composition.generation) }
+        get { Range(lead.toSystem(composition.selectedRange), composition.generation) }
         set {
             // What the text system selects of what was typed is kept for its next edit, which replaces it
             // (Korean's syllables built again, a backspace's character: TextComposition.selection); a caret
             // moved without a selection stays at the end, as the Mac's caret cannot be moved from here. A
             // range taken before a forget or a trim points at nothing now.
-            guard let (asked, taken) = newValue.flatMap(offsets) else { return }
+            guard let (told, taken) = newValue.flatMap(offsets) else { return }
+            let asked = lead.fromSystem(told)
             note("select", range: asked.length)
             if softNewlinesGate.hasPendingReturn {
                 typedActions(softNewlinesGate.willSelect(in: &composition))
@@ -2354,7 +2480,7 @@ extension InputOverlayView {
         }
     }
 
-    var markedTextRange: UITextRange? { composition.markedRange.map { Range($0, composition.generation) } }
+    var markedTextRange: UITextRange? { composition.markedRange.map { Range(lead.toSystem($0), composition.generation) } }
 
     func setMarkedText(_ markedText: String?, selectedRange: NSRange) {
         note("setMarkedText", text: markedText ?? "")
@@ -2377,7 +2503,7 @@ extension InputOverlayView {
     }
 
     var beginningOfDocument: UITextPosition { Position(0, composition.generation) }
-    var endOfDocument: UITextPosition { Position(composition.length, composition.generation) }
+    var endOfDocument: UITextPosition { Position(lead.length + composition.length, composition.generation) }
 
     func textRange(from fromPosition: UITextPosition, to toPosition: UITextPosition) -> UITextRange? {
         guard let from = fromPosition as? Position, let to = toPosition as? Position else { return nil }
@@ -2388,7 +2514,7 @@ extension InputOverlayView {
     func position(from position: UITextPosition, offset: Int) -> UITextPosition? {
         guard let position = position as? Position else { return nil }
         let new = position.offset + offset
-        return (0...composition.length).contains(new) ? Position(new, position.generation) : nil
+        return (0...lead.length + composition.length).contains(new) ? Position(new, position.generation) : nil
     }
 
     func position(from position: UITextPosition, in direction: UITextLayoutDirection, offset: Int) -> UITextPosition? {
@@ -2524,6 +2650,8 @@ final class InputOverlayProxy {
     /// every change of it, and who made it (`mover`).
     private(set) lazy var textFields = TextFieldKeyboardLink(self)
     private var mover = TextFieldKeyboard.Cause.person
+    /// Autocorrect and Suggestions: what the person's keyboard is asked for where the Mac's keyboard is now.
+    private(set) lazy var suggestions = SystemSuggestionsLink(self)
 
     /// The Keyboard button (and the portrait key row's keyboard cap).
     func toggleKeyboard() { change("the Keyboard button") { $0.toggled() } }
@@ -2547,6 +2675,7 @@ final class InputOverlayProxy {
     /// A hardware keyboard attached or the last one went (HardwareKeyboardMonitor).
     func update(attached: Bool) {
         change(attached ? "a keyboard attached" : "the keyboard went") { $0.keyboard(attached: attached) }
+        suggestions.follow()
         if attached { view?.takeFocus() }       // held already (the standing hold, or the person's own): iPadOS has a focus to give now
     }
     /// What is open over the stream that takes the keyboard (StreamScreen).
@@ -2764,7 +2893,14 @@ final class KeyboardFrameMonitor: ObservableObject {
     @Published private(set) var settling = false
     /// The height of the last keyboard UIKit reported as itself on the Duo open flat and upright (DuoPane.flatHeight; the
     /// stream screen says): what its next keyboard is taken for while UIKit reports the laptop pose's page there.
-    var lastFlat: CGFloat? = nil
+    var lastFlat: CGFloat? {
+        get { DuoPane.assumedFlat(flats, height: traitsHeight) }
+        set { flats[traitsHeight] = newValue }
+    }
+    private var flats: [String: CGFloat] = [:]
+    /// Which height of a language's keyboard is asked for (SystemSuggestions.Traits.height; "" Sill's own, as with
+    /// Autocorrect and Suggestions off): each is remembered by itself.
+    var traitsHeight = ""
     /// The same under a phone's rows, on the Duo's cover or an iPhone held upright (DuoPane.phoneHeight).
     var lastPhone: CGFloat? = nil
     /// What the person's keyboard is taken for while iOS reports it with no place (DuoPane.unplaced; the stream screen says,
@@ -2895,6 +3031,38 @@ final class KeyboardFrameMonitor: ObservableObject {
         change("a switch (\(newMode ?? "no input mode"))", predict: frame != nil)
     }
 
+    /// What the keyboard is asked for changed (Autocorrect and Suggestions: another kind of place, a switch): iOS reads it as
+    /// the input views are read again, and the keyboard grows or shrinks by its suggestions. As every reload of Sill's, never
+    /// inside the keyboard's own animation, nor while something is composed or dictated: then a moment later, for what is
+    /// wanted by then. Its new height is a change like a switch of keyboards.
+    func follow(_ view: InputOverlayView) {
+        traitsWork?.cancel()
+        traitsWork = nil
+        guard view.showsOwnKeyboard else { view.applyKeyTraits(); return }
+        let wait = max(DuoPosture.keyboardReloadWait(now: Self.now(), animationEnds: animationEnds), view.isMidInput ? Self.midInputWait : 0)
+        if wait > 0 {
+            let work = DispatchWorkItem { [weak self, weak view] in
+                guard let self, let view else { return }
+                self.follow(view)
+            }
+            traitsWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: work)
+            return
+        }
+        guard view.applyKeyTraits() else { return }
+        if frame != nil {
+            cause = .modeChange
+            causeBefore = read.map { Double($0.height) }
+        }
+        #if DEBUG
+        KeyboardTrap.shared.asked("the input views reloaded, for the kind of place")
+        #endif
+        view.reloadInputViews()
+        change("another kind of place", predict: frame != nil)
+    }
+    private var traitsWork: DispatchWorkItem?
+    private static let midInputWait = 0.3
+
     /// After a change: look now and a few times after; reload where looks cannot tell.
     private func change(_ why: String, up: Bool? = nil, kind: DuoPosture.KeyboardChange = .other, predict: Bool = false) {
         scheduled.forEach { $0.cancel() }
@@ -2979,7 +3147,7 @@ final class KeyboardFrameMonitor: ObservableObject {
     private func assume(_ why: String) {
         guard !openFlat, let screen = holder?.window?.screen.bounds,
               let height = DuoPosture.keyboardPrediction(cause: cause, current: read.map { Double($0.height) }, hints: hints,
-                                                          key: DuoPosture.keyboardHintKey(mode: mode, width: screen.width),
+                                                          key: DuoPosture.keyboardHintKey(mode: mode, width: screen.width, height: traitsHeight),
                                                           widthKey: DuoPosture.keyboardWidthKey(screen.width)) else { return }
         let assumed = CGRect(x: 0, y: screen.height - CGFloat(height), width: screen.width, height: CGFloat(height))
         predicted = true
@@ -2995,7 +3163,7 @@ final class KeyboardFrameMonitor: ObservableObject {
         predicted = false
         guard !openFlat, let width = holder?.window?.screen.bounds.width, cause != .other else { return }
         let learned = DuoPosture.keyboardHints(hints, after: Double(reading.height), cause: cause, before: causeBefore,
-                                               key: DuoPosture.keyboardHintKey(mode: mode, width: width),
+                                               key: DuoPosture.keyboardHintKey(mode: mode, width: width, height: traitsHeight),
                                                widthKey: DuoPosture.keyboardWidthKey(width))
         if cause != .sameMode || !DuoPosture.sameKeyboard(Double(reading.height), causeBefore) { cause = .other }
         guard learned != hints else { return }

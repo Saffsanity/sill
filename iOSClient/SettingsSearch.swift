@@ -215,7 +215,7 @@ struct SettingsSearch {
         .followPointer: "mouse cursor zoom pan", .thumbnailHold: "thumbnail long press close minimize delay",
         .gestures: "swipe mission control app expose spaces show desktop spread", .pinch: "zoom magnify gesture",
         .rotate: "turn gesture two fingers",
-        .textFields: "typing type automatic", .hideThumbnails: "keyboard windows", .clipboard: "copy paste pasteboard",
+        .textFields: "typing type automatic", .suggestions: "predictive autocomplete spelling typo typing words", .hideThumbnails: "keyboard windows", .clipboard: "copy paste pasteboard",
         .pasteRightAway: "copy clipboard", .paste: "copy clipboard", .clipboardImages: "copy paste clipboard photos pictures",
         .laptopKeyboard: "duo fold hinge typing trackpad mac keys fn", .laptopFlat: "duo laptop keyboard layout unfolded upright",
         .creaseStrip: "duo fold hinge strip icons buttons apps windows",

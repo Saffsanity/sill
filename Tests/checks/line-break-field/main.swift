@@ -86,5 +86,14 @@ check(Wire.decode(WindowList.self, from: Wire.encode(list))?.dictatedBreaks == 1
 let older = Wire.decode(WindowList.self, from: Wire.encode(WindowList(macName: "Mac", windows: [], active: .desktop)))
 check(older != nil && older?.dictatedBreaks == nil, "an older host's list decodes with it nil")
 
+// A checked correction (generation 2; its rules are text-focus's): the wire's own form, and what a host from before makes of it.
+let checked = DictatedBreak(backspaces: 2, text: "he ", after: " teh", otherwise: " ")
+let checkedKeys = (try? JSONSerialization.jsonObject(with: Wire.encode(checked))) as? [String: Any] ?? [:]
+check(Set(checkedKeys.keys) == ["after", "backspaces", "otherwise", "text"] && Wire.decode(DictatedBreak.self, from: Wire.encode(checked)) == checked, "its keys: \(json(checked))")
+check(!checked.isEdit && checked.events.isEmpty, "it is no guarded edit: a host that does not know it types none of it")
+check(!json(DictatedBreak(ask: 7)).contains("after") && json(DictatedBreak(dropped: DictatedBreak.checkedDropped)) == #"{"dropped":0}"#, "nothing of it in the others; its drop is 0")
+list.dictatedBreaks = DictatedBreak.checkedGeneration
+check(json(list).contains(#""dictatedBreaks":2"#), "a host that takes it says 2")
+
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)
