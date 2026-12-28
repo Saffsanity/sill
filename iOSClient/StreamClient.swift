@@ -58,12 +58,18 @@ struct FoundMac: Identifiable, Hashable {
     /// The Mac's version of Sill from its TXT record (`v`, #496), shown beside how it is reached: "Wi‑Fi · 0.7.1". Nil
     /// for a Mac before 0.7.1, a Remote row (no Bonjour record) and a value not in VersionTXT's form.
     let version: String?
+    /// It is at the other end of a USB cable: a Wired row whose interface carries only link-local addresses.
+    let onCable: Bool
+    /// The Mac asks its person before it pairs over that cable (`c`, CableAskPolicy).
+    let cableAsks: Bool
 
     init(name: String, endpoint: NWEndpoint?, route: Route, macID: String? = nil, savedByName: String? = nil,
          carriesTag: Bool = false, method: DiscoveryPolicy.Method? = nil, wired: NWInterface? = nil, wifi: NWInterface? = nil,
          usb: Bool = true, ethernet: DiscoveryPolicy.EthernetDial? = nil, ethernetInterface: NWInterface? = nil,
-         door: DiscoveryPolicy.HomeDoor = .plain, homeWord: DiscoveryPolicy.RowWord? = nil, version: String? = nil) {
+         door: DiscoveryPolicy.HomeDoor = .plain, homeWord: DiscoveryPolicy.RowWord? = nil, version: String? = nil,
+         onCable: Bool = false, cableAsks: Bool = false) {
         self.version = version
+        self.onCable = onCable; self.cableAsks = cableAsks
         self.usb = usb; self.ethernet = ethernet; self.ethernetInterface = ethernetInterface
         self.name = name; self.endpoint = endpoint; self.route = route; self.macID = macID; self.savedByName = savedByName
         self.carriesTag = carriesTag
@@ -204,6 +210,10 @@ final class StreamClient: ObservableObject {
     /// The Cancel of an ask the Mac answered "shown", on its way to the Mac (`withdrawAsk`): kept
     /// here until it is done, beside whatever the next tap dials.
     var homeWithdrawal: HomeDialer?
+    /// The ask's connection while the Mac asks its person (`HomeAsk.Phase.waiting`), and which cables have had this device's
+    /// own ask (CableAskPolicy).
+    var cableWait: NWConnection?
+    var cablePlugIn = CableAskPolicy.PlugIn()
     /// Pair This iPad…'s ask over a session at home that speaks TLS (`askOverStream`): the line the
     /// overlay shows under its title, from what the Mac answered; nil over any other session, where
     /// kind 21 asks as before (a plain door always opens a window for it).
@@ -782,7 +792,7 @@ final class StreamClient: ObservableObject {
     /// `startBrowsing` has run: this client looks for Macs (the harness's mock clients never do).
     private var browsing = false
     /// The app is in the background (UIApplication's notifications). Main thread.
-    private var appInBackground = UIApplication.shared.applicationState == .background
+    var appInBackground = UIApplication.shared.applicationState == .background
     /// Sill runs as in the foreground (PictureInPicturePolicy.running): the app is not in the background, or
     /// this window's picture is in Picture in Picture, which keeps it running (#291). The automatic reconnect
     /// dials a listed row, and a failed browser is made again, only then (issue #69); and a return from a
@@ -2194,6 +2204,7 @@ final class StreamClient: ObservableObject {
     /// Main thread.
     private func becameActive() {
         guard browsing else { return }
+        askIfPluggedIn()
         let madeAtReturn = networkLife.madeAtReturn
         networkLife.madeAtReturn = false
         if networkLife.waitingSince != nil {
@@ -2343,6 +2354,7 @@ final class StreamClient: ObservableObject {
         moveToNetworkIfListed()
         followBestPath()
         moveHomeIfListed()
+        askIfPluggedIn()
     }
 
     /// The rows, each with the endpoint of the browser that listed it: a network row always the
@@ -2446,9 +2458,10 @@ final class StreamClient: ObservableObject {
             let door = DiscoveryPolicy.rowDoor(read?.door ?? .plain, otherTagUnderSavedName: DiscoveryPolicy.otherTagUnderSavedName(
                 tagged: macID, carriesTag: carriesTag, name: row.name, saved: byName))
             let method = DiscoveryPolicy.method(direct: row.direct, interfaces: seen.policy)
+            let cable = wired.map { DiscoveryPolicy.carriesOnlyLinkLocal($0, own: own) } ?? false
             let word = DiscoveryPolicy.rowWord(door: door, saved: saved != nil, revoked: saved?.revoked == true,
                                                homeTLS: saved?.homeTLS == true, debug: Self.debugBuild, method: method,
-                                               cable: wired.map { DiscoveryPolicy.carriesOnlyLinkLocal($0, own: own) } ?? false,
+                                               cable: cable,
                                                newKey: saved?.newKey == true)
             // The Mac's own Ethernet, which only its record says, to the devices paired with it (EthernetTXT).
             let key = macID.flatMap { id in savedMacs.first { $0.macID == id }?.recognitionKeyData }
@@ -2466,7 +2479,8 @@ final class StreamClient: ObservableObject {
                             wifi: wifi.flatMap { name in seen.interfaces.first { $0.name == name } },
                             usb: wired.map { DiscoveryPolicy.isUSB($0, own: own) } ?? true,
                             ethernet: ethernet, ethernetInterface: ethernet.flatMap { e in seen.interfaces.first { $0.name == e.interface } },
-                            door: door, homeWord: word, version: read?.version)
+                            door: door, homeWord: word, version: read?.version,
+                            onCable: method == .wired && cable, cableAsks: read?.cableAsks == true)
         }
         for mac in next where mac.route == .network && paths.wifi[mac.name] != nil { lastWifiRow[mac.name] = mac }
         ethernets = DiscoveryPolicy.ethernetSightings(ethernets, rows: next.filter { $0.route == .network }.map { ($0.name, $0.ethernet) }, now: now)
@@ -2628,6 +2642,12 @@ final class StreamClient: ObservableObject {
             return
         }
         #endif
+        // Its Mac is asking already, since this device was plugged in: the tap connects after Allow.
+        if let ask = homeAsk, ask.isWaiting, ask.target.row == mac.id {
+            homeAsk?.plugged = false
+            hostName = ask.name
+            return
+        }
         reconnect = nil      // a tap starts afresh
         watchedAtLoss = nil
         cancelHomeAsk()      // …and so does an ask still under way
@@ -6499,7 +6519,8 @@ extension StreamClient {
             if case .ask(let pinned) = decision {
                 startAsk(HomeAsk(target: HomeDialer.Target(endpoint: address, label: raw), name: raw, cableRow: false,
                                  savedID: pinned ? one?.macID : nil, tagNamed: true,
-                                 replaces: one?.newKey == true ? one?.macID : nil))
+                                 replaces: one?.newKey == true ? one?.macID : nil,
+                                 asks: UserDefaults.standard.bool(forKey: "SillCableAsks")))
                 return
             }
             guard let t = DiscoveryPolicy.sessionTrust(decision, savedPin: one?.fingerprintData) else { return }

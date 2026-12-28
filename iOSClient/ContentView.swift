@@ -2010,7 +2010,7 @@ struct ConnectScreen: View {
 
     /// The row or tile a tap's ask is waiting on.
     private func asking(_ mac: FoundMac) -> Bool {
-        client.homeAsk.map { $0.phase == .asking && $0.target.row == mac.id } ?? false
+        client.homeAsk.map { ($0.isWaiting || $0.phase == .asking && !$0.plugged) && $0.target.row == mac.id } ?? false
     }
 
     /// A row's or tile's title (MacTitles.row): this device's name for the saved Mac on a row that is proven to
@@ -2030,6 +2030,7 @@ struct ConnectScreen: View {
 
     private func rowHint(_ mac: FoundMac) -> String {
         mac.route == .remote ? "Connects through your VPN or the internet."
+            : mac.homeWord == .pairsOverCable && mac.cableAsks ? CableAskPolicy.Copy.hint(mac: mac.name)
             : mac.homeWord.hint(name: mac.name, device: device, direct: mac.direct)
     }
 
