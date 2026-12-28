@@ -915,9 +915,9 @@
 				A1000001000000000000A1C9 /* AppIconRetroBlue.icon in Resources */,
 				A1000001000000000000A1CA /* AppIconRetroSunshine.icon in Resources */,
 				A1000001000000000000A1CB /* AppIconHouseplant.icon in Resources */,
+				A1000001000000000000B7B3 /* Trials.json in Resources */,
 				A1000001000000000000A1CC /* AppIconPointAndTouch.icon in Resources */,
 				A1000001000000000000A101 /* PrivacyInfo.xcprivacy in Resources */,
-				A1000001000000000000B7B3 /* Trials.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
