@@ -907,9 +907,15 @@ private struct KeyChoices: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if !title.isEmpty {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(title).font(.subheadline.weight(.semibold))
-                        if !does.isEmpty { Text(does).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                    // Under the rows' own words, not under their check marks: the same unseen mark and gap in front (Noah, 2026-12-28:
+                    // the name and its line stood "too off to the left compared to the rest of the elements in the menu").
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: "checkmark").font(.footnote.weight(.semibold)).opacity(0).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(title).font(.subheadline.weight(.semibold))
+                            if !does.isEmpty { Text(does).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                        }
+                        Spacer(minLength: 0)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 14)
