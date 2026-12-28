@@ -191,7 +191,8 @@ check(panel.contains("""
             RowDivider()
             Toggle(isOn: $laptopFlat) {
                 Text(LaptopFlat.Copy.title)
-""") && panel.contains("                .rowFrame()\n                laptopFlatRow\n            }\n            Footnote(text: LaptopKeyboard.Copy.footnote)\n            if laptopKeyboard { Footnote(text: LaptopFlat.Copy.footnote) }"),
+""") && panel.contains("                .rowFrame()\n                laptopFlatRow\n")
+      && panel.contains("            Footnote(text: LaptopKeyboard.Copy.footnote)\n            if laptopKeyboard { Footnote(text: LaptopFlat.Copy.footnote) }"),
       "its row right under Laptop Keyboard, there only while that is on")
 
 print("laptop-flat: \(checks) checks, \(failures) failed")

@@ -706,13 +706,13 @@ simulator, the row in Keys and no Touch Mode, nothing else acting as on one; `-S
 the pane at it), `-SillLocked cmd` and `-SillLatched shift` (the key row's modifiers
 as a hold and a tap leave them, any of ctrl, opt, cmd and shift, comma separated,
 so a photo shows the lock and the latch; only while a key row is on screen does
-anything carry them: none on the device's side or in full screen), `-Sill.laptopKeyboard 1` (Laptop Keyboard
+anything carry them: none on the device's side or in full screen), `-Sill.laptopKeyboardFlat 1` (with the next one,
+Use When Open Flat on for one run: the same layout with `-SillHinge flat`, upright; the console's `duo: stream screen: laptop, …
+taken as in the way, open flat`), `-Sill.laptopKeyboard 1` (Laptop Keyboard
 on for one run, in the normal app too: Sill's own keyboard over the trackpad on an iPhone Duo half folded upright,
 `-SillLayout 669x951 -SillHinge half --pose=laptop -SillHardwareKeyboard 0`, #403; `-SillLaptopKeys fn,g`
 (DEBUG) with fn and caps tapped and any other key by what stands on it under a finger, nothing sent; a Debug
-build's `hands:` lines say each touch's width on the trackpad under it and what it was taken for), `-Sill.laptopKeyboardFlat 1`
-with it (Use When Open Flat on for one run: the same layout with `-SillHinge flat`, upright; the console's `duo: stream screen: laptop, …
-taken as in the way, open flat`), `-Sill.thumbnailHold 0.3` (the thumbnails' hold at 0.3 s
+build's `hands:` lines say each touch's width on the trackpad under it and what it was taken for), `-Sill.thumbnailHold 0.3` (the thumbnails' hold at 0.3 s
 for one run, in the normal app too; the console's `thumbnails: hold 0.3 s` when a bar
 first reads it and at each change), `-Sill.followPointer 1` (its Follow the Pointer on for one
 run, in the normal app too: with the picture zoomed, the portrait trackpad's pointer moves it near
