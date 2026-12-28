@@ -132,6 +132,11 @@ do {
     _ = p.took(states(PadState(slot: 0, held: .south)), from: phone, now: 0.1)
     var e = p.took(one, from: ipad, now: 0.2)
     check(removed(e) == [2] && made(e).isEmpty && p.playing.map(\.number) == [1, 3], "before any press: the second one goes at once, whatever another device pressed: \(removed(e))")
+    // The one player's last controller gone before any press: it is kept while the device is connected, as ever.
+    p = ready()
+    _ = p.took(one, from: ipad, now: 0)
+    e = p.took(PadList(pads: [], combined: true), from: ipad, now: 0.1)
+    check(removed(e).isEmpty && p.players.count == 1 && p.playing.isEmpty, "combined, its last controller gone: the one player kept: \(removed(e))")
     // A tap alone, one on the other controller and a stick are each a use.
     for press in [PadState(slot: 1, tapped: .south), PadState(slot: 0, held: .south), PadState(slot: 1, lx: 20000)] {
         p = ready()

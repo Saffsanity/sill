@@ -10,6 +10,7 @@ enum HostArgument: String, ArgumentName {
     case remote = "--remote"
     case internet = "--internet"
     case pairing = "--pairing"
+    case pairCable = "--pair-cable"
     case name = "--name"
     case directWireless = "--direct-wireless"
     case audio = "--audio"
@@ -17,6 +18,7 @@ enum HostArgument: String, ArgumentName {
     case noClipboardImages = "--no-clipboard-images"
     case noFiles = "--no-files"
     case letDevicesUnlock = "--let-devices-unlock"
+    case noDeviceShortcuts = "--no-device-shortcuts"
     case offConsoleView = "--off-console-view"
     case virtualDisplay = "--virtual-display"
     case noFillPicture = "--no-fill-picture"
@@ -64,7 +66,7 @@ enum HostArgument: String, ArgumentName {
 
     var value: ArgumentValue {
         switch self {
-        case .synthetic, .internet, .pairing, .directWireless, .audio, .noClipboard, .noClipboardImages, .noFiles, .letDevicesUnlock,
+        case .synthetic, .internet, .pairing, .pairCable, .directWireless, .audio, .noClipboard, .noClipboardImages, .noFiles, .letDevicesUnlock, .noDeviceShortcuts,
              .offConsoleView, .virtualDisplay, .noFillPicture, .noHeadlessDisplay, .noVirtualDesktopApps, .virtualDesktopOnlyWhileShown, .printReachability, .printCable,
              .printWindows, .encoderSelfTest, .penSelfTest, .virtualDisplaySelfTest:
             return .none
@@ -109,6 +111,7 @@ enum HostArgument: String, ArgumentName {
         case .remote: "also take paired devices away from home, on PORT or any free one; the code prints here"
         case .internet: "with --remote: also from outside this Mac's networks and VPNs"
         case .pairing: "devices at home pair first; the code prints here"
+        case .pairCable: "with --pairing: a device on the USB cable pairs by itself; without it, it gets the code"
         case .name: "this Mac's name for Sill"
         case .directWireless: "also reach devices with no network in common, over peer-to-peer Wi-Fi"
         case .audio: "send the Mac's sound to devices that play it (a beta)"
@@ -116,6 +119,7 @@ enum HostArgument: String, ArgumentName {
         case .noClipboardImages: "share the clipboard's text alone"
         case .noFiles: "take no files from devices"
         case .letDevicesUnlock: "let paired devices unlock this Mac"
+        case .noDeviceShortcuts: "run none of this Mac's shortcuts for a device's key row"
         case .offConsoleView: "show this account while another user is on the screen"
         case .virtualDisplay: "a picked window streams from a display of Sill's own"
         case .noFillPicture: "leave black bars beside a window that won't fit the device's picture"
