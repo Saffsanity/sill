@@ -392,9 +392,10 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     final class Calls: @unchecked Sendable {
         private let lock = NSLock()
         private var mine: [String] = []
-        var onMain = 0
+        /// Made on the main thread, or on one of the few that all of Swift's tasks share.
+        var shared = 0
         let gate = DispatchSemaphore(value: 0)
-        func did(_ what: String) { lock.lock(); mine.append(what); if Thread.isMainThread { onMain += 1 }; lock.unlock() }
+        func did(_ what: String) { lock.lock(); mine.append(what); if Thread.isMainThread || String(cString: __dispatch_queue_get_label(nil)).contains("cooperative") { shared += 1 }; lock.unlock() }
         var all: [String] { lock.lock(); defer { lock.unlock() }; return mine }
     }
     func opening(_ calls: Calls, holds: String = "", folder: Bool = true, package: Bool = false, end: CommandRun.End = .exited(0)) -> MacOpening {
@@ -406,8 +407,8 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     func why(_ end: Result<Int32?, MacKeyPolicy.No>) -> MacKeyPolicy.No? { if case .failure(let no) = end { return no } else { return nil } }
     var calls = Calls()
     var end = await opening(calls).open(.folder("/tmp/../usr/lib/"))
-    check((try? end.get()) == 7 && calls.all == ["folder", "/usr/lib", "package", "command", "-b com.apple.finder /usr/lib in 120", "shower"] && calls.onMain == 0,
-          "a folder: looked at, opened in Finder by its whole path, none of it on the main thread: \(calls.all)")
+    check((try? end.get()) == 7 && calls.all == ["folder", "/usr/lib", "package", "command", "-b com.apple.finder /usr/lib in 120", "shower"] && calls.shared == 0,
+          "a folder: looked at, opened in Finder by its whole path, each step on a thread of its own (\(calls.shared) not): \(calls.all)")
     calls = Calls(); end = await opening(calls).open(.web(URL(string: "https://getsill.app/a")!))
     check((try? end.get()) == 7 && calls.all == ["command", "https://getsill.app/a in 120", "shower"], "an address: \(calls.all)")
     calls = Calls(); end = await opening(calls, folder: false).open(.folder("/gone")); check(why(end)?.why == .gone && !calls.all.contains("command"), "no such folder")
