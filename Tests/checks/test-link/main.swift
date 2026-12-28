@@ -14,6 +14,7 @@ typealias S = TestLinkShape
 let plain = S("down=1")
 check("down alone: up the same, 40 ms, no jitter, no loss, seed 1, macOS's 128 KB, a 256 KB queue",
       plain.map { $0.down == 1 && $0.up == 1 && $0.delay == 40 && $0.jitter == 0 && $0.loss == 0 && $0.seed == 1 && $0.buffer == 131_072 && $0.queue == 262_144 } ?? false)
+check("up is as down unless said", S("down=3")?.up == 3)
 let all = S("down=0.5,up=0.25,delay=80,jitter=10,loss=2,seed=7,buffer=65536,queue=32768")
 check("every key", all.map { $0.down == 0.5 && $0.up == 0.25 && $0.delay == 80 && $0.jitter == 10 && $0.loss == 2 && $0.seed == 7 && $0.buffer == 65_536 && $0.queue == 32_768 } ?? false)
 check("spaces around a key and a value", S("down = 1, loss = 2") == S("down=1,loss=2") && S("down = 1") != nil)
@@ -131,6 +132,18 @@ do {
     check("a loss with nothing after it: sent again 0.2 s later at the least", wrong == 0 && on > 70 && off > 70, "\(on) \(off) \(wrong)")
 }
 do {
+    var wrong = 0, held = 0
+    for seed in 1...200 {                          // eight segments, some lost: nothing is there whole while one is still to come
+        var m = link("down=5,delay=40,loss=15,seed=\(seed)")
+        m.offer(8 * 1448, at: 0)
+        var whole: Int?
+        while let t = m.next { m.run(until: t); if whole == nil, m.delivered == 8 * 1448 { whole = m.again } }
+        if m.again > 0 { held += 1 }
+        if whole != m.again { wrong += 1 }
+    }
+    check("what is past a gap waits for what fills it", wrong == 0 && held > 100, "\(wrong) of \(held)")
+}
+do {
     var m = link("down=1,delay=40,buffer=1048576,queue=16384")
     m.offer(2_000_000, at: 0)
     let at = drain(&m).first { $0.delivered == 2_000_000 }!.at
@@ -242,6 +255,24 @@ do {
     l.cancel(); held = []
 }
 do {
+    let finished = DispatchSemaphore(value: 0), up = bytes(30_000, 4)
+    var heard = Data(), told = 0
+    let l = pair { link, server, device in         // the device says all it has and closes at once
+        held = [link, server, device]
+        func next() {
+            link.receive(minimumIncompleteLength: 1, maximumLength: 1000) { d, _, done, e in
+                if let d { heard.append(d) }
+                if done || e != nil { told = heard.count; finished.signal() } else { next() }
+            }
+        }
+        next()
+        device.send(content: up, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { _ in })
+    }
+    let inTime = finished.wait(timeout: .now() + 10) == .success
+    queue.sync { check("a device that closes at once is heard to its last byte first", inTime && heard == up && told == up.count, "\(told) of \(up.count)") }
+    l.cancel(); held = []
+}
+do {
     let finished = DispatchSemaphore(value: 0)
     var failed = 0, taken = 0, read = 0
     let l = pair { link, server, device in
@@ -251,10 +282,13 @@ do {
         }
         link.receive(minimumIncompleteLength: 14, maximumLength: 14) { d, _, done, e in if d == nil, done || e != nil { read += 1 } }
         queue.asyncAfter(deadline: .now() + 0.2) { server.cancel() }
+        queue.asyncAfter(deadline: .now() + 0.6) {
+            link.receive(minimumIncompleteLength: 14, maximumLength: 14) { d, _, done, e in if d == nil, done || e != nil { read += 1 } }
+        }
         queue.asyncAfter(deadline: .now() + 1) { finished.signal() }
     }
     _ = finished.wait(timeout: .now() + 10)
-    queue.sync { check("a cancelled connection ends every send still waiting, and the read, once", taken >= 1 && taken + failed == 10 && failed >= 1 && read == 1, "\(taken) taken, \(failed) failed, \(read) read") }
+    queue.sync { check("a cancelled connection ends every send still waiting, the read, and a read asked for after it, each once", taken >= 1 && taken + failed == 10 && failed >= 1 && read == 2, "\(taken) taken, \(failed) failed, \(read) read") }
     l.cancel(); held = []
 }
 
