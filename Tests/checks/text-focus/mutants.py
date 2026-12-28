@@ -21,7 +21,8 @@ mutants = [
     ("a silent app always a field", p, "let takes = assumed || look.terminal", "let takes = true"),
     ("a silent terminal none", p, "let takes = assumed || look.terminal", "let takes = assumed"),
     ("secure input alone a field", p, "return TextFocus(editable: takes, secure: takes && look.secureInput)", "return TextFocus(editable: takes || look.secureInput, secure: look.secureInput)"),
-    ("Terminal's text read-only", p, '            if look.terminal, e.role == "AXTextArea" { return TextFocus(editable: true) }\n', ""),
+    ("Terminal's text read-only", p, '            if look.terminal, e.role == "AXTextArea" { return TextFocus(editable: true, secure: look.secureInput) }\n', ""),
+    ("a password at a terminal's prompt is text", p, "return TextFocus(editable: true, secure: look.secureInput) }", "return TextFocus(editable: true) }"),
     ("every element of a terminal's a field", p, 'if look.terminal, e.role == "AXTextArea" {', "if look.terminal {"),
     # A click.
     ("a button in a field is the field", p, "        if controls.contains(role) { return .control }\n        if isField { return .field }\n", "        if isField { return .field }\n        if controls.contains(role) { return .control }\n"),
@@ -54,7 +55,7 @@ mutants = [
     ("a click judged for ever", p, "                click = nil\n                assumed = nil\n", "                assumed = nil\n"),
     ("a device that left is told a tap", p, "    mutating func left(_ device: Device) { if click?.device == device { click = nil } }", "    mutating func left(_ device: Device) {}"),
     ("another source keeps the last one's", p, "        self = Self()\n", "        click = nil\n"),
-    ("the log told again and again", p, "        missed = nil\n        if app", "        if app"),
+    ("the log told again and again", p, "        missed = nil\n        if look.focus", "        if look.focus"),
     # The hook.
     ("the hook on a real host", h, "guard synthetic else { return (nil,", "guard true else { return (nil,"),
 ]

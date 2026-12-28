@@ -1,0 +1,7 @@
+# Compiled as one module by ../module.py, each file's `import StreamProtocol` dropped, with main.swift, which stands in for
+# the one thing ThisMac.swift asks of the host's coordinator (this Mac's model identifier).
+Sources/StreamProtocol/*.swift
+Sources/SillHost/ThisMac.swift
+iOSClient/SavedMacs.swift
+iOSClient/MacIcon.swift
+flags: -package-name sill

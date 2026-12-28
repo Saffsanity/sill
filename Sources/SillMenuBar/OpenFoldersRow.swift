@@ -21,7 +21,7 @@ struct OpenFoldersRow: View {
             }
             ForEach(MacFolders.Folder.allCases, id: \.self) { folder in
                 let line = folders.line(folder)
-                LabeledContent(folder.name) {
+                LabeledContent(folder.shown) {
                     HStack(spacing: 6) {
                         switch line.mark {
                         case .good:
@@ -39,7 +39,7 @@ struct OpenFoldersRow: View {
                         if let button = line.button {
                             Button(button) { allow(folder) }
                                 .disabled(busy)
-                                .accessibilityLabel("\(button) \(folder.name)")
+                                .accessibilityLabel("\(button) \(folder.shown)")
                         }
                     }
                     .fixedSize()

@@ -23,13 +23,14 @@ enum MacKeyPolicy {
     static let perSecond = 10
 
     /// The keys this host does now, by name, for its window list. Nil where no device can pair (`identity`), as from a host
-    /// before the keys. The color picker and Stage Manager need the AppKit loop (`appKit`: Sill.app); Shortcut its switch.
+    /// before the keys. The color picker and the keys that are
+    /// macOS's own shortcuts need the AppKit loop (`appKit`: Sill.app); Shortcut its switch.
     static func offered(identity: Bool, appKit: Bool, shortcuts: Bool) -> [String]? {
         guard identity else { return nil }
         return MacKey.allCases.filter { key in
             switch key {
             case .shortcut: return shortcuts
-            case .pickColor, .stageManager: return appKit
+            case .pickColor, .stageManager, .quickNote, .notificationCenter, .controlCenter: return appKit
             default: return true
             }
         }.map(\.rawValue)
@@ -320,11 +321,36 @@ enum MacKeyPolicy {
         }.joined()
     }
 
-    // MARK: Stage Manager
+    // MARK: The keys that are a shortcut of macOS's own
 
-    /// "Turn Stage Manager on/off" in macOS's table of keyboard shortcuts (KeyboardSettings.appex's DefaultShortcutsTable,
-    /// read on 27.3): a place with no key until the person sets one.
-    static let stageManagerHotKey = 222
+    /// Each by its numbers in macOS's table of keyboard shortcuts (KeyboardSettings.appex's DefaultShortcutsTable and the window
+    /// server's own values, read on 27.3), the first that is on. Stage Manager has a place with no key until the person sets one,
+    /// and so does Notification Center beside its own fn N; Quick Note is fn Q and Control Center fn C, unless changed.
+    enum HotKeys {
+        static func ids(_ key: MacKey) -> [Int] {
+            switch key {
+            case .stageManager: return [222]
+            case .quickNote: return [190]
+            case .notificationCenter: return [163, 212]
+            case .controlCenter: return [211]
+            default: return []
+            }
+        }
+
+        /// What macOS comes with, for a Mac that does not let its table be read (SymbolicHotKeys).
+        static let defaults: [Int: HotKey] = [
+            190: HotKey(enabled: true, keyCode: 12, modifiers: 0x80_0000),
+            211: HotKey(enabled: true, keyCode: 8, modifiers: 0x80_0000),
+            212: HotKey(enabled: true, keyCode: 45, modifiers: 0x80_0000),
+        ]
+
+        /// The shortcut to press; nil when none is on.
+        static func pick(_ key: MacKey, from table: [Int: HotKey]?) -> HotKey? {
+            ids(key).compactMap { (table ?? defaults)[$0] }.first { $0.enabled && $0.keyCode != HotKey.unbound }
+        }
+
+        static let noAccess = "Sill needs Accessibility on your Mac to press keys. It’s in Sill’s settings, under Permissions."
+    }
 
     // MARK: Words
 
@@ -366,6 +392,9 @@ enum MacKeyPolicy {
         case (.stays, _): return "That window already fills the whole screen, so it stays where it is."
         case (.dark, .soundOutput): return "Your Mac’s speakers stay quiet while its screen is dark."
         case (.dark, _): return "You can’t pick a color while your Mac’s screen is dark."
+        case (.noKeys, .quickNote): return "The shortcut for Quick Note is off. You can turn it on, on your Mac, in System Settings › Keyboard › Keyboard Shortcuts › Mission Control."
+        case (.noKeys, .notificationCenter): return "Notification Center needs a keyboard shortcut first. You can set one on your Mac in System Settings › Keyboard › Keyboard Shortcuts › Mission Control."
+        case (.noKeys, .controlCenter): return "Sill can’t open Control Center on this Mac."
         case (.noKeys, _): return "Stage Manager needs a keyboard shortcut first. You can set one on your Mac in System Settings › Keyboard › Keyboard Shortcuts › Mission Control."
         case (.failed, .shortcut): return "Your shortcut stopped before it was done."
         case (.failed, .soundOutput), (.failed, .muteMic): return "Your Mac’s sound isn’t answering. Try again in a moment."
@@ -410,6 +439,9 @@ enum MacKeyPolicy {
         case .pickColor: return "Pick Color"
         case .sleep: return "Sleep"
         case .stageManager: return "Stage Manager"
+        case .quickNote: return "Quick Note"
+        case .notificationCenter: return "Notification Center"
+        case .controlCenter: return "Control Center"
         }
     }
 
@@ -440,9 +472,9 @@ enum MacKeyPolicy {
 
 /// What Sill for Mac itself says about these keys: the switch in Settings › Devices, and Stay Awake's line in the menu.
 package enum MacKeyWords {
-    package static let shortcutsToggle = "Devices Can Run Your Shortcuts"
-    package static let shortcutsOn = "Your iPhone or iPad can run the shortcuts you made on this Mac, as long as it’s paired and your Mac is unlocked."
-    package static let shortcutsOff = "Your devices can’t see your shortcuts or run them."
-    package static let stayAwake = "Stay Awake"
-    package static func stayAwakeNote(_ device: String) -> String { "Turned on from \(device). Click to let your Mac sleep again." }
+    package static let shortcutsToggle = String(localized: "Devices Can Run Your Shortcuts")
+    package static let shortcutsOn = String(localized: "Your iPhone or iPad can run the shortcuts you made on this Mac, as long as it’s paired and your Mac is unlocked.")
+    package static let shortcutsOff = String(localized: "Your devices can’t see your shortcuts or run them.")
+    package static let stayAwake = String(localized: "Stay Awake")
+    package static func stayAwakeNote(_ device: String) -> String { String(localized: "Turned on from \(device). Click to let your Mac sleep again.") }
 }

@@ -40,7 +40,7 @@ struct MacMics: Equatable, Sendable {
 
 /// The keys of the devices' key rows that this Mac does itself (kind 67): takes each ask, judges it (MacKeyPolicy.refusal,
 /// when it comes and again when its turn does), has it done and answers that device. Main actor, the coordinator's. What
-/// moves a window or an app is the coordinator's own (`moveWindow`, `switchApp`, `stageManager`, `opened`).
+/// moves a window or an app is the coordinator's own (`moveWindow`, `switchApp`, `pressHotKey`, `opened`).
 ///
 /// A press is a line in the log when it is taken and one when it ends, so that whatever stands still names its key. One that
 /// the Mac has not done within the key's time (MacKeyPolicy.within) is answered as that; it goes on, is not begun a second time
@@ -66,7 +66,8 @@ final class MacKeyHub {
     var moveWindow: (MacKey) async -> No? = { _ in No(.unknown) }
     /// These two with the device's name, for the log's line of what streams then.
     var switchApp: (String) async -> No? = { _ in No(.unknown) }
-    var stageManager: () -> No? = { No(.unknown) }
+    /// Stage Manager, Quick Note, Notification Center, Control Center.
+    var pressHotKey: (MacKey) -> No? = { _ in No(.unknown) }
     var opened: (Int32?, String) async -> Void = { _, _ in }
     /// Stay Awake turned on from a device (its name) or off (nil), for the Mac's menu.
     var onStayAwake: (String?) -> Void = { _ in }
@@ -311,7 +312,7 @@ final class MacKeyHub {
         case .switchApp: failed = await inTime(key, for: name) { await self.switchApp(name) }
         // One name for the four: two at once would move one window to two places.
         case .leftHalf, .rightHalf, .fill, .nextDisplay: failed = await inTime(key, "move a window", for: name) { await self.moveWindow(key) }
-        case .stageManager: failed = stageManager()
+        case .stageManager, .quickNote, .notificationCenter, .controlCenter: failed = pressHotKey(key)
         case .open:
             guard let place = MacPlace.read(ask.with) else { failed = No(.notThat); break }
             switch await inTime(key, MacOpening.errand(place), for: name, { await self.doer.open(place) }) {
