@@ -1,4 +1,4 @@
-// AddressNameEdit (Sources/SillMenuBar/AddressNameEdit.swift), the Address name field's editing (issue #511), compiled with
+// AddressNameEdit (Sources/SillMenuBar/AddressNameEdit.swift), the Address name field's editing and its row's words (issue #511), compiled with
 // StreamProtocol as one module (../module.py); and RemoteAccessPane.swift, which says when the field is left, read as text.
 import Foundation
 
@@ -40,6 +40,20 @@ check("an address with a zone: only on this network", E.problem("fe80::1%en0") =
 check("no name is none to complain of", E.problem("") == nil)
 check("a port that is none, a web address and two words are no address", ["home.example.net:99999", "https://home.example.net/x", "two words"].allSatisfy { E.problem($0) != nil })
 
+// MARK: The row's words (issue #511, its second half: a router that did not say its internet address)
+
+let usual = "If your router has a dynamic DNS name, enter it so your devices keep finding this Mac when your internet address changes. Add :port if the router forwards a different outside port."
+let asking = "Your router didn’t say its internet address, so your devices can’t learn it. Enter it here as the router’s settings show it, or the router’s dynamic DNS name. Add :port if the router forwards a different outside port."
+check("the router said its address, or was not asked: the row is as it was",
+      !E.needed(routerSilent: false, saved: "") && !E.needed(routerSilent: false, saved: "home.example.net")
+      && E.title(needed: false) == "Address name (optional)" && E.help(needed: false) == usual)
+check("the router did not say and no name is saved: the row asks for the address, and is not called optional",
+      E.needed(routerSilent: true, saved: "") && E.title(needed: true) == "Address name" && E.help(needed: true) == asking)
+check("spaces alone are no saved name", E.needed(routerSilent: true, saved: "  \n"))
+check("a name is saved: the devices have a way, and the row is as it was",
+      !E.needed(routerSilent: true, saved: "203.0.113.7") && !E.needed(routerSilent: true, saved: " home.example.net "))
+check("what the row asks for is taken: the address as a router's settings show it", E.problem("203.0.113.7") == nil)
+
 // MARK: The pane, read as text
 
 let pane: String = {
@@ -61,6 +75,10 @@ check("the pane: Esc puts the saved name back", row.contains(".onExitCommand { n
 check("the pane: saved when Settings shows another tab or closes", pane.contains(".onChange(of: shown) { _, now in if !now { saveAddressName() } }") && pane.contains("shown: model.visibleSettingsTab == .remoteAccess)"))
 check("the pane: what is wrong is said under it", row.contains("if let problem = name.problem { Warning(problem) }"))
 check("the pane: what the edit gives is what is saved", pane.contains("if let new = name.leave(saved: addressName) { actions.setAddressName(new) }"))
+check("the pane: the row's title and the words under it are the rule's", row.contains("Text(AddressNameEdit.title(needed: nameNeeded))") && row.contains("Text(AddressNameEdit.help(needed: nameNeeded))"))
+check("the pane: the rule is asked with the router's own word and the saved name",
+      pane.contains("private var nameNeeded: Bool { AddressNameEdit.needed(routerSilent: status.router == .noAnswer, saved: addressName) }"))
+check("the pane: the router's row still says where its address is found", pane.contains("Text(\"Your router didn’t say. You’ll find the address in its settings.\")"))
 
 print(failures == 0 ? "ALL PASS (\(passes))" : "\(failures) FAILED of \(passes + failures)")
 exit(failures == 0 ? 0 : 1)

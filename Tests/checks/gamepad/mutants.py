@@ -1,4 +1,4 @@
-"""Mutants of GamepadPolicy.swift, TouchPadLayout.swift and TouchPadRoom.swift (iOSClient): each changes one in one place, is compiled with the check by build.sh
+"""Mutants of GamepadPolicy.swift, TouchPadLayout.swift, TouchPadRoom.swift and TouchPadTrackpad.swift (iOSClient): each changes one in one place, is compiled with the check by build.sh
 and must make the check fail. usage: mutants.py WORKTREE"""
 import concurrent.futures, os, subprocess, sys, tempfile
 WT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
@@ -99,7 +99,7 @@ MUTANTS = [
 ]
 T = "iOSClient/TouchPadLayout.swift"
 MUTANTS = [(F, *m) for m in MUTANTS] + [(F, "the footnote says touches still reach the Mac",
-    "the picture and the trackpad take no touches; turn it off here to use them again.", "touches between them still reach the Mac.")] + [(T, *m) for m in [
+    "held sideways or in Full Screen it takes none. ", "in Full Screen too. ")] + [(T, *m) for m in [
     ("no stick dead zone", "guard len > stickDead else { return (0, 0) }", "guard len > 0 else { return (0, 0) }"),
     ("a stick's y down", "PadState.axis(Double(-offset.dy / radius * scale))", "PadState.axis(Double(offset.dy / radius * scale))"),
     ("a stick never full", "let scale = min(1, (len - stickDead) / (1 - stickDead)) / len", "let scale = min(0.9, (len - stickDead) / (1 - stickDead)) / len"),
@@ -193,8 +193,6 @@ MUTANTS = [(F, *m) for m in MUTANTS] + [(F, "the footnote says touches still rea
     ("the least face buttons crowded", "static let least = Sizes(stick: 34, pad: 40, face: 21, spread: 37,", "static let least = Sizes(stick: 34, pad: 40, face: 21, spread: 33,"),
     ("the least sizes never reached", "func f(_ a: CGFloat, _ b: CGFloat) -> CGFloat { max(b, (a * k).rounded()) }", "func f(_ a: CGFloat, _ b: CGFloat) -> CGFloat { max(b, a * max(k, 0.8)) }"),
     # Placement
-    ("the picture takes touches with the controller on", "static func pictureTakesTouches(controllerOn: Bool) -> Bool { !controllerOn }",
-     "static func pictureTakesTouches(controllerOn: Bool) -> Bool { true }"),
     ("the trackpad under the controller", "static func trackpadShown(controllerOn: Bool) -> Bool { !controllerOn }",
      "static func trackpadShown(controllerOn: Bool) -> Bool { true }"),
     ("a phone's key row never back with the keyboard", "static func phoneKeyRowShown(controllerOn: Bool, keyboardUp: Bool) -> Bool { !controllerOn || keyboardUp }",
@@ -217,7 +215,7 @@ MUTANTS += [(F, *m) for m in [
      "let under = CGRect(x: 0, y: screen.hidden ? 0 : bar, width: shown.width, height: max(0, shown.height - (screen.hidden ? 0 : bar)))"),
     ("Full Screen takes the hinge as open flat", "let posture = DuoPosture(hinge: screen.posture.hinge, fold: screen.posture.fold.map(inShown))",
      "let posture = DuoPosture(hinge: screen.posture.hinge, fold: screen.posture.fold.map(inShown)).forLayout(controlsHidden: screen.hidden)"),
-    ("Full Screen's phone keeps the key row", "keyRowShown: keyRowShown)\n        }", "keyRowShown: keyRowShown || screen.hidden)\n        }"),
+    ("Full Screen's phone keeps the key row", "keyRowShown: keyRowShown)\n            pane", "keyRowShown: keyRowShown || screen.hidden)\n            pane"),
     ("the window as if hidden", "            guard !hidden else { return CGRect(origin: .zero, size: size) }\n", "            guard hidden else { return CGRect(origin: .zero, size: size) }\n"),
     ("the camera in another space", "let camera = screen.camera?.map(inShown)", "let camera = screen.camera"),
     ("the place not moved back", "rect: place.offsetBy(dx: shown.minX, dy: shown.minY)", "rect: place"),
@@ -231,12 +229,21 @@ MUTANTS += [(F, *m) for m in [
     ("the halves' trackpad at the split", "y: from + controls - foot,", "y: from,"),
     ("the halves' trackpad to the foot", "height: max(0, shown.height - from - controls))", "height: max(0, shown.height - from - controls + foot))"),
     ("the split at the middle on the Duo", "DuoPosture.portraitSplit(shown.size, folded, aspect: aspect,", "DuoPosture.portraitSplit(shown.size, .inferred, aspect: aspect,"),
-    ("the picture's shape ignored", "aspect: aspect, controls: controls).controls", "aspect: 1.6, controls: controls).controls"),
+    ("the picture's shape ignored", "aspect: aspect, controls: controls), from", "aspect: 1.6, controls: controls), from"),
     ("Larger Picture ignored", "keyboard: keyboard, column: column)", "keyboard: nil, column: column)"),
     ("the cover's rows without the column", "keyboard: keyboard, column: column)", "keyboard: keyboard, column: nil)"),
     ("the home indicator ignored", "bottom: max(0, place.maxY - window.maxY + safe.bottom)", "bottom: 0"),
     ("the column's side ignored", "right: max(0, place.maxX - window.maxX + safe.right))", "right: 0)"),
     ("the other column's side ignored", "left: max(0, window.minX + safe.left - place.minX),", "left: 0,"),
+    # The picture's touches beside it (Noah, 2026-12-25)
+    ("the picture takes touches under the controller", "return !overlaps(standing.rect, standing.picture)", "return true"),
+    ("the picture takes none beside the controller", "return !overlaps(standing.rect, standing.picture)", "return false"),
+    ("the picture takes none without the controller", "guard let standing else { return true }", "guard let standing else { return false }"),
+    ("Full Screen's picture its pane", "picture: screen.hidden ? screen.window : pane", "picture: pane"),
+    ("on its side the picture elsewhere", "            pane = place\n", "            pane = CGRect(x: 0, y: 0, width: place.width, height: bar)\n"),
+    ("the halves' picture against the edges", ".insetBy(dx: DuoPosture.paneInset, dy: DuoPosture.paneInset)", ""),
+    ("the halves' picture to the controls' foot", "height: split.picture)", "height: split.controls + controls + side)"),
+    ("a phone's picture its trackpad's place", "            pane = rows.picture\n", "            pane = rows.trackpad\n"),
     # The cover, from edge to edge
     ("the cover's column kept all the way down", "if let camera, !camera.isEmpty, insets.left > 0", "if false, let camera, !camera.isEmpty, insets.left > 0"),
     ("the column used beside the camera", ", !camera.contains(where: { overlaps($0, place) }) {", " {"),
@@ -252,8 +259,6 @@ MUTANTS += [(F, *m) for m in [
     ("the line on View and Menu", "(top, bottom) = (max(view.maxY, lb.maxY), stick.minY)", "(top, bottom) = (view.minY, stick.minY)"),
     ("the line on the D-pad", "            (left, right) = (dpad.maxX, fold?.minX ?? west.minX)", "            (left, right) = (dpad.midX, fold?.minX ?? west.minX)"),
     ("the line across the fold", "            (left, right) = (dpad.maxX, fold?.minX ?? west.minX)", "            (left, right) = (dpad.maxX, west.minX)"),
-    ("the line on the shoulders", "(left, right) = (lb.maxX, rb.minX)", "(left, right) = (lb.minX, rb.maxX)"),
-    ("the line down onto View and Menu", "min(dpad.minY, view.minY))", "dpad.maxY)"),
     ("the line as wide as the room", "right - gap - middle), noteMost)", "right - gap - middle), 9_999)"),
     ("no line on an iPhone upright", "        if across() < noteLeast.width { middle = (left + right) / 2 }\n", ""),
     ("the line always off the middle", "        if across() < noteLeast.width { middle", "        if across() < 9_999 { middle"),
@@ -264,6 +269,81 @@ MUTANTS += [(F, *m) for m in [
     ("on its side the line on View", "inRow ? max(view.maxX, dpad.maxX)", "inRow ? dpad.maxX"),
     ("on its side the line on the sticks", "min(stick.minY, inRow ? .infinity : view.minY)", "stick.midY"),
     ("on its side the line on the shoulders", ": max(lb.maxX, dpad.maxX),", ": dpad.maxX - 60,"),
+]]
+# The trackpad in the middle: its switch and words, where View and Menu go for it, its travel, whose a touch is, its shape.
+MUTANTS += [(F, *m) for m in [
+    ("the trackpad off unless turned on", "static let touchTrackpadDefaultOn = true", "static let touchTrackpadDefaultOn = false"),
+    ("the trackpad's key another's", 'static let touchTrackpadKey = "Sill.touchControllerTrackpad"', 'static let touchTrackpadKey = "Sill.touchController"'),
+    ("the footnote without the trackpad", "            + (trackpad ? ", "            + (!trackpad ? "),
+]] + [("iOSClient/TouchPadLayout.swift", *m) for m in [
+    ("View and Menu left where they were", "return trackpad && style == .upright ? cleared(cs) : cs", "return cs"),
+    ("View and Menu moved with the trackpad off", "return trackpad && style", "return style"),
+    ("the SE's spaces not the same", "space = (rb.minX - lb.maxX - 4 * radius) / 3", "space = (rb.minX - lb.maxX - 4 * radius) / 4"),
+    ("the laptop pose's View and Menu far from the shoulders", "            space = gap\n", "            space = gap + 6\n"),
+    ("View and Menu moved on the Duo open flat too", "static let lowUnder = TouchPadTrackpad.highest / 2", "static let lowUnder = TouchPadTrackpad.highest"),
+    ("the laptop pose's left in the middle", "static let lowUnder = TouchPadTrackpad.highest / 2", "static let lowUnder = TouchPadTrackpad.highest / 4"),
+    ("View and Menu moved on the cover too", "static let clearLeast = TouchPadTrackpad.least.width + 2 * TouchPadTrackpad.margin", "static let clearLeast: CGFloat = 40"),
+    ("View and Menu at the shoulders' top", "dy = lb.midY - cs[i].center.y", "dy = lb.minY - cs[i].center.y"),
+    ("View and Menu's touch left behind", "cs[i].hit.offsetBy(dx: dx, dy: dy))", "cs[i].hit)"),
+    ("the trackpad's touch a button's", "        if let pad, pad.contains(p) { return .trackpad }\n        return", "        return"),
+    ("the trackpad's touch its whole box", "if let pad, pad.contains(p) { return .trackpad }", "if let pad, pad.bounds.contains(p) { return .trackpad }"),
+    ("a control's touch lost beside the trackpad", "return control(at: p, in: controls).map(Taker.control) ?? .nobody", "return pad == nil ? control(at: p, in: controls).map(Taker.control) ?? .nobody : .nobody"),
+]] + [(W, *m) for m in [
+    ("on its side the travel the pad's own", "            down = place.height\n        case .halves", "            down = place.height / 4\n        case .halves"),
+    ("a tall picture's travel forgotten", "down = PhonePortraitLayout.tallPictureSpan(padWidth: place.width, video: video)\n                ?? DuoPane", "down = DuoPane"),
+    ("a phone's travel its whole height", "down = rows.trackpadSpan(video: video)", "down = place.height"),
+    ("the line across the trackpad's outline", "        if let pad {\n", "        if let pad, pad.bounds.isEmpty {\n"),
+    ("the line in the trackpad across the fold", "            if let fold { room.size.width = min(room.width, fold.minX - TouchPadLayout.tightGap - room.minX) }\n", ""),
+    ("the line in a trackpad too small for it", "static let notePad = CGSize(width: 110, height: 60)", "static let notePad = CGSize(width: 60, height: 30)"),
+    ("no line in any trackpad", "static let notePad = CGSize(width: 110, height: 60)", "static let notePad = CGSize(width: 300, height: 60)"),
+]]
+K = "iOSClient/TouchPadTrackpad.swift"
+MUTANTS += [(K, *m) for m in [
+    ("the trackpad nearer the buttons", "static let margin: CGFloat = 16", "static let margin: CGFloat = 12"),
+    ("the trackpad nearer the sticks", "static let stickMargin: CGFloat = 20", "static let stickMargin: CGFloat = 16"),
+    ("the trackpad down between the sticks", "let lowest = min(min(l.frame.minY, r.frame.minY) - stickMargin, box.maxY)", "let lowest = box.maxY"),
+    ("the trackpad's sides upright", "static let leans: [CGFloat] = [0.18, 0.26]", "static let leans: [CGFloat] = [0.02, 0.26]"),
+    ("the trackpad wider at the foot", "var footHalf: CGFloat { half - lean * height }", "var footHalf: CGFloat { half + lean * height }"),
+    ("the trackpad tall", "static let tallest: CGFloat = 0.6", "static let tallest: CGFloat = 1.2"),
+    ("the trackpad's corners sharp", "static let corner: ClosedRange<CGFloat> = 12...24", "static let corner: ClosedRange<CGFloat> = 2...4"),
+    ("the trackpad as wide as an iPad's middle", "static let widest: CGFloat = 400", "static let widest: CGFloat = 900"),
+    ("the trackpad as tall as an iPad's middle", "static let highest: CGFloat = 170", "static let highest: CGFloat = 300"),
+    ("a trackpad too small to use", "static let least = CGSize(width: 100, height: 52)", "static let least = CGSize(width: 60, height: 30)"),
+    ("no trackpad on an iPhone upright", "static let least = CGSize(width: 100, height: 52)", "static let least = CGSize(width: 150, height: 52)"),
+    ("the trackpad off the middle", "let middle = (view.center.x + menu.center.x) / 2", "let middle = (view.center.x + menu.center.x) / 2 + 6"),
+    ("no trackpad beside the middle", "        return stride(from: middle - 48, through: middle + 48, by: 4).reduce(nil)", "        return stride(from: middle, through: middle, by: 4).reduce(nil)"),
+    ("the first trackpad that fits kept", "+ lean * h) / 2 } ?? 0", "+ lean * h) / 2 + 999 } ?? 0"),
+    ("the trackpad never widened", "        for _ in 0..<10 {", "        for _ in 0..<0 {"),
+    ("a trackpad given up at its top", "                var foot = open.isEmpty ? top : min(lowest, top + highest)", "                var foot = open.count < 2 ? top : min(lowest, top + highest)"),
+    ("a tab's ends forgotten", "CGPoint(x: f.minX + half, y: f.midY), to: CGPoint(x: f.maxX - half, y: f.midY), reach: reach)", "CGPoint(x: f.midX, y: f.midY), to: CGPoint(x: f.midX, y: f.midY), reach: reach)"),
+    ("the corners bulge inward", "clockwise: !outward)", "clockwise: outward)"),
+    ("the words out of the trackpad's sides", "width: right.x - left.x + 2 * round, height", "width: right.x - left.x + 4 * r, height"),
+    # When its glass is drawn (TouchPadTrackpad.Pane).
+    ("the trackpad's pane over the game", "{ overPicture ? (contrast ? .line : .nothing) : .pane }", "{ overPicture ? .line : .pane }"),
+    ("no line under Increase Contrast", "{ overPicture ? (contrast ? .line : .nothing) : .pane }", "{ overPicture ? .nothing : .pane }"),
+    ("the pane hidden clear of the picture", "{ overPicture ? (contrast ? .line : .nothing) : .pane }", "{ contrast ? .line : .nothing }"),
+    ("the pane stays a second", "linger = 0.1, fade = 0.3", "linger = 0.7, fade = 0.3"),
+    ("the pane comes slowly", "static let appear = 0.16", "static let appear = 0.6"),
+    ("the pane goes with the finger still on it", "if fingers > 0 || (now >= from && now < to) { return .lit }", "if now >= from && now < to { return .lit }"),
+    ("the pane gone at the lift", "if fingers == 0, before > 0 { (from, to) = (now, now + Self.linger) }", "if fingers == 0, before > 0 { (from, to) = (-.infinity, -.infinity) }"),
+    ("no finger again keeps it there", "if fingers == 0, before > 0 {", "if fingers == 0 {"),
+    ("it never leaves the eye", "return now >= to && now < to + Self.fade ? .leaving : .rest", "return now >= to ? .leaving : .rest"),
+    ("light for a second finger", "return fingers > 0 && was != .lit", "return fingers > before"),
+    ("light at the lift", "return fingers > 0 && was != .lit", "return was != .lit || fingers == 0"),
+    ("a clock under a finger", "fingers > 0 ? nil : [from, to, to + Self.fade]", "fingers > 0 ? now + 0.1 : [from, to, to + Self.fade]"),
+    ("a clock at rest", ".first { $0 > now }", ".first { $0 > now } ?? now + 1"),
+    ("nobody told that it is gone", "[from, to, to + Self.fade].first", "[from, to].first"),
+    ("no glint as the controller appears", "(from, to) = (now + Self.wait, now + Self.wait + Self.glint)", "(from, to) = (-.infinity, -.infinity)"),
+    ("a glint each time it is laid out", "            appeared = true\n", ""),
+    ("the glint under Settings as it closes", "static let wait = 0.6, glint = 0.65", "static let wait = 0.0, glint = 0.65"),
+    ("a glint clear of the picture", "if rest == .pane {\n                (from, to) = (-.infinity, -.infinity)\n            } else if !appeared {", "if !appeared {"),
+    ("turned on its side it lingers", "} else if self.rest == .pane, !moved {", "} else if self.rest == .pane {"),
+    ("into Full Screen at once", "                (from, to) = (now, now)\n", "                (from, to) = (-.infinity, -.infinity)\n"),
+    ("what it stands as forgotten", "            self.rest = rest\n", ""),
+]]
+MUTANTS += [("iOSClient/TouchPadRoom.swift", *m) for m in [
+    ("the trackpad hidden upright, there on its side", "static func overPicture(_ standing: Standing) -> Bool { !pictureTakesTouches(standing) }",
+     "static func overPicture(_ standing: Standing) -> Bool { pictureTakesTouches(standing) }"),
 ]]
 # MUTANTS_ONLY=<text>: only the mutants of the file whose path holds it (a re-run after a change to that file alone).
 if os.environ.get("MUTANTS_ONLY"):
