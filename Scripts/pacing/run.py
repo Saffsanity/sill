@@ -38,6 +38,9 @@ if not os.path.exists(binary): sys.exit(f"run.py: no {binary}: run Scripts/pacin
 env = dict(os.environ, PACING_OUT=OUT)
 path = lambda suffix: os.path.join(RUNS, f"{name}.{suffix}")
 if os.path.exists(path("host.log")): os.remove(path("host.log"))
+if "--tell" in relay_args:      # bottleneck.py's count of what the device has not acknowledged, for the host (instrument.py)
+    env["PACING_HIDDEN"] = path("hidden")
+    open(path("hidden"), "wb").write(bytes(8))
 procs = []
 
 def start(cmd, **kw):

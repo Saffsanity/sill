@@ -327,11 +327,22 @@ check(S.compactSpoken(f).contains("116 frames a second") && S.compactSpoken(f).h
 let sections = S.sections(f)
 check(sections.map(\.title) == ["Picture", "Network", "Mac", "This iPhone", "Sound"], "the sections: \(sections.map(\.title))")
 func rows(_ title: String, _ s: [S.Section] = sections) -> [String] { s.first { $0.title == title }?.rows.map(\.text) ?? [] }
+var glowing = f
+glowing.room = "Screen up to 2.4× white now, 8× at most"
+check(rows("Picture", S.sections(glowing)) == [rows("Picture")[0], "Screen up to 2.4× white now, 8× at most"] + rows("Picture").dropFirst(), "HDR: how bright the screen goes, under the codec")
+check(S.sections(glowing)[0].rows[1].spoken == "Screen up to 2.4 times white now, 8 times at most", "and its × spoken")
 check(rows("Picture") == ["1958×1188 · HEVC · scale 1×", "116 fps arriving · 115 shown · Mac at 120",
                           "18.4 Mbps · target 30 · age 4 ms, worst 11", "Last minute: 1 dropped · 2 waited for a keyframe · 3 keyframes",
                           "Keyframes asked for: 1"], "Picture: \(rows("Picture"))")
 check(sections[0].graphAfter == 2, "the graph after the second row")
 check(rows("Network") == ["Wi\u{2011}Fi", "Round trip 7 ms, worst 31 · jitter 2 ms", "Received 412.3 MB"], "Network: \(rows("Network"))")
+var keyed = f; keyed.keyExchange = "Key exchange X25519MLKEM768 \u{00B7} quantum-safe"; keyed.keyMark = .safe
+check(rows("Network", S.sections(keyed)) == ["Wi\u{2011}Fi", "Round trip 7 ms, worst 31 \u{00B7} jitter 2 ms", "Key exchange X25519MLKEM768 \u{00B7} quantum-safe", "Received 412.3 MB"],
+      "the key exchange, after the round trip: \(rows("Network", S.sections(keyed)))")
+check(S.sections(keyed)[1].rows[2].spoken == "Key exchange X25519MLKEM768, quantum-safe" && S.copied(keyed, at: Date(timeIntervalSince1970: 0)).contains("Key exchange X25519MLKEM768"),
+      "\u{2026}spoken without its dot, and in the copy: it names nobody")
+check(S.sections(keyed).flatMap(\.rows).filter { $0.mark != nil }.map(\.text) == [keyed.keyExchange!] && S.sections(keyed)[1].rows[2].mark == .safe,
+      "\u{2026}with its mark in front, and no other row has one")
 check(rows("Mac") == ["Noah’s MacBook Pro", "Mac16,10 · macOS 27.2.1 · Sill 0.7.1", "Virtual Desktop 979×594 @2× · 120 Hz",
                       "Encoder hardware · 4.1 ms a frame, worst 9.3", "Frames a second: captured 118 · encoded 117 · skipped 1 (encoder busy)"], "Mac: \(rows("Mac"))")
 check(rows("This iPhone") == ["iPhone (iPhone18,9) · iOS 27.3 · Sill 0.7.1 (4)", "Thermal nominal · Low Power Mode off · battery 64%"],
@@ -479,7 +490,9 @@ check(olderMac == ["Studio", "Sill 0.7.0", "The Desktop", S.Copy.olderMac], "an 
 let olderText = olderSections.flatMap { $0.rows.map(\.text) }.joined(separator: "\n")
 check(!olderText.lowercased().contains("unknown") && !olderText.contains("Encoder") && !olderText.contains("captured"),
       "an older Mac: no row it cannot fill")
+check(rows("This iPad", olderSections) == ["iPad (iPad16,6) · iPadOS 27.1"], "an iPad's system is iPadOS: \(rows("This iPad", olderSections))")
 check(olderSections.map(\.title) == ["Picture", "Network", "Mac", "This iPad"], "an older Mac on an iPad: \(olderSections.map(\.title))")
+check(rows("This iPad", olderSections).first == "iPad (iPad16,6) · iPadOS 27.1", "an iPad's system is iPadOS: \(rows("This iPad", olderSections))")
 check(!rows("Picture", olderSections).contains { $0.contains("shown") || $0.contains("dropped") || $0.contains("target") || $0.contains("age") },
       "what is not known is left out of a row, never 0: \(rows("Picture", olderSections))")
 check(S.copied(older, at: Date(timeIntervalSince1970: 0), timeZone: TimeZone(identifier: "UTC")!).contains(S.Copy.olderMac), "the copy says it too")

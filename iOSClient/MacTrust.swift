@@ -60,7 +60,7 @@ enum MacTrust {
         switch kind {
         // The person's own hand on that Mac's picture: what they pick, press, type, draw and set there, on a
         // controller too, and a correction of what they typed.
-        case .selectSource, .launchApp, .bringToDesktop, .nextDisplay, .windowCommand, .input, .pen, .gesture, .gamepad,
+        case .selectSource, .launchApp, .bringToDesktop, .nextDisplay, .windowCommand, .input, .pen, .touches, .gesture, .gamepad,
              .dictatedBreak, .fetchMenu, .pressMenuItem, .changeSettings, .pairingWanted:
             return .any
         // What the session itself needs: who this device is (its version and model, never its name), the size it
@@ -73,6 +73,9 @@ enum MacTrust {
         // (StreamClient.updateClipboardSubscription), since its copies are heard from no other (`into`).
         case .clipboard:
             return .any
+        // The proof of this device's post-quantum identity, which names it (SessionLink.sendProof).
+        case .identityProof:
+            return .proven
         // This device's own: the password it keeps for its Mac, its camera and microphone, its files and folder.
         case .unlockTyping, .camera, .microphone, .fileTransfer, .fileChunk:
             return .proven
@@ -90,6 +93,10 @@ enum MacTrust {
         case .parameterSets, .frame, .audio, .windowList, .thumbnail, .appIcon, .appList, .appDates, .cursorShape, .cursorKind,
              .macPointer, .macMenu, .macStats, .textFocus, .connectionTest, .pong, .tick:
             return .any
+        // The proof of its post-quantum identity: it can come before the main thread has said which Mac this is, so it is
+        // judged there, after that (StreamClient+QuantumIdentity: nothing is pinned or ended but for a paired Mac).
+        case .identityProof:
+            return .any
         // Its settings (read through `heard`), who it says it is (believed only when the connection's own key signed
         // it), its goodbye, and its answers about this device's controllers and dictated line breaks.
         case .hostSettings, .macInfo, .goodbye, .gamepad, .dictatedBreak:
@@ -100,7 +107,7 @@ enum MacTrust {
             return .proven
         // Pairing has a connection of its own; the rest only a device sends.
         case .pairRequest, .pairResult, .deviceTakes, .selectSource, .launchApp, .bringToDesktop, .nextDisplay, .windowCommand, .input,
-             .pen, .gesture, .fetchMenu, .pressMenuItem, .changeSettings, .pairingWanted, .hello, .viewport, .ping,
+             .pen, .touches, .gesture, .fetchMenu, .pressMenuItem, .changeSettings, .pairingWanted, .hello, .viewport, .ping,
              .clientStats, .keyframeRequest, .microphone, .unknown:
             return .never
         }

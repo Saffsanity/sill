@@ -585,6 +585,26 @@ pans side by side, then Sill's own build against a loopback synthetic host with 
   on twice as far, or a second stretch after the first ends); a mouse's wheel, one notch and a spin; the
   console's `scroll:` lines (the pan's own location running on by about the scroll, or not).
 
+## #471 (2026-12-21)
+
+On an iPad Air with a Bluetooth keyboard Space opened the Apps drawer, and no key's `hwkey:` line ever came. iPadOS keeps a
+focus of its own for a hardware keyboard (UIFocusSystem) and hands each key to the item that has it before the first
+responder. A button of the bar had it, and the stream's input view could not (`canBecomeFocused` is false unless a view
+says otherwise). Sill's buttons can have that focus only with Full Keyboard Access on (Settings › Accessibility ›
+Keyboards): in the Duo's simulator, told that it is an iPad, nothing of Sill's could have it without. So the reporter most
+likely has it on, and is asked.
+
+Its reporter tried the cure on that iPad: the input view can have the focus, asks for it as it becomes first responder, and
+draws no ring. That is in (`PictureFocus`, HardwareKeyboardPolicy.swift; InputOverlayView's `takeFocus`), with two things of
+our own: it can have the focus only while it is first responder, so with Settings or the Apps drawer's search open no key
+reaches the Mac through it; and it asks again when the picture is touched or clicked. It never holds on to the focus, so
+that someone who goes through Sill by keyboard still reaches the bar with Tab (open question 11). Whether Tab and the arrows
+reach the Mac with Full Keyboard Access on is iPadOS's: step 13 above. A Debug build says on its console when the picture gets
+the focus and what it leaves it for ("keyboard: iPadOS's focus …").
+
+The report's second half, characters sent as keys that typed nothing on the Mac, is not this: likely answered by #483
+(inside #538), and its reporter is asked.
+
 ## Progress
 
 - 2026-10-14: the plan (c641950); the rule, Esc's key command, the scroll pans and their checks, with the

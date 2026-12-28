@@ -16,6 +16,7 @@ M = [
     ("asked of an older Mac", A, "open && showsAll && macHasDates ? sort.dates : nil", "open && showsAll ? sort.dates : nil"),
     ("asked when sorted by name", A, "open && showsAll && macHasDates ? sort.dates : nil", "open && showsAll && macHasDates ? sort.dates ?? AppDates.used : nil"),
     ("open apps in the other sections too", A, "apps.filter { !open.contains($0.bundleID) }", "apps"),
+    ("Sill itself offered", A, ".filter { !SillItself.isIt($0.bundleID) }", ""),
     ("favorites by name", A, "showsFavorites ? favorites.compactMap { byID[$0] } : []", "showsFavorites ? sorted(favorites.compactMap { byID[$0] }, by: .aToZ, dates: nil) : []"),
     ("Show Favorites ignored", A, "showsFavorites ? favorites.compactMap { byID[$0] } : []", "favorites.compactMap { byID[$0] }"),
     ("favorites in All apps too", A, "sorted(closed.filter { !taken.contains($0.bundleID) }, by", "sorted(closed, by"),

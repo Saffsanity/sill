@@ -114,5 +114,16 @@ M = [
     ("the tail never faded before silence", S, "            writes.append(.tail(fadeOut: true))\n            held = 0\n        }\n        writes.append(.silence(",
      "            writes.append(.tail(fadeOut: false))\n            held = 0\n        }\n        writes.append(.silence("),
     ("no silence to the stop", S, "        var writes = fill(to: RecordingClock.frames(time))\n", "        var writes: [Write] = []\n"),
+    # The sound's decoder.
+    ("a repeated format makes a new decoder", S, "        if let newest, newest.epoch == epoch, newest.framesPerPacket == framesPerPacket { return false }\n", ""),
+    ("an epoch's packet size not looked at", S, "newest.epoch == epoch, newest.framesPerPacket == framesPerPacket {", "newest.epoch == epoch {"),
+    ("the first epoch's decoder kept", S, "        newest = (epoch, framesPerPacket, decoder)\n", "        if newest == nil { newest = (epoch, framesPerPacket, decoder) }\n"),
+    ("a format that makes no decoder lets go of the last", S, "        guard let decoder = make() else { return false }\n", "        guard let decoder = make() else { newest = nil; return false }\n"),
+    ("another epoch's packets decoded", S, "        newest?.epoch == epoch ? newest?.decoder : nil\n", "        newest?.decoder\n"),
+    ("every decoder kept to the recording's end (#643)", S,
+     ["    private(set) var newest: (epoch: Int, framesPerPacket: Int, decoder: Decoder)?\n", "        newest = (epoch, framesPerPacket, decoder)\n"],
+     ["    private(set) var newest: (epoch: Int, framesPerPacket: Int, decoder: Decoder)?\n    private var all: [Decoder] = []\n",
+      "        newest = (epoch, framesPerPacket, decoder)\n        all.append(decoder)\n"]),
 ]
+if len(sys.argv) > 2: M = M[-int(sys.argv[2]):]      # the last N alone
 sys.exit(0 if module.mutate("recording", M, sys.argv[1]) else 1)

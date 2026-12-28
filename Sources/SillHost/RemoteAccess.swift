@@ -123,6 +123,8 @@ package final class RemoteAccess {
     private var requestKey: Data?
     private var requestExpiry: Task<Void, Never>?
     private var olderDeviceAt: Date?
+    /// The doors at which devices' connections stall one after another now (StallRun).
+    private var stalling: Set<DoorPolicy.Door> = []
 
     /// The app shows its pairing window; the CLI prints the link and the code.
     package var onPairingOffer: ((PairingOffer) -> Void)?
@@ -142,6 +144,9 @@ package final class RemoteAccess {
     /// A device paired by itself over the USB cable (its paired name and fingerprint): the app's
     /// notice. The core prints the line.
     package var onCablePaired: ((_ name: String, _ fingerprint: String) -> Void)?
+    /// A person paired a device with the code or the QR code this Mac showed; never a pairing over the cable, which needs nobody at
+    /// this Mac. QuantumDesk: the one moment a post-quantum key that cannot be used gives way to a new one.
+    var onPairedWithCode: ((_ name: String) -> Void)?
     /// The sessions a change cuts off (Remove, Require pairing turned on, Remote Access or internet
     /// access turned off), named as `closeSessions` names them: the coordinator marks them revoked at
     /// once, on the main actor as the change is decided (security scan finding 10, the review of
@@ -228,10 +233,12 @@ package final class RemoteAccess {
             }
         }
         door.onPairAttempt = judgeHere
+        door.onStalls = { [weak self] on in Task { @MainActor in self?.stallsChanged(.remote, on) } }
         self.door = door
         if let home = server.homeDoor {
             home.onPairAttempt = judgeHere
             home.onOlderSill = { [weak self] in Task { @MainActor in self?.olderDeviceSeen() } }
+            home.onStalls = { [weak self] on in Task { @MainActor in self?.stallsChanged(.home, on) } }
         }
         publishTrust()
         publish()
@@ -516,6 +523,49 @@ package final class RemoteAccess {
                                       wasPaired: route.pairedName != nil, origin: route.origin, t)
     }
 
+    // MARK: The post-quantum identity (docs/post-quantum-plan.md, step 3; QuantumDesk)
+
+    /// This Mac's name as its devices know it.
+    var shownMacName: String { macName }
+
+    /// The Mac's ML-DSA-65 key, read or made now by QuantumKeyPolicy's rule for a connection. The desk asks once and keeps it.
+    func quantumKey() -> QuantumKeys.Loaded {
+        guard let own = identity?.fingerprint, let store = quantumStore() else { return .unusable(identityProblem ?? "no identity") }
+        return QuantumKeys.load(own: own, in: store)
+    }
+
+    /// A new one in the place of one that cannot be used, by its rule for a pairing (`onPairedWithCode`).
+    func renewQuantumKey() -> QuantumKeys.Renewed {
+        guard let own = identity?.fingerprint, let store = quantumStore() else { return .nothing }
+        return QuantumKeys.renew(own: own, in: store)
+    }
+
+    private func quantumStore() -> QuantumKeys.Store? {
+        guard let store else { return nil }
+        return QuantumKeys.Store(enclave: store.staysOnThisMac, read: store.loadQuantumKey, write: { record, _ in try store.saveQuantumKey(record) },
+                                 note: store.loadQuantumNote, setNote: store.saveQuantumNote)
+    }
+
+    /// The pin of the paired device of `fingerprint` (its P-256 key), and whether there is such a device now.
+    func quantumPin(of fingerprint: Data) -> (paired: Bool, pin: Data?) {
+        guard let d = paired.first(where: { $0.fingerprintData == fingerprint }) else { return (false, nil) }
+        return (true, QuantumIdentity.pin(d.quantumPin))
+    }
+
+    /// Pins `key` for the paired device of `fingerprint`: its first good proof (QuantumIdentity.Verdict.enroll). False when the
+    /// list could not be saved: nothing is pinned then, and its next session proves again.
+    func pinQuantum(_ key: Data, for fingerprint: Data) -> Bool {
+        guard let i = paired.firstIndex(where: { $0.fingerprintData == fingerprint }), QuantumIdentity.pin(paired[i].quantumPin) == nil else { return false }
+        var next = paired
+        next[i].quantumPin = Base64URL.encode(key)
+        do { try store?.savePaired(next) } catch {
+            print("Identity: \(DeviceNames.shown(next[i]))\u{2019}s post-quantum key could not be kept (\(error)).")
+            return false
+        }
+        paired = next
+        return true
+    }
+
     /// Renames a paired device (the Mac's own name for it, DeviceNames.renaming): kept with its model, it wins
     /// over the name the device gives itself until Use “‹own›”. An empty name is refused, as before.
     package func rename(fingerprint: String, to name: String) {
@@ -648,6 +698,13 @@ package final class RemoteAccess {
         publish()
     }
 
+    /// Devices' connections stall one after another at `door` before Sill sees a byte of them (StallRun), or no longer
+    /// do: the menu's item.
+    private func stallsChanged(_ door: DoorPolicy.Door, _ on: Bool) {
+        if on { stalling.insert(door) } else { stalling.remove(door) }
+        publish()
+    }
+
     /// Judges one kind 19 (a door hands it over; the reply goes back to it). An ask never reaches
     /// the window, whose unknown methods count as wrong codes: at home the ask rule decides, and
     /// the remote door never gets this far with one (it answers `closed` itself). A proof at the
@@ -690,6 +747,7 @@ package final class RemoteAccess {
             pairingState = .paired(device.displayName)
             requestAnswered(by: attempt.deviceFingerprint)
             windowClosed(.used, reopen: true)
+            onPairedWithCode?(device.displayName)
             return PairResult(ok: true, proof: Base64URL.encode(proofM), macID: identity.macID, name: macName,
                               recognitionKey: Base64URL.encode(identity.recognitionKey))
         case .reject(let left):
@@ -799,11 +857,11 @@ package final class RemoteAccess {
             requestAnswered(by: a.deviceFingerprint)
         }
         if let i = paired.firstIndex(where: { $0.fingerprint == fingerprint }) {
-            if paired[i].cableDevice == nil, let deviceID {
-                var next = paired
-                next[i].cableDevice = deviceID
-                if (try? store?.savePaired(next)) != nil { paired = next }
-            }
+            var next = paired
+            if next[i].cableDevice == nil, let deviceID { next[i].cableDevice = deviceID }
+            // Paired again: its post-quantum key is taken afresh, as from any pairing (one refused for a key it lost asks here).
+            next[i].quantumPin = nil
+            if next != paired, (try? store?.savePaired(next)) != nil { paired = next }
             pairedNow()
             return ok
         }
@@ -1105,13 +1163,14 @@ package final class RemoteAccess {
         let input = reach.map(Reachability.input)
         let homeDoor: RemoteStatus.HomeDoor
         if let why = homeUnavailable { homeDoor = .unavailable(why) } else if homeTLS { homeDoor = requirePairing ? .pairingRequired : .open } else { homeDoor = .plain }
-        let remote = RemoteStatus(remoteAccess: remoteAccess, internetAccess: internetAccess, listener: listenerState,
+        var remote = RemoteStatus(remoteAccess: remoteAccess, internetAccess: internetAccess, listener: listenerState,
                                   addresses: addresses(),
                                   vpnDown: reach.map { AddressList.vpnDown(setupVPNs: $0.setupVPNs, services: $0.services) } ?? [],
                                   lanAddress: input.flatMap(AddressList.lanAddress), router: routerState,
                                   addressName: addressNameText, pairing: pairingState, paired: summaries,
                                   identityProblem: identityProblem, homeDoor: homeDoor, pairingRequest: pairingRequest,
                                   olderDeviceAt: olderDeviceAt)
+        remote.connectionsStall = !stalling.isEmpty
         status.update { $0.remote = remote }
     }
 
@@ -1129,7 +1188,8 @@ package final class RemoteAccess {
     private func currentInfo() -> MacInfo? {
         guard let identity else { return nil }
         return MacInfo(macID: identity.macID, name: macName, issuedAt: 0, remoteAccess: remoteAccess,
-                       remotePort: doorPort ?? remotePort, internet: internetAccess, addresses: reach == nil ? [] : addresses())
+                       remotePort: doorPort ?? remotePort, internet: internetAccess, addresses: reach == nil ? [] : addresses(),
+                       kind: ThisMac.kind)
     }
 
     /// Kind 18, signed, issued now: in every catalog right after kind 16.

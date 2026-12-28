@@ -15,6 +15,8 @@ import StreamProtocol
 /// `SILL_TEST_REGISTRATION=drop@3,wake@30,network@45`, with SILL_TEST_SERVICE_TYPE, makes the test
 /// registration's refresh run (ServiceRefresh): at each second after its first registration the host
 /// acts as though Bonjour removed it, the Mac woke or its network changed, and says what it does.
+/// `SILL_TEST_STALLS=1` counts connections from this Mac that never finish their TLS handshake as a device's, and
+/// replaces the listener for a run of them as Sill.app does (StallRun, issue #314), so a gate on loopback can watch one.
 /// `SILL_TEST_PEER_TO_PEER_INTERFACE=en0` counts a client whose address is scoped to that interface
 /// as one on peer-to-peer Wi-Fi, so turning Direct Wireless off disconnects it: a link-local test
 /// client on en0 stands in for a device on awdl0, which no test can reach.
@@ -178,6 +180,8 @@ final class StreamServer {
         /// Its hello said it shows a Mac's off-console view (`Hello.offConsoleView`; docs/off-console-plan.md):
         /// it is sent the view's window list (`broadcastList`), every other device the plain one.
         var viewsOffConsole = false
+        /// Its hello said its screen shows HDR (`Hello.hdr`): it alone is sent a 10-bit picture (`broadcast`).
+        var takesHDR = false
         /// Its hello's `camera` (docs/camera-plan.md §5): 1 or more from a device that reads kind 46 type 3,
         /// which goes to it alone (`sendCamera`); 0 for every other.
         var camera = 0
@@ -201,6 +205,14 @@ final class StreamServer {
         /// Its hello said it takes files from the Mac (`Hello.files`; docs/files-plan.md §5.1): FileHub may offer
         /// it files and answer its pick. Read by the coordinator through the hello itself.
         var takesFiles = false
+        /// Remote clients: the app icons and thumbnails that wait for its picture (CatalogHold, `lookAtCatalogs`);
+        /// always empty at home, where they go at once. Begun anew as it is registered.
+        var catalog = CatalogHold(now: 0)
+        /// Its icons have all gone once: the log's line about them is printed.
+        var catalogSaid = false
+        /// Everything its connection was handed, in bytes as TLS puts them on the wire (`wireBytes`): how far into
+        /// it the device has acknowledged is TCP's to say (`reached`).
+        var handed = 0
         /// One part of a file of the Mac's on its way to it (kind 34, from FileHub): it waits here, never more
         /// than one, until the connection holds little and the picture needs nothing (`pumpFileSlot`).
         var fileSlot: Data?
@@ -221,6 +233,8 @@ final class StreamServer {
         /// Connection Test (kind 62): its hello said it takes the kind; and its frames wait while a speed is measured.
         var takesTest = false
         var testHolds = false
+        /// Its kind 66 came: one a connection is judged.
+        var proofSeen = false
         init(_ c: NWConnection) { connection = c }
     }
 
@@ -291,6 +305,9 @@ final class StreamServer {
     /// A device's hello (kind 23), the first of its connection, once it is registered. Called on the
     /// network queue.
     var onClientHello: ((NWConnection, Hello) -> Void)?
+    /// A paired device's proof of its post-quantum identity (kind 66, QuantumDesk): the first of its connection, and only on
+    /// a session whose key was paired as it began. Nil (no identity, a macOS without ML-DSA): dropped. On the network queue.
+    var onIdentityProof: ((NWConnection, Data) -> Void)?
     /// Kind 48 from a client (MicrophoneReceiver, docs/microphone-plan.md §6), with the lock's reading as it
     /// arrived, in arrival order, after the revoked check and never through `onMessage` or the main actor. Nil
     /// (the CLI, which takes no microphone, and the harnesses): kind 48 goes to `onMessage`, which ignores it.
@@ -401,6 +418,7 @@ final class StreamServer {
             // The USB cable has no radio to keep awake.
             if client.encrypted, client.onCable { continue }
             client.connection.send(content: data, completion: .contentProcessed { _ in })   // not counted as inflight
+            client.handed += Self.wireBytes(data.count)
         }
         Stats.shared.bump("net.tick")
     }
@@ -445,6 +463,7 @@ final class StreamServer {
             client.lastPointer = report
             let data = StreamMessage(kind: .macPointer, timestamp: now, isKeyframe: false, payload: Wire.encode(report)).serialized()
             client.connection.send(content: data, completion: .contentProcessed { _ in })   // not counted as inflight
+            client.handed += Self.wireBytes(data.count)
             client.lastSentAt = now
             Stats.shared.bump("ptr.sent")
             sent.insert(id)
@@ -625,7 +644,7 @@ final class StreamServer {
         homeDoor = door
         // TEST ONLY: SILL_TEST_LOOPBACK, on a test host alone (anywhere else TestHooks says it is ignored).
         if test, Self.testLoopback { print("Test listener: loopback only (SILL_TEST_LOOPBACK); reach this host at 127.0.0.1.") }
-        listener = try Self.makeListener(peerToPeer: false, port: nil, tls: door?.tlsOptions(), loopback: test && Self.testLoopback)
+        listener = try Self.makeListener(peerToPeer: false, port: nil, door: door, loopback: test && Self.testLoopback)
         listener.service = makeService()
         wire(listener)
         door?.server = self
@@ -799,8 +818,8 @@ final class StreamServer {
     /// given (a replacement keeps the port that test clients and resolved devices know), speaking
     /// TLS when `tls` is given (a TLS home door: the Door's options with its verify block), plain
     /// TCP otherwise, exactly as before; on 127.0.0.1 alone with `loopback` (a test host's
-    /// SILL_TEST_LOOPBACK).
-    private static func makeListener(peerToPeer: Bool, port: NWEndpoint.Port?, tls: NWProtocolTLS.Options?,
+    /// SILL_TEST_LOOPBACK). A TLS door also logs each connection's key exchange (Door.observeKeyExchange).
+    private static func makeListener(peerToPeer: Bool, port: NWEndpoint.Port?, door: Door?,
                                      loopback: Bool) throws -> NWListener {
         let tcp = NWProtocolTCP.Options()
         tcp.noDelay = true
@@ -811,10 +830,11 @@ final class StreamServer {
         tcp.keepaliveInterval = 2
         tcp.keepaliveCount = 3
         let params: NWParameters
-        if let tls {
+        if let door {
             // The remote door's TLS over the home door's own TCP (no connectionDropTime: home
             // clients keep their 4 s drain rule), the same service class and peer-to-peer flag.
-            params = RemoteTLS.parameters(tls: tls, tcp: tcp, peerToPeer: peerToPeer)
+            params = RemoteTLS.parameters(tls: door.tlsOptions(), tcp: tcp, peerToPeer: peerToPeer)
+            door.observeKeyExchange(params)
         } else {
             params = NWParameters(tls: nil, tcp: tcp)
             params.serviceClass = .interactiveVideo   // WMM video class on Wi-Fi: shorter queues, higher priority
@@ -828,7 +848,7 @@ final class StreamServer {
     /// The same, in this door's mode: a replacement speaks as the listener it replaces, on 127.0.0.1
     /// alone when that one was (SILL_TEST_LOOPBACK).
     private func makeListener(peerToPeer: Bool, port: NWEndpoint.Port?) throws -> NWListener {
-        try Self.makeListener(peerToPeer: peerToPeer, port: port, tls: homeDoor?.tlsOptions(), loopback: loopbackOnly)
+        try Self.makeListener(peerToPeer: peerToPeer, port: port, door: homeDoor, loopback: loopbackOnly)
     }
 
     /// TEST ONLY (SILL_TEST_LOOPBACK): `params` accept only on the loopback interface, bound to
@@ -881,8 +901,10 @@ final class StreamServer {
                 registered(name)
                 if !serviceIsTest { onServiceRegistered?(name) }
             } else if case .remove(let endpoint) = change {
-                // A rename's old registration going is no loss of the new one.
-                if case .service(let name, _, _, _) = endpoint, retiredServiceNames.contains(name) { return }
+                // An old name going (a rename's, or a "(2)" no longer needed) is no loss of the one registered now.
+                var name: String?
+                if case .service(let n, _, _, _) = endpoint { name = n }
+                guard ServiceRefresh.loses(name, retired: retiredServiceNames, registered: registeredServiceName) else { return }
                 registrationRemoved()
                 if !serviceIsTest { onServiceRegistered?(nil) }
             }
@@ -1153,6 +1175,22 @@ final class StreamServer {
             item.cancel(); retryItem = nil
             beginSwap(retry: true)
         }
+    }
+
+    /// On `queue`, from the home door (StallRun, issue #314): devices' connections stall one after another before Sill sees
+    /// a byte of them, so the listener is replaced once, on its own port, as a Direct Wireless change replaces it: whatever
+    /// holds them meets a new listener. The connections it accepted stay. Sill.app's alone, since a replacement that
+    /// failed would end the CLI, and a test host's under SILL_TEST_STALLS. False when it is not replaced: a replacement or
+    /// a failed listener's next try is under way.
+    func replaceStalledListener() -> Bool {
+        guard onListenerFailed != nil || (testHost && Door.testStalls), started, swap == .idle, retryItem == nil else { return false }
+        beginSwap(retry: true)
+        return swap != .idle
+    }
+
+    /// On `queue`: whether a device whose connections would count (StallRun.counts) is connected through that door.
+    func servesDevice(remote: Bool) -> Bool {
+        clients.values.contains { $0.route.isRemote == remote && StallRun.counts(origin: $0.route.origin.rawValue, fromThisMac: false) }
     }
 
     // MARK: The registration's refresh (ServiceRefresh)
@@ -1455,6 +1493,7 @@ final class StreamServer {
         }
         client.connectedAt = Date().timeIntervalSince1970
         client.lastHeardAt = client.connectedAt
+        client.catalog = CatalogHold(now: ProcessInfo.processInfo.systemUptime)
         heard(ObjectIdentifier(client.connection))
         clients[ObjectIdentifier(client.connection)] = client
         // Another device's picture comes before a test.
@@ -1534,6 +1573,18 @@ final class StreamServer {
                 goodbye(Goodbye(reason: reason), to: client.connection)
             }
             done?(list.count)
+        }
+    }
+
+    /// The same for one connection alone: its peer proved to be somebody else (QuantumDesk), and another session of the same
+    /// device may be the real one. Thread-safe.
+    func refuse(_ connection: NWConnection, _ words: Goodbye) {
+        queue.async { [self] in
+            guard let client = clients[ObjectIdentifier(connection)], !client.revoked else { return }
+            client.revoked = true
+            client.endedByMac = .cutOff
+            onClientRevoked?(connection)
+            goodbye(words, to: connection)
         }
     }
 
@@ -1725,6 +1776,7 @@ final class StreamServer {
         client.audioCodec = AudioCodec.choose(offered: hello.audio)
         client.soundRests = (hello.soundRests ?? 0) >= AudioRest.generation
         client.viewsOffConsole = (hello.offConsoleView ?? 0) >= LockedMac.viewGeneration
+        client.takesHDR = HDRWire.deviceTakes(hello.hdr)
         client.camera = max(0, hello.camera ?? 0)
         client.takesFiles = (hello.files ?? 0) >= FilePolicy.deviceTakes
         client.takesStats = StatsWire.deviceTakes(hello.stats)
@@ -1936,6 +1988,7 @@ final class StreamServer {
             for client in clients.values {
                 client.needsKeyframe = true
                 client.awaitingFirstKeyframe = true
+                client.catalog.pictureDue(now: ProcessInfo.processInfo.systemUptime)
             }
         }
     }
@@ -1959,11 +2012,12 @@ final class StreamServer {
     /// built for a connection the server has just forgotten, before the coordinator hears it left).
     /// Thread-safe.
     func send(each messages: [(NWConnection, StreamMessage)]) {
-        let items = messages.map { (ObjectIdentifier($0.0), $0.1.kind, $0.1.serialized()) }
+        let items = messages.map { (ObjectIdentifier($0.0), $0.1.kind, $0.1.serialized(), CatalogHold.item($0.1.kind, $0.1.payload)) }
         queue.async { [self] in
-            for (id, kind, data) in items {
+            for (id, kind, data, item) in items {
                 guard let client = clients[id], client.connection.state == .ready else { continue }
                 if lockGate.withholds(kind) { withheld(kind, for: id); continue }   // a locked Mac (LockPolicy)
+                if let item, holds(item, data, for: client) { continue }            // away: the picture first
                 send(data, to: client)
             }
         }
@@ -2034,12 +2088,15 @@ final class StreamServer {
     func send(_ message: StreamMessage, to connection: NWConnection) {
         let data = message.serialized()
         let kind = message.kind
+        let item = CatalogHold.item(kind, message.payload)
         queue.async { [self] in
             guard let client = clients[ObjectIdentifier(connection)] else {
                 print("send: no client for \(connection.endpoint) (\(clients.count) known)")
                 return
             }
             if lockGate.withholds(kind) { withheld(kind, for: ObjectIdentifier(connection)); return }   // a locked Mac (LockPolicy)
+            if let item, holds(item, data, for: client) { return }      // away: the picture first (CatalogHold)
+            if kind == .windowList { listed(message, to: [client]) }
             send(data, to: client)
         }
     }
@@ -2060,13 +2117,15 @@ final class StreamServer {
     /// made it (TextFocus.tapped: said however often). The one way kind 64 leaves this host, so a connection that did not
     /// opt in gets none. Thread-safe.
     /// Recheck the live lock gate here, after the main-actor hop; never send even a reset while withheld.
-    func sendTextFocus(_ focus: TextFocus, to connection: NWConnection? = nil) {
+    /// `why` and `joined`: for the log (TextFocusWhy, TextFocusLines).
+    func sendTextFocus(_ focus: TextFocus, to connection: NWConnection? = nil, why: String?, joined: Bool = false) {
         let target = connection.map(ObjectIdentifier.init)
         let data = StreamMessage(kind: .textFocus, timestamp: Date().timeIntervalSince1970,
                                  isKeyframe: false, payload: Wire.encode(focus)).serialized()
         queue.async { [self] in
             guard !lockGate.withholds(.textFocus) else {
                 for client in clients.values { client.lastTextFocus = nil }
+                textFocusLines.withheld()
                 return
             }
             var sent = false
@@ -2078,9 +2137,10 @@ final class StreamServer {
                 sent = true
             }
             // Log only: adding keyboard hints must not add bytes to the CLI's stdout.
-            if sent { HostLog.shared.append("Text focus: " + (focus.tap == true ? "a tap in a text field" : focus.editable ? "editable" : "none")) }
+            if sent { textFocusLines.told(focus, why: why, joined: joined, at: ProcessInfo.processInfo.systemUptime).forEach { HostLog.shared.append($0) } }
         }
     }
+    private var textFocusLines = TextFocusLines()     // on `queue`
 
     /// A transfer's message to one device (kind 49, from FileHub on `sill.files`), skipped without a word
     /// once the device is gone. While the gate withholds files (a locked Mac, the off-console view) only a
@@ -2138,6 +2198,7 @@ final class StreamServer {
                                    keyframesInFlight: client.keyframesInFlight.count, sinceFrame: since) else { return }
         client.fileSlot = nil
         client.lastSentAt = Date().timeIntervalSince1970
+        client.handed += Self.wireBytes(data.count)
         client.pendingBytes += data.count
         client.connection.send(content: data, completion: .contentProcessed { [weak self, weak client] _ in
             guard let client else { return }
@@ -2162,7 +2223,10 @@ final class StreamServer {
     func broadcastList(view: StreamMessage, plain: StreamMessage) {
         let viewData = view.serialized(), plainData = plain.serialized()
         queue.async { [self] in
-            for client in clients.values where client.connection.state == .ready {
+            let ready = clients.values.filter { $0.connection.state == .ready }
+            listed(view, to: ready.filter { $0.viewsOffConsole && !$0.catalog.isEmpty })
+            listed(plain, to: ready.filter { !$0.viewsOffConsole && !$0.catalog.isEmpty })
+            for client in ready {
                 send(client.viewsOffConsole ? viewData : plainData, to: client)
             }
         }
@@ -2176,6 +2240,7 @@ final class StreamServer {
                 print("send: no client for \(connection.endpoint) (\(clients.count) known)")
                 return
             }
+            listed(client.viewsOffConsole ? view : plain, to: [client])
             send(client.viewsOffConsole ? viewData : plainData, to: client)
         }
     }
@@ -2214,7 +2279,92 @@ final class StreamServer {
         if kind == .appIcon || kind == .appList { onCatalogWithheld?(id) }
     }
 
+    // MARK: The picture before the icons, away from home (CatalogHold; issues #427 and #484)
+    //
+    // An app's icon and a window's thumbnail for a device at the remote door never go straight to its connection:
+    // they wait in its hold (`holds`) for its first picture; then the strip's go, and the rest while its link is idle
+    // (`lookAtCatalogs`, every CatalogHold.look while any hold has something). Whatever kind of message brought them
+    // (the catalog at connect, a pass of thumbnails, the unlock's) meets the same rule. The lock is asked again as each
+    // goes, and drops what waits.
+
+    /// Runs while any device's hold has something. On `queue`.
+    private var catalogTimer: DispatchSourceTimer?
+
+    /// On `queue`: true when `client` is away from home, and the message (an icon's or a thumbnail's) waits in its hold.
+    private func holds(_ item: CatalogHold.Item, _ data: Data, for client: Client) -> Bool {
+        guard client.route.isRemote else { return false }
+        guard !client.evicted else { return true }
+        client.catalog.hold(item, data, now: ProcessInfo.processInfo.systemUptime)
+        if catalogTimer == nil {
+            let t = DispatchSource.makeTimerSource(queue: queue)
+            t.schedule(deadline: .now(), repeating: CatalogHold.look, leeway: .milliseconds(5))
+            t.setEventHandler { [weak self] in self?.lookAtCatalogs() }
+            t.resume()
+            catalogTimer = t
+        }
+        return true
+    }
+
+    /// On `queue`: these devices were just sent this window list; away, its apps' icons go first.
+    private func listed(_ list: StreamMessage, to devices: [Client]) {
+        let away = devices.filter { $0.route.isRemote }
+        guard !away.isEmpty, let l = Wire.decode(WindowList.self, from: list.payload) else { return }
+        let windows = l.windows.map { (id: $0.id, app: $0.bundleID) }
+        for client in away { client.catalog.listed(windows) }
+    }
+
+    /// On `queue`, every CatalogHold.look while anything waits: each device's next ones, as many as its hold says.
+    private func lookAtCatalogs() {
+        let now = ProcessInfo.processInfo.systemUptime
+        var waits = false
+        for (id, client) in clients where !client.catalog.isEmpty {
+            // A locked Mac (LockPolicy): nothing that waits may go. The unlock sends the device every icon and the apps
+            // again (`onCatalogWithheld`), and every thumbnail is taken anew.
+            if lockGate.withholds(.appIcon) || lockGate.withholds(.thumbnail) {
+                withheld(client.catalog.drop() ? .appIcon : .thumbnail, for: id)
+                continue
+            }
+            waits = true
+            // A Connection Test measures this connection's speed: they wait as the picture does (`testHolds`).
+            guard client.connection.state == .ready, !client.evicted, !client.testHolds else { continue }
+            // Frames go, or it has just taken the picture again (`pictureTaken`) and its keyframe is due.
+            let framesGo = lastFrameAt.map { now - $0 < FileFlow.keyframeWait } ?? false
+                || now - client.pictureBackAt < CatalogHold.pictureWait
+            let link = CatalogHold.Link(awaitsPicture: client.awaitingFirstKeyframe,
+                                        keyframeBusy: !client.keyframesInFlight.isEmpty || client.imageBusy
+                                            || (client.needsKeyframe && !client.awaitingFirstKeyframe && framesGo),
+                                        waiting: client.pendingBytes, reached: reached(client))
+            let n = client.catalog.ready(link, now: now)
+            guard n > 0 else { continue }
+            for _ in 0..<n {
+                guard let data = client.catalog.next() else { break }
+                send(data, to: client)
+                client.catalog.went(end: client.handed, now: now)
+            }
+            if !client.catalog.iconsWait, !client.catalogSaid, client.catalog.iconsGone > 0 {
+                client.catalogSaid = true
+                print(CatalogHold.line(client.catalog, endpoint: "\(client.connection.endpoint)",
+                                       after: Date().timeIntervalSince1970 - client.connectedAt))
+            }
+        }
+        if !waits { catalogTimer?.cancel(); catalogTimer = nil }
+    }
+
+    /// On `queue`: how far into everything it was handed (`Client.handed`) this device has acknowledged, by TCP's count of
+    /// what it has not; nil when TCP does not say. What the connection has not taken yet is not even sent.
+    private func reached(_ client: Client) -> Int? {
+        guard let tcp = client.connection.metadata(definition: NWProtocolTCP.definition) as? NWProtocolTCP.Metadata else { return nil }
+        return client.handed - client.pendingBytes - Int(tcp.availableSendBuffer)
+    }
+
+    /// `n` bytes of one message as TLS 1.3 puts them on the wire: 22 more for each record of at most 16 KB (its header, the
+    /// content type and the tag). A tick of 14 bytes is 36.
+    private static func wireBytes(_ n: Int) -> Int { n + 22 * (n / 16_384 + 1) }
+
     /// Client → host messages share the same framing. Small and rare, so read them one at a time.
+    /// `"touches"`, as a kind 57 that carries fingers has it (TouchFrame).
+    private static let touchesKey = Data("\"touches\"".utf8)
+
     private func receiveLoop(_ client: Client) {
         let c = client.connection
         c.receive(minimumIncompleteLength: StreamMessage.headerLength, maximumLength: StreamMessage.headerLength) { [weak self] data, _, isComplete, error in
@@ -2253,7 +2403,7 @@ final class StreamServer {
                     } else if header.kind == .pen, let pen = Wire.decode(PenInput.self, from: payload)?.checked(),
                               PenTablet.mayLetGo(pen) {
                         self.onMessage?(StreamMessage(kind: header.kind, timestamp: header.timestamp, isKeyframe: header.isKeyframe, payload: payload), c, arrived)
-                    } else if header.kind == .input || header.kind == .gesture || header.kind == .pen || header.kind == .gamepad {
+                    } else if header.kind == .input || header.kind == .gesture || header.kind == .pen || header.kind == .gamepad || header.kind == .touches {
                         // A revoked device's controllers: nothing more of them (PadHub lets its players go as the
                         // pairing's removal reaches it).
                         Stats.shared.bump("in.revoked")
@@ -2275,9 +2425,16 @@ final class StreamServer {
                                                     : PointerControl.movesPointer(payload: payload)
                     self.pointerWatch?.inputArrived(from: ObjectIdentifier(c), movesPointer: moves)
                 }
-                // A controller's state is the person's input too: it keeps the ticks going, as kind 8 does, and moves
-                // no pointer.
-                if header.kind == .gamepad {
+                // A finger as a finger (kind 57) moves the Mac's pointer to where it lands and lifts (the coordinator's
+                // pointerFollowsFinger), so its device is the one moving the pointer, as with kind 8, and is sent no kind 26
+                // meanwhile: the Mac's arrow never shows under the finger. The count kind 26's `seen` carries stays kind 8's
+                // and 45's alone, on both sides. A message that only says the device's Touch Mode moves nothing.
+                if header.kind == .touches, NativeTouchSettings.pointerFollow != .off, payload.range(of: Self.touchesKey) != nil {
+                    self.pointerWatch?.inputArrived(from: ObjectIdentifier(c), movesPointer: true)
+                }
+                // A controller's state, and a finger as a finger (kind 57), are the person's input too: they keep the ticks
+                // going, as kind 8 does.
+                if header.kind == .gamepad || header.kind == .touches {
                     self.lastInputAt = Date().timeIntervalSince1970
                     if self.tickTimer == nil { self.updateTicking() }
                 }
@@ -2324,6 +2481,9 @@ final class StreamServer {
                             client.worstFrameAgeSincePrint = -1
                             client.worstRttSincePrint = -1
                         }
+                        if client.route.isRemote {
+                            client.catalog.reported(rttMs: stats.rttMs, now: ProcessInfo.processInfo.systemUptime)
+                        }
                         self.onClientStats?(c, stats)
                     }
                 } else if header.kind == .hello {
@@ -2339,6 +2499,11 @@ final class StreamServer {
                     if client.takesStats, let on = StatsWire.subscribes(payload), on != client.statsOn {
                         client.statsOn = on
                         self.statsSubscribersChanged()
+                    }
+                } else if header.kind == .identityProof {
+                    if !client.proofSeen, client.route.pairedName != nil {
+                        client.proofSeen = true
+                        self.onIdentityProof?(c, payload)
                     }
                 } else if header.kind == .deviceTakes {
                     // What the device takes from now on (DeviceTakes). Read here, never by the coordinator.
@@ -2517,10 +2682,15 @@ final class StreamServer {
     /// Thread-safe: hops onto the network queue. `picture`: what a frame or its parameter sets show
     /// (LockPolicy.Picture; nil counts as a window's), for the gate: from the moment the Mac reads locked
     /// nothing of it goes out but the placeholder (a frame withheld here is never counted against a link).
-    func broadcast(_ message: StreamMessage, picture: LockPolicy.Picture? = nil) {
+    /// `hdr`: a 10-bit picture in an HDR curve, which goes to no device that did not say it takes one: the coordinator
+    /// starts the stream again in 8 bits for it (HDRPolicy), and it waits for that stream's first keyframe.
+    func broadcast(_ message: StreamMessage, picture: LockPolicy.Picture? = nil, hdr: Bool = false) {
         let data = message.serialized()
         queue.async { [self] in
             if lockGate.withholds(message.kind, picture: picture) { withheld(message.kind, for: nil); return }
+            // An icon or a thumbnail: a device away gets it behind its picture (CatalogHold).
+            let item = CatalogHold.item(message.kind, message.payload)
+            if message.kind == .windowList { listed(message, to: clients.values.filter { !$0.catalog.isEmpty }) }
             if message.kind == .parameterSets { lastParameterSets = data }
             let now = Date().timeIntervalSince1970
             let uptime = ProcessInfo.processInfo.systemUptime
@@ -2548,9 +2718,15 @@ final class StreamServer {
                 if wantKeyframe { onKeyframeNeeded?() }
             }
             for client in clients.values where client.connection.state == .ready && !client.evicted {
+                if let item, holds(item, data, for: client) { continue }
                 // Nobody sees its picture now (DeviceTakes): it comes back with a keyframe (`pictureTaken`).
                 if message.kind == .frame || message.kind == .parameterSets, !client.takes.takesPicture {
                     if message.kind == .frame { Stats.shared.bump("net.rest") }
+                    continue
+                }
+                if hdr, !client.takesHDR {
+                    Stats.shared.bump("net.notHDR")
+                    client.needsKeyframe = true
                     continue
                 }
                 if message.kind == .parameterSets, !client.route.isRemote {
@@ -2681,6 +2857,7 @@ final class StreamServer {
             return
         }
         client.imageBytesInFlight = data.count
+        client.handed += Self.wireBytes(data.count)
         client.pendingBytes += data.count
         client.lastSentAt = Date().timeIntervalSince1970
         client.connection.send(content: data, completion: .contentProcessed { [weak self, weak client] _ in
@@ -2753,12 +2930,12 @@ final class StreamServer {
         // While none hears it, as it would be for all of them.
         let quiet = !listeners.isEmpty && (hearing.isEmpty ? listeners : hearing).allSatisfy(\.soundRests)
         if quiet != audioQuiet { audioQuiet = quiet; onAudioQuietChanged?(quiet) }
-        let heard = listeners.isEmpty || !hearing.isEmpty
-        if heard != audioHeard { audioHeard = heard; onAudioHeardChanged?(heard) }
+        // The count first: when the last device leaves while muted there is nobody left to hear it, which `heard` calls heard,
+        // and heard first the coordinator could start a capture for the device that has just gone.
         let n = listeners.count
-        guard n != audioListeners else { return }
-        audioListeners = n
-        onAudioListenersChanged?(n)
+        if n != audioListeners { audioListeners = n; onAudioListenersChanged?(n) }
+        let heard = AudioIdle.heard(playing: listeners.count, hearing: hearing.count)
+        if heard != audioHeard { audioHeard = heard; onAudioHeardChanged?(heard) }
     }
 
     /// The format message of a new epoch (a whole kind 43): kept, and sent to each device before its
@@ -2796,6 +2973,7 @@ final class StreamServer {
         client.audioUnsent += 1
         client.lastSentAt = Date().timeIntervalSince1970
         if client.pendingBytes == 0 { client.lastProgressAt = client.lastSentAt }
+        client.handed += Self.wireBytes(data.count)
         client.pendingBytes += data.count
         client.connection.send(content: data, completion: .contentProcessed { [weak self, weak client] error in
             guard let client else { return }
@@ -3069,6 +3247,7 @@ final class StreamServer {
             guard b.waiting < ConnectionTest.Limits.waiting(bytesPerSecond: Double(b.taken) / max(ran, 0.05)) else { return }
             let count = b.piece.count
             b.handed += count; b.waiting += count
+            client.handed += Self.wireBytes(count)
             client.pendingBytes += count
             client.lastSentAt = Date().timeIntervalSince1970
             client.connection.send(content: b.piece, completion: .contentProcessed { [weak self, weak client] _ in
@@ -3141,6 +3320,7 @@ final class StreamServer {
         client.inflight += 1
         client.lastSentAt = now
         if client.pendingBytes == 0 { client.lastProgressAt = now }
+        client.handed += Self.wireBytes(data.count)
         client.pendingBytes += data.count
         var keyframeSeq: Int?
         if remote {

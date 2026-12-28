@@ -77,6 +77,8 @@ enum StatsForNerds {
         var pixelWidth: Int?
         var pixelHeight: Int?
         var codec: String?
+        /// While HDR shows: how bright this screen goes, now and at most (HDRWords.room).
+        var room: String?
         /// The Mac's capture scale (kind 16's Resolution: 1 is every pixel of a Retina screen).
         var scale: Double?
         /// The frames a second the Mac streams at (kind 16's running stream), why it is fewer than this screen shows where
@@ -116,6 +118,11 @@ enum StatsForNerds {
         /// The route in the app's words: "Wi‑Fi", "Wired", "Direct", or "Remote" with how ("through Tailscale").
         var route: String?
         var remoteHow: String?
+        /// The connection's key exchange in words ("Key exchange X25519MLKEM768 · quantum-safe": KeyExchange.statsLine); nil
+        /// where its hellos were not read.
+        var keyExchange: String?
+        /// The mark before that row.
+        var keyMark: KeyMark?
         /// Which of the Mac's own links this session came in on, as the Mac says (`HostSettingsState.cameInOn`).
         var macSide: MacSide?
         var roundTrip: Spread?
@@ -257,7 +264,12 @@ enum StatsForNerds {
         var text: String
         var spoken: String
         var named = false
+        /// Drawn before the words, never copied nor spoken: it says no more than they do.
+        var mark: KeyMark? = nil
     }
+
+    /// What the key exchange's row has in front (ConnectionDetails.Mark, which the overlay draws).
+    enum KeyMark: Equatable { case lock, safe, both }
 
     struct Section: Equatable {
         var title: String
@@ -295,6 +307,7 @@ enum StatsForNerds {
         if let c = f.codec { first.append(c) }
         if let s = f.scale { first.append("scale \(number(s))×") }
         if !first.isEmpty { picture.append(Row(text: first.joined(separator: " · "), spoken: first.joined(separator: ", ").replacingOccurrences(of: "×", with: " by "))) }
+        if let room = f.room { picture.append(Row(text: room, spoken: room.replacingOccurrences(of: "×", with: " times"))) }
         var rate = "\(f.arriving) fps arriving"
         var rateSpoken = "\(f.arriving) frames a second arriving"
         if let shown = f.shown { rate += " · \(shown) shown"; rateSpoken += ", \(shown) shown" }
@@ -372,6 +385,7 @@ enum StatsForNerds {
             if let j = f.jitter { text += " · jitter \(j) ms"; spoken += ", jitter \(j)" }
             network.append(Row(text: text, spoken: spoken))
         }
+        if let keys = f.keyExchange { network.append(Row(text: keys, spoken: keys.replacingOccurrences(of: " · ", with: ", "), mark: f.keyMark)) }
         network.append(Row(text: "Received \(megabytes(f.received)) MB", spoken: "Received \(megabytes(f.received)) megabytes this session"))
         out.append(Section(title: "Network", rows: network, graphAfter: nil))
 
@@ -421,7 +435,7 @@ enum StatsForNerds {
         var device: [Row] = []
         var who: [String] = []
         if let m = f.deviceModel { who.append(m) }
-        if let s = f.system { who.append("iOS \(s)") }
+        if let s = f.system { who.append((f.deviceKind == "iPad" ? "iPadOS" : "iOS") + " \(s)") }
         if let v = appVersionText(f) { who.append(v) }
         if !who.isEmpty { device.append(Row(text: who.joined(separator: " · "), spoken: who.joined(separator: ", "))) }
         var state: [String] = []

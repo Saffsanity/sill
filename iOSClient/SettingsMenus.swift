@@ -61,6 +61,55 @@ enum SettingsMenus {
         var content: Content { Content(mac: [], device: rows) }
     }
 
+    // MARK: - Two pages side by side
+
+    /// What a page holds where Settings has two side by side (SettingsPane.Layout's `twoColumns`; Noah, 2026-12-25: "have the
+    /// important settings on the left and the settings menu on the right … when you open a menu, that menu on the right side
+    /// moves to the left and the new window opens on the right, and then when you go in reverse, it's vice versa").
+    enum Leaf: Hashable {
+        /// The important settings: the Mac's name, Quality, Resolution, Frame Rate, Full Screen, Favorites, and Disconnect, there alone.
+        case first
+        /// "More Settings" and the version.
+        case menus
+        /// A menu's page, all its rows, the Mac's before this device's.
+        case page(Page)
+        case deep(Deep)
+    }
+
+    /// The pages in a row, from the important settings to the one opened last. The screen shows the last two.
+    static func leaves(_ page: Page?, _ deep: [Deep]) -> [Leaf] {
+        [.first, .menus] + (page.map { [.page($0)] + deep.map { .deep($0) } } ?? [])
+    }
+
+    /// A page's rows, in the order one list has them.
+    static func rows(_ leaf: Leaf, _ h: Here) -> [Row] {
+        switch leaf {
+        case .first: return firstScreen(h).mac
+        case .menus: return firstScreen(h).device
+        case .page(let page):
+            let all = content(page, h)
+            return all.mac + all.device
+        case .deep(let deep): return deep.rows
+        }
+    }
+
+    /// The way back, named for the page that comes back in on the left: over Connection Test the list of menus, "Settings",
+    /// since Connection and Security is in view.
+    static func back(_ leaves: [Leaf]) -> String {
+        guard leaves.count > 3 else { return back }
+        switch leaves[leaves.count - 3] {
+        case .first, .menus: return back
+        case .page: return Deep.test.back
+        case .deep: return Deep.figures.back
+        }
+    }
+
+    /// VoiceOver's hint on it: what it goes back to from the page opened last.
+    static func backHint(_ leaves: [Leaf]) -> String {
+        if case .deep(let deep)? = leaves.last { return deep.backHint }
+        return backHint
+    }
+
     // MARK: - The rows
 
     /// Every group of Settings' rows: a row (or a few that hang together, a switch and those under it) with its
@@ -74,6 +123,8 @@ enum SettingsMenus {
         case stream
         /// The Full Screen button and its footnote.
         case fullScreen
+        /// The person's own list (SettingsFavorites; Noah, 2026-12-25: "a section under full screen that holds favorites").
+        case favorites
         /// "More Settings" and the card of menus.
         case menus
         /// "Sill 0.7.1 (4)".
@@ -86,7 +137,10 @@ enum SettingsMenus {
         /// "This iPad" ("This iPhone") over this device's rows on a page that has the Mac's first.
         case deviceHeading
         // Picture and Display.
-        case virtualDisplay, virtualDesktop, prioritizeSpeed
+        case virtualDisplay, virtualDesktop
+        /// Color: SDR or HDR (HDRWords), right under the Virtual Desktop.
+        case hdr
+        case prioritizeSpeed
         /// "Applies to every device streaming from ‹Mac›. The stream restarts for a moment.": after the Mac's rows.
         case appliesNote
         case startOnVirtual, bringWindows, smoothing
@@ -126,12 +180,15 @@ enum SettingsMenus {
         /// High Frame Rate Away: this device's, right under it (#561).
         case highFrameRateAway
         /// This device's name.
-        case name, keepInBackground, unlock
+        case name, keepInBackground
+        /// Live Activities (LiveActivities; Noah, 2026-12-26): the switch, and under it each kind with its tick.
+        case liveActivities
+        case unlock
         // Look.
         /// Hinge Down When Sideways (CoverTurning) after Around the Camera, both the iPhone Duo's; then Hide Aa When It Can’t
         /// Be Used (AaButton; Noah, 2026-12-23), every device's.
         case appIcon, cameraCorner, hingeDown, hideAa
-        // About and Help: Take the Tour and What's New, then Sponsors and Contributors.
+        // About and Help: Take the Tour, What's New and Set Up Sill Again, then Sponsors and Contributors.
         case tour, thanks
         // Connection Test's own pages (`Deep`).
         case testTop, testParts, testMore, figuresFirst, figuresRest
@@ -141,7 +198,7 @@ enum SettingsMenus {
         var kind: Kind {
             switch self {
             case .notices, .problem, .appliesNote, .sillHostNote, .macStatus: return .notice
-            case .menus, .version, .deviceHeading, .testTop, .testParts, .testMore, .figuresFirst, .figuresRest: return .structure
+            case .favorites, .menus, .version, .deviceHeading, .testTop, .testParts, .testMore, .figuresFirst, .figuresRest: return .structure
             default: return .setting
             }
         }
@@ -150,7 +207,7 @@ enum SettingsMenus {
         /// settings do; the rest are this device's own.
         var macs: Bool {
             switch self {
-            case .notices, .stream, .problem, .virtualDisplay, .virtualDesktop, .prioritizeSpeed, .appliesNote,
+            case .notices, .stream, .problem, .virtualDisplay, .virtualDesktop, .hdr, .prioritizeSpeed, .appliesNote,
                  .startOnVirtual, .bringWindows, .sendAudio, .directWireless, .sillHostNote, .awayFromHome:
                 return true
             default:
@@ -159,9 +216,9 @@ enum SettingsMenus {
         }
     }
 
-    /// The first screen's rows: the Mac's four (Quality, Resolution and Frame Rate, then Full Screen), then the menus
+    /// The first screen's rows: the Mac's four (Quality, Resolution and Frame Rate, then Full Screen), Favorites, then the menus
     /// and the version. Full Screen is this device's, but goes with the Mac's card (Noah, 2026-11-12: after Frame Rate).
-    static let firstScreenRows: [Row] = [.notices, .stream, .fullScreen, .menus, .version]
+    static let firstScreenRows: [Row] = [.notices, .stream, .fullScreen, .favorites, .menus, .version]
 
     /// Each page's rows in order (Noah, 2026-12-21, as told him): the page's main switch or mode first; a row that
     /// depends on another directly under it, as today; otherwise today's order; the Mac's rows (for every device)
@@ -170,7 +227,7 @@ enum SettingsMenus {
         switch page {
         case .picture:
             // Stats for Nerds last, after Picture in Picture (the brief of 2026-12-21).
-            return [.virtualDisplay, .virtualDesktop, .prioritizeSpeed, .appliesNote, .startOnVirtual, .bringWindows,
+            return [.virtualDisplay, .virtualDesktop, .hdr, .prioritizeSpeed, .appliesNote, .startOnVirtual, .bringWindows,
                     .smoothing, .evenMotion, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds]
         // In the order its name says them.
         case .sound: return [.sendAudio, .camera, .microphone]
@@ -180,7 +237,7 @@ enum SettingsMenus {
         case .pencil: return [.pencil]
         case .files: return [.sendFiles, .getFiles, .syncFolder]
         case .recording: return [.recording]
-        case .connection: return [.connectionTest, .directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .name, .keepInBackground, .unlock]
+        case .connection: return [.connectionTest, .directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .name, .keepInBackground, .liveActivities, .unlock]
         case .look: return [.appIcon, .cameraCorner, .hingeDown, .hideAa]
         case .about: return [.tour, .thanks]
         }
@@ -205,6 +262,8 @@ enum SettingsMenus {
         var macSettings = true
         /// The Mac has the Virtual Desktop's setting.
         var virtualDesktop = false
+        /// The Mac can stream HDR and this device's screen shows it.
+        var hdr = false
         /// The Mac has Direct Wireless Connection's.
         var directWireless = false
         /// The Mac said whether this device is paired (Away from home).
@@ -215,6 +274,8 @@ enum SettingsMenus {
         var iPad = false
         /// The three switches under Pencil Pressure and Tilt.
         var pencilRowsUnder = false
+        /// The touch controller's Trackpad, while Touch Controller is on.
+        var controllerTrackpad = false
         var pictureInPicture = false
         /// This device's screen shows more than 60 fps (High Frame Rate Away, Even Motion; EvenMotion.offered).
         var fastScreen = false
@@ -227,17 +288,37 @@ enum SettingsMenus {
         var macKeyCommands = false
         /// Touch Mode (not on a Mac).
         var touchMode = true
+        /// Set Up Sill Again, in the tour's group (not on a Mac that runs the iPad app, which has no first-time setup).
+        var setup = false
         var clipboard = false
         var sendFiles = false
         var getFiles = false
         var syncFolder = false
         var camera = false
         var unlock = false
+        /// This device has a kind of Live Activity (LiveActivities.kinds).
+        var liveActivities = false
         /// Full Screen's rows (the stream screen gives them).
         var fullScreen = true
         var appIcon = false
-        /// An iPhone Duo (Around the Camera, Hinge Down When Sideways).
+        /// An iPhone Duo (Hinge Down When Sideways).
         var duo = false
+        /// Around the Camera: an iPhone Duo, or an iPhone whose Dynamic Island iOS reports (CameraCorner.offers).
+        var aroundCamera = false
+        // The rows in a group that hang on the Mac, or on another switch among them (`shows(_ setting:)`).
+        /// Fill the Picture under Virtual Display; Open Apps on the Virtual Desktop under it, from an older Mac; Fill the Desktop
+        /// under Bring Windows to the Desktop.
+        var fillPicture = false, virtualDesktopApps = false, fillDesktop = false
+        /// Camera: Front | Back and Mirror Camera; Rotate on ‹Mac› under Pinch.
+        var cameraRowsUnder = false, rotate = false
+        /// The rows under Share Clipboard, Include Images among them where the Mac takes images.
+        var clipboardRowsUnder = false, clipboardImages = false
+        /// Standard Function Keys; a hardware keyboard's Use Option as ⌘ and Caps Lock.
+        var standardFunctionKeys = false, optionAsCommand = false, capsLock = false
+        /// Show Sync Notices under Sync the Sill Folder, and Include This ‹device›’s Changes under that.
+        var syncNotices = false, syncOwnNotices = false
+        /// Pair This ‹device›…, while it is not paired.
+        var pairsHere = false
 
         init() {}
     }
@@ -249,10 +330,11 @@ enum SettingsMenus {
         case .macStatus: return !h.macSettings
         case .stream, .virtualDisplay, .prioritizeSpeed, .bringWindows, .sendAudio: return h.macSettings
         case .virtualDesktop, .startOnVirtual: return h.macSettings && h.virtualDesktop
+        case .hdr: return h.macSettings && h.hdr
         case .directWireless: return h.macSettings && h.directWireless
         case .awayFromHome: return h.macSettings && h.awayFromHome
         case .fullScreen, .startInFullScreen, .shake: return h.fullScreen
-        case .menus, .version, .deviceHeading, .testTop, .testParts, .testMore, .figuresFirst, .figuresRest, .connectionTest: return true
+        case .favorites, .menus, .version, .deviceHeading, .testTop, .testParts, .testMore, .figuresFirst, .figuresRest, .connectionTest: return true
         case .smoothing, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures,
              .pinch, .textFields, .keys, .gameController, .recording,
              .name, .keepInBackground, .tour, .thanks, .statsForNerds, .hideAa:
@@ -271,8 +353,10 @@ enum SettingsMenus {
         case .syncFolder: return h.syncFolder
         case .camera: return h.camera
         case .unlock: return h.unlock
+        case .liveActivities: return h.liveActivities
         case .appIcon: return h.appIcon
-        case .cameraCorner, .hingeDown: return h.duo
+        case .cameraCorner: return h.aroundCamera
+        case .hingeDown: return h.duo
         }
     }
 
@@ -285,11 +369,11 @@ enum SettingsMenus {
     }
 
     /// What a screen shows, in two parts for SettingsPane.Layout: the Mac's (`mac`, under the header) and this
-    /// device's (`device`). One column runs them together; around the Duo's fold each has its page.
+    /// device's (`device`). One column runs them together; in the Duo's book pose each has its page.
     struct Content: Equatable {
         var mac: [Row]
         var device: [Row]
-        /// The two parts around a fold: the Mac's on the leading page (or the upper one), this device's on the other;
+        /// The two parts around a fold (the book pose's): the Mac's on the leading page, this device's on the other;
         /// a page with no Mac's rows is read as a book is, its first half (the odd one more) on the leading page and
         /// the rest on the other, so neither page stands empty.
         var aroundFold: (leading: [Row], trailing: [Row]) {
@@ -302,9 +386,9 @@ enum SettingsMenus {
     }
 
     /// The first screen here: the callouts (a refused change's among them) and the card, or, while the Mac's settings
-    /// do not show, the line that says why; Full Screen; then the menus and the version.
+    /// do not show, the line that says why; Full Screen; Favorites; then the menus and the version.
     static func firstScreen(_ h: Here) -> Content {
-        let mac: [Row] = (h.macSettings ? [.notices, .stream] : [.macStatus]) + (h.fullScreen ? [.fullScreen] : [])
+        let mac: [Row] = (h.macSettings ? [.notices, .stream] : [.macStatus]) + (h.fullScreen ? [.fullScreen] : []) + [.favorites]
         return Content(mac: mac, device: [.menus, .version])
     }
 
@@ -393,15 +477,17 @@ enum SettingsMenus {
             add("away from home", h.macSettings && h.awayFromHome)
             add("this \(device)’s name")
             add("the background")
+            add("Live Activities", h.liveActivities)
             add("Unlock", h.unlock)
         case .look:
             add("App Icon", h.appIcon)
-            add("Around the Camera", h.duo)
+            add("Around the Camera", h.aroundCamera)
             add("turning sideways", h.duo)
             add("the Aa button")
         case .about:
             add("the tour")
             add("What’s New")
+            add("setup", h.setup)
             add("Sponsors and Contributors")
         }
         return items
@@ -436,6 +522,7 @@ enum SettingsMenus {
         case "holddrag": return .holdThenDrag
         case "fullscreen": return .fullScreen
         case "vdesk": return .virtualDesktop
+        case "hdr": return .hdr
         case "fill": return .virtualDisplay         // Fill the Picture, under Virtual Display (issue #518)
         case "start": return .startOnVirtual
         case "bring": return .bringWindows
@@ -456,13 +543,14 @@ enum SettingsMenus {
         case "mic": return .microphone
         case "unlock": return .unlock
         case "background": return .keepInBackground
+        case "live": return .liveActivities
         case "direct": return .directWireless
         case "test": return .connectionTest
         case "away": return .awayFromHome
         case "awayrate": return .highFrameRateAway
         case "smoothing": return .smoothing
         case "evenmotion": return .evenMotion
-        case "tour": return .tour
+        case "tour", "setup": return .tour          // Set Up Sill Again is in the tour's group
         case "stats": return .statsForNerds
         default: return nil
         }
@@ -470,10 +558,10 @@ enum SettingsMenus {
 
     /// Every key `anchor` takes, for the check and docs/BUILD-AND-RUN.md.
     static let anchorKeys = ["gestures", "sound", "mute", "reverse", "follow", "touch", "speed", "commands", "hold", "textfields", "typing",
-                             "clipboard", "clipboardgroup", "pinch", "pip", "holddrag", "fullscreen", "vdesk", "fill", "start", "bring", "keys",
+                             "clipboard", "clipboardgroup", "pinch", "pip", "holddrag", "fullscreen", "vdesk", "hdr", "fill", "start", "bring", "keys",
                              "camera", "cameracorner", "hinge", "aa", "appicon", "recording", "pencil", "files", "getfiles", "sync", "thanks",
-                             "name", "gamepad", "mic", "unlock", "background", "direct", "test", "away", "awayrate", "smoothing", "evenmotion", "tour",
-                             "stats"]
+                             "name", "gamepad", "mic", "unlock", "background", "live", "direct", "test", "away", "awayrate", "smoothing", "evenmotion", "tour",
+                             "setup", "stats"]
 
     /// DEBUG `-SillSettingsPage <page>` (a Page's raw value): Settings opens on that page, for a harness photo; else the
     /// page of `-SillSettingsScroll`'s row; else the first screen, as Settings always opens.

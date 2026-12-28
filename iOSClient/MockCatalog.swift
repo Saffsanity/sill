@@ -299,7 +299,8 @@ enum MockCatalog {
     /// file shared into Sill asking to be sent; `incoming|picking|receiving|received|received3|photosSaved|
     /// receiveStopped` a transfer from the Mac (the Mac then gives files: Get Files and the receiving switches
     /// show; `pickingpicture`: the Mac's Open panel in the picture; `pickcancelled`, `picktime`: closed with nothing chosen,
-    /// or after its 3 minutes). Neither goes away by itself here. The Sill Folder's below.
+    /// or after its 3 minutes; `receivedmoved`: its file gone to Photos by the switch; `receivedopen`: Open's folder over the
+    /// stream, with three files made in this simulator's From ‹Mac›). Neither goes away by itself here. The Sill Folder's below.
     private static func seedFiles(_ client: StreamClient) {
         let defaults = UserDefaults.standard
         seedSync(client)
@@ -331,9 +332,9 @@ enum MockCatalog {
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("Quarterly report.pdf")
             client.filesShared = FilesShared(sources: [DeviceFiles.Source(url: url, name: "Quarterly report.pdf", scoped: true)], at: 0)
         // From the Mac (docs/files-plan.md §8.4): its question, Get Files waiting, receiving, received, saved to
-        // Photos, stopped. Nothing is written: the folder is named only, for Show and Save to Photos.
+        // Photos, stopped. Nothing is written but for `receivedopen`: the folder is named only.
         case "incoming", "picking", "pickingpicture", "pickcancelled", "picktime", "receiving", "received", "received3", "photosSaved",
-             "receiveStopped":
+             "receivedmoved", "receivedopen", "receiveStopped":
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent(DeviceFilesCopy.folderName(mac: client.macName))
             func inc(_ phase: IncomingFiles.Phase, _ names: [String], written: UInt64 = 0) -> IncomingFiles {
                 IncomingFiles(serial: 1, phase: phase, names: names, total: 48_000_000, written: written, since: 0, asked: false, folder: folder)
@@ -351,11 +352,24 @@ enum MockCatalog {
             case "received": client.fileIn = inc(.done(one), one, written: 48_000_000)
             case "received3": client.fileIn = inc(.done(three), three, written: 48_000_000)
             case "photosSaved": client.fileIn = inc(.done(three), three, written: 48_000_000); client.photosResult = .saved(2)
+            // Its only file has gone to Photos by the switch: neither Preview nor Open.
+            case "receivedmoved":
+                client.fileIn = inc(.done(one), one, written: 48_000_000)
+                client.fileIn?.gone = Set(one)
+                client.photosResult = .saved(1)
+            // Open's folder open over the stream, with files really in it (this simulator's own Documents).
+            case "receivedopen":
+                let real = SillDocuments.fromMac(client.macName), text = ["Notes.txt", "Plan.txt", "Shopping list.txt"]
+                try? FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+                for name in text { try? Data("\(name)\n".utf8).write(to: real.appendingPathComponent(name)) }
+                client.fileIn = inc(.done(text), text, written: 48_000_000)
+                client.fileIn?.folder = real
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { client.openReceived() }
             default: client.fileIn = inc(.stopped(reason: FileReason.noRoom.rawValue, message: nil, byPeer: false, name: one[0]), one)
             }
         default:
             print("-SillFiles \(state): not a state (preparing, offering, sending, finishing, saved, saved3, cancelled, refused, lost, folder, ask, "
-                  + "incoming, picking, pickingpicture, pickcancelled, picktime, receiving, received, received3, photosSaved, receiveStopped)")
+                  + "incoming, picking, pickingpicture, pickcancelled, picktime, receiving, received, received3, photosSaved, receivedmoved, receivedopen, receiveStopped)")
         }
     }
 
@@ -612,6 +626,12 @@ enum MockCatalog {
         case vdeskappsoff    // the Virtual Desktop on and shown, Open Apps on the Virtual Desktop off
         case bringold        // a Mac on Sill 0.7.x: the Virtual Desktop on and shown, Open Apps on it on, no kind 54 (its
                              // Bring Windows to the Desktop dimmed, with its line, and the old row shown)
+        // Color, HDR's row (with `-SillHDRScreen 1`, the simulator's screen showing none):
+        case hdroff          // the Virtual Desktop on and shown, Color SDR (its default)
+        case hdron           // HDR chosen and streaming
+        case hdrother        // HDR chosen, an iPad mini connected that can't show it: the line, today's picture
+        case hdrnovd         // the Virtual Desktop off: the row there and not dimmed, HDR chosen, a window of an HDR screen streaming
+        case hdrbehind       // HDR at 120 fps and the encoder holds about 90: the notice over the stream, the callout in Settings
         case filloff         // Virtual Display on and Fill the Picture off (issue #518; on in every other case)
         case nosound         // a Mac without sound (Sill for Mac 0.5.1): the row off and disabled, "Update Sill…", no Mute
     }
@@ -661,6 +681,20 @@ enum MockCatalog {
         }
     }
 
+    /// `-SillMockKeyExchange hybrid|olddevice|oldmac|classical`: the mock connection's key exchange (KeyExchange), for the panel
+    /// header's line and Stats for Nerds' row; none without it, as for a connection whose hellos were not read.
+    static func keyExchange() -> KeyExchange? {
+        switch UserDefaults.standard.string(forKey: "SillMockKeyExchange") {
+        case "hybrid": return .sample(offered: true, chosen: true)
+        case "olddevice", "classical": return .sample(offered: false, chosen: false)
+        case "oldmac": return .sample(offered: true, chosen: false)
+        default: return nil
+        }
+    }
+
+    /// When the mock Mac was paired, for the card about its connection.
+    static var pairedAt: Date { Date(timeIntervalSinceNow: -22 * 86_400) }
+
     /// The Mac's kind 18 in the remote cases: Tailscale's name and addresses, and Wi‑Fi.
     static func macInfo(remoteAccess: Bool = true, internet: Bool = false) -> MacInfo {
         var addresses = [MacAddress(host: "mac-mini.tail1234.ts.net", kind: MacAddress.vpn, via: "Tailscale"),
@@ -668,7 +702,7 @@ enum MockCatalog {
                          MacAddress(host: "192.168.1.20", kind: MacAddress.lan, via: "Wi\u{2011}Fi")]
         if internet { addresses.append(MacAddress(host: "203.0.113.9", kind: MacAddress.internet, via: "Router")) }
         return MacInfo(macID: "A3C5HR4RBV67YR21", name: "Mac mini", issuedAt: 1_790_265_600, remoteAccess: remoteAccess,
-                       remotePort: 7455, internet: internet, addresses: remoteAccess ? addresses : [])
+                       remotePort: 7455, internet: internet, addresses: remoteAccess ? addresses : [], kind: MacKind.macMini)
     }
 
     /// One second of link numbers with this round trip (ms), for the route line.
@@ -680,6 +714,14 @@ enum MockCatalog {
     /// Lays a case's state into the client as if the Mac had sent it on this connection.
     private static func seed(_ client: StreamClient, settings c: SettingsCase) {
         client.sessionClock.began(at: Date().addingTimeInterval(c == .legacy ? -10 : -60))
+        client.keyExchange = keyExchange()
+        // `-SillMockQuantumIdentity proved|waiting|missing`: whether the mock Mac proved its post-quantum identity.
+        switch UserDefaults.standard.string(forKey: "SillMockQuantumIdentity") {
+        case "proved": client.quantumStanding = .proved
+        case "waiting": client.quantumStanding = .waiting
+        case "missing": client.quantumStanding = .missing
+        default: break
+        }
         // How this session reaches the Mac: read from the connection, whatever the Mac runs.
         // Away from home the route line under the readout says how instead (`remote`,
         // `remoteinternet`, `remoteslow`), and the readout ends in the bitrate.
@@ -704,6 +746,9 @@ enum MockCatalog {
         client.hostPinch = c == .legacy ? nil : Pinch.generation
         // …and the function row as its icons say (`WindowList.specialKeys` 1, #297); `-SillSpecialKeys 0`: a Mac before it.
         client.hostSpecialKeys = c == .legacy || defaults.string(forKey: "SillSpecialKeys") == "0" ? nil : SpecialKey.generation
+        // …and has native touch (`WindowList.nativeTouch`) only with `-SillMockNativeTouch N` (0 not now, 1 it can, 2 ready):
+        // without it, a Mac before native touch, with an older macOS or with its switch off.
+        client.hostNativeTouch = c == .legacy || defaults.object(forKey: "SillMockNativeTouch") == nil ? nil : defaults.integer(forKey: "SillMockNativeTouch")
         // …and shows in its menu that a device records the stream (`WindowList.recordings` 1, #284).
         client.hostRecordings = c == .legacy ? nil : 1
         // …and brings a window to the Desktop a device shows (`WindowList.desktopPick` 1, kind 54): the panel's Bring Windows
@@ -816,6 +861,15 @@ enum MockCatalog {
             state.settings.virtualDesktop = true
             state.settings.virtualDesktopApps = true
             state.virtualDesktopState = VirtualDesktopState(available: true, shown: true, size: "1218x800@2", hz: 60)
+        case .hdroff, .hdron, .hdrother, .hdrnovd, .hdrbehind:
+            state.settings.virtualDesktop = c != .hdrnovd
+            state.settings.virtualDesktopApps = true
+            state.virtualDesktopState = VirtualDesktopState(available: true, shown: c != .hdrnovd, size: "1402x850@2", hz: 120)
+            state.settings.hdr = (c == .hdroff ? HDRChoice.off : .pq).rawValue
+            state.stream = RunningStream(width: 2804, height: 1700, fps: 120, mbps: 30, onVirtualDisplay: false)
+            state.hdr = HDRState(running: c == .hdron || c == .hdrbehind || c == .hdrnovd ? "pq" : nil,
+                                 without: c == .hdrother ? "iPad mini" : nil, keepsUpAt: c == .hdrbehind ? 90 : nil,
+                                 choices: HDRChoice.offered.map(\.rawValue))
         case .vdeskunpaired:
             state.settings.virtualDesktop = false
             state.settings.virtualDesktopApps = true
@@ -863,6 +917,8 @@ enum MockCatalog {
             client.mockFrozen = true
         }
         client.settings = ledger
+        client.hdrNotice.heard(ledger.host?.hdr)
+        client.setupKept = defaults.bool(forKey: "SillSetupKept")
         if c == .timeout { client.settingsProblem = "Mac mini didn’t answer. Try again." }
     }
 
@@ -884,7 +940,7 @@ enum MockCatalog {
         case addcodeerror  // the typed path after a wrong code: "That code didn’t work…"
         case pairing       // "Pairing with Mac mini…"
         case remotedial    // "Connecting to Mac mini remotely…"
-        case remotefail    // a remote dial's failure, -SillRemoteFailure vpnoff|timeout|timeoutip|refused|dns|wrongmac|revoked|notsill|gaveup|quit|removed|remoteoff
+        case remotefail    // a remote dial's failure, -SillRemoteFailure vpnoff|timeout|timeoutip|nocellular|refused|dns|wrongmac|revoked|notsill|noaddress|gaveup|quit|removed|remoteoff
         case camera        // Add a Mac with the camera refused
         case externalpair  // an outside sill://pair link waiting for its confirmation
         case addaddress    // a saved Mac's Add an Address card, empty, over its Remote rows
@@ -1022,7 +1078,9 @@ enum MockCatalog {
             client.status = "Connecting to Mac mini remotely…"
         case .remotefail:
             client.macs = remoteRows
-            client.status = failureCopy(UserDefaults.standard.string(forKey: "SillRemoteFailure") ?? "timeout")
+            let kind = UserDefaults.standard.string(forKey: "SillRemoteFailure") ?? "timeout"
+            client.status = failureCopy(kind)
+            client.dialNote = dialNote(kind, status: client.status)
         case .externalpair:
             client.pendingLink = mockLink
         case .addaddress:
@@ -1040,7 +1098,7 @@ enum MockCatalog {
                                                            MacAddress(host: "100.101.102.103", kind: MacAddress.vpn, via: "Tailscale")],
                                           infoIssuedAt: 0, bonjourName: nil, lastWorked: nil,
                                           pairedAt: Date(timeIntervalSince1970: 1_794_000_000), method: "qr",
-                                          lastConnectedAt: nil, lastRoute: "Tailscale")]
+                                          lastConnectedAt: nil, lastRoute: "Tailscale", kind: MacKind.macBookPro)]
         case .homerows:
             // The long names check that "Not paired" and "Update Sill" never truncate or wrap: the
             // title does.
@@ -1140,12 +1198,14 @@ enum MockCatalog {
                                                                     debug: StreamClient.debugBuild, method: .wifi, cable: false))
             client.macs = [home("Mac mini", .wifi, saved: true, homeTLS: true), byName, home("Office iMac", .wired, saved: false),
                            remote("Noah Saffer’s MacBook Pro in the Studio", "A3C5HR4RBV67YR21"), remote("Mac mini", "0123456789ABCDEF")]
-            func saved(_ id: String, _ name: String, _ at: Double) -> SavedMac {
+            func saved(_ id: String, _ name: String, _ at: Double, _ kind: String?) -> SavedMac {
                 SavedMac(macID: id, fingerprint: "", name: name, recognitionKey: "", remotePort: 7455, addresses: [], infoIssuedAt: 0,
-                         pairedAt: Date(timeIntervalSince1970: at), method: "qr")
+                         pairedAt: Date(timeIntervalSince1970: at), method: "qr", kind: kind)
             }
-            client.savedMacs = [saved("HOMEPAIRING8", "Mac mini", 1), saved("HOMEPAIRING6", "Studio", 2),
-                                saved("A3C5HR4RBV67YR21", "Noah Saffer’s MacBook Pro in the Studio", 3), saved("0123456789ABCDEF", "Mac mini", 4)]
+            // Each its own shape (MacIcon): a Mac mini, a Mac Studio, a MacBook Pro, and one with an older Sill, which has not said.
+            client.savedMacs = [saved("HOMEPAIRING8", "Mac mini", 1, MacKind.macMini), saved("HOMEPAIRING6", "Studio", 2, MacKind.macStudio),
+                                saved("A3C5HR4RBV67YR21", "Noah Saffer’s MacBook Pro in the Studio", 3, MacKind.macBookPro),
+                                saved("0123456789ABCDEF", "Mac mini", 4, nil)]
             if UserDefaults.standard.object(forKey: MacTitles.nicknamesKey) == nil {
                 client.macNicknames = ["HOMEPAIRING8": "Living Room", "HOMEPAIRING6": "Den", "A3C5HR4RBV67YR21": "Studio Pro",
                                        "0123456789ABCDEF": "Guest\u{2019}s Account"]
@@ -1178,7 +1238,31 @@ enum MockCatalog {
         case "removed": return GoodbyePolicy.outcome(Goodbye(reason: Goodbye.removed), mac: "Mac mini", device: device, saved: true).text
         case "remoteoff": return GoodbyePolicy.outcome(Goodbye(reason: Goodbye.remoteOff), mac: "Mac mini", device: device, saved: true).text
         case "timeoutip": return copy(.noAnswer, router)
+        case "noaddress": return copy(.noAddress, nil)
         default: return copy(.noAnswer, vpn)
+        }
+    }
+
+    /// The line under a failure's words: which way its dial went (DialReport), in the words the device uses. A Mac whose VPN
+    /// address went over cellular and not through the VPN, one that went through it and got no answer, a home's address over
+    /// cellular, `nocellular` with cellular data off for Sill; none where the words need none.
+    static func dialNote(_ kind: String, status: String) -> DialNote? {
+        let vpn = RemoteDialPolicy.Candidate(host: "100.101.102.103", port: 7455, kind: MacAddress.vpn, via: "Tailscale")
+        let router = RemoteDialPolicy.Candidate(host: "203.0.113.9", port: 7455, kind: MacAddress.internet, via: "Router")
+        let cellular = DialReport.Way(cellular: true, names: ["pdp_ip0"]), tunnel = DialReport.Way(tunnel: true, names: ["utun4"])
+        let told: (failure: RemoteDialPolicy.Failure, candidate: RemoteDialPolicy.Candidate, way: DialReport.Way)
+        switch kind {
+        case "vpnoff": told = (.vpnOff, vpn, cellular)
+        case "nocellular": told = (.noAnswer, vpn, DialReport.Way(closed: .cellularOff))
+        case "refused": told = (.refused, vpn, tunnel)
+        case "notsill": told = (.notSill, router, cellular)
+        case "timeoutip": told = (.noAnswer, router, cellular)
+        case "timeout": told = (.noAnswer, vpn, tunnel)
+        default: return nil
+        }
+        let report = DialReport(attempts: [DialReport.Attempt(candidate: told.candidate, way: told.way, seconds: 10, end: .timeout)])
+        return report.line(failure: told.failure, candidate: told.candidate, device: StreamClient.deviceWord).map {
+            DialNote(status: status, line: $0, copied: report.copied(result: DialReport.result(told.failure), about: StreamClient.aboutThisApp, at: Date()))
         }
     }
 

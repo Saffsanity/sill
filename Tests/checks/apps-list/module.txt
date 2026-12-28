@@ -2,6 +2,7 @@
 flags: -package-name sill
 Sources/StreamProtocol/AppDates.swift
 Sources/StreamProtocol/MacBattery.swift
+Sources/StreamProtocol/SillItself.swift
 Sources/StreamProtocol/StreamMessage.swift
 Sources/StreamProtocol/Switcher.swift
 iOSClient/AppsList.swift

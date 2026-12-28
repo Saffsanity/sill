@@ -33,6 +33,11 @@ final class RemoteServer {
         get { door.onPairAttempt }
         set { door.onPairAttempt = newValue }
     }
+    /// Devices' connections stall one after another at this door, or no longer do (Door.onStalls).
+    var onStalls: ((Bool) -> Void)? {
+        get { door.onStalls }
+        set { door.onStalls = newValue }
+    }
 
     // On `queue`.
     private var listener: NWListener?
@@ -85,6 +90,7 @@ final class RemoteServer {
     private func startListener() {
         retryItem?.cancel(); retryItem = nil
         let params = RemoteTLS.parameters(tls: door.tlsOptions(), dialing: false)
+        door.observeKeyExchange(params)
         let l: NWListener
         do {
             if port == 0 {

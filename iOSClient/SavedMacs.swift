@@ -30,6 +30,7 @@ struct SavedMac: Codable, Hashable, Identifiable {
     var pairedAt: Date
     /// "qr" or "code".
     var method: String
+    /// When this device last had a session with it, at home or away (before 2026-12-25: away only).
     var lastConnectedAt: Date?
     /// "Tailscale", "your VPN", "the internet" or "by address".
     var lastRoute: String?
@@ -64,6 +65,17 @@ struct SavedMac: Codable, Hashable, Identifiable {
     /// it back into `addresses`. Never trusted for being remembered: the dial is pinned to this record's
     /// key, and goes with the record (Forget, a pairing with another key in its place). Optional.
     var rememberedAddresses: [RememberedAddress]?
+    /// What kind of Mac it is, in MacKind's words, from its verified kind 18: the shape drawn for it (MacIcon). Nil until
+    /// it has said so, and from a Mac with an older Sill, which never does. Optional, so a record from before it decodes.
+    var kind: String?
+    /// The pin of the Mac's post-quantum key (docs/post-quantum-plan.md, step 3; QuantumIdentity): base64url of the SHA-256 of
+    /// its ML-DSA-65 public key, from its first good proof on a session of this record's P-256 key. From then on a wrong proof
+    /// ends the session. A new pairing's record has none, so a Mac whose key was made again pairs again. Optional, so a record
+    /// from before it decodes; an older build drops it.
+    var quantumPin: String?
+    /// This Mac answered what the first-time setup picked for it (SetupCarry): taken, or kept its own choice. It is asked once; a new
+    /// pairing with the same Mac keeps it (`SavedMacs.adding`). Optional, so a record from before it decodes.
+    var setupSettled: Bool?
 
     var id: String { macID }
     var fingerprintData: Data? { Base64URL.decode(fingerprint).flatMap { $0.count == 32 ? $0 : nil } }
@@ -191,11 +203,14 @@ enum SavedMacs {
     /// stays (`homeTLS`): a pairing from away after a removal must not let a plain row of that Mac
     /// be dialed again. So do the VPN addresses the old record had that the new one's list lacks
     /// (`remembering`, as a kind 18 lacking them would leave them: a pairing made while the Mac's VPN
-    /// is off), aged against the new pairing's time. `revoked` goes with the old record.
+    /// is off), aged against the new pairing's time, and what kind of Mac it is, until its next kind 18 says it again. That it
+    /// answered the first-time setup stays too. `revoked` goes with the old record.
     static func adding(_ mac: SavedMac, to list: [SavedMac]) -> [SavedMac] {
         var mac = mac
         if list.contains(where: { $0.macID == mac.macID && $0.homeTLS == true }) { mac.homeTLS = true }
+        if list.contains(where: { $0.macID == mac.macID && $0.setupSettled == true }) { mac.setupSettled = true }
         if let old = list.first(where: { $0.macID == mac.macID }) {
+            mac.kind = mac.kind ?? old.kind
             let at = mac.pairedAt.timeIntervalSince1970
             let kept = remembering(outgoing: old.addresses, outgoingAt: listedAt(old),
                                    kept: (old.rememberedAddresses ?? []) + (mac.rememberedAddresses ?? []),
@@ -227,6 +242,8 @@ enum SavedMacs {
         var next = mac
         let clean = SafeText.label(info.name)
         if !clean.isEmpty { next.name = clean }
+        // A Mac that says nothing of its kind (an older Sill on it again) is still the Mac it was.
+        if let kind = MacKind.clean(info.kind) { next.kind = kind }
         if (1...65535).contains(info.remotePort) { next.remotePort = info.remotePort }
         let addresses = filtered(info.addresses, allowLoopback: allowLoopback)
         let replace = info.remoteAccess && !addresses.isEmpty
@@ -291,6 +308,14 @@ enum SavedMacs {
         (mac.rememberedAddresses ?? []).filter { now - $0.listedAt <= rememberFor }.map(\.address)
     }
 
+    /// Whether this device has any address of `mac`'s to dial from away: its own list, a typed one, or one still
+    /// remembered. None for a Mac paired at home whose Remote Access has been off since: it sends its addresses only
+    /// while that is on (`refreshed`). The automatic reconnect then waits for its row and dials nothing, and a tap says
+    /// what is missing (RemoteDialPolicy.Failure.noAddress).
+    static func hasAddress(_ mac: SavedMac, now: Double) -> Bool {
+        !mac.allAddresses.isEmpty || !remembered(mac, now: now).isEmpty
+    }
+
     /// `address` taken out of `macID`'s typed addresses (Remove, on the Add an Address card): the
     /// list without it, by destination (host folded, at `address.port ?? the record's port`), like
     /// `addingTyped` compares them. A record that no longer has one goes as it was; so does a list
@@ -323,6 +348,14 @@ enum SavedMacs {
         return out
     }
 
+    /// A session with `id` began at `at`: the Mac used last from now on. Nil when it is not saved.
+    static func used(_ id: String, at: Date, in list: [SavedMac]) -> [SavedMac]? {
+        guard let i = list.firstIndex(where: { $0.macID == id }) else { return nil }
+        var next = list
+        next[i].lastConnectedAt = at
+        return next
+    }
+
     /// `homeTLS` set on the Macs of `ids`: seen with `p`, or a TLS session at home with them ran
     /// (docs/home-pairing-plan.md §7.3). Nil when none changes, so a caller writes only a change.
     static func seenOverTLS(_ ids: Set<String>, in list: [SavedMac]) -> [SavedMac]? {
@@ -345,6 +378,14 @@ enum SavedMacs {
             next.revoked = true
             return next
         }
+    }
+
+    /// `key` (its fingerprint) pinned as the post-quantum key of `id`: only where there is none yet. Nil when nothing changes.
+    static func pinningQuantum(_ key: Data, on id: String, in list: [SavedMac]) -> [SavedMac]? {
+        guard key.count == 32, let i = list.firstIndex(where: { $0.macID == id }), QuantumIdentity.pin(list[i].quantumPin) == nil else { return nil }
+        var next = list
+        next[i].quantumPin = Base64URL.encode(key)
+        return next
     }
 
     /// `newKey` set on `id` (SavedMac.newKey). Nil when `id` is not saved or is marked already.

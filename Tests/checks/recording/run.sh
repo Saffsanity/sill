@@ -8,8 +8,8 @@
 # SillDocuments names Documents; the rules import Foundation alone). Compiled with the files in module.txt as
 # one module, from the repository's root (the source rules read the iOS app's files there).
 #   Tests/checks/recording/run.sh             compile and run the check
-#   Tests/checks/recording/run.sh --mutants   one-line mutants of the three rules; each must fail it
+#   Tests/checks/recording/run.sh --mutants   one-line mutants of the three rules; each must fail it (--mutants 6: the last six alone)
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../common.sh"
-if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py" "$root"; exit; fi
+if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py" "$root" "${@:2}"; exit; fi
 python3 "$here/../module.py" "$name" "$root" "$out/check"

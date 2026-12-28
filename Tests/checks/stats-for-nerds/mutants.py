@@ -14,6 +14,9 @@ MUTANTS = [
     ("N2 only large positive ones refused", "        guard v.isFinite, abs(v) < most else { return \"–\" }\n", "        guard v.isFinite, v < most else { return \"–\" }\n"),
     ("N3 megabits of any size", "        guard v.isFinite, v > 0, v < most else { return \"0\" }\n", "        guard v.isFinite, v > 0 else { return \"0\" }\n"),
     ("N4 jitter of any size", "        return j.isFinite && j < most ? Int(j.rounded()) : nil\n", "        return j.isFinite ? Int(j.rounded()) : nil\n"),
+    # HDR
+    ("H1 how bright the screen goes left out", "        if let room = f.room { picture.append(Row(text: room, spoken: room.replacingOccurrences(of: \"×\", with: \" times\"))) }\n", ""),
+    ("H2 its × spoken as by", "spoken: room.replacingOccurrences(of: \"×\", with: \" times\")", "spoken: room.replacingOccurrences(of: \"×\", with: \" by \")"),
     # The ask
     ("A1 asked again every list", "        guard wanted != asked else { return (asked, .none) }\n", ""),
     ("A2 a stop to a Mac that does not read it", "        return (false, hostSends ? .stop : .none)\n", "        return (false, .stop)\n"),
@@ -74,6 +77,8 @@ MUTANTS = [
      "        if let name = f.macName, !name.isEmpty { mac.append(Row(text: name, spoken: name)) }\n"),
     ("W3 no time in the copy", "        var lines = [\"Sill Stats for Nerds\", timestamp(date, timeZone: timeZone)]\n", "        var lines = [\"Sill Stats for Nerds\"]\n"),
     ("W4 the Mac's version not copied", "        if let m = f.macSill { versions.append(\"Sill for Mac \\(m)\") }\n", ""),
+    ("W4b the key exchange's row left out", "        if let keys = f.keyExchange { network.append(Row(text: keys, spoken: keys.replacingOccurrences(of: \" · \", with: \", \"), mark: f.keyMark)) }\n", ""),
+    ("W4c its mark left out", ", mark: f.keyMark)) }", ")) }"),
     ("W5 an older Mac says nothing", "            mac.append(Row(text: Copy.olderMac, spoken: Copy.olderMac))\n", ""),
     ("W6 an older Mac shows the encoder rows", "        if f.olderMac {\n", "        if false {\n"),
     ("W7 a battery row without a battery", "        if let b = f.macBattery {\n", "        if let b = Optional(f.macBattery ?? 0) {\n"),
@@ -135,7 +140,10 @@ MUTANTS = [
      "            case .picture(let changes): return \"The encoder can’t keep up: \\(changes)\"\n"),
     ("LR7 the age without its worst", "let worst = f.macAgeMaxMs.map { \", worst \\(number($0))\" } ?? \"\"", "let worst = \"\""),
     ("LR8 an age of 0 when the Mac says none", "            if let ms = f.macAgeMs {\n", "            if let ms = Optional(f.macAgeMs ?? 0) {\n"),
+    ("DV1 before 2026-12-26: iOS said on an iPad", "(f.deviceKind == \"iPad\" ? \"iPadOS\" : \"iOS\") + \" \\(s)\"", "\"iOS \\(s)\""),
     # Between arriving and the screen (docs/frame-pace-plan.md)
+    ("OS1 an iPad's system called iOS", "f.deviceKind == \"iPad\" ? \"iPadOS\" : \"iOS\"", "\"iOS\""),
+    ("OS2 an iPhone's system called iPadOS", "f.deviceKind == \"iPad\" ? \"iPadOS\" : \"iOS\"", "\"iPadOS\""),
     ("FP1 the reason never said", "            let why = f.rateReason.map { Copy.reason($0, device: f.deviceKind) }\n", "            let why: String? = nil\n"),
     ("FP2 the screen's rate never said", "        if let hz = f.screenRate {\n", "        if let hz = f.screenRate, hz < 0 {\n"),
     ("N15 what the screen was asked for never said", "f.screenAsked.map { \" (asked for \\($0))\" } ?? \"\"", "\"\""),
@@ -178,7 +186,18 @@ for name, old, new, *where in MUTANTS:
                         os.path.join(ROOT, "iOSClient/FrameCushion.swift"), os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
     if c.returncode != 0:
         print(f"{name}: did not compile: {c.stderr.strip().splitlines()[0] if c.stderr.strip() else ''}"); continue
-    r = subprocess.run([exe], capture_output=True, text=True, timeout=600)
+    # The check itself takes a second. One that has not ended in a minute is run once more: on 2026-12-24 a mutant (P5) stood still for
+    # ten minutes and ended the whole run, and by itself ended at once. One that does not end twice never passes the check.
+    r = None
+    for _ in range(2):
+        try:
+            r = subprocess.run([exe], capture_output=True, text=True, timeout=60)
+            break
+        except subprocess.TimeoutExpired: pass
+    if r is None:
+        caught += 1
+        print(f"{name}: caught (it did not end, twice)")
+        continue
     failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
     if r.returncode != 0:
         caught += 1

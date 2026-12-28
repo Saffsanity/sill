@@ -38,6 +38,7 @@ import Foundation
 //   (HostSettingsLedger.swift), rule 9 in the ledger's `pick` for an optional field, the panel's
 //   row, and the DEBUG mock's cases (MockCatalog.swift);
 // • Scripts/sillclient.py: the keys `--set` accepts, and `describe`.
+// • One a new person may pick before any Mac (the first-time setup): SetupCarry.swift too.
 //
 // Away from home (docs/remote-bundle-plan.md §5) splits Quality and Resolution in two: the home
 // quality and the away quality. An away variant of a setting goes in HostConfig's away knobs
@@ -87,8 +88,8 @@ public struct StreamSettings: Codable, Hashable, Sendable {
     public var sendAudio: Bool?
     /// The Virtual Desktop (phase 2b of docs/virtual-desktop-plan.md as revised 2026-11-18): a display of Sill's own, the
     /// last of the Desktop's stops after the Mac's screens, by default the size and refresh rate of the device that shows
-    /// it (Noah, 2026-11-18), there only while a device shows it and the Mac's own wait after (5 s, or 30: its Settings
-    /// alone, never sent). Off by default. A paired device sets it
+    /// it (Noah, 2026-11-18), there while a device that showed it is connected (or only while one shows it: the
+    /// Mac's own switch) and the Mac's own wait after (5 s, or 30: its Settings alone, never sent). Off by default. A paired device sets it
     /// for every device, home or away (`HostSettingsChange.virtualDesktop`), as the Mac's Settings and menu do; the
     /// connection's view of it is `HostSettingsState.virtualDesktopState`. Optional because it came eighth: nil is a host
     /// without it (the device shows no row and never sends it).
@@ -104,6 +105,11 @@ public struct StreamSettings: Codable, Hashable, Sendable {
     /// default. Any device sets it for every device, home or away (`HostSettingsChange.fillPicture`). Optional because it
     /// came tenth: nil is a host without it (the device shows no row and never sends it). Set after the initializer.
     public var fillPicture: Bool?
+    /// HDR (HDR.swift): `HDRChoice`'s word, "off" or "pq", SDR and HDR to a person; off by default. A paired
+    /// device sets it for every device, as the Virtual Desktop's own switch (`HostSettingsChange.hdr`). Nil from a host
+    /// without it and from a Mac that can't make an HDR display (HDRPolicy.macCan): the device shows no row and never sends
+    /// it. Set after the initializer.
+    public var hdr: String?
 
     /// `directWireless`, `sendAudio`, `virtualDesktop` and `virtualDesktopApps` have no default: every host must say, so
     /// the compiler finds one that forgets.
@@ -282,6 +288,24 @@ public struct CameraState: Codable, Hashable, Sendable {
     public var wanted: Bool { state == Self.inUse }
 }
 
+/// Kind 16's `hdr` (HDR.swift), the same for every connection: from a Mac that can stream HDR, nil from any other. Plain
+/// strings, never enums, as everything in kind 16.
+public struct HDRState: Codable, Hashable, Sendable {
+    /// What streams now: "pq"; nil while it is today's picture.
+    public var running: String?
+    /// HDR is chosen, and this connected device's screen can't show it, so every device gets today's picture: its name;
+    /// "" for one that has none yet. Nil when none stands in the way.
+    public var without: String?
+    /// The encoder can't hold the stream's rate in HDR: about how many frames a second it does. Nil while it holds it.
+    public var keepsUpAt: Int?
+    /// The words this Mac offers for the choice (HDRChoice.offered): "off" and "pq".
+    public var choices: [String]?
+
+    public init(running: String? = nil, without: String? = nil, keepsUpAt: Int? = nil, choices: [String]? = nil) {
+        self.running = running; self.without = without; self.keepsUpAt = keepsUpAt; self.choices = choices
+    }
+}
+
 /// Host → device (`.hostSettings`): on connect (right after the window list), whenever it changes,
 /// and, with `answering` set, as the reply to one device's `HostSettingsChange`. Each connection gets
 /// its own (`away`, `link` and `sessionPaired` are the connection's, and so are `settings.bitrate`
@@ -353,6 +377,13 @@ public struct HostSettingsState: Codable, Hashable, Sendable {
     /// Nerds says it, and one that is on this Mac's Ethernet already is not moved there (DiscoveryPolicy.pathPlan). Set
     /// after the initializer, whose parameters stay as they were.
     public var cameInOn: String?
+    /// What HDR does now (HDR.swift): only from a Mac that can stream it. Set after the initializer.
+    public var hdr: HDRState?
+    /// The settings nobody has chosen at this Mac yet, by their names here ("virtualDesktop": SetupCarry.carried): what a new
+    /// person picked on their device before any Mac applies to these alone (`HostSettingsChange.firstSetup`). Empty once all were
+    /// chosen. Nil from Sill for Mac before 0.8 and from a host that saves nothing (the CLI), which are sent no such answer. The
+    /// same for every connection. Set after the initializer.
+    public var unchosen: [String]?
 
     /// `cameInOn`'s words.
     public enum CameIn {
@@ -449,6 +480,15 @@ public struct HostSettingsChange: Codable, Hashable, Sendable {
     /// saved by Sill.app as a menu click. A device sends it only to a host that reported it (`StreamSettings.fillPicture`
     /// non-nil); a host before it would drop it. Set after the initializer.
     public var fillPicture: Bool?
+    /// HDR from a device's Settings (HDR.swift): one of `HDRChoice`'s words, taken only from a paired session, home or away,
+    /// and by a Mac that can. A device sends it only to a host that reported it (`StreamSettings.hdr` non-nil). Set after
+    /// the initializer.
+    public var hdr: String?
+    /// True: not a control's change but what a new person picked in the first-time setup before any Mac (SetupCarry): the host takes
+    /// only what it named in `HostSettingsState.unchosen`, and of that only what travels so. A device sends it only to a host that
+    /// said `unchosen` on this connection: one that does not know the word would take the change over a person's choice. Set after
+    /// the initializer; `isEmpty` and `applied(to:)` leave it out, since it changes nothing by itself.
+    public var firstSetup: Bool?
 
     public init(token: Int? = nil, maxFPS: Int? = nil, bitrate: Int? = nil, captureScale: Double? = nil,
                 prioritizeSpeed: Bool? = nil, virtualDisplay: Bool? = nil, directWireless: Bool? = nil,
@@ -465,7 +505,7 @@ public struct HostSettingsChange: Codable, Hashable, Sendable {
     public var isEmpty: Bool {
         maxFPS == nil && bitrate == nil && captureScale == nil && prioritizeSpeed == nil && virtualDisplay == nil
             && directWireless == nil && sendAudio == nil && virtualDesktop == nil && virtualDesktopApps == nil
-            && fillPicture == nil
+            && fillPicture == nil && hdr == nil
     }
 
     /// `s` with this change laid over it: the device's merge (its ledger, and the DEBUG mock's
@@ -484,6 +524,7 @@ public struct HostSettingsChange: Codable, Hashable, Sendable {
         if let v = virtualDesktop { r.virtualDesktop = v }
         if let v = virtualDesktopApps { r.virtualDesktopApps = v }
         if let v = fillPicture { r.fillPicture = v }
+        if let v = hdr { r.hdr = v }
         return r
     }
 }

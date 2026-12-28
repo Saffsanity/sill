@@ -22,6 +22,8 @@ struct StatusPresentation: Equatable {
             case allowScreenRecording, allowAccessibility, showRemoteAccess, showDevices
             /// Settings › General, where the macOS firewall's line has the command that unblocks Sill.
             case showGeneral
+            /// System Settings on this page: something of macOS's or another app's is in the way (StallRun).
+            case openSystemSettings(URL)
             /// Settings › Streaming, where Sill Camera's line says what to do.
             case showStreaming
             /// "‹device› Wants to Pair": its window forward while it shows the code (`showing`), else
@@ -144,6 +146,14 @@ enum StatusText {
         if let firewallBlocks {
             attention.append(.init(title: "Devices Can’t Connect", subtitle: firewallBlocks, action: .showGeneral))
         }
+        // Devices reach this Mac, and something holds their connections before Sill sees a byte (StallRun, issue #314).
+        // Not beside either line above: with one of those nobody gets this far, and it says why.
+        let stalls = !homeDoorClosed && firewallBlocks == nil && s.remote?.connectionsStall == true
+        if stalls {
+            attention.append(.init(title: StallRun.title, subtitle: StallRun.subtitle(firewallOff: s.firewall == .off),
+                                   action: URL(string: StallRun.settings).map { .openSystemSettings($0) } ?? StatusPresentation.Attention.Action.none))
+        }
+
         // Sill Camera, which macOS did not start (docs/camera-plan.md §25).
         let cameraNotice = CameraExtensionPolicy.menuNotice(camera)
         if let cameraNotice {
@@ -151,11 +161,11 @@ enum StatusText {
         }
 
         // The attention glyph means "Sill needs you". The test pattern needs no permission. A device
-        // waiting to pair, a closed home door, a firewall that blocks Sill and a Sill Camera that didn't start need the user too; an
-        // older device is only news.
+        // waiting to pair, a closed home door, a firewall that blocks Sill, something that holds every
+        // connection and a Sill Camera that didn't start need the user too; an older device is only news.
         let glyph: StatusGlyph.State
         if startupError != nil || isFailed(s.network) || remotePortTaken != nil || request != nil || homeDoorClosed
-            || firewallBlocks != nil || cameraNotice != nil
+            || firewallBlocks != nil || stalls || cameraNotice != nil
             || (!s.synthetic && !(permissions.screenRecording && permissions.accessibility)) {
             glyph = .attention
         } else if s.stream != nil {
@@ -337,9 +347,9 @@ enum StatusText {
     /// Microphone hears iPad."; while the Mac refuses one for a minute, that, and that it is taken again; else nil.
     static func microphoneSubtitle(_ s: HostStatusSnapshot) -> String? {
         guard let d = s.devices.first(where: \.microphone) else {
-            return s.devices.first(where: \.microphoneRefused).map { MicrophoneSetup.Copy.refused(device: $0.name.map(shortName)) }
+            return s.devices.first(where: \.microphoneRefused).map { MicrophoneSetup.Copy.refused(device: shortName($0)) }
         }
-        return MicrophoneSetup.Copy.inUse(device: d.name.map(shortName))
+        return MicrophoneSetup.Copy.inUse(device: shortName(d))
     }
 
     private static func isFailed(_ n: HostStatusSnapshot.Network) -> Bool {
@@ -354,11 +364,8 @@ enum StatusText {
         return d.model == nil ? shortName(name) : DeviceNames.short(name, model: d.model)
     }
 
-    /// "iPad" from "iPad (iPad14,1)".
-    static func shortName(_ device: String) -> String {
-        let name = device.components(separatedBy: " (").first ?? device
-        return name.isEmpty ? device : name
-    }
+    /// "iPad" from "iPad (iPad14,1)"; a chosen name whole (DeviceNames.short).
+    static func shortName(_ device: String) -> String { DeviceNames.short(device) }
 
     /// What streams: "Safari — Apple Developer" over "3024×1898 · 118 of 120 fps · 30 Mbps" (a still
     /// picture: "120 fps, still"), and with one device, how it is connected: "… · 30 Mbps · Wi-Fi".
@@ -479,7 +486,7 @@ enum StatusText {
     /// connect screen and Settings panel use; nil when neither says (loopback, an interface of no
     /// known kind). Either is kept whole when a detail wraps: a remote label's spaces are no-break
     /// ones (the source row wrapped "through" and "Tailscale" onto two lines), as Wi-Fi's hyphen is.
-    private static func routeWord(_ d: HostStatusSnapshot.Device) -> String? {
+    static func routeWord(_ d: HostStatusSnapshot.Device) -> String? {
         if let remote = d.remoteRoute { return remote.replacingOccurrences(of: " ", with: "\u{00A0}") }
         return d.route.map(word)
     }
