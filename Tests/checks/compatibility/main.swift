@@ -1136,6 +1136,14 @@ check(DeviceTakes.read(Data(#"{"picture":true,"later":2}"#.utf8)) == .everything
 check(DeviceTakes.read(Data("no".utf8)) == nil && DeviceTakes.read(Data()) == nil && DeviceTakes.read(Data(#"{"sound":"no"}"#.utf8)) == nil, "what is none changes nothing")
 check(DeviceTakes.read(ask(weighing: DeviceTakes.maxPayload)) == .everything && DeviceTakes.read(ask(weighing: DeviceTakes.maxPayload + 1)) == nil,
       "one of its most is read, a larger one dropped whole")
+// The keys the Mac does itself (kind 67, MacKeys; tests/checks/mac-keys has the rest): additive, only where a host's list names them.
+check(StreamMessageKind(rawValue: 67) == .macKey && StreamMessageKind.macKey.rawValue == 67, "kind 67 is the keys the Mac does itself")
+var keyed = WindowList(macName: "Mac mini", windows: [], active: .none)
+check(!json(keyed).contains("macKeys") && !MacKey.allCases.contains { $0.offered(by: keyed.macKeys) }, "a list without them says nothing")
+keyed.macKeys = ["shortcut"]
+check(json(keyed).contains(#""macKeys":["shortcut"]"#) && Wire.decode(WindowList.self, from: Wire.encode(keyed))?.macKeys == ["shortcut"], "the list's macKeys, round-tripped")
+check(decodedOld != nil && decodedOld?.macKeys == nil && Wire.decode(ReaderBefore.self, from: Wire.encode(keyed))?.macName == "Mac mini",
+      "an older host's list names none, an older reader skips them")
 var reads = WindowList(macName: "Mac mini", windows: [], active: .none)
 check(!json(reads).contains("deviceTakes") && !DeviceTakes.hostSays(reads.deviceTakes), "a list without it says nothing")
 reads.deviceTakes = DeviceTakes.generation

@@ -162,6 +162,7 @@ guard !pinchStroke.macSteps.isEmpty else { return }  ## nothing to send
 return (Double(cursor.x), Double(cursor.y))  ## the closure’s own value
 
 @ StreamClient.swift @ private func sendInput(
+KeyChord.usPress(character, with: KeyModifiers(rawValue: modifiers)).forEach { sendInput($0, byPerson: byPerson) } | return  ## sent, as the keys an older Mac takes
 default: break  ## every other input: goes on
 guard let self else { return }  ## the client is gone
 self.send(.input, Wire.encode(event)) | return  ## sent

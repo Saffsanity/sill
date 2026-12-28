@@ -22,7 +22,7 @@ import StreamProtocol
 /// Pure (Foundation, CoreGraphics, StreamProtocol, LaptopKeyboard and PhoneKeyRow), checked in Tests/checks/crease-strip;
 /// CreaseStripFace.swift draws it and CreaseStripView.swift hears the fingers.
 enum CreaseStrip {
-    /// Controls in the Crease (Settings › Keyboard and Dictation › Keys, under Laptop Keyboard), this device's own, never sent.
+    /// Controls in the Crease (Settings › Keyboard and Dictation, under Laptop Keyboard), this device's own, never sent.
     static let switchKey = "Sill.creaseStrip"
     static let defaultOn = true
 
@@ -259,19 +259,19 @@ enum CreaseStrip {
     // MARK: The words
 
     enum Copy {
-        /// Settings › Keyboard and Dictation › Keys, under Laptop Keyboard.
-        static let title = "Controls in the Crease"
-        static let footnote = "Puts your apps, open windows, menus, mic, camera, and settings right in the crease, so you don’t have to put the keyboard away to get to them."
+        /// Settings › Keyboard and Dictation, under Laptop Keyboard.
+        static let title = String(localized: "Controls in the Crease")
+        static let footnote = String(localized: "Puts your apps, open windows, menus, mic, camera, and settings right in the crease, so you don’t have to put the keyboard away to get to them.")
         /// An icon's name, large, for a finger held on it at the accessibility text sizes: the bar's and the key row's own words.
         static func word(_ item: Item) -> String {
             switch item {
-            case .apps: return "Apps"
-            case .menus: return "Menus"
-            case .textSize: return "Text size"
-            case .desktop: return "Desktop"
-            case .stop: return "Stop"
+            case .apps: return String(localized: "Apps")
+            case .menus: return String(localized: "Menus")
+            case .textSize: return String(localized: "Text size")
+            case .desktop: return String(localized: "Desktop")
+            case .stop: return String(localized: "Stop")
             case .toggle(let toggle): return PhoneKeyRow.Copy.word(toggle)
-            case .settings: return "Settings"
+            case .settings: return String(localized: "Settings")
             }
         }
     }

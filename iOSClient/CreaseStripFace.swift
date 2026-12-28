@@ -61,10 +61,12 @@ struct CreaseCell<Icon: View>: View {
 struct CreaseSymbol: View {
     let name: String
     var lit = false
+    /// Something is wrong with it: orange (Sound, while the Mac says why none comes).
+    var warning = false
     var size = CreaseLook.symbol
 
     var body: some View {
-        Image(systemName: name).font(.system(size: size)).foregroundStyle(lit ? Palette.accent : Palette.text)
+        Image(systemName: name).font(.system(size: size)).foregroundStyle(warning ? .orange : lit ? Palette.accent : Palette.text)
     }
 }
 
@@ -131,7 +133,7 @@ struct CreaseRulerFace: View {
                     .offset(x: first + CGFloat(i) * quarter - (big ? 1 : 0.5), y: top + (big ? 5 : 8.5))
             }
             ForEach(ruler.detents, id: \.self) { value in
-                Text(value == TextScale.off ? "Off" : TextScale.title(at: value))
+                Text(value == TextScale.off ? String(localized: "Off") : TextScale.title(at: value))
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(value == live ? Palette.text : Palette.barLabel)
                     .fixedSize()

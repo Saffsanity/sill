@@ -48,9 +48,13 @@ struct CreaseStripView: View {
     @AppStorage(StreamClient.cameraPositionKey) private var cameraPosition = CameraCodec.positionFront
     @AppStorage(StreamClient.cameraMirroredKey) private var cameraMirrored = CameraPolicy.mirrorDefaultOn
 
+    /// Sound Key (SoundKey.switchKey): whether Sound is here, as in the key row.
+    @AppStorage(SoundKey.switchKey) private var soundKey = SoundKey.defaultOn
+
     private var side: CGFloat { place.strip.minX }
     private var contents: CreaseStrip.Contents {
-        CreaseStrip.Contents(menus: client.menus.hasMenus, textSize: aaInBar, recording: client.recording.lit, toggles: share.shown)
+        CreaseStrip.Contents(menus: client.menus.hasMenus, textSize: aaInBar, recording: client.recording.lit,
+                             toggles: soundKey ? share.shown : share.shown.filter { $0 != .sound })
     }
 
     var body: some View {
@@ -120,7 +124,7 @@ struct CreaseStripView: View {
         let word = CreaseStrip.Copy.word(item)
         switch item {
         case .apps:
-            button(word, "magnifyingglass", lit: drawerOpen, room, label: drawerOpen ? "Close the app list" : "Open the app list", openApps)
+            button(word, "magnifyingglass", lit: drawerOpen, room, label: drawerOpen ? String(localized: "Close the app list") : String(localized: "Open the app list"), openApps)
         case .menus:
             CreaseCell(lit: menusOpen, width: room.width, height: room.height, low: room.low) { CreaseSymbol(name: MacMenuButton.symbol, lit: menusOpen) }
                 .padding(room.insets)
@@ -150,6 +154,8 @@ struct CreaseStripView: View {
             .accessibilityShowsLargeContentViewer { Label(word, systemImage: "stop.fill") }
         case .toggle(.camera):
             camera(room)
+        case .toggle(.sound):
+            sound(room, share.sound ?? .off)
         case .toggle(let toggle):
             let on = share.on.contains(toggle)
             button(word, ShareKeys.symbol(toggle, on: on), lit: on, room, label: share.label(toggle)) { share.tap(toggle) }
@@ -157,7 +163,7 @@ struct CreaseStripView: View {
                 .accessibilityValue(share.value(toggle))
         case .settings:
             button(word, "gearshape", lit: settingsOpen, room,
-                   label: "Settings for \(client.macName.isEmpty ? "the Mac" : client.macName)", openSettings)
+                   label: client.macName.isEmpty ? String(localized: "Settings for the Mac") : String(localized: "Settings for \(client.macName)"), openSettings)
         }
     }
 
@@ -199,6 +205,28 @@ struct CreaseStripView: View {
         .accessibilityLabel(share.label(.camera))
         .accessibilityAddTraits(.isToggle)
         .accessibilityValue(share.value(.camera))
+    }
+
+    /// Sound: the key row's (KeyRow.soundCap), its state in its symbol and colour; a tap mutes this device or brings the sound back,
+    /// press and hold has Mute and Send Audio.
+    private func sound(_ room: CreaseRoom, _ state: SoundKey.State) -> some View {
+        let look = SoundKey.look(state), symbol = SoundKey.symbol(state)
+        return Menu {
+            SoundMenu(share: share)
+        } label: {
+            CreaseSymbol(name: symbol, lit: look == .lit, warning: look == .warning)
+        } primaryAction: {
+            share.tap(.sound)
+        }
+        .menuStyle(.button)
+        .menuOrder(.fixed)
+        .buttonStyle(CreaseButton(lit: look == .lit, room: room))
+        .accessibilityLabel(share.label(.sound))
+        .accessibilityAddTraits(state == .failed ? [] : .isToggle)
+        .accessibilityValue(share.value(.sound))
+        .accessibilityActions {
+            Button(SoundKey.Copy.sendAction(on: share.sendsSound)) { share.sendSound(!share.sendsSound) }
+        }
     }
 
     // MARK: The windows

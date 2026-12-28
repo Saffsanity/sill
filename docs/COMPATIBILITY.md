@@ -292,6 +292,20 @@ device keeps working with Macs from the first public build on, or each says why
   `reversed`, true when the device's Reverse Scrolling turned its deltas against the fingers; it goes to every
   host, since one from before skips a field it does not know (`Tests/checks/scroll-mark` decodes it as such a
   host does), and without it, as from every device before, the deltas follow the fingers.
+  F12, keys every host has had since the first public build.
+  A scroll gesture's and its
+  coast's beginning (`InputEvent.scrollGesture`, #334, 2026-12-21) may carry `reversed`, true when the device's
+  Reverse Scrolling turned its deltas against the fingers; it goes to every host, since one from before skips a
+  field it does not know (`Tests/checks/scroll-mark` decodes it as such a host does), and without it, as from
+  every device before, the deltas follow the fingers.
+- A combination by its key's character (`InputEvent.combination`, `KeyCombination`; branch key-row-join, 2026-12-27), once a public
+  build carries it: `{"combination":{"character":"z","modifiers":1048576}}` in kind 8, one press down and up, goes only to a host whose
+  window list says `combinations` 1 or more. `character` is one character, a letter small, `modifiers` those that are part of the
+  combination (`key`'s bits); the Mac presses the key that has it on its own keyboard layout and adds the Shift or Option the layout
+  needs for it. A host from before says nothing and could not decode the case: a device sends it the key a US keyboard has the
+  character on, as `key` events around its modifiers' own, exactly as every device did before. An older device sends those to any host,
+  and each presses the place they name, as ever. Left out of the list while the Mac is locked, where a device sends keys. A key with no
+  character (an arrow, Escape, F5), Space, Return, Tab and a hardware keyboard's keys stay `key`, by their place.
 - A device is refused, never served wrong. A host that can no longer serve older devices raises
   `DeviceGate.minimumDeviceVersion` ("0" today) by the plan's §4.6, and they get kind 22 "update"
   before anything else. A device from 2026-09-25 on that receives it shows the host's message word
@@ -388,6 +402,20 @@ device keeps working with Macs from the first public build on, or each says why
   a new pairing clears it, and only after one does a side show another key than before (QuantumKeyPolicy). With a pin, a wrong proof or another key ends the session: the Mac says goodbye "removed" with its words in `message`, the device marks the
   Mac as one with a new key. A missing proof is never refused, only shown: an older Sill put back on either side stays usable. Kinds 19
   and 20 are untouched. Nothing about the key exchange itself (KeyExchange, step 2) is on the wire: each side reads its own hellos.
+- The keys of a device's key row that the Mac does itself (kind 67, MacKeys.swift; branch key-row-mac-keys), once a public build
+  carries it: the window list's `macKeys`, the names of those this host does now (`shortcut`, `soundOutput`, `muteMic`, `switchApp`,
+  `leftHalf`, `rightHalf`, `fill`, `nextDisplay`, `open`, `stayAwake`, `ejectDisks`, `pickColor`, `sleep`, `stageManager`, `quickNote`, `notificationCenter`,
+  `controlCenter`), left out
+  by every host before, by one no device can pair with and while the Mac is locked. A device's kind 67, JSON `MacKeyAsk` (`key`, `n`
+  its own number for the ask, `look` true to ask how a key stands or what it can be given and do nothing, `with` what it is done with,
+  `on` for a toggle), only for a key the last list names, 8 KB at most; the host's, JSON `MacKeyAnswer` to that device alone, one for
+  each ask with its `n` (`done`, `on`, `why`, `say`, `items` of `id` and `name`, `more`), 256 KB at most, and one without `n` when a
+  toggle that connection asked about was changed by something else. A key's name is never renamed or used again; a later key is one
+  more name and needs no generation, for a device asks only for what the list names and a host answers a name it does not know with
+  `why` "unknown". `why` "waiting": the Mac has not done it yet and still may, and nothing more comes for that `n`. `why` is a string: a reason a device does not know is shown by its `say`. Honoured from a paired session on an
+  unlocked Mac alone, ten a second. An older device never asks and skips the key in the list; an older host names none and is asked
+  nothing. An app to open stays kind 7, and a key that is only a combination stays kind 8, by its
+  character to a host that takes that (`combinations`), else as keys, which every host takes.
 - Names (docs/names-plan.md), once a public build carries them: the hello's and the stats' `name` are
   optional strings, a device's own name, sent only on a session pinned to a saved Mac's key ("" there
   for none; left out on every other session), which a host shows only for a key on its trust list,

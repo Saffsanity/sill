@@ -9,7 +9,7 @@ import SwiftUI
 /// changes, and at no other time.
 extension KeyRow {
     var here: KeyRowKey.Here {
-        KeyRowKey.Here(toggles: Set(share.shown), halves: slot == .halves, macDoes: KeyRowStore.macDoes)
+        KeyRowKey.Here(toggles: Set(share.shown), halves: slot == .halves, macDoes: KeyRowMac.does(mac.offered))
     }
     /// 45 points, in the row's own room (44 on a phone, 48 in the halves): half a point into the air on each side of a
     /// phone's row, and nothing else on the screen moves.
@@ -24,6 +24,8 @@ extension KeyRow {
                 .environment(\.keyRowPlace, nil)
         }
         .frame(height: metrics.keyBlockHeight)
+        // Its toggles are asked how they stand as they come: once for each list that brings them, never by a clock.
+        .onChange(of: KeyRowMac.toggles(layout.all, here: here), initial: true) { _, now in now.forEach { mac.look($0) } }
     }
 
     /// One key, or the four arrows `gap` apart.
@@ -63,6 +65,7 @@ extension KeyRow {
                     KeyRowFace(key: one, lit: copyingText)
                 }
                 .sheet(isPresented: $copyingText) { if let pictureNow { KeyRowCopyText(pictureNow: pictureNow) } }
+            case .mac where !one.waitsForSetUp(entry.own): macCap(entry, one)
             default:
                 cap(open: false, label: entry.own == nil ? one.spoken : one.title(entry.own), largeContent: one.title(entry.own),
                     action: { pressOwn(one, entry.own) }) { KeyRowFace(key: one, own: entry.own) }
@@ -78,11 +81,11 @@ extension KeyRow {
         switch one.act {
         case .chords(let first, let with, let then, let and):
             KeyChord.press(first, with: with).forEach(send)
-            after(KeyRowKeys.secondStep) { KeyChord.press(then, with: and).forEach(send) }
+            after(KeyRowKeys.secondStep) { KeyChord.combination(then, with: and).forEach(send) }
         case .finder(let usage, let modifiers):
             guard let launch else { return }
             launch(KeyRowKeys.finder)
-            after(KeyRowKeys.finderStep) { KeyChord.press(usage, with: modifiers).forEach(send) }
+            after(KeyRowKeys.finderStep) { KeyChord.combination(usage, with: modifiers).forEach(send) }
         default:
             let events = KeyRowKeys.press(one, own: own, latched: latched, locked: locked,
                                           today: Date.now.formatted(date: .long, time: .omitted)) ?? []
@@ -133,9 +136,77 @@ extension KeyRow {
         }
     }
 
+    /// A tap. A Mac that does it itself (MacKey.switchApp) also shows the app's window to a device that watches one window.
     private func switchActivated() {
-        switching.activated(at: ProcessInfo.processInfo.systemUptime).forEach(send)
+        let events = switching.activated(at: ProcessInfo.processInfo.systemUptime)
+        if events == AppSwitchHold.tap, mac.offers(.switchApp) { ask(.switchApp, with: nil, for: nil) } else { events.forEach(send) }
         spendLatch()
+    }
+
+    // MARK: The keys the Mac does itself (KeyRowMac, kind 67)
+
+    /// Lit while its toggle is on, pressed until the Mac has answered, and a check mark for a moment once it did it.
+    @ViewBuilder private func macCap(_ entry: KeyRowLayout.Entry, _ one: KeyRowKey) -> some View {
+        if let key = KeyRowMac.key(one) {
+            let on = key.isToggle && mac.on[key] == true, did = macDid.contains(entry.id)
+            cap(open: on || did || macAsked.contains(entry.id), label: entry.own == nil ? one.spoken : one.title(entry.own), largeContent: one.title(entry.own),
+                held: key == .sleep ? { sleepTouch(entry.id, down: $0) } : nil,
+                action: { if key == .sleep { sleepActivated(entry.id) } else { pressMac(key, entry) } }) {
+                KeyRowFace(key: one, own: entry.own, lit: on || did, did: did)
+            }
+            .accessibilityAddTraits(key.isToggle ? .isToggle : [])
+            .accessibilityValue(key.isToggle ? (on ? KeyRowCopy.on : KeyRowCopy.off) : "")
+            .accessibilityActions { if key == .sleep { Button(KeyRowCopy.sleepNow) { pressMac(key, entry) } } }
+        }
+    }
+
+    private func pressMac(_ key: MacKey, _ entry: KeyRowLayout.Entry) {
+        guard !macAsked.contains(entry.id) else { return }
+        if key == .open, let app = entry.own?.app {
+            launch?(app)        // as the Apps list does it, on every Mac
+            macWorked(entry.id)
+        } else { ask(key, with: entry.own?.with, for: entry.id) }
+        spendLatch()
+    }
+
+    private func ask(_ key: MacKey, with: String?, for id: Int?) {
+        if let id { macAsked.insert(id) }
+        mac.press(key, with: with) { answer in
+            if let id { macAsked.remove(id) }
+            let notice = KeyRowMac.notice(key, answer), worked = answer?.done == true
+            if let notice { tell(notice) }
+            if worked, let id { macWorked(id, says: notice == nil) } else if notice?.bad == true { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
+        }
+    }
+
+    private func macWorked(_ id: Int, says: Bool = true) {
+        macDid.insert(id)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        if says { AccessibilityNotification.Announcement(KeyRowCopy.macDid).post() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { macDid.remove(id) }
+    }
+
+    /// Sleep is held for a second, so no tap on the way to another key puts the Mac to sleep.
+    private func sleepTouch(_ id: Int, down: Bool) {
+        sleepTimer?.cancel()
+        sleepTimer = nil
+        guard down else { sleepHold.touchUp([], at: ProcessInfo.processInfo.systemUptime); return }
+        let touch = sleepHold.touchDown([])
+        sleepTimer = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(KeyRowMac.holdSeconds))
+            guard !Task.isCancelled, sleepHold.holdElapsed([], touch: touch), let entry = own?.all.first(where: { $0.id == id }) else { return }
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            pressMac(.sleep, entry)
+        }
+    }
+
+    /// The end of that hold, which has asked; a tap says how it is done; with VoiceOver or Switch Control it is the press.
+    private func sleepActivated(_ id: Int) {
+        guard sleepHold.activated([], at: ProcessInfo.processInfo.systemUptime) else { return }
+        guard UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning, let entry = own?.all.first(where: { $0.id == id }) else {
+            return tell(KeyRowMac.holdSleep)
+        }
+        pressMac(.sleep, entry)
     }
 
     /// The row gone, or another: ⌘ comes up if Switch App has it down, and no second step follows.
@@ -144,6 +215,9 @@ extension KeyRow {
         switchTimer = nil
         secondStep?.cancel()
         secondStep = nil
+        sleepTimer?.cancel()
+        sleepTimer = nil
+        sleepHold = ModifierHold()
         switching.ended(at: ProcessInfo.processInfo.systemUptime).forEach(send)
     }
 }
@@ -153,6 +227,8 @@ struct KeyRowFace: View {
     let key: KeyRowKey
     var own: KeyRowLayout.Own? = nil
     var lit = false
+    /// The Mac just did it: a check mark in place of its symbol.
+    var did = false
 
     var body: some View {
         switch key.face {
@@ -163,7 +239,7 @@ struct KeyRowFace: View {
         case .symbol(let symbol, let size, _):
             let word = key.word(own)
             ZStack {
-                Image(systemName: key.id == "spot" ? Spotlight.symbol : symbol)
+                Image(systemName: did ? "checkmark" : key.id == "spot" ? Spotlight.symbol : symbol)
                     .font(.system(size: size, weight: .medium))
                     .foregroundStyle(lit ? Palette.accent : Palette.text)
                     .offset(y: word == nil ? 0 : -6.5)
