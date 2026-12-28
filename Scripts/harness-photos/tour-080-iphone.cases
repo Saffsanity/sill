@@ -1,0 +1,27 @@
+# The three tours of 0.8 (docs/first-run-walkthrough-plan.md, "The tour of Settings, for 0.8") on the agents' iPhone, iOS 27.3.
+#   Scripts/harness-photos.sh Scripts/harness-photos/tour-080-iphone.cases --device iphone --sheet
+offer             -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsTour offer --wait=5
+offer-side        -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillSettings 1 -SillSettingsTour offer --wait=5
+offer-largest     -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsTour offer -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL --wait=5
+offer-side-de     -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillSettings 1 -SillSettingsTour offer -AppleLanguages '(de)' -AppleLocale de_DE --wait=5
+s-favorites       -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsTour favorites -SillTourMac new --wait=5
+s-calls           -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsTour calls -SillTourMac new -SillSound on -SillMicCase waiting -SillCameraCase idle --wait=5
+s-calls-side      -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillSettings 1 -SillSettingsTour calls -SillTourMac new -SillSound on -SillMicCase waiting -SillCameraCase idle --wait=5
+s-calls-de        -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsTour calls -SillTourMac new -SillSound on -SillMicCase waiting -SillCameraCase idle -AppleLanguages '(de)' -AppleLocale de_DE --wait=5
+s-keyrow          -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsTour keyRow -SillTourMac new --wait=5
+s-clipboard       -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsTour clipboard -SillTourMac new --wait=5
+s-games           -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsTour games -SillTourMac new --wait=5
+s-files           -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsTour files -SillTourMac new -SillFilesHost gives -SillSyncHost on --wait=5
+s-away            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsTour away -SillTourMac old --wait=5
+s-skipped         -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsTour skipped -SillTourMac new -SillSound on -SillSettingsCase vdeskon -SillSetupSkipped touch,keyboard,sound,desktop,icon,camera --wait=5
+s-games-largest   -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsTour games -SillTourMac new -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL --wait=5
+about             -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsPage about --wait=5
+new               -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillTour whatsNew -SillTourMac new --wait=5
+new-old-mac       -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillTour whatsNew -SillTourMac old --wait=5
+new-ja            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillTour whatsNew -SillTourMac new -AppleLanguages '(ja)' -AppleLocale ja_JP --wait=5
+t-touch           -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillTour touch --wait=5
+t-bar             -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillTour bar --wait=5
+t-settings        -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillTour settings --wait=5
+t-keys            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillTour laptop --wait=5
+t-keys-mic        -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillTour laptop -SillSound on -SillMicCase waiting -SillCameraCase idle --wait=5
+t-bar-de          -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillTour bar -AppleLanguages '(de)' -AppleLocale de_DE --wait=5

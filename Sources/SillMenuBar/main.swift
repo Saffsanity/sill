@@ -10,6 +10,10 @@ setvbuf(stdout, nil, _IOLBF, 0)
 // A write to a closed pipe (stdout of a Terminal that went away) must not end the host.
 signal(SIGPIPE, SIG_IGN)
 
+// The one short run a crash starts, which opens Sill again (CrashReopen): it ends here, before the app and its log, and before
+// the arguments are read, whose table knows only a person's: a crashed Sill wrote these seven.
+AfterCrash.runIfAsked()
+
 // An argument with two dashes that Sill doesn't know ends this run here, one line on stderr and exit status 2, and `--help`
 // prints the list: neither starts a second Sill (AppArguments.swift, which also says what macOS passes). `--pair-code
 // --help` has its own help.
@@ -40,6 +44,9 @@ _ = CGMainDisplayID()
 if arguments.has(.virtualDisplaySelfTest) {
     VirtualDisplaySelfTest.run(arguments.words)
 }
+
+// From here on a crash opens Sill again, once.
+AfterCrash.arm()
 
 let app = NSApplication.shared
 // The bundle says LSUIElement; the bare .build/release/SillMenuBar has no Info.plist to say it.

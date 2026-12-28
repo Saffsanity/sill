@@ -20,8 +20,8 @@ rule("ConnectionList.tileMac(macID: mac.macID, savedByName: mac.savedByName)" in
 # `kind: "macmini"` is a Mac's kind, not a picture (the widgets' made-up shelf).
 symbols = re.compile(r'(?<!kind: )"(desktopcomputer|macbook[a-z0-9.]*|laptopcomputer|macmini[a-z0-9.]*|macstudio[a-z0-9.]*|macpro[a-z0-9.]*)"')
 found = sorted({os.path.basename(f) for f in glob.glob(os.path.join(root, "iOSClient", "*.swift")) if symbols.search(code(open(f, encoding="utf-8").read()))})
-# TourPolicy's is the Desktop button's own picture, not a Mac's.
-rule(found == ["MacIcon.swift", "TourPolicy.swift"], f"no other file names a Mac's picture itself: {found}")
+# TourPolicy's are the Desktop button's own picture and, as SettingsTourPolicy's, Laptop Keyboard's, not a Mac's.
+rule(found == ["MacIcon.swift", "SettingsTourPolicy.swift", "TourPolicy.swift"], f"no other file names a Mac's picture itself: {found}")
 rule("kind: ThisMac.kind)" in body(host, "private func currentInfo()"), "the Mac says its kind in kind 18")
 rule(not re.search(r"serial|UUID|uuid|unique|platform-", this), "nothing else of this Mac is read for it")
 print(f"rules: {sum(rules)} passed, {len(rules) - sum(rules)} failed")

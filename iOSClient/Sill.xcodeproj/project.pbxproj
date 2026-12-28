@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1000001000000000000A1A3 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F1A3 /* Localizable.xcstrings */; };
 		A1000001000000000000A001 /* SillApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F001 /* SillApp.swift */; };
 		A1000001000000000000A002 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F002 /* ContentView.swift */; };
 		A1000001000000000000A003 /* StreamClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F003 /* StreamClient.swift */; };
@@ -32,20 +33,35 @@
 		A100000100000000005E7A04 /* SetupPicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000005E7F04 /* SetupPicture.swift */; };
 		A100000100000000005E7A03 /* SetupLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000005E7F03 /* SetupLayout.swift */; };
 		A100000100000000005E7A02 /* SetupCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000005E7F02 /* SetupCopy.swift */; };
+		A100000100000000005E7A71 /* SettingsTourPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000005E7F71 /* SettingsTourPolicy.swift */; };
+		A100000100000000005E7A72 /* SettingsTourOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000005E7F72 /* SettingsTourOverlay.swift */; };
 		A100000100000000005E7A01 /* SetupPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000005E7F01 /* SetupPolicy.swift */; };
 		A1000001000000000000A1C3 /* AppIconPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F1C3 /* AppIconPicker.swift */; };
 		A1000001000000000000A101 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F101 /* PrivacyInfo.xcprivacy */; };
+		A1000001000000000000A1A1 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F1A1 /* Localizable.xcstrings */; };
+		A1000001000000000000A1A2 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F1A2 /* InfoPlist.xcstrings */; };
 		A1000001000000000000A007 /* StreamScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F008 /* StreamScreen.swift */; };
 		A1000001000000000000A008 /* InputOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F009 /* InputOverlay.swift */; };
 		A1000001000000000000A009 /* PortraitStreamScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F00A /* PortraitStreamScreen.swift */; };
 		A1000001000000000000A501 /* PhonePortraitLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F501 /* PhonePortraitLayout.swift */; };
 		A1000001000000000000A901 /* KeyChords.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F901 /* KeyChords.swift */; };
 		A1000001000000000000A315 /* PhoneKeyRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F315 /* PhoneKeyRow.swift */; };
+		A100000100000000A1227060 /* KeyRowEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000F1227060 /* KeyRowEditor.swift */; };
+		A100000100000000A1227050 /* KeyRowOwn.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000F1227050 /* KeyRowOwn.swift */; };
+		A100000100000000A1227070 /* KeyRowCopyText.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000F1227070 /* KeyRowCopyText.swift */; };
+		A100000100000000A1227080 /* KeyRowMac.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000F1227080 /* KeyRowMac.swift */; };
+		A100000100000000A1227040 /* KeyRowCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000F1227040 /* KeyRowCopy.swift */; };
+		A100000100000000A1227030 /* KeyRowStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000F1227030 /* KeyRowStore.swift */; };
+		A100000100000000A1227020 /* KeyRowKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000F1227020 /* KeyRowKeys.swift */; };
+		A100000100000000A1227010 /* KeyRowLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000F1227010 /* KeyRowLayout.swift */; };
+		A1000001000000000000AD27 /* SoundKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FD27 /* SoundKey.swift */; };
 		A10000010000000000AC1222 /* RowTyping.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000FC1222 /* RowTyping.swift */; };
 		A10000010000000000AC1223 /* DictatedLines.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000FC1223 /* DictatedLines.swift */; };
 		A1000001000000000000AC01 /* HardwareKeyboardPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FC01 /* HardwareKeyboardPolicy.swift */; };
 		A10000010000000000AC2E01 /* AppsList.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000FC2E01 /* AppsList.swift */; };
 		A10000010000000000AC2E02 /* AppsSortButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000FC2E02 /* AppsSortButton.swift */; };
+		A10000010000000000AC6701 /* MacKeyLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000FC6701 /* MacKeyLink.swift */; };
+		A10000010000000000AC6702 /* StreamClient+MacKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000FC6702 /* StreamClient+MacKeys.swift */; };
 		A1000001000000000000A549 /* HardwareKeyMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F549 /* HardwareKeyMap.swift */; };
 		A1000001000000000000A297 /* FunctionKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F297 /* FunctionKeys.swift */; };
 		A100000100000000000A297A /* FunctionCapFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000000F297F /* FunctionCapFace.swift */; };
@@ -73,6 +89,7 @@
 		A10000010000000000AC1D02 /* CoverTurningKeeper.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000FC1D02 /* CoverTurningKeeper.swift */; };
 		A10000010000000000AC1D01 /* CoverTurning.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000FC1D01 /* CoverTurning.swift */; };
 		A10000010000000000AC1E01 /* AaButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000FC1E01 /* AaButton.swift */; };
+		A1000001000000000CAB1E01 /* CableAskPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000CAB1EF1 /* CableAskPolicy.swift */; };
 		A10000010000000000AC0D02 /* CameraCornerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000FC0D02 /* CameraCornerView.swift */; };
 		A10000010000000000AC0D03 /* CameraIsland.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000FC0D03 /* CameraIsland.swift */; };
 		A1000001000000000000A00A /* TrackpadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F00B /* TrackpadView.swift */; };
@@ -123,8 +140,8 @@
 		A1000001000000000000A056 /* StreamClient+Gamepad.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F056 /* StreamClient+Gamepad.swift */; };
 		A1000001000000000000A057 /* TouchPadLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F057 /* TouchPadLayout.swift */; };
 		A1000001000000000000A2C7 /* TouchPadRoom.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F2C7 /* TouchPadRoom.swift */; };
-		A1000001000000000000A7D2 /* TouchPadPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F7D2 /* TouchPadPane.swift */; };
-		A1000001000000000000A7D1 /* TouchPadTrackpad.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F7D1 /* TouchPadTrackpad.swift */; };
+		A1000001000000000000D7D2 /* TouchPadPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000E7D2 /* TouchPadPane.swift */; };
+		A1000001000000000000D7D1 /* TouchPadTrackpad.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000E7D1 /* TouchPadTrackpad.swift */; };
 		A1000001000000000000A058 /* TouchPadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F058 /* TouchPadView.swift */; };
 		A1000001000000000000A18B /* FilePickers.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F18B /* FilePickers.swift */; };
 		A1000001000000000000A18C /* FileChip.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F18C /* FileChip.swift */; };
@@ -135,6 +152,22 @@
 		A1000001000000000000AD80 /* Names.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FD80 /* Names.swift */; };
 		A1000001000000000000A712 /* StoredList.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F712 /* StoredList.swift */; };
 		A1000001000000000000A178 /* TouchHold.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F178 /* TouchHold.swift */; };
+		A100000100000000000A4071 /* LaptopFlat.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000000F4071 /* LaptopFlat.swift */; };
+		A100000100000000000A4091 /* OwnFieldKeyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000000F4091 /* OwnFieldKeyboard.swift */; };
+		A100000100000000000A4090 /* OwnFieldKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000000F4090 /* OwnFieldKeys.swift */; };
+		A100000100000000000A403A /* LaptopKeyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000000F403F /* LaptopKeyboard.swift */; };
+		A100000100000000000A403B /* LaptopKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000000F403E /* LaptopKeys.swift */; };
+		A100000100000000000A403C /* LaptopKeyboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000000F403D /* LaptopKeyboardView.swift */; };
+		A100000100000000000A4051 /* CreaseStrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000000F4051 /* CreaseStrip.swift */; };
+		A100000100000000000A4052 /* CreaseStripFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000000F4052 /* CreaseStripFace.swift */; };
+		A100000100000000000A4053 /* CreaseStripView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000000F4053 /* CreaseStripView.swift */; };
+		A100000100000000000A403D /* TypingPalms.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000000F403C /* TypingPalms.swift */; };
+		A100000100000000000A403E /* SwipeWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000000F403B /* SwipeWords.swift */; };
+		A100000100000000000A403F /* SwipeMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000000F403A /* SwipeMatcher.swift */; };
+		A100000100000000000A4040 /* SwipeToType.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000000F4040 /* SwipeToType.swift */; };
+		A100000100000000000A4041 /* SwipeToTypeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000000F4041 /* SwipeToTypeView.swift */; };
+		A100000100000000000A4042 /* SwipeRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000000F4042 /* SwipeRecorder.swift */; };
+		A100000100000000000A4045 /* TapSuggestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000000F4045 /* TapSuggestions.swift */; };
 		A1000001000000000000A257 /* NativeTouchStroke.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F257 /* NativeTouchStroke.swift */; };
 		A10000010000000000005261 /* LastClose.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000005262 /* LastClose.swift */; };
 		A10000010000000000005263 /* LastCloseKeeper.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000005264 /* LastCloseKeeper.swift */; };
@@ -146,12 +179,16 @@
 		A1000001000000000000AD53 /* ColorSegments.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FD53 /* ColorSegments.swift */; };
 		A1000001000000000000A5E1 /* SettingsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F5E1 /* SettingsPane.swift */; };
 		A1000001000000000000A64A /* TextFieldKeyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F64A /* TextFieldKeyboard.swift */; };
+		A1000001000000000000A5B1 /* SystemSuggestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F5B1 /* SystemSuggestions.swift */; };
 		A1000001000000000000A64B /* TextFieldKeyboardLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F64B /* TextFieldKeyboardLink.swift */; };
 		A1000001000000000000A9F3 /* KeyboardTrap.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F9F3 /* KeyboardTrap.swift */; };
 		A1000001000000000000A9F4 /* KeyboardTrapRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F9F4 /* KeyboardTrapRules.swift */; };
+		A1000001000000000000A5B2 /* SystemSuggestionsLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F5B2 /* SystemSuggestionsLink.swift */; };
 		A1000001000000000000A5ED /* SettingsMenus.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F5ED /* SettingsMenus.swift */; };
 		A1000001000000000000A6B0 /* SettingsHarness.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F6B0 /* SettingsHarness.swift */; };
 		A1000001000000000000A6B1 /* SettingsPlace.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F6B1 /* SettingsPlace.swift */; };
+		A1000001000000000000A7D8 /* SettingsFold.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F7D8 /* SettingsFold.swift */; };
+		A1000001000000000000A7D9 /* SettingsFoldRest.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F7D9 /* SettingsFoldRest.swift */; };
 		A1000001000000000000A7C1 /* SettingsBook.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F7C1 /* SettingsBook.swift */; };
 		A1000001000000000000A7C2 /* SettingsFavorites.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F7C2 /* SettingsFavorites.swift */; };
 		A1000001000000000000A7C3 /* SettingsFavoritesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F7C3 /* SettingsFavoritesView.swift */; };
@@ -277,6 +314,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A1000001000000000000F1A3 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		A1000001000000000000F001 /* SillApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SillApp.swift; sourceTree = "<group>"; };
 		A1000001000000000000F002 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		A1000001000000000000F003 /* StreamClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamClient.swift; sourceTree = "<group>"; };
@@ -302,9 +340,13 @@
 		A100000100000000005E7F04 /* SetupPicture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupPicture.swift; sourceTree = "<group>"; };
 		A100000100000000005E7F03 /* SetupLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupLayout.swift; sourceTree = "<group>"; };
 		A100000100000000005E7F02 /* SetupCopy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupCopy.swift; sourceTree = "<group>"; };
+		A100000100000000005E7F71 /* SettingsTourPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsTourPolicy.swift; sourceTree = "<group>"; };
+		A100000100000000005E7F72 /* SettingsTourOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsTourOverlay.swift; sourceTree = "<group>"; };
 		A100000100000000005E7F01 /* SetupPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupPolicy.swift; sourceTree = "<group>"; };
 		A1000001000000000000F1C3 /* AppIconPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconPicker.swift; sourceTree = "<group>"; };
 		A1000001000000000000F101 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		A1000001000000000000F1A1 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		A1000001000000000000F1A2 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		A1000001000000000000F006 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A1000001000000000000F00D /* Info-Debug.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info-Debug.plist"; sourceTree = "<group>"; };
 		A1000001000000000000F007 /* Sill.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Sill.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -314,11 +356,22 @@
 		A1000001000000000000F501 /* PhonePortraitLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhonePortraitLayout.swift; sourceTree = "<group>"; };
 		A1000001000000000000F901 /* KeyChords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyChords.swift; sourceTree = "<group>"; };
 		A1000001000000000000F315 /* PhoneKeyRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneKeyRow.swift; sourceTree = "<group>"; };
+		A100000100000000F1227060 /* KeyRowEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyRowEditor.swift; sourceTree = "<group>"; };
+		A100000100000000F1227050 /* KeyRowOwn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyRowOwn.swift; sourceTree = "<group>"; };
+		A100000100000000F1227070 /* KeyRowCopyText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyRowCopyText.swift; sourceTree = "<group>"; };
+		A100000100000000F1227080 /* KeyRowMac.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyRowMac.swift; sourceTree = "<group>"; };
+		A100000100000000F1227040 /* KeyRowCopy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyRowCopy.swift; sourceTree = "<group>"; };
+		A100000100000000F1227030 /* KeyRowStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyRowStore.swift; sourceTree = "<group>"; };
+		A100000100000000F1227020 /* KeyRowKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyRowKeys.swift; sourceTree = "<group>"; };
+		A100000100000000F1227010 /* KeyRowLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyRowLayout.swift; sourceTree = "<group>"; };
+		A1000001000000000000FD27 /* SoundKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundKey.swift; sourceTree = "<group>"; };
 		A10000010000000000FC1222 /* RowTyping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RowTyping.swift; sourceTree = "<group>"; };
 		A10000010000000000FC1223 /* DictatedLines.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictatedLines.swift; sourceTree = "<group>"; };
 		A1000001000000000000FC01 /* HardwareKeyboardPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HardwareKeyboardPolicy.swift; sourceTree = "<group>"; };
 		A10000010000000000FC2E01 /* AppsList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppsList.swift; sourceTree = "<group>"; };
 		A10000010000000000FC2E02 /* AppsSortButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppsSortButton.swift; sourceTree = "<group>"; };
+		A10000010000000000FC6701 /* MacKeyLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacKeyLink.swift; sourceTree = "<group>"; };
+		A10000010000000000FC6702 /* StreamClient+MacKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StreamClient+MacKeys.swift"; sourceTree = "<group>"; };
 		A1000001000000000000F549 /* HardwareKeyMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HardwareKeyMap.swift; sourceTree = "<group>"; };
 		A1000001000000000000F297 /* FunctionKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FunctionKeys.swift; sourceTree = "<group>"; };
 		A100000100000000000F297F /* FunctionCapFace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FunctionCapFace.swift; sourceTree = "<group>"; };
@@ -346,6 +399,7 @@
 		A10000010000000000FC1D02 /* CoverTurningKeeper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverTurningKeeper.swift; sourceTree = "<group>"; };
 		A10000010000000000FC1D01 /* CoverTurning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverTurning.swift; sourceTree = "<group>"; };
 		A10000010000000000FC1E01 /* AaButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AaButton.swift; sourceTree = "<group>"; };
+		A1000001000000000CAB1EF1 /* CableAskPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CableAskPolicy.swift; sourceTree = "<group>"; };
 		A10000010000000000FC0D02 /* CameraCornerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraCornerView.swift; sourceTree = "<group>"; };
 		A10000010000000000FC0D03 /* CameraIsland.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraIsland.swift; sourceTree = "<group>"; };
 		A1000001000000000000F00B /* TrackpadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackpadView.swift; sourceTree = "<group>"; };
@@ -394,8 +448,8 @@
 		A1000001000000000000F056 /* StreamClient+Gamepad.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StreamClient+Gamepad.swift"; sourceTree = "<group>"; };
 		A1000001000000000000F057 /* TouchPadLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchPadLayout.swift; sourceTree = "<group>"; };
 		A1000001000000000000F2C7 /* TouchPadRoom.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchPadRoom.swift; sourceTree = "<group>"; };
-		A1000001000000000000F7D2 /* TouchPadPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchPadPane.swift; sourceTree = "<group>"; };
-		A1000001000000000000F7D1 /* TouchPadTrackpad.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchPadTrackpad.swift; sourceTree = "<group>"; };
+		A1000001000000000000E7D2 /* TouchPadPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchPadPane.swift; sourceTree = "<group>"; };
+		A1000001000000000000E7D1 /* TouchPadTrackpad.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchPadTrackpad.swift; sourceTree = "<group>"; };
 		A1000001000000000000F058 /* TouchPadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchPadView.swift; sourceTree = "<group>"; };
 		A1000001000000000000F18B /* FilePickers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilePickers.swift; sourceTree = "<group>"; };
 		A1000001000000000000F18C /* FileChip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileChip.swift; sourceTree = "<group>"; };
@@ -406,6 +460,22 @@
 		A1000001000000000000FD80 /* Names.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Names.swift; sourceTree = "<group>"; };
 		A1000001000000000000F712 /* StoredList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoredList.swift; sourceTree = "<group>"; };
 		A1000001000000000000F178 /* TouchHold.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchHold.swift; sourceTree = "<group>"; };
+		A100000100000000000F4071 /* LaptopFlat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaptopFlat.swift; sourceTree = "<group>"; };
+		A100000100000000000F4091 /* OwnFieldKeyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OwnFieldKeyboard.swift; sourceTree = "<group>"; };
+		A100000100000000000F4090 /* OwnFieldKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OwnFieldKeys.swift; sourceTree = "<group>"; };
+		A100000100000000000F403F /* LaptopKeyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaptopKeyboard.swift; sourceTree = "<group>"; };
+		A100000100000000000F403E /* LaptopKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaptopKeys.swift; sourceTree = "<group>"; };
+		A100000100000000000F403D /* LaptopKeyboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaptopKeyboardView.swift; sourceTree = "<group>"; };
+		A100000100000000000F4051 /* CreaseStrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreaseStrip.swift; sourceTree = "<group>"; };
+		A100000100000000000F4052 /* CreaseStripFace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreaseStripFace.swift; sourceTree = "<group>"; };
+		A100000100000000000F4053 /* CreaseStripView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreaseStripView.swift; sourceTree = "<group>"; };
+		A100000100000000000F403C /* TypingPalms.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypingPalms.swift; sourceTree = "<group>"; };
+		A100000100000000000F403B /* SwipeWords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeWords.swift; sourceTree = "<group>"; };
+		A100000100000000000F403A /* SwipeMatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeMatcher.swift; sourceTree = "<group>"; };
+		A100000100000000000F4040 /* SwipeToType.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeToType.swift; sourceTree = "<group>"; };
+		A100000100000000000F4041 /* SwipeToTypeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeToTypeView.swift; sourceTree = "<group>"; };
+		A100000100000000000F4042 /* SwipeRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeRecorder.swift; sourceTree = "<group>"; };
+		A100000100000000000F4045 /* TapSuggestions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TapSuggestions.swift; sourceTree = "<group>"; };
 		A1000001000000000000F257 /* NativeTouchStroke.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeTouchStroke.swift; sourceTree = "<group>"; };
 		A10000010000000000005262 /* LastClose.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LastClose.swift; sourceTree = "<group>"; };
 		A10000010000000000005264 /* LastCloseKeeper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LastCloseKeeper.swift; sourceTree = "<group>"; };
@@ -417,12 +487,16 @@
 		A1000001000000000000FD53 /* ColorSegments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ColorSegments.swift; path = ../Sources/SillMenuBar/ColorSegments.swift; sourceTree = SOURCE_ROOT; };
 		A1000001000000000000F5E1 /* SettingsPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsPane.swift; sourceTree = "<group>"; };
 		A1000001000000000000F64A /* TextFieldKeyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextFieldKeyboard.swift; sourceTree = "<group>"; };
+		A1000001000000000000F5B1 /* SystemSuggestions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemSuggestions.swift; sourceTree = "<group>"; };
 		A1000001000000000000F64B /* TextFieldKeyboardLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextFieldKeyboardLink.swift; sourceTree = "<group>"; };
 		A1000001000000000000F9F3 /* KeyboardTrap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardTrap.swift; sourceTree = "<group>"; };
 		A1000001000000000000F9F4 /* KeyboardTrapRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardTrapRules.swift; sourceTree = "<group>"; };
+		A1000001000000000000F5B2 /* SystemSuggestionsLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemSuggestionsLink.swift; sourceTree = "<group>"; };
 		A1000001000000000000F5ED /* SettingsMenus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsMenus.swift; sourceTree = "<group>"; };
 		A1000001000000000000F6B0 /* SettingsHarness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsHarness.swift; sourceTree = "<group>"; };
 		A1000001000000000000F6B1 /* SettingsPlace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsPlace.swift; sourceTree = "<group>"; };
+		A1000001000000000000F7D8 /* SettingsFold.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsFold.swift; sourceTree = "<group>"; };
+		A1000001000000000000F7D9 /* SettingsFoldRest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsFoldRest.swift; sourceTree = "<group>"; };
 		A1000001000000000000F7C1 /* SettingsBook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsBook.swift; sourceTree = "<group>"; };
 		A1000001000000000000F7C2 /* SettingsFavorites.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsFavorites.swift; sourceTree = "<group>"; };
 		A1000001000000000000F7C3 /* SettingsFavoritesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsFavoritesView.swift; sourceTree = "<group>"; };
@@ -580,11 +654,22 @@
 				A1000001000000000000F501 /* PhonePortraitLayout.swift */,
 				A1000001000000000000F901 /* KeyChords.swift */,
 				A1000001000000000000F315 /* PhoneKeyRow.swift */,
+				A100000100000000F1227060 /* KeyRowEditor.swift */,
+				A100000100000000F1227050 /* KeyRowOwn.swift */,
+				A100000100000000F1227070 /* KeyRowCopyText.swift */,
+				A100000100000000F1227080 /* KeyRowMac.swift */,
+				A100000100000000F1227040 /* KeyRowCopy.swift */,
+				A100000100000000F1227030 /* KeyRowStore.swift */,
+				A100000100000000F1227020 /* KeyRowKeys.swift */,
+				A100000100000000F1227010 /* KeyRowLayout.swift */,
+				A1000001000000000000FD27 /* SoundKey.swift */,
 				A10000010000000000FC1222 /* RowTyping.swift */,
 				A10000010000000000FC1223 /* DictatedLines.swift */,
 				A1000001000000000000FC01 /* HardwareKeyboardPolicy.swift */,
 				A10000010000000000FC2E01 /* AppsList.swift */,
 				A10000010000000000FC2E02 /* AppsSortButton.swift */,
+				A10000010000000000FC6701 /* MacKeyLink.swift */,
+				A10000010000000000FC6702 /* StreamClient+MacKeys.swift */,
 				A1000001000000000000F549 /* HardwareKeyMap.swift */,
 				A1000001000000000000F297 /* FunctionKeys.swift */,
 				A100000100000000000F297F /* FunctionCapFace.swift */,
@@ -612,6 +697,7 @@
 				A10000010000000000FC1D02 /* CoverTurningKeeper.swift */,
 				A10000010000000000FC1D01 /* CoverTurning.swift */,
 				A10000010000000000FC1E01 /* AaButton.swift */,
+				A1000001000000000CAB1EF1 /* CableAskPolicy.swift */,
 				A10000010000000000FC0D02 /* CameraCornerView.swift */,
 				A10000010000000000FC0D03 /* CameraIsland.swift */,
 				A1000001000000000000F013 /* HostSettingsPanel.swift */,
@@ -632,8 +718,8 @@
 				A1000001000000000000F056 /* StreamClient+Gamepad.swift */,
 				A1000001000000000000F057 /* TouchPadLayout.swift */,
 				A1000001000000000000F2C7 /* TouchPadRoom.swift */,
-				A1000001000000000000F7D2 /* TouchPadPane.swift */,
-				A1000001000000000000F7D1 /* TouchPadTrackpad.swift */,
+				A1000001000000000000E7D2 /* TouchPadPane.swift */,
+				A1000001000000000000E7D1 /* TouchPadTrackpad.swift */,
 				A1000001000000000000F058 /* TouchPadView.swift */,
 				A1000001000000000000F18B /* FilePickers.swift */,
 				A1000001000000000000F18C /* FileChip.swift */,
@@ -644,6 +730,22 @@
 				A1000001000000000000FD80 /* Names.swift */,
 				A1000001000000000000F712 /* StoredList.swift */,
 				A1000001000000000000F178 /* TouchHold.swift */,
+				A100000100000000000F4071 /* LaptopFlat.swift */,
+				A100000100000000000F4091 /* OwnFieldKeyboard.swift */,
+				A100000100000000000F4090 /* OwnFieldKeys.swift */,
+				A100000100000000000F403F /* LaptopKeyboard.swift */,
+				A100000100000000000F403E /* LaptopKeys.swift */,
+				A100000100000000000F403D /* LaptopKeyboardView.swift */,
+				A100000100000000000F4051 /* CreaseStrip.swift */,
+				A100000100000000000F4052 /* CreaseStripFace.swift */,
+				A100000100000000000F4053 /* CreaseStripView.swift */,
+				A100000100000000000F403C /* TypingPalms.swift */,
+				A100000100000000000F403B /* SwipeWords.swift */,
+				A100000100000000000F403A /* SwipeMatcher.swift */,
+				A100000100000000000F4040 /* SwipeToType.swift */,
+				A100000100000000000F4041 /* SwipeToTypeView.swift */,
+				A100000100000000000F4042 /* SwipeRecorder.swift */,
+				A100000100000000000F4045 /* TapSuggestions.swift */,
 				A1000001000000000000F257 /* NativeTouchStroke.swift */,
 				A10000010000000000005262 /* LastClose.swift */,
 				A10000010000000000005264 /* LastCloseKeeper.swift */,
@@ -655,12 +757,16 @@
 				A1000001000000000000FD53 /* ColorSegments.swift */,
 				A1000001000000000000F5E1 /* SettingsPane.swift */,
 				A1000001000000000000F64A /* TextFieldKeyboard.swift */,
+				A1000001000000000000F5B1 /* SystemSuggestions.swift */,
 				A1000001000000000000F64B /* TextFieldKeyboardLink.swift */,
 				A1000001000000000000F9F3 /* KeyboardTrap.swift */,
 				A1000001000000000000F9F4 /* KeyboardTrapRules.swift */,
+				A1000001000000000000F5B2 /* SystemSuggestionsLink.swift */,
 				A1000001000000000000F5ED /* SettingsMenus.swift */,
 				A1000001000000000000F6B0 /* SettingsHarness.swift */,
 				A1000001000000000000F6B1 /* SettingsPlace.swift */,
+				A1000001000000000000F7D8 /* SettingsFold.swift */,
+				A1000001000000000000F7D9 /* SettingsFoldRest.swift */,
 				A1000001000000000000F7C1 /* SettingsBook.swift */,
 				A1000001000000000000F7C2 /* SettingsFavorites.swift */,
 				A1000001000000000000F7C3 /* SettingsFavoritesView.swift */,
@@ -684,6 +790,8 @@
 				A100000100000000005E7F04 /* SetupPicture.swift */,
 				A100000100000000005E7F03 /* SetupLayout.swift */,
 				A100000100000000005E7F02 /* SetupCopy.swift */,
+				A100000100000000005E7F71 /* SettingsTourPolicy.swift */,
+				A100000100000000005E7F72 /* SettingsTourOverlay.swift */,
 				A100000100000000005E7F01 /* SetupPolicy.swift */,
 				A1000001000000000000F1C3 /* AppIconPicker.swift */,
 				A1000001000000000000F7F1 /* PictureFit.swift */,
@@ -769,6 +877,8 @@
 				A1000001000000000000F1CB /* AppIconHouseplant.icon */,
 				A1000001000000000000F1CC /* AppIconPointAndTouch.icon */,
 				A1000001000000000000F101 /* PrivacyInfo.xcprivacy */,
+				A1000001000000000000F1A1 /* Localizable.xcstrings */,
+				A1000001000000000000F1A2 /* InfoPlist.xcstrings */,
 				A1000001000000000000F006 /* Info.plist */,
 				A1000001000000000000F00D /* Info-Debug.plist */,
 				A1000001000000000000C002 /* Frameworks */,
@@ -803,6 +913,7 @@
 				A10000010000000000005709 /* Info.plist */,
 				A1000001000000000000570A /* SillWidgets.entitlements */,
 				A1000001000000000000570B /* PrivacyInfo.xcprivacy */,
+				A1000001000000000000F1A3 /* Localizable.xcstrings */,
 			);
 			path = SillWidgets;
 			sourceTree = "<group>";
@@ -875,6 +986,14 @@
 			knownRegions = (
 				en,
 				Base,
+				ja,
+				"zh-Hans",
+				"zh-Hant",
+				de,
+				fr,
+				es,
+				ko,
+				"pt-BR",
 			);
 			mainGroup = A1000001000000000000C001;
 			packageReferences = (
@@ -908,6 +1027,8 @@
 				A1000001000000000000A1CB /* AppIconHouseplant.icon in Resources */,
 				A1000001000000000000A1CC /* AppIconPointAndTouch.icon in Resources */,
 				A1000001000000000000A101 /* PrivacyInfo.xcprivacy in Resources */,
+				A1000001000000000000A1A1 /* Localizable.xcstrings in Resources */,
+				A1000001000000000000A1A2 /* InfoPlist.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -916,6 +1037,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000010000000000005729 /* PrivacyInfo.xcprivacy in Resources */,
+				A1000001000000000000A1A3 /* Localizable.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -963,11 +1085,22 @@
 				A1000001000000000000A501 /* PhonePortraitLayout.swift in Sources */,
 				A1000001000000000000A901 /* KeyChords.swift in Sources */,
 				A1000001000000000000A315 /* PhoneKeyRow.swift in Sources */,
+				A100000100000000A1227060 /* KeyRowEditor.swift in Sources */,
+				A100000100000000A1227050 /* KeyRowOwn.swift in Sources */,
+				A100000100000000A1227070 /* KeyRowCopyText.swift in Sources */,
+				A100000100000000A1227080 /* KeyRowMac.swift in Sources */,
+				A100000100000000A1227040 /* KeyRowCopy.swift in Sources */,
+				A100000100000000A1227030 /* KeyRowStore.swift in Sources */,
+				A100000100000000A1227020 /* KeyRowKeys.swift in Sources */,
+				A100000100000000A1227010 /* KeyRowLayout.swift in Sources */,
+				A1000001000000000000AD27 /* SoundKey.swift in Sources */,
 				A10000010000000000AC1222 /* RowTyping.swift in Sources */,
 				A10000010000000000AC1223 /* DictatedLines.swift in Sources */,
 				A1000001000000000000AC01 /* HardwareKeyboardPolicy.swift in Sources */,
 				A10000010000000000AC2E01 /* AppsList.swift in Sources */,
 				A10000010000000000AC2E02 /* AppsSortButton.swift in Sources */,
+				A10000010000000000AC6701 /* MacKeyLink.swift in Sources */,
+				A10000010000000000AC6702 /* StreamClient+MacKeys.swift in Sources */,
 				A1000001000000000000A549 /* HardwareKeyMap.swift in Sources */,
 				A1000001000000000000A297 /* FunctionKeys.swift in Sources */,
 				A100000100000000000A297A /* FunctionCapFace.swift in Sources */,
@@ -995,6 +1128,7 @@
 				A10000010000000000AC1D02 /* CoverTurningKeeper.swift in Sources */,
 				A10000010000000000AC1D01 /* CoverTurning.swift in Sources */,
 				A10000010000000000AC1E01 /* AaButton.swift in Sources */,
+				A1000001000000000CAB1E01 /* CableAskPolicy.swift in Sources */,
 				A10000010000000000AC0D02 /* CameraCornerView.swift in Sources */,
 				A10000010000000000AC0D03 /* CameraIsland.swift in Sources */,
 				A1000001000000000000A013 /* HostSettingsPanel.swift in Sources */,
@@ -1015,8 +1149,8 @@
 				A1000001000000000000A056 /* StreamClient+Gamepad.swift in Sources */,
 				A1000001000000000000A057 /* TouchPadLayout.swift in Sources */,
 				A1000001000000000000A2C7 /* TouchPadRoom.swift in Sources */,
-				A1000001000000000000A7D2 /* TouchPadPane.swift in Sources */,
-				A1000001000000000000A7D1 /* TouchPadTrackpad.swift in Sources */,
+				A1000001000000000000D7D2 /* TouchPadPane.swift in Sources */,
+				A1000001000000000000D7D1 /* TouchPadTrackpad.swift in Sources */,
 				A1000001000000000000A058 /* TouchPadView.swift in Sources */,
 				A1000001000000000000A18B /* FilePickers.swift in Sources */,
 				A1000001000000000000A18C /* FileChip.swift in Sources */,
@@ -1027,6 +1161,22 @@
 				A1000001000000000000AD80 /* Names.swift in Sources */,
 				A1000001000000000000A712 /* StoredList.swift in Sources */,
 				A1000001000000000000A178 /* TouchHold.swift in Sources */,
+				A100000100000000000A4071 /* LaptopFlat.swift in Sources */,
+				A100000100000000000A4091 /* OwnFieldKeyboard.swift in Sources */,
+				A100000100000000000A4090 /* OwnFieldKeys.swift in Sources */,
+				A100000100000000000A403A /* LaptopKeyboard.swift in Sources */,
+				A100000100000000000A403B /* LaptopKeys.swift in Sources */,
+				A100000100000000000A403C /* LaptopKeyboardView.swift in Sources */,
+				A100000100000000000A4051 /* CreaseStrip.swift in Sources */,
+				A100000100000000000A4052 /* CreaseStripFace.swift in Sources */,
+				A100000100000000000A4053 /* CreaseStripView.swift in Sources */,
+				A100000100000000000A403D /* TypingPalms.swift in Sources */,
+				A100000100000000000A403E /* SwipeWords.swift in Sources */,
+				A100000100000000000A403F /* SwipeMatcher.swift in Sources */,
+				A100000100000000000A4040 /* SwipeToType.swift in Sources */,
+				A100000100000000000A4041 /* SwipeToTypeView.swift in Sources */,
+				A100000100000000000A4042 /* SwipeRecorder.swift in Sources */,
+				A100000100000000000A4045 /* TapSuggestions.swift in Sources */,
 				A1000001000000000000A257 /* NativeTouchStroke.swift in Sources */,
 				A10000010000000000005261 /* LastClose.swift in Sources */,
 				A10000010000000000005263 /* LastCloseKeeper.swift in Sources */,
@@ -1038,12 +1188,16 @@
 				A1000001000000000000AD53 /* ColorSegments.swift in Sources */,
 				A1000001000000000000A5E1 /* SettingsPane.swift in Sources */,
 				A1000001000000000000A64A /* TextFieldKeyboard.swift in Sources */,
+				A1000001000000000000A5B1 /* SystemSuggestions.swift in Sources */,
 				A1000001000000000000A64B /* TextFieldKeyboardLink.swift in Sources */,
 				A1000001000000000000A9F3 /* KeyboardTrap.swift in Sources */,
 				A1000001000000000000A9F4 /* KeyboardTrapRules.swift in Sources */,
+				A1000001000000000000A5B2 /* SystemSuggestionsLink.swift in Sources */,
 				A1000001000000000000A5ED /* SettingsMenus.swift in Sources */,
 				A1000001000000000000A6B0 /* SettingsHarness.swift in Sources */,
 				A1000001000000000000A6B1 /* SettingsPlace.swift in Sources */,
+				A1000001000000000000A7D8 /* SettingsFold.swift in Sources */,
+				A1000001000000000000A7D9 /* SettingsFoldRest.swift in Sources */,
 				A1000001000000000000A7C1 /* SettingsBook.swift in Sources */,
 				A1000001000000000000A7C2 /* SettingsFavorites.swift in Sources */,
 				A1000001000000000000A7C3 /* SettingsFavoritesView.swift in Sources */,
@@ -1067,6 +1221,8 @@
 				A100000100000000005E7A04 /* SetupPicture.swift in Sources */,
 				A100000100000000005E7A03 /* SetupLayout.swift in Sources */,
 				A100000100000000005E7A02 /* SetupCopy.swift in Sources */,
+				A100000100000000005E7A71 /* SettingsTourPolicy.swift in Sources */,
+				A100000100000000005E7A72 /* SettingsTourOverlay.swift in Sources */,
 				A100000100000000005E7A01 /* SetupPolicy.swift in Sources */,
 				A1000001000000000000A1C3 /* AppIconPicker.swift in Sources */,
 				A1000001000000000000A7F1 /* PictureFit.swift in Sources */,
@@ -1232,7 +1388,7 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 			};
@@ -1290,7 +1446,7 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = iphoneos;
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				VALIDATE_PRODUCT = YES;
 			};

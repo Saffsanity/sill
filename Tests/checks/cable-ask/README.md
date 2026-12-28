@@ -1,0 +1,5 @@
+# `cable-ask`
+
+**Checks:** pairing over the USB cable with a question on the Mac: what an ask meets before the ask rule (asked, the switch on, a key already paired, another key of the device, a host that cannot ask, a device that asked with no tap), every combination, and with the switch on exactly the ask rule's own answer; the questions waiting (one a device, a second ask while one is up, two devices one after the other, an answer once, none by time passing, unplugged, no longer needed); Don't Allow until the next plug-in, and three in ten minutes for ten minutes; what kind 20 says to a device that waits and to one from before, locked and unlocked; the switch's stored record, on only with the Mac's own signature; when a device asks by itself as it is plugged in, once each time; the words on both sides
+
+**Compiles:** `Sources/SillHost/CableAsk.swift` with `DoorPolicy.swift`, `OriginPolicy.swift` and `PairingWindow.swift`, `iOSClient/CableAskPolicy.swift`, and `Sources/StreamProtocol` (`module.txt`)

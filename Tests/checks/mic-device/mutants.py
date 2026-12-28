@@ -46,8 +46,8 @@ MUTANTS = [
     ("D31 a rest while it is tried", "var rests: Bool { stands && why == .restless }", "var rests: Bool { why == .restless }"),
     ("D15 the phone locks in the call", "{ recording ? now : stoppedAt }", "{ stoppedAt }"),
     ("D16 awake for good after it", "{ recording ? now : stoppedAt }", "{ now }"),
-    ("D17 the sentence always", "heard ? words + \" \" + awake(device: device) : words", "words + \" \" + awake(device: device)"),
-    ("D18 the sentence never", "heard ? words + \" \" + awake(device: device) : words", "words"),
+    ("D17 the sentence always", "heard ? words + sentenceGap + awake(device: device) : words", "words + sentenceGap + awake(device: device)"),
+    ("D18 the sentence never", "heard ? words + sentenceGap + awake(device: device) : words", "words"),
 ]
 caught = 0
 for name, old, new in MUTANTS:
