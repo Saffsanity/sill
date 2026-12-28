@@ -21,7 +21,7 @@ STYLE = """
 @media(prefers-color-scheme:dark){:root{--bg:#191918;--card:#242423;--ink:#ecece6;--dim:#9b9b93;--line:#3a3a37;--hot:#fb923c;--box:#fb7185}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,system-ui,sans-serif}
 main{max-width:1500px;margin:0 auto;padding:28px 20px 80px}h1{font-size:26px;margin:0 0 4px}h2{font-size:20px;margin:40px 0 10px}
-h3{font-size:16px;margin:26px 0 8px}p{margin:6px 0;max-width:80ch}.dim{color:var(--dim)}a{color:inherit}
+h3{font-size:16px;margin:26px 0 8px}p{margin:6px 0;max-width:80ch}.dim{color:var(--dim);font-weight:400}a{color:inherit}
 .tiles{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 16px}
 .tile b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.tile.hot b{color:var(--hot)}
 .row{display:flex;gap:14px;overflow-x:auto;padding:4px 0 12px;align-items:flex-end}figure{margin:0;flex:none}
@@ -125,7 +125,8 @@ def write(run, results, total, out):
     add(f"<h2>Every screen</h2><nav><label>Device <select id=device><option value=''>all</option>{options}</select></label>"
         "<label><input type=checkbox id=boxes> show where something looks wrong</label></nav><div id=screens>")
     for screen in dict.fromkeys(x["screen"] for x in photos):
-        add(f'<section><h3 id="screen-{esc(screen)}">{esc(screen)}</h3><div class=row>')
+        one = f' <a class=dim href="sheets/{esc(screen)}.png">in one picture</a>' if os.path.exists(os.path.join(out, "sheets", f"{screen}.png")) else ""
+        add(f'<section><h3 id="screen-{esc(screen)}">{esc(screen)}{one}</h3><div class=row>')
         for x in (x for x in photos if x["screen"] == screen and not results[x["name"]].get("error")):
             bad = [f for f in results[x["name"]]["findings"] if not f.get("known")]
             tags = (["changed"] if x["name"] in total["changed"] else []) + ([f"{len(bad)} to look at"] if bad else [])
@@ -134,5 +135,5 @@ def write(run, results, total, out):
         add("</div></section>")
     add("</div>")
     text = ("<!DOCTYPE html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
-            f"<title>Sill's screens, {esc(run['commit'][:9])}</title><style>{STYLE}</style><main>{''.join(page)}</main><script>{SCRIPT}</script></html>")
+            f"<title>Sill's screens, {esc(run['commit'][:9])}</title><meta name='claude:search' content='A report of an app&#39;s screens photographed on every device: what changed, what looks wrong, and every screen side by side.'><style>{STYLE}</style><main>{''.join(page)}</main><script>{SCRIPT}</script></html>")
     open(os.path.join(out, "index.html"), "w", encoding="utf-8").write(text)

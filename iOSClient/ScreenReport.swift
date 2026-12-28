@@ -47,10 +47,16 @@ import UIKit
         var elements: [[String: Any]] = [], scrolls: [[String: Any]] = [], known: [ObjectIdentifier: Int] = [:]
         var seen = Set<ObjectIdentifier>()
 
+        /// The scroll view round a scroll view: a row that moves sideways in a page that moves down.
+        func above(_ scroll: UIScrollView) -> UIScrollView? {
+            sequence(first: scroll as UIView, next: \.superview).dropFirst().lazy.compactMap { $0 as? UIScrollView }.first
+        }
         func number(_ scroll: UIScrollView) -> Int {
             if let n = known[ObjectIdentifier(scroll)] { return n }
-            scrolls.append(["frame": numbers(scroll.convert(scroll.bounds, to: nil)),
-                            "content": [tenth(scroll.contentSize.width), tenth(scroll.contentSize.height)]])
+            var one: [String: Any] = ["frame": numbers(scroll.convert(scroll.bounds, to: nil)),
+                                      "content": [tenth(scroll.contentSize.width), tenth(scroll.contentSize.height)]]
+            if let outer = above(scroll) { one["scroll"] = number(outer) }
+            scrolls.append(one)
             known[ObjectIdentifier(scroll)] = scrolls.count - 1
             return scrolls.count - 1
         }
@@ -77,7 +83,8 @@ import UIKit
                 if segment { e["segment"] = true }      // iOS's own control, at iOS's own size
                 if let around = scroll(round: object) {
                     e["scroll"] = number(around)
-                    let shown = frame.intersection(around.convert(around.bounds, to: nil))
+                    var shown = frame, at: UIScrollView? = around
+                    while let one = at { shown = shown.intersection(one.convert(one.bounds, to: nil)); at = above(one) }
                     e["shown"] = numbers(shown.isNull ? CGRect(origin: frame.origin, size: .zero) : shown)
                 }
                 elements.append(e)

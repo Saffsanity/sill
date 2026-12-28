@@ -1,11 +1,12 @@
 # What a sweep photographs (harness-photos.sh --sweep; sweep.py reads it, docs/BUILD-AND-RUN.md says how). A new screen of
 # Sill's gets its line here, once, and every device has it from then on.
 #
-# screen NAME [@TAG…] [on=DEVICE.POSE,…] [wait=S] [needs=WORD] ARGUMENTS
+# screen NAME [@TAG…] [on=DEVICE.POSE,…] [wait=S] [needs=WORD] [moves] ARGUMENTS
 #     The mock's arguments (docs/BUILD-AND-RUN.md). {look} becomes light or dark, for the few screens that have a light look:
 #     every other screen of Sill is dark whatever the device says, so it is photographed once. wait= the least seconds before
 #     the photo, for a screen that opens something by itself. A screen whose -Sill… arguments, or needs=, the commit does
 #     not have is left out, and the report says so: a line can be here before its branch is merged.
+#     moves: a clock runs on it, so it is photographed as it is and never compared.
 # set NAME ARGUMENTS          settings changed together
 # text NAME CATEGORY          a text size
 # language CODE LOCALE        left out while the commit has no words in it
@@ -72,7 +73,7 @@ screen mac-locked        @first @words    -SillMacLocked 1
 # Sill's widgets and its Live Activity, on one page each.
 screen widgets           on=iphone-17.up,ipad-mini.side  -SillWidgetGallery {look}
 screen widgets-square    on=iphone-17.up,ipad-mini.side  -SillWidgetGallery {look},square
-screen live-activity     on=iphone-17.up  -SillLiveGallery {look}
+screen live-activity     on=iphone-17.up  moves -SillLiveGallery {look}
 
 set everything -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillMicCase inuse -SillCameraCase inuse -Sill.shareCamera 1 -SillSound on -SillStats compact -Sill.largerPicture 1
 
@@ -89,6 +90,8 @@ language zh-Hant zh_TW
 
 known 'under the camera' '*' 'Around the camera' : it is the ring drawn round the camera
 known overlap 'apps.*' '*Sort and Favorites*' : the Apps list is open over the key row
+known overlap 'lights.*' '*window actions*' : the window's lights are open over the key row
+known 'off the edge' 'settings-*.largest*' '*' : the first list lies a third to the side under the page that is open
 known cut 'connect*' '*of “Noah Saffer’s *' : the harness's Macs have names too long for any device, to show how they are cut
 
 # quick: what a change most often breaks, English, on each kind of device the way it is mostly held.

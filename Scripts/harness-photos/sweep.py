@@ -172,7 +172,7 @@ class Reader(threading.Thread):
             ask["crop"] = plan.crop(size, room, pixels_of(raw))
         ask["ignore"] = plan.ignored(photo, report)
         old = os.path.join(BASELINE, "pictures", f"{name}.png")
-        if os.path.exists(old):
+        if os.path.exists(old) and not photo["moves"]:
             ask.update(before=old, difference=os.path.join(self.out, "differences", f"{name}.png"))
         self.tool.stdin.write(json.dumps(ask) + "\n")
         self.tool.stdin.flush()
@@ -299,7 +299,7 @@ def part(out, key):
             report = report_of(os.path.join(data, "tmp/screen-report.json"), word, x["wait"] + 14) if says else None
             time.sleep(0.2 if report else max(4.0, x["wait"] + 2))
             raw = os.path.join(raws, f"{x['name']}.png")
-            still = settled(lambda path: p.shoot(udid, path, x["duo"]), raw)
+            still = settled(lambda path: p.shoot(udid, path, x["duo"]), raw, 1 if x["moves"] else 6)
             pid = said.strip().rsplit(":", 1)[-1].strip()
             alive = pid.isdigit() and subprocess.run(["ps", "-p", pid], capture_output=True).returncode == 0
             reader.queue.put((x, raw, room, report, alive, still))

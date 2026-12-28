@@ -80,7 +80,7 @@ def read_matrix(text, path="sweep.matrix"):
     for where, (kind, *rest) in lines(text, path):
         if kind == "screen" and len(rest) > 1:
             name, *rest = rest
-            s = {"tags": [], "on": ["*"], "wait": 0.0, "needs": [], "args": []}
+            s = {"tags": [], "on": ["*"], "wait": 0.0, "needs": [], "moves": False, "args": []}
             for w in rest:
                 if w.startswith("@"):
                     s["tags"].append(w)
@@ -88,6 +88,8 @@ def read_matrix(text, path="sweep.matrix"):
                     s["on"] = w[3:].split(",")
                 elif w.startswith("wait="):
                     s["wait"] = numbers(w[5:], 1, where)[0]
+                elif w == "moves":
+                    s["moves"] = True
                 elif w.startswith("needs="):
                     s["needs"].append(w[6:])
                 else:
@@ -195,7 +197,7 @@ def photo(name, wait, args, device, pose, chosen_set, text, language, look, matr
         given += ["-AppleLanguages", f"({language})", "-AppleLocale", matrix["languages"][language]]
     parts = [name, device["key"], pose["pose"], chosen_set, text, language, "light" if look == "light" else None]
     return {"name": ".".join(p for p in parts if p), "screen": name, "device": device["key"], "pose": pose["pose"], "set": chosen_set, "text": text,
-            "language": language, "look": look, "args": given, "wait": wait, "size": pose["size"], "window": window, "duo": pose["duo"],
+            "language": language, "look": look, "args": given, "wait": wait, "moves": matrix["screens"][name]["moves"], "size": pose["size"], "window": window, "duo": pose["duo"],
             "own": own, "on": device["own"] if own else device["on"], "camera": pose["camera"], "fold": pose["fold"], "home": pose["home"]}
 
 
@@ -295,10 +297,13 @@ def findings(photo, report, words, commonest, strings=None):
 
     def scrolls(e, axis):
         """Whether it lies in something that scrolls along that axis (0 across, 1 down)."""
-        if e.get("scroll") is None:
-            return False
-        around = report["scrolls"][e["scroll"]]
-        return around["content"][axis] > around["frame"][2 + axis] + 1
+        at = e.get("scroll")
+        while at is not None:
+            around = report["scrolls"][at]
+            if around["content"][axis] > around["frame"][2 + axis] + 1:
+                return True
+            at = around.get("scroll")       # a row that moves sideways in a page that moves down
+        return False
 
     controls = [e for e in elements if e["kind"] in CONTROLS and e.get("label")]
     for e in elements:

@@ -79,7 +79,7 @@ for what, line, word in [("a pose of no device", "pose z.up 1x1 -SillLayout 1x1"
                          ("half a camera", "pose a.half 100x200 -SillLayout 100x200 camera=1,2", "4 numbers"), ("a device with no pose", "device c 'C' on=iphone", "without a pose"), ("another word", "phone a", "neither")]:
     said = wrong(lambda: s.read_devices(D + line, SIMULATORS))
     ok(f"devices: refused: {what}", word in said, said)
-M = "screen one @t -SillOne 1\nscreen two on=a.up wait=2 -SillTwo {look}\nset more -SillMore 1\ntext big CAT\nlanguage de de_DE\n"
+M = "screen one @t moves -SillOne 1\nscreen two on=a.up wait=2 -SillTwo {look}\nset more -SillMore 1\ntext big CAT\nlanguage de de_DE\n"
 for what, line, word in [("a screen twice", "screen one -SillX 1", "there already"), ("a set of a screen's name", "set one -SillX 1", "there already"), ("a device in a screen", "screen x -SillLayout 1x1", "sweep.devices'"),
                          ("a sweep without on=", "sweep q screens=one", "screens= and on="), ("a rule there is not", "known nothing * * : why", "not a line"), ("a known without its why", "known small * *", "not a line"),
                          ("a name with a dot", "screen a.b -SillX 1", "letters, digits"), ("a quote left open", "screen x '", "No closing"), ("another word", "photo x y", "not a line")]:
@@ -104,6 +104,7 @@ own = {x["name"]: x for x in s.plan(dev, mat, "q", made=["Sill agents B"])[0]}["
 ok("the day it is made, on it", (own["on"], own["window"], own["args"][1]) == ("Sill agents B", True, "device"))
 photos, left = s.plan(dev, mat, "q", there=lambda w: w != "SillTwo", speaks=lambda c: False)
 ok("what the commit lacks is left out, and said", [x["name"] for x in photos if x["screen"] == "two" or x["language"]] == [] and left == {"this commit has no SillTwo": ["two"], "this commit does not speak de": ["one"]}, repr(left))
+ok("a screen on which a clock runs says so", by["one.a.up"]["moves"] is True and by["two.a.up"]["moves"] is False)
 ok("--only", names(only=["two*", "*.side"]) == ["two.a.up", "one.a.side", "two.a.up.light"], repr(names(only=["two*", "*.side"])))
 order = [x["on"] for x in s.plan(devices, matrix, "full")[0]]
 ok("one simulator's photos are together", len([1 for a, b in zip(order, order[1:]) if a != b]) == len(set(order)) - 1)
@@ -161,6 +162,9 @@ ok("cut: not words that are nobody's (a window's own title in the picture)", rul
 wide = ("text", "Wide", [350, 200, 80, 20])
 ok("off the edge", rules(wide) == ["off the edge"])
 ok("off the edge: not in a row that moves sideways", rules((*wide, 0), scrolls=[([0, 190, 400, 40], [900, 40])]) == [])
+row_in_page = {"elements": [{"kind": "button", "label": "Low", "frame": [150, 756, 60, 44], "shown": [150, 756, 60, 44], "scroll": 1}],
+               "scrolls": [{"frame": [0, 100, 400, 700], "content": [400, 2000]}, {"frame": [0, 750, 400, 50], "content": [400, 50], "scroll": 0}]}
+ok("a row in a page that moves moves with it", s.findings(SCREEN, row_in_page, [], 0.5) == [], repr(s.findings(SCREEN, row_in_page, [], 0.5)))
 ok("off the edge: in a list that only moves down it is", rules((*wide, 0), scrolls=[([0, 100, 400, 600], [400, 1600])]) == ["off the edge"])
 ok("what is off the screen altogether is not on it", rules(("button", "Gone", [500, 0, 50, 50])) == [])
 under = ("button", "Under", [120, 20, 60, 44])
