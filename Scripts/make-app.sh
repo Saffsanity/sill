@@ -141,6 +141,14 @@ if [ "${SILL_RELEASE_NIGHTLY:-}" = 1 ]; then
 fi
 printf 'APPL????' > "$stage/Contents/PkgInfo"
 
+# The translations: Packaging/Localizable.xcstrings (the String Catalog the source's String(localized:)
+# and SwiftUI literals look up in Bundle.main) and Packaging/InfoPlist.xcstrings (macOS's prompts), each
+# compiled into one .lproj per language.
+xcrun --find xcstringstool >/dev/null 2>&1 || { echo "make-app.sh needs Xcode's xcstringstool for the translations: the Command Line Tools have none (xcode-select -s /Applications/Xcode.app)." >&2; exit 1; }
+for catalog in Localizable InfoPlist; do
+    xcrun xcstringstool compile "Packaging/$catalog.xcstrings" --output-directory "$stage/Contents/Resources"
+done
+
 # The icon. Packaging/AppIcon.icon, the Icon Composer document both apps use (design/AppIcon.svg's
 # iMac and iPad in layers, so the system draws them in Liquid Glass; design/README.md), goes to
 # actool, the compiler Xcode uses, which turns it into Assets.car (macOS 26+ masks and lights it)
@@ -182,11 +190,13 @@ cp "$icon_out"/compiled/* "$stage/Contents/Resources/" 2>/dev/null || true
 # Sill Microphone (docs/microphone-plan.md §3.2, §5.4): the Audio Server Plug-in, C, built for both
 # architectures whatever SILL_UNIVERSAL says (coreaudiod's driver service runs the Mac's own), into
 # Contents/Library/Audio, where Sill's Settings installs it from with the system's own password prompt.
-# Its version is the app's build number. Signed below, before the app, with the same identity.
+# Its CFBundleVersion is its own (Sources/SillMicrophone/Info.plist), never the app's build number: Settings offers an
+# update, which asks for an administrator's password and restarts the Mac's sound, when the copy in Sill has a higher
+# one than the installed copy. Raised only when the plug-in changes (Tests/checks/mic-setup/versions.txt).
+# Signed below, before the app, with the same identity.
 driver="$stage/Contents/Library/Audio/Sill Microphone.driver"
 mkdir -p "$driver/Contents/MacOS"
 cp Sources/SillMicrophone/Info.plist "$driver/Contents/Info.plist"
-/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $build_number" "$driver/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$stage/Contents/Info.plist")" "$driver/Contents/Info.plist"
 xcrun clang -std=c11 -O2 -Wall -Wno-unused-parameter -arch arm64 -arch x86_64 -mmacosx-version-min=14.0 -bundle \
     -framework CoreFoundation -o "$driver/Contents/MacOS/Sill Microphone" Sources/SillMicrophone/SillMicrophone.c
@@ -204,13 +214,21 @@ if [ "$camera" = 1 ]; then
     cp Packaging/CameraExtension-Info.plist "$ext/Contents/Info.plist"
     /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Packaging/Info.plist)" "$ext/Contents/Info.plist"
     /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $build_number" "$ext/Contents/Info.plist"
+    # Its one sentence in the app's languages (macOS says it when it asks whether to allow Sill Camera): a bundle finds its
+    # own only in an InfoPlist table, which the compiler names after the catalog's file. Not in the stamp below: words alone
+    # are no reason to replace the Sill Camera a Mac runs.
+    cam_words="$(mktemp -d)"
+    cp Packaging/CameraExtension-InfoPlist.xcstrings "$cam_words/InfoPlist.xcstrings"
+    mkdir -p "$ext/Contents/Resources"
+    xcrun xcstringstool compile "$cam_words/InfoPlist.xcstrings" --output-directory "$ext/Contents/Resources"
+    rm -rf "$cam_words"
     # What it is built from, as one hash that no build number, version or commit goes into (docs/camera-plan.md §25):
     # Sill for Mac keeps the Sill Camera already installed while the two have the same one.
     cam_archs="$(lipo -archs "$ext/Contents/MacOS/$cam_exe")"
     cam_stamp="$(Scripts/camera-stamp.sh --write "$ext/Contents/Info.plist" $cam_archs)"
     # Sill for Mac feeds Sill Camera through a camera device's stream, which macOS may count as using a camera
     # (docs/camera-plan.md §17, V2, open until Noah's first try): the words macOS shows if it asks, so the ask can never
-    # end Sill for want of them. Sill asks for no camera itself, and never uses this Mac's own.
+    # end Sill for want of them (Packaging/InfoPlist.xcstrings has them in the other languages). Sill asks for no camera itself, and never uses this Mac's own.
     /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string Sill passes the camera of your iPhone or iPad to apps on this Mac through Sill Camera. It never uses this Mac’s own camera." "$stage/Contents/Info.plist"
 fi
 # Signs Sill Camera before the app that seals it: "$@" are codesign's options for this build's path.

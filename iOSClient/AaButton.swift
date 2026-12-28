@@ -2,10 +2,10 @@ import Foundation
 import StreamProtocol
 
 /// Hide Aa When It Can’t Be Used (Settings, Look; Noah, 2026-12-23: "instead of greying out the Aa 1x button, if this
-/// toggle is on, hide it when not applicable"): whether the bar has the Aa button at all. Off, the default, Aa is always
-/// in the bar and dims where it can do nothing (`TextScale.selectable`: on the Desktop, on a window in the Mac's full
-/// screen, with nothing streaming, while another account has the Mac's screen). On, it is in the bar only while it works,
-/// and the bar's other buttons take its room by each bar's own rule: the thumbnails in a bar along the top or over the
+/// toggle is on, hide it when not applicable"; on by default since 2026-12-27: "Hiding it should be on default"): whether
+/// the bar has the Aa button at all. Off, Aa is always in the bar and dims where it can do nothing (`TextScale.selectable`:
+/// on the Desktop, on a window in the Mac's full screen, with nothing streaming, while another account has the Mac's
+/// screen). On, the default, it is in the bar only while it works, and the bar's other buttons take its room by each bar's own rule: the thumbnails in a bar along the top or over the
 /// keys, the row's equal shares on a phone held upright (`PhonePortraitLayout`'s `textSize`), Spotlight's button on its
 /// side (`DuoPosture.spotlightPlace`), never a button's size around the Duo's fold (`BarMetrics.clearing`).
 ///
@@ -14,10 +14,12 @@ import StreamProtocol
 ///
 /// Pure (Tests/checks/aa-button); StreamScreen's `AaFollows` keeps `held`.
 enum AaButton {
-    /// The UserDefaults key; this device's own, never sent. `-Sill.hideAaUnusable 1` turns it on for one run.
+    /// The UserDefaults key; this device's own, never sent. Written only as the switch is touched, so a device whose switch
+    /// never was has no value and follows `defaultOn`; one turned on, or on and off again, keeps that.
+    /// `-Sill.hideAaUnusable 0` turns it off for one run.
     static let key = "Sill.hideAaUnusable"
-    /// Off: Aa dims, as it has since 2026-10-29.
-    static let defaultOn = false
+    /// On (Noah, 2026-12-27). Off, Aa dims, as it did for everyone from 2026-10-29.
+    static let defaultOn = true
     /// How long after a window stopped streaming, with nothing in its place, Aa still stands in the bar, dimmed.
     static let hold: TimeInterval = 1
 
@@ -58,10 +60,10 @@ enum AaButton {
     }
 
     enum Copy {
-        static let title = "Hide Aa When It Can’t Be Used"
+        static let title = String(localized: "Hide Aa When It Can’t Be Used")
         /// Under the switch.
-        static let footnote = "Aa works on windows only. With this on it leaves the bar on the Desktop, instead of dimming, and comes back with the next window."
+        static let footnote = String(localized: "Aa changes a window’s text size, so it can’t do anything on the Desktop. With this on, it’s hidden there and comes back with your next window. With it off, it just dims.")
         /// In Look's summary.
-        static let summary = "the Aa button"
+        static let summary = String(localized: "the Aa button")
     }
 }

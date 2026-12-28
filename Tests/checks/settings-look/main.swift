@@ -5,7 +5,7 @@
 // SettingsMotion and SettingsPlace(Memory) from iOSClient/SettingsPlace.swift, played on a model of the pane's rows at the
 // Duo's sizes; SettingsLook from iOSClient/SettingsLook.swift; then SettingsPager.swift and HostSettingsPanel.swift (the two
 // arguments) as text.
-//   swiftc -O iOSClient/SettingsMenus.swift iOSClient/SettingsPlace.swift iOSClient/SettingsLook.swift Tests/checks/settings-look/main.swift -o .build/checks/settings-look/check
+//   swiftc -O iOSClient/SettingsMenus.swift iOSClient/SettingsFavorites.swift iOSClient/SettingsPlace.swift iOSClient/SettingsLook.swift Tests/checks/settings-look/main.swift -o .build/checks/settings-look/check
 import Foundation
 import CoreGraphics
 
@@ -55,6 +55,18 @@ check("how far down the room", seen(0, 9).share == 0 && seen(456, 900).share == 
 check("a group as tall as the room or taller: its top", seen(30, 300, 500, 500).share == 0 && seen(30, 300, 700, 500).share == 0)
 
 let menu = Mark.menu(.look), full = Mark.row(.fullScreen), stream = Mark.row(.stream), version = Mark.row(.version)
+let mute = Mark.favorite(.mute)
+check("scrolled down a long list of favorites: the favorite whole in view", Place.left([stream: seen(-300, 12, 200), mute: seen(20, 332), menu: seen(300, 612)])
+      == Place(mark: mute, share: seen(20, 332).share))
+check("one deleted is no place", {
+    var m = SettingsPlaceMemory()
+    m.laidOut("a", at: 0)
+    for (mark, from) in [(mute, CGFloat(332)), (menu, 612)] { m.stands(mark, seen(from, from), layout: "a", at: 0) }
+    for (mark, from) in [(mute, CGFloat(332)), (menu, 612)] { m.stands(mark, seen(from - 312, from), layout: "a", at: 2) }
+    let there = m.place?.mark
+    m.gone(mute)
+    return there == mute && m.place?.mark == menu
+}())
 check("rows at their top are left nowhere", Place.left([stream: seen(12, 12, 200), full: seen(212, 212)]) == nil && Place.left([:]) == nil)
 check("scrolled: the first row whole in view", Place.left([stream: seen(-188, 12, 200), full: seen(12, 212), menu: seen(300, 500)])
       == Place(mark: full, share: seen(12, 212).share))
@@ -363,17 +375,21 @@ for page in everyMenu {
           lines.first == SettingsMenus.summary(page, here, device: "iPhone") && lines.first == Look.current.lines(items).first && lines.count == items.count
           && lines.last == items.first.map { SettingsMenus.capitalized($0) })
 }
-check("b's four cards", Look.b.cards(everyMenu) == [[.picture, .sound], [.touch, .keyboard, .controllers, .pencil], [.files, .recording], [.connection, .look, .about]])
-check("b on an iPhone: the same without the Pencil", Look.b.cards(phoneMenus)[1] == [.touch, .keyboard, .controllers])
+check("b's four cards", Look.b.cards(everyMenu) == [[.picture, .sound], [.touch, .bar, .keyboard, .controllers, .pencil], [.files, .recording], [.connection, .look, .about]])
+check("b on an iPhone: the same without the Pencil", Look.b.cards(phoneMenus)[1] == [.touch, .bar, .keyboard, .controllers])
 check("every menu in one subject", Look.subjects.flatMap { $0 } == everyMenu)
 
-let applies = "Applies to every device streaming from Mac mini. The stream restarts for a moment."
+let applies = Look.applies(device: "iPhone", mac: "Mac mini")
+check("Frame Rate is this device's own, the rest every device's",
+      applies == "Frame Rate is for this iPhone. The others apply to every device streaming from Mac mini. The stream restarts for a moment.")
 let fast = "Ultra and Extreme need the USB cable or very fast Wi-Fi; if the picture lags, step down."
 func now(_ fps: Int, _ fastLink: Bool, _ shows: String?) -> String {
     Look.qualityNow(fps: fps, fastLink: fastLink, fastLinkNote: fast, showsNote: shows, applies: applies)
 }
 check("nothing to say of what is chosen: only that every device gets it", now(60, false, nil) == applies && now(30, false, nil) == applies)
 check("120 fps, shown: the rate it takes", now(120, false, nil) == "At 120 fps the stream gets twice Quality’s rate. " + applies)
+check("80 fps, shown: a third more, by the bits it really gets", now(80, false, nil) == "At 80 fps the stream gets a third more than Quality’s rate. " + applies)
+check("a rate set by hand on the Mac: no share claimed", now(100, false, nil) == "At 100 fps the stream gets more than Quality’s rate. " + applies)
 check("120 fps, not shown here: what this device shows instead", now(120, false, "This iPhone shows up to 60 fps.") == "This iPhone shows up to 60 fps. " + applies)
 check("a quality that needs the cable: that", now(60, true, nil) == fast + " " + applies)
 check("all of it, in order", now(120, true, "This iPhone shows up to 60 fps.") == fast + " This iPhone shows up to 60 fps. " + applies)
@@ -396,19 +412,20 @@ func part(_ text: String, _ from: String, to: String) -> String {
 let pagerBody = part(pager, "struct SettingsPager: View {", to: "/// The shadow a page's leading edge casts")
 check("the first screen is always there, the page over it", pagerBody.contains("ZStack(alignment: .topLeading) {\n            first\n")
       && pagerBody.contains("if let page, let over {\n                over\n") && !pagerBody.contains("first\n                .id(") && !panel.contains(".id(page)"))
-check("nothing inside either is animated by the slide, but a pager in it, which stills its own", pagerBody.contains(".still()") && pagerBody.contains(".still(!nests)")
+check("nothing inside either is animated by the slide, but a pager in it, which stills its own", pagerBody.contains(".still(!moves)") && pager.contains("    var moves = false\n") && pagerBody.contains(".still(!nests)")
       && pager.contains("        #endif\n        return transaction { if on { $0.animation = nil } }\n")
-      && panel.contains("nests: page == .connection, covered: !deep.isEmpty)") && panel.contains("nests: nests, covered: deep.count > i + 1))"))
+      && panel.contains("nests: page == .connection || page == .bar, covered: !deep.isEmpty || keyRowShown || tourRun != nil)") && panel.contains("nests: nests, covered: deep.count > i + 1))"))
 check("a swipe back is the page's on top", pagerBody.contains("SettingsBackSwipe(active: open && !covered, moved:"))
-check("and the slide itself is outside that", pagerBody.range(of: ".still()\n                .overlay {") != nil
+check("and the slide itself is outside that", pagerBody.range(of: ".still(!moves)\n                .overlay {") != nil
       && pagerBody.contains(".still(!nests)\n                    .background { Palette.bar.ignoresSafeArea(edges: .vertical) }"))
 check("nothing that moves reaches for the safe area beside it", !pager.contains("edges: .horizontal") && !pager.contains(".ignoresSafeArea()")
       && panel.components(separatedBy: ".ignoresSafeArea(edges: .horizontal)").count == 2
-      && panel.contains("back: goBack, held: heldPull,\n                          nests: page == .connection, covered: !deep.isEmpty)\n                .ignoresSafeArea(edges: .horizontal)"))
+      && panel.contains("back: goBack, held: heldPull,\n                          nests: page == .connection || page == .bar, covered: !deep.isEmpty || keyRowShown || tourRun != nil)\n")
+      && panel.contains("                .allowsHitTesting(tourRun == nil)\n                .accessibilityHidden(tourRun != nil || addingFavorites && layout.arrangement != .twoColumns)\n                .overlay(alignment: .topLeading) { adder(layout, topInset: geo.safeAreaInsets.top) }\n                .ignoresSafeArea(edges: .horizontal)\n"))
 // The words stood in their places while the ground came up behind them (Noah, 2026-12-23: "The background loads in too slowly
 // when accessing Settings"): `.move`, `.offset` or padding moves what a `still` screen draws at once and its ground slowly.
 check("a page and the first screen under it move as they are drawn, not as they are laid out",
-      pager.contains("content.modifier(MovedWhole(x: layoutDirection == .rightToLeft ? -x : x, y: 0).ignoredByLayout())")
+      pager.contains("content.modifier(MovedWhole(x: x, y: 0).ignoredByLayout())")
       && pager.contains("struct MovedWhole: GeometryEffect {") && !pager.contains(".move(edge:") && !pager.contains(".offset(") && !pager.contains(".padding(.leading, x)"))
 check("a page comes in from the trailing edge", pagerBody.contains("insertion: .modifier(active: Standing(x: width), identity: Standing(x: 0)),"))
 check("each frame of a move is drawn", pager.contains("get { AnimatablePair(x, y) }\n        set { x = newValue.first; y = newValue.second }"))
@@ -425,7 +442,7 @@ check("under Settings nothing is published that only the screen under it shows",
       && client.contains("if !self.underSettings || self.windows != list.windows { self.windows = list.windows }")
       && client.contains("if !self.underSettings || self.active != list.active { self.active = list.active }"))
 check("and the windows' pictures that came meanwhile are shown once it has gone", client.contains("if !came.isEmpty { thumbnails.merge(came) { $1 } }")
-      && streamScreen.contains(".modifier(SettingsCovers(client: client, open: settingsOpen))")
+      && streamScreen.contains(".modifier(SettingsCovers(client: client, open: settingsOpen, quickOpened: quickOpenShown))")
       && pager.contains("{ if opening == left { client.underSettings = false } }")
       && pager.contains(".onDisappear { client.underSettings = false }") && pager.contains("static let gone = 2.0"))
 let scroller = part(panel, "    private func part<Content: View>(", to: "    // MARK: Header and foot (pinned)")
@@ -442,10 +459,9 @@ check("the pane, a page and going back move alike, over when they look it", page
 check("the page comes with the finger, its rows still", pagerBody.contains("moved: { pull = CGFloat($0) }") && pagerBody.contains(".scrollDisabled(pull > 0)"))
 check("let go, it goes the rest of the way and no further", pagerBody.contains("removal: .modifier(active: Standing(x: width - SettingsMotion.page(width: width, pull: drawn)),"))
 check("a page gone while a finger held it leaves the next one in its place", pagerBody.contains(".onChange(of: open) { _, open in if !open { pull = 0 } }"))
-check("a finger's stroke, once a swipe, is nothing else", panel.contains("takeStroke(from: pan, in: view)") && panel.contains("other.isEnabled = false\n                    other.isEnabled = true"))
 check("Reduce Motion: nothing slides", pagerBody.contains("if fades { return .opacity.lettingGo }") && pagerBody.contains("let drawn = fades ? 0 : pull")
       && pagerBody.contains(".standing(at: fades ? 0 : SettingsMotion.first("))
-check("each row known by its place, but the menus' group by its menus", panel.contains(".modifier(SettingsMark(row == .menus ? nil : .row(row)))")
+check("each row known by its place, but the menus' group by its menus", panel.contains(".modifier(SettingsMark(row == .menus || row == .favorites ? nil : .row(row)))")
       && panel.contains(".modifier(SettingsMark(.menu(p)))"))
 check("the rows go back to their place whenever they are laid out again", scroller.contains(".settingsPlace(screen, reader)")
       && pager.contains("onAppear { screen.place.restore(reader, in: screen.layout) }") && pager.contains(".onChange(of: screen.layout) { _, layout in screen.place.restore(reader, in: layout) }"))
@@ -455,8 +471,9 @@ check("but not scrolled there as Settings comes up again: their scroll view is m
       && pager.contains("defaultScrollAnchor(screen.place.start(screen).at.map { UnitPoint(x: 0.5, y: $0) }, for: .initialOffset)")
       && pager.contains("{ $0.contentSize.height - $0.containerSize.height } action: { _, furthest in\n                    screen.place.goes(furthest, in: screen)"))
 check("nor made twice to see whether they fit, once they are known to scroll",
-      panel.contains("if screen.place.start(screen.scrolling(scroll)).scrolls {\n            scrolling\n        } else {\n            ViewThatFits(in: .vertical) {"))
-check("a menu's place noted as it opens, the page's own begun afresh", panel.contains("firstPlace.opens(p)\n        pagePlace.forget()\n        withAnimation(pageMotion) { page = p }"))
+      panel.contains("if offersTour || screen.place.start(screen.scrolling(scroll)).scrolls {\n            scrolling\n        } else {\n            ViewThatFits(in: .vertical) {"))
+check("a menu's place noted as it opens, the page's own begun afresh", panel.contains("firstPlace.opens(p)\n        pagePlace.forget()\n")
+      && panel.contains("        jump = 1\n        withAnimation(pageMotion) { page = p }"))
 check("the first screen's place kept for as long as this device stays connected", pager.contains("kept.connected == client.connectedAt { return kept.keeper }"))
 check("the looks asked in one place each", panel.contains("let look = SettingsLook.shown") && panel.contains("let notes = SettingsLook.shown.notes")
       && panel.contains("SettingsLook.shown.fullScreenNote(whole: FullScreenPolicy.Copy.footnote)"))
@@ -464,10 +481,68 @@ check("a menu's line the first that fits here, measured again as the text grows,
       panel.contains("ViewThatFits(in: .horizontal) { ForEach(lines, id: \\.self) { Text($0) } }.id(typeSize)") && panel.contains(".accessibilityLabel(whole)"))
 let header = part(pager, "struct SettingsPageHeader<Done: View>: View {", to: "#if DEBUG")
 check("a page's name on a line of its own, its gap SettingsPane's, growing with the text", header.contains("@ScaledMetric(relativeTo: .title3) private var gap = SettingsPane.titleGap")
-      && header.contains("VStack(alignment: .leading, spacing: gap) {") && header.contains(".lineLimit(2)\n                .fixedSize(horizontal: false, vertical: true)"))
-check("one header for every page, whatever the look or the screen", panel.components(separatedBy: "SettingsPageHeader(title: deep?.title ?? page.title, way: deep?.back ?? SettingsMenus.back, hint: deep?.backHint ?? SettingsMenus.backHint, words: words, focus: $headerFocus, back: goBack) { doneButton }").count == 2
+      && header.contains("VStack(alignment: .leading, spacing: gap) {") && header.contains(".lineLimit(2)\n                    .fixedSize(horizontal: false, vertical: true)"))
+check("one header for every page, whatever the look or the screen", panel.components(separatedBy: "SettingsPageHeader(title: deep?.title ?? page.title, way: deep?.back ?? SettingsMenus.back, hint: deep?.backHint ?? SettingsMenus.backHint, words: words, focus: $headerFocus, name: deep.map(HeaderFocus.deep) ?? .page, back: goBack) { doneButton }").count == 2
       && !header.contains("SettingsLook"))
 check("Done on the way back's line, where the first screen has it", header.contains("Text(verbatim: \"\\u{200B}\").font(.title3.weight(.semibold))"))
+
+// MARK: - Two pages side by side (SettingsBook; Noah, 2026-12-25)
+
+// The row of pages laid out for the level it goes to and drawn from the one it came from: at the move's first frame every page
+// stands where it was, at its last where it is laid out, and in between all of them together.
+for turn in [495.5, 475.5, 566.5, 688] as [CGFloat] {
+    for (from, to) in [(0, 1), (1, 2), (2, 3), (3, 2), (2, 1), (1, 0), (0, 2)] as [(CGFloat, CGFloat)] {
+        for page in stride(from: CGFloat(0), through: 4, by: 1) {
+            func drawn(_ at: CGFloat) -> CGFloat { (page - to) * turn + SettingsMotion.strip(level: to, at: at, turn: turn) }
+            let whole = [0, 0.25, 0.5, 1].allSatisfy { p in abs(drawn(from + (to - from) * p) - (page - from - (to - from) * p) * turn) < 0.001 }
+            check("\(turn) a page, \(from) to \(to), page \(page): from where it stood to where it is laid out", whole
+                  && abs(drawn(from) - (page - from) * turn) < 0.001 && abs(drawn(to) - (page - to) * turn) < 0.001)
+        }
+    }
+}
+for (width, turn) in [(951, 495.5), (951, 475.5), (1133, 566.5), (1376, 688)] as [(CGFloat, CGFloat)] {
+    check("\(width) wide: the pages stay under the finger, to a page and no further",
+          [0, 40, 80, 300].allSatisfy { abs(SettingsMotion.strip(pull: $0 / width, width: width, turn: turn) * turn - $0) < 0.001 }
+          && SettingsMotion.strip(pull: 0.9, width: width, turn: turn) == 1 && SettingsMotion.strip(pull: -0.1, width: width, turn: turn) == 0)
+}
+check("no page's way, nothing drawn", SettingsMotion.strip(pull: 0.5, width: 900, turn: 0) == 0)
+
+let bookFile = source(5, "iOSClient/SettingsBook.swift")
+let book = part(bookFile, "struct SettingsBook: View {", to: "// MARK: - The row that is open")
+check("each page laid out at rest at once, its controls not animated, and drawn along with all the others",
+      book.contains("                    .offset(x: page.x)\n                    .still()\n                    .modifier(Turned(at: CGFloat(level) - drawn, level: CGFloat(level), turn: fades ? 0 : turn).ignoredByLayout())\n")
+      && book.contains("        get { at }\n        set { at = newValue }\n") && book.contains("SettingsMotion.strip(level: level, at: at, turn: turn), y: 0)"))
+check("right to left: SwiftUI turns the pages' places and their slide round, nothing here does it again",
+      !book.contains("layoutDirection") && !pager.contains("layoutDirection == .rightToLeft ? -x"))
+check("right to left: the way back and the rows' chevrons point the way the pages go", pager.contains("Image(systemName: \"chevron.backward\")")
+      && panel.contains("Image(systemName: \"chevron.forward\")") && !pager.contains("\"chevron.left\"") && !panel.contains("\"chevron.right\""))
+check("the room of the header over the list of menus is a header's, the Mac's name unseen in it", panel.contains(
+      "case .menus: headerRow(words: words, done: false, focus: .unseen).opacity(0).allowsHitTesting(false).accessibilityHidden(true)\n")
+      && panel.contains("        .fixedSize(horizontal: false, vertical: true)\n    }\n\n    private func leafName("))
+check("the way back comes in once the Mac's name has slid from under it", header.contains(".animation(shows > 0 ? .easeOut(duration: 0.16).delay(0.14) : .easeOut(duration: 0.1), value: shows > 0)"))
+check("nothing over the middle: no ground, no shade, no edge of a page's own", !book.contains("Palette.") && !book.contains("PageEdge") && !book.contains("Color.")
+      && !book.contains("Rectangle(") && !book.contains(".background {"))
+check("a page kept while what opened from it is open, known by what it is", book.contains("ForEach(Array(pages.enumerated()), id: \\.element.id) { i, page in"))
+check("a page comes in with the row and goes out with it, touches let go", book.contains("Standing(x: CGFloat(jump) * turn), identity: Standing(x: 0)),")
+      && book.contains("removal: .modifier(active: Standing(x: (1 - drawn) * turn), identity: Standing(x: 0))).lettingGo\n") && book.contains(".transition(turning(drawn))"))
+check("Reduce Motion: nothing slides, a finger draws nothing", book.contains("if fades { return .opacity.lettingGo }") && book.contains("        guard !fades else { return }\n        pull = Pull("))
+check("only the two pages in view are touched and read", book.contains(".allowsHitTesting(i >= level)") && book.contains(".accessibilityHidden(i < level)"))
+check("the swipe back, on any page but the start; what it drew is nothing once a page back", book.contains("SettingsBackSwipe(active: level > 0 && !covered, moved: { draw(CGFloat($0)) }, settle: settle, back: back)")
+      && book.contains("let drawn = pull.level == level ? pull.share : 0") && book.contains(".scrollDisabled(drawn > 0)"))
+check("the way back and Done over the pages, the way back only with a menu open", book.contains("bar(level > 0 ? 1 - (level == 1 ? drawn : 0) : 0)\n                .zIndex(100)")
+      && header.contains(".disabled(shows == 0)\n        .accessibilityHidden(shows == 0)"))
+check("two pages where the layout has them, else one list, the same menu open in both", panel.contains("        if l.arrangement == .twoColumns {\n") && panel.contains("first: AnyView(book(l)), over: keyRowEditor(l),") && panel.contains("nests: true, covered: tourRun != nil, moves: true)\n        } else {\n            SettingsPager(page: page,")
+      && panel.contains("x: l.stands(i - level), view: AnyView(leafPage(l, leaf, leads: i <= level, on: i == level))") && panel.contains("width: l.span.width, turn: l.turn, jump: jump,"))
+check("a turn from one list to two pages leaves neither fading over the other",
+      panel.contains("                .transaction(value: layout.arrangement) { $0.animation = nil }\n"))
+check("another menu from the list on the left: its page at once, no slide", panel.contains("        guard page == nil else { page = p; return }\n        jump = 1\n"))
+check("Connection Test from the first page's warning comes two pages on", panel.contains("jump = page == nil ? 2 : 1\n"))
+check("a page's scroll place its own wherever it stands", panel.contains("opened: leaf == .first ? l.macScroll : l.deviceScroll)") && pager.contains("let at = opened ?? scroll\n"))
+check("the open menu marked in the list, Connection Test and All Figures in theirs, only on two pages",
+      panel.contains(".modifier(OpenRow(open: page == p, first: p == card.first, last: p == card.last))") && panel.contains(".modifier(OpenRow(open: !deep.isEmpty))")
+      && panel.contains("figuresOpen: deep.contains(.figures)") && bookFile.contains("let shown = open && marks\n") && book.contains(".environment(\\.settingsMarks, true)")
+      && bookFile.contains("static let defaultValue = false"))
+check("Recording's Stop on the left page, whichever that is", panel.contains("                .opacity(on ? 1 : 0)\n                .allowsHitTesting(on)\n"))
 
 print("\(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

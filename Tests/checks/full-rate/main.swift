@@ -65,28 +65,26 @@ do {
 /// What the screen is asked for at each of `seconds`' frames, a stream of `stream` fps moving all the time, on a screen of
 /// `screen` Hz: the faster of the two asks, 60 where neither asks. Its times, from 0.
 func rates(stream: Int, screen: Int, seconds: Int, _ play: (inout FullRatePolicy, Double) -> Void = { _, _ in }) -> [(t: Double, hz: Int, moves: Bool)] {
-    var motion = FramePace.Motion(), policy = FullRatePolicy()
+    var follows = FramePace.Follow(), policy = FullRatePolicy()
+    follows.runs(top: FramePace.ask(stream: stream, screen: screen, phone: true), screen: screen, phone: true)
     return (0..<seconds * stream).map { frame in
         let t = Double(frame) / Double(stream), now = 1_000 + t
-        motion.frame(at: now)
+        _ = follows.frame(at: now)
+        _ = follows.refreshed(at: now)
         play(&policy, t)
-        let picture = motion.moves(at: now) ? FramePace.ask(stream: stream, screen: screen)?.preferred : nil
-        let own = policy.asks(at: now) ? FramePace.ask(stream: screen, screen: screen)?.preferred : nil
-        return (t, max(picture ?? 60, own ?? 60), motion.moves(at: now))
+        let own = policy.asks(at: now) ? FramePace.full(screen: screen)?.preferred : nil
+        return (t, max(follows.ask(at: now)?.preferred ?? (follows.moves ? 0 : 60), own ?? 0), follows.moves)
     }
 }
-do {
-    let r = rates(stream: 60, screen: 120, seconds: 60)
-    check("a 60 fps stream, its picture moving, nothing of Sill's: the screen rests at 60 throughout", r.dropFirst(4).allSatisfy(\.moves) && r.allSatisfy { $0.hz == 60 })
-}
-check("a 30 fps one too", rates(stream: 30, screen: 120, seconds: 10).allSatisfy { $0.hz == 60 })
-do {
-    let r = rates(stream: 60, screen: 120, seconds: 10) { p, t in if t >= 3 && t < 4 { p.drawn(at: 1_000 + t) } }
-    check("over it a move of a second: 120 from its first frame to half a second after its last, 60 before and after",
-          r.allSatisfy { $0.hz == ($0.t >= 3 && $0.t < 4.48 ? 120 : 60) })
+for stream in [30, 60, 80] {
+    let r = rates(stream: stream, screen: 120, seconds: 60)
+    check("a \(stream) fps stream, its picture moving, nothing of Sill's: the screen at \(stream) throughout", r.dropFirst(4).allSatisfy { $0.moves && $0.hz == stream })
+    let m = rates(stream: stream, screen: 120, seconds: 10) { p, t in if t >= 3 && t < 4 { p.drawn(at: 1_000 + t) } }.dropFirst(4)
+    check("over it a move of a second: 120 from its first frame to half a second after its last, \(stream) before and after",
+          m.allSatisfy { $0.hz == ($0.t >= 3 && $0.t < 4.5 - 1 / Double(stream) - 0.0001 ? 120 : stream) || abs($0.t - 4.5) < 0.05 })
 }
 check("a 120 fps stream: its own ask, a move or not", rates(stream: 120, screen: 120, seconds: 10) { p, t in if t < 2 { p.drawn(at: 1_000 + t) } }.dropFirst(4).allSatisfy { $0.hz == 120 })
-check("a 60 Hz screen: 60, whatever moves", rates(stream: 120, screen: 60, seconds: 10) { p, t in p.drawn(at: 1_000 + t) }.allSatisfy { $0.hz == 60 })
+check("a 60 Hz screen: nothing asked, whatever moves", rates(stream: 120, screen: 60, seconds: 10) { p, t in p.drawn(at: 1_000 + t) }.dropFirst(4).allSatisfy { $0.hz == 0 })
 
 // MARK: The curves
 

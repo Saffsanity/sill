@@ -114,9 +114,10 @@ enum PictureInPicturePolicy {
     }
 
     /// The Mac's sound is heard: the app and this window's scene in the foreground, as before Picture in
-    /// Picture, or Picture in Picture playing. (Muted and Send Audio are the sound's own: AudioOutput.)
-    static func soundHeard(appForeground: Bool, sceneForeground: Bool, pip: State) -> Bool {
-        (appForeground && sceneForeground) || (pip.active && !pip.paused)
+    /// Picture, or Picture in Picture playing, or `inCall`: this window's microphone goes on with Sill away, and whoever
+    /// is heard there hears too (LiveActivities.hearsMac). (Muted and Send Audio are the sound's own: AudioOutput.)
+    static func soundHeard(appForeground: Bool, sceneForeground: Bool, pip: State, inCall: Bool = false) -> Bool {
+        (appForeground && sceneForeground) || (pip.active && !pip.paused) || inCall
     }
 
     /// Sill runs as in the foreground for what it does by itself only there (the automatic reconnect's dials
@@ -270,16 +271,16 @@ enum PictureInPicturePolicy {
 
     enum Copy {
         /// The switch's title, in the Settings panel's This iPad (This iPhone) group.
-        static let title = "Picture in Picture"
+        static var title: String { String(localized: "Picture in Picture") }
 
         /// Under the switch: what it does, what the window shows, how to come back, and iOS's own switch,
         /// without which iOS never starts it (the plan's open question 2). Named, not where it is: an iPhone
         /// keeps it in Settings › General › Picture in Picture, and iPadOS 26 moved the iPad's (a person's
-        /// report puts it under Multitasking & Gestures), so a path could be wrong on one of them.
-        static func footnote(mac: String) -> String {
-            "Leave Sill while \(mac)’s picture shows, and it keeps playing in a small window over your other apps, "
-                + "with its sound when Send Audio is on. That window only shows the picture: tap it to come back to Sill. "
-                + "iOS starts it only while its own Start PiP Automatically setting is on."
+        /// report puts it under Multitasking & Gestures), so a path could be wrong on one of them. `device`: "iPhone" or
+        /// "iPad", whose system is iPadOS.
+        static func footnote(mac: String, device: String) -> String {
+            let system = device == "iPad" ? "iPadOS" : "iOS"
+            return String(localized: "Leave Sill while \(mac)’s picture shows, and it keeps playing in a small window over your other apps, with its sound when Send Audio is on. That window only shows the picture: tap it to come back to Sill. \(system) starts it only while its own Start PiP Automatically setting is on.")
         }
     }
 }

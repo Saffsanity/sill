@@ -29,6 +29,8 @@ struct StatusPresentation: Equatable {
             /// "‹device› Wants to Pair": its window forward while it shows the code (`showing`), else
             /// a window opened on the Mac, asked by that device (its paired-style name).
             case pairingRequest(name: String, showing: Bool)
+            /// The question about a device on the USB cable, forward (CableAsk).
+            case cableQuestion
             case none
         }
         var title: String
@@ -71,6 +73,8 @@ struct StatusPresentation: Equatable {
     var fileStops: [FileStop] = []
     /// Show in Finder under the card: the files from devices the card says were received.
     var fileReveal: [URL] = []
+    /// The device whose key keeps this Mac awake (HostStatusSnapshot.stayAwake), for the menu's Stay Awake line.
+    var stayAwake: String?
 
     struct FileStop: Equatable {
         var id: ObjectIdentifier
@@ -102,49 +106,60 @@ enum StatusText {
         // A device's microphone that Sill Microphone hears comes next (docs/microphone-plan.md §8): the Mac's person
         // sees whose microphone an app on this Mac records from.
         let notes = [recordingSubtitle(s), microphoneSubtitle(s), explanation].compactMap { $0 }
-        let subtitle = notes.isEmpty ? nil : notes.joined(separator: " ")
+        let subtitle = notes.isEmpty ? nil : notes.joined(separator: sentenceGap)
 
         var attention: [StatusPresentation.Attention] = []
         if !permissions.screenRecording {
-            attention.append(.init(title: "Allow Screen Recording…", subtitle: "Needed to show your windows on your devices.",
+            attention.append(.init(title: String(localized: "Allow Screen Recording…"),
+                                   subtitle: String(localized: "Needed to show your windows on your devices."),
                                    action: .allowScreenRecording))
         }
         if !permissions.accessibility {
-            attention.append(.init(title: "Allow Accessibility…", subtitle: "Devices can watch but not click or type.",
+            attention.append(.init(title: String(localized: "Allow Accessibility…"),
+                                   subtitle: String(localized: "Devices can watch but not click or type."),
                                    action: .allowAccessibility))
         }
         // Kept to one line no wider than the rest of the menu: a menu item's subtitle does not wrap.
         if s.softwareEncoder, s.hardwareEncoderStuck {
-            attention.append(.init(title: "Hardware Encoder Stuck",
-                                   subtitle: "Streaming with the software encoder, up to 60 fps. Restarting the Mac fixes this.",
+            attention.append(.init(title: String(localized: "Hardware Encoder Stuck"),
+                                   subtitle: String(localized: "Streaming with the software encoder, up to 60 fps. Restarting the Mac fixes this."),
                                    action: .none))
         } else if s.softwareEncoder {
-            attention.append(.init(title: "Hardware Encoder Busy",
-                                   subtitle: "Streaming with the software encoder, up to 60 fps, until it is free again.",
+            attention.append(.init(title: String(localized: "Hardware Encoder Busy"),
+                                   subtitle: String(localized: "Streaming with the software encoder, up to 60 fps, until it is free again."),
                                    action: .none))
         }
         let remotePortTaken = remotePortInUse(s.remote)
         if let port = remotePortTaken {
-            attention.append(.init(title: "Remote Access Can’t Start", subtitle: "Port \(port) is in use by another app.",
+            attention.append(.init(title: String(localized: "Remote Access Can’t Start"),
+                                   subtitle: String(localized: "Port \(String(port)) is in use by another app."),
                                    action: .showRemoteAccess))
         }
         // Pairing at home (docs/home-pairing-plan.md §6.4).
         let request = pairingRequest(s.remote, now: now, windowShown: pairingWindowShown)
         if let request { attention.append(request) }
+        // This Mac asks before it pairs a device on the USB cable (CableAsk): as long as the question is up.
+        let question = s.remote?.cableQuestion
+        if let question {
+            attention.append(.init(title: DeviceNames.askTitle(question.asker ?? question.kind), subtitle: CableAsk.Words.menuLine,
+                                   action: .cableQuestion))
+        }
         if let at = s.remote?.olderDeviceAt, now.timeIntervalSince(at) < olderDeviceShownFor {
-            attention.append(.init(title: "An iPhone or iPad Needs Sill Updated", subtitle: "It tried to connect with an older Sill.",
+            attention.append(.init(title: String(localized: "An iPhone or iPad Needs Sill Updated"),
+                                   subtitle: String(localized: "It tried to connect with an older Sill."),
                                    action: .none))
         }
         let homeDoorClosed = homeDoorUnavailable(s.remote)
         if homeDoorClosed {
-            attention.append(.init(title: "Devices Can’t Connect", subtitle: "Sill couldn’t use its key in your keychain.",
+            attention.append(.init(title: String(localized: "Devices Can’t Connect"),
+                                   subtitle: String(localized: "Sill couldn’t use its key in your keychain."),
                                    action: .showDevices))
         }
         // The macOS firewall blocks Sill (FirewallRule): its line and command are in Settings › General.
         // Not beside the keychain's: with no home door there is nothing for the firewall to block.
         let firewallBlocks = !homeDoorClosed ? s.firewall.flatMap(FirewallRule.Copy.menuSubtitle) : nil
         if let firewallBlocks {
-            attention.append(.init(title: "Devices Can’t Connect", subtitle: firewallBlocks, action: .showGeneral))
+            attention.append(.init(title: String(localized: "Devices Can’t Connect"), subtitle: firewallBlocks, action: .showGeneral))
         }
         // Devices reach this Mac, and something holds their connections before Sill sees a byte (StallRun, issue #314).
         // Not beside either line above: with one of those nobody gets this far, and it says why.
@@ -164,7 +179,7 @@ enum StatusText {
         // waiting to pair, a closed home door, a firewall that blocks Sill, something that holds every
         // connection and a Sill Camera that didn't start need the user too; an older device is only news.
         let glyph: StatusGlyph.State
-        if startupError != nil || isFailed(s.network) || remotePortTaken != nil || request != nil || homeDoorClosed
+        if startupError != nil || isFailed(s.network) || remotePortTaken != nil || request != nil || question != nil || homeDoorClosed
             || firewallBlocks != nil || stalls || cameraNotice != nil
             || (!s.synthetic && !(permissions.screenRecording && permissions.accessibility)) {
             glyph = .attention
@@ -184,11 +199,12 @@ enum StatusText {
                                   virtualDisplayNote: virtualDisplayNote(s),
                                   virtualDesktopNote: virtualDesktopNote(s, on: virtualDesktopOn),
                                   directWirelessNote: DirectWirelessWords.menuSubtitle(resting: s.directResting),
-                                  tooltip: "Sill — \(header)", accessibilityLabel: "Sill, \(header)",
+                                  tooltip: String(localized: "Sill — \(header)"), accessibilityLabel: String(localized: "Sill, \(header)"),
                                   advertisedName: name, remoteAccessNote: remoteAccessNote(s.remote),
                                   canPair: s.remote.map { $0.identityProblem == nil } ?? false, away: s.away,
                                   fileTargets: s.fileTargets.map { .init(id: $0.id, key: $0.key, name: shortName($0.name)) },
-                                  files: fileRows(s), fileStops: fileStops(s), fileReveal: fileReveal(s))
+                                  files: fileRows(s), fileStops: fileStops(s), fileReveal: fileReveal(s),
+                                  stayAwake: s.stayAwake.map { shortName($0) })
     }
 
     /// The transfers as the menu says them, each device by its short name.
@@ -244,12 +260,12 @@ enum StatusText {
         let asker = request.asker ?? shortName(request.name)
         var subtitle: String
         switch request.reason {
-        case "showing": subtitle = "A code is showing."
+        case "showing": subtitle = String(localized: "A code is showing.")
         case "locked": subtitle = DeviceNames.askLockedLine(asker)
-        default: subtitle = "Click to show a code."
+        default: subtitle = String(localized: "Click to show a code.")
         }
         let note = request.reason == "locked" ? nil : PairingWindowSharing.requestNote(switchOn: windowShown)
-        if let note { subtitle += " " + note }
+        if let note { subtitle += sentenceGap + note }
         return .init(title: DeviceNames.askTitle(asker), subtitle: subtitle,
                      action: .pairingRequest(name: request.name, showing: request.reason == "showing"))
     }
@@ -271,65 +287,68 @@ enum StatusText {
     /// couldn’t be used".
     static func remoteAccessNote(_ r: RemoteStatus?) -> String? {
         guard let r else { return nil }
-        if r.identityProblem != nil { return "Unavailable: the keychain couldn’t be used" }
-        guard r.remoteAccess else { return "Off" }
+        if r.identityProblem != nil { return String(localized: "Unavailable: the keychain couldn’t be used") }
+        guard r.remoteAccess else { return String(localized: "Off") }
         switch r.listener {
-        case .portInUse(let port): return "Port \(port) is in use"
-        case .failed: return "Couldn’t start; trying again"
+        case .portInUse(let port): return String(localized: "Port \(String(port)) is in use")
+        case .failed: return String(localized: "Couldn’t start; trying again")
         case .off, .listening: break
         }
         var ways: [String] = []
         for a in r.addresses where a.kind == MacAddress.vpn && !ways.contains(a.via) { ways.append(a.via) }
-        if r.internetAccess { ways.append("the internet") }
-        guard let last = ways.last else { return "On · no VPN on this Mac" }
-        return "On · " + (ways.count == 1 ? last : ways.dropLast().joined(separator: ", ") + " and " + last)
+        if r.internetAccess { ways.append(String(localized: "the internet")) }
+        guard let last = ways.last else { return String(localized: "On · no VPN on this Mac") }
+        let first = ways.dropLast().joined(separator: String(localized: "ListSeparator", defaultValue: ", ", comment: "Between the items of a list but the last two"))
+        let list = ways.count == 1 ? last : String(localized: "\(first) and \(last)", comment: "The last two items of a list")
+        return String(localized: "On · \(list)")
     }
 
     /// The header and its explanation; the first match wins.
     private static func headline(_ s: HostStatusSnapshot, _ permissions: PermissionState, _ startupError: String?,
                                  _ hasCoordinator: Bool) -> (String, String?) {
-        if let startupError { return ("Sill Couldn’t Start", startupError) }
-        if !hasCoordinator { return ("Starting…", nil) }
+        if let startupError { return (String(localized: "Sill Couldn’t Start"), startupError) }
+        if !hasCoordinator { return (String(localized: "Starting…"), nil) }
         // No listener at all (fail closed): no device can find or reach this Mac.
         if homeDoorUnavailable(s.remote) {
-            return ("Not Visible on the Network",
-                    "Sill couldn’t use its key in your keychain. Quit Sill and open it again, and choose Always Allow if the keychain asks.")
+            return (String(localized: "Not Visible on the Network"),
+                    String(localized: "Sill couldn’t use its key in your keychain. Quit Sill and open it again, and choose Always Allow if the keychain asks."))
         }
         switch s.network {
         case .starting:
-            return ("Starting…", nil)
+            return (String(localized: "Starting…"), nil)
         case .failed(let error):
-            return ("Not Visible on the Network", ListenerRetry.subtitle(error: error))
+            return (String(localized: "Not Visible on the Network"), ListenerRetry.subtitle(error: error))
         case .waiting:
-            return ("Waiting for the Network",
-                    "Sill appears on your iPhone and iPad once this Mac is on Wi-Fi or Ethernet and Local Network access is allowed.")
+            return (String(localized: "Waiting for the Network"),
+                    String(localized: "Sill appears on your iPhone and iPad once this Mac is on Wi-Fi or Ethernet and Local Network access is allowed."))
         case .notAdvertised(let port):
-            return ("Test Pattern Mode", "Not advertised; test clients connect to port \(port).")
+            return (String(localized: "Test Pattern Mode"), String(localized: "Not advertised; test clients connect to port \(String(port))."))
         case .registering, .advertising:
             break
         }
         if !permissions.screenRecording {
-            return ("Screen Recording Is Off", "Devices can connect but can’t see any windows.")
+            return (String(localized: "Screen Recording Is Off"), String(localized: "Devices can connect but can’t see any windows."))
         }
         let count = s.devices.count
         if count > 0 {
-            let who = count == 1 ? (shortName(s.devices[0]) ?? "a Device") : "\(count) Devices"
+            let who = count == 1 ? (shortName(s.devices[0]) ?? String(localized: "a Device")) : String(localized: "\(count) Devices")
             // The off-console view (docs/off-console-plan.md): what the devices see is not this Mac's screen.
-            if s.stream != nil { return ("Streaming to \(who)", s.offConsoleView ? offConsoleViewSubtitle : nil) }
-            let connected = count == 1 ? (shortName(s.devices[0]) ?? "Device") : "\(count) Devices"
+            if s.stream != nil { return (String(localized: "Streaming to \(who)"), s.offConsoleView ? offConsoleViewSubtitle : nil) }
+            let connected = count == 1 ? String(localized: "\(shortName(s.devices[0]) ?? String(localized: "Device")) Connected")
+                : String(localized: "Devices Connected (two or more)", defaultValue: "\(count) Devices Connected", comment: "The menu’s first line while two or more are connected")
             // A device recording says so instead of "Pick a window…" (`present` puts it first); a capture macOS
             // stopped (CaptureRestart): what Sill does about it, else the usual ask.
-            let pick = recordingSubtitle(s) == nil ? "Pick a window on the device to start streaming." : nil
-            return ("\(connected) Connected", s.offConsoleView ? offConsoleViewSubtitle : s.captureNote ?? pick)
+            let pick = recordingSubtitle(s) == nil ? String(localized: "Pick a window on the device to start streaming.") : nil
+            return (connected, s.offConsoleView ? offConsoleViewSubtitle : s.captureNote ?? pick)
         }
         if case .advertising(let name) = s.network {
-            return ("Waiting for a Device", "Open Sill on your iPhone or iPad. This Mac appears as “\(name)”.")
+            return (String(localized: "Waiting for a Device"), String(localized: "Open Sill on your iPhone or iPad. This Mac appears as “\(name)”."))
         }
-        return ("Waiting for a Device", "Registering on the local network…")
+        return (String(localized: "Waiting for a Device"), String(localized: "Registering on the local network…"))
     }
 
     /// Under the header while the off-console view applies (HostStatusSnapshot.offConsoleView).
-    static let offConsoleViewSubtitle = "Another user is on this Mac’s screen. Devices see this account, and can’t click or type in it."
+    static var offConsoleViewSubtitle: String { String(localized: "Another user is on this Mac’s screen. Devices see this account, and can’t click or type in it.") }
 
     /// Under the header while devices record the stream (#284; their reports, `Device.recording`):
     /// "iPad is recording the stream.", "2 devices are recording the stream."; nil while none does.
@@ -338,8 +357,8 @@ enum StatusText {
         let recording = s.devices.filter(\.recording)
         switch recording.count {
         case 0: return nil
-        case 1: return "\(shortName(recording[0]) ?? "A device") is recording the stream."
-        default: return "\(recording.count) devices are recording the stream."
+        case 1: return String(localized: "\(shortName(recording[0]) ?? String(localized: "A device")) is recording the stream.")
+        default: return String(localized: "\(recording.count) devices are recording the stream.")
         }
     }
 
@@ -347,9 +366,9 @@ enum StatusText {
     /// Microphone hears iPad."; while the Mac refuses one for a minute, that, and that it is taken again; else nil.
     static func microphoneSubtitle(_ s: HostStatusSnapshot) -> String? {
         guard let d = s.devices.first(where: \.microphone) else {
-            return s.devices.first(where: \.microphoneRefused).map { MicrophoneSetup.Copy.refused(device: $0.name.map(shortName)) }
+            return s.devices.first(where: \.microphoneRefused).map { MicrophoneSetup.Copy.refused(device: shortName($0)) }
         }
-        return MicrophoneSetup.Copy.inUse(device: d.name.map(shortName))
+        return MicrophoneSetup.Copy.inUse(device: shortName(d))
     }
 
     private static func isFailed(_ n: HostStatusSnapshot.Network) -> Bool {
@@ -364,11 +383,8 @@ enum StatusText {
         return d.model == nil ? shortName(name) : DeviceNames.short(name, model: d.model)
     }
 
-    /// "iPad" from "iPad (iPad14,1)".
-    static func shortName(_ device: String) -> String {
-        let name = device.components(separatedBy: " (").first ?? device
-        return name.isEmpty ? device : name
-    }
+    /// "iPad" from "iPad (iPad14,1)"; a chosen name whole (DeviceNames.short).
+    static func shortName(_ device: String) -> String { DeviceNames.short(device) }
 
     /// What streams: "Safari — Apple Developer" over "3024×1898 · 118 of 120 fps · 30 Mbps" (a still
     /// picture: "120 fps, still"), and with one device, how it is connected: "… · 30 Mbps · Wi-Fi".
@@ -384,8 +400,8 @@ enum StatusText {
             title = s.sillDisplay.map { VirtualDesktopWords.cardTitle(widthPt: $0.widthPt, heightPt: $0.heightPt) } ?? VirtualDesktopWords.name
             symbol = "rectangle.dashed"
         case .desktop where stream.onSillDisplay: title = sillDisplayTitle(s.sillDisplay); symbol = "rectangle.dashed"
-        case .desktop: title = "Whole Desktop"; symbol = "menubar.dock.rectangle"
-        case .testPattern: title = "Test Pattern"; symbol = "checkerboard.rectangle"
+        case .desktop: title = String(localized: "Whole Desktop"); symbol = "menubar.dock.rectangle"
+        case .testPattern: title = String(localized: "Test Pattern"); symbol = "checkerboard.rectangle"
         }
         // The encoder only produces a frame when the picture changed (ScreenCaptureKit delivers
         // frames on repaint), so 0 means a still window, not a stalled stream. "120 fps, still" is
@@ -393,17 +409,19 @@ enum StatusText {
         // changing, unless the count's own digits tip it: the open menu resizes the card on every
         // change, and "nothing changing" with the route word made it jump a line each time a
         // window stopped or started changing.
-        let rate = s.encodedFPS > 0 ? "\(min(s.encodedFPS, stream.fps)) of \(stream.fps) fps" : "\(stream.fps) fps, still"
-        var detail = "\(stream.width)×\(stream.height) · \(rate) · \(stream.mbps) Mbps"
+        let rate = s.encodedFPS > 0 ? String(localized: "\(min(s.encodedFPS, stream.fps)) of \(stream.fps) fps")
+            : String(localized: "\(stream.fps) fps, still")
+        var detail = String(localized: "\(String(stream.width))×\(String(stream.height)) · \(rate) · \(stream.mbps) Mbps")
         if s.devices.count == 1, let route = routeWord(s.devices[0]) { detail += " · \(route)" }
         if stream.onVirtualDisplay {
-            detail += " · virtual display"
+            detail += " · " + String(localized: "virtual display")
         } else if s.virtualDisplayOn, stream.kind == .window {
-            detail += " · real window (virtual display: \(s.lastStageFailure ?? s.virtualDisplayProblem ?? "unavailable"))"
+            let why = s.lastStageFailure ?? s.virtualDisplayProblem ?? String(localized: "unavailable")
+            detail += " · " + String(localized: "real window (virtual display: \(why))")
         }
-        if stream.softwareEncoder { detail += " · software encoder" }
+        if stream.softwareEncoder { detail += " · " + String(localized: "software encoder") }
         // The Mac's sound goes out too, while a device gets it (docs/audio-plan.md, Q9).
-        if s.audio?.devices ?? 0 > 0 { detail += " · sound" }
+        if s.audio?.devices ?? 0 > 0 { detail += " · " + String(localized: "sound") }
         return StatusPresentation.Row(id: "source", symbol: symbol, title: title, detail: detail)
     }
 
@@ -411,15 +429,15 @@ enum StatusText {
     /// made when a device shows the Desktop, and kept, devices or not, until a real screen has worked two seconds
     /// (HeadlessDesktopPolicy.Watch.release), the switch is turned off or Sill quits. Off console it goes too, and comes
     /// back with the session: too rare for the footnote.
-    static let noScreenFootnote = "When this Mac has no working screen, such as a MacBook with its lid closed and nothing attached, Sill gives it a display of its own when a device shows the Desktop, the size of that device, so you can see the login screen and type your password. The display stays after the device disconnects, until a screen works again, you turn this off, or you quit Sill."
+    static var noScreenFootnote: String { String(localized: "When this Mac has no working screen, such as a MacBook with its lid closed and nothing attached, Sill gives it a display of its own when a device shows the Desktop, the size of that device, so you can see the login screen and type your password. The display stays after the device disconnects, until a screen works again, you turn this off, or you quit Sill.") }
 
     /// Settings › Virtual Display's status while the guard for #380 holds (DisplayMakeGuard), with Try Again.
-    static let displayGuardHeld = "Sill stopped twice while making its display, so it makes none by itself now."
+    static var displayGuardHeld: String { String(localized: "Sill stopped twice while making its display, so it makes none by itself now.") }
 
     /// The card's title for the Desktop on Sill's own display: "Sill’s display · 1218×800".
     static func sillDisplayTitle(_ d: HostStatusSnapshot.SillDisplay?) -> String {
-        guard let d else { return "Sill’s display" }
-        return "Sill’s display · \(d.widthPt)×\(d.heightPt)"
+        guard let d else { return String(localized: "Sill’s display") }
+        return String(localized: "Sill’s display · \(String(d.widthPt))×\(String(d.heightPt))")
     }
 
     /// Settings › Virtual Display's "Sill’s display" row while it exists: "1218 × 800 for iPad (iPad14,1), streaming now"
@@ -428,8 +446,13 @@ enum StatusText {
     /// works). Made before any device said its size: "1920 × 1080 (no device’s size known), …". Nil while there is none.
     static func sillDisplayLine(_ d: HostStatusSnapshot.SillDisplay?, showing: Bool) -> String? {
         guard let d else { return nil }
-        let size = "\(d.widthPt) × \(d.heightPt)" + (d.device.map { " for \($0)" } ?? " (no device’s size known)")
-        return size + (showing ? ", streaming now" : ", kept until a screen works")
+        let w = String(d.widthPt), h = String(d.heightPt)
+        switch (d.device, showing) {
+        case (let device?, true): return String(localized: "\(w) × \(h) for \(device), streaming now")
+        case (let device?, false): return String(localized: "\(w) × \(h) for \(device), kept until a screen works")
+        case (nil, true): return String(localized: "\(w) × \(h) (no device’s size known), streaming now")
+        case (nil, false): return String(localized: "\(w) × \(h) (no device’s size known), kept until a screen works")
+        }
     }
 
     /// "iPad (iPad14,1)" over "118 fps · frame age 9 ms · RTT 7 ms · Wi-Fi" (from away: "… · through
@@ -445,12 +468,12 @@ enum StatusText {
         let name = d.name ?? d.endpoint
         let symbol = DeviceNames.symbol(model: d.model, name: name)   // from the model, never from a chosen name
         var parts: [String] = []
-        if d.recording { parts.append("Recording") }
+        if d.recording { parts.append(String(localized: "Recording", comment: "The stream is being recorded now")) }
         if d.microphone { parts.append(MicrophoneSetup.Copy.rowWord) }
         if let link = d.link {
             parts.append(linkWords(link, fps: d.fps, rttMs: d.rttMs))
         } else if let fps = d.fps, let age = d.frameAgeMs, let rtt = d.rttMs {
-            parts.append("\(fps) fps · frame age \(ms(age)) · RTT \(ms(rtt))")
+            parts.append(String(localized: "\(fps) fps · frame age \(ms(age)) · RTT \(ms(rtt))"))
         }
         if let route = routeWord(d) { parts.append(route) }
         return StatusPresentation.Row(id: String(describing: d.id), symbol: symbol, title: name,
@@ -472,12 +495,14 @@ enum StatusText {
     static func linkWords(_ link: HostStatusSnapshot.LinkStatus, fps: Int?, rttMs: Int?) -> String {
         switch link.state {
         case .stalled:
-            return "Nothing is getting through"
+            return String(localized: "Nothing is getting through")
         case .behind:
             let quality = QualityPreset.name(forBitrate: link.bitrate).replacingOccurrences(of: " ", with: "\u{00A0}")
-            var words = (fps.map { "\($0) fps, " } ?? "") + "the link can’t carry \(quality)"
-            if let rtt = rttMs { words += " · RTT \(ms(rtt))" }
-            return fps == nil ? words.prefix(1).uppercased() + words.dropFirst() : words
+            // Two whole sentences rather than "3 fps, " before a lowercase clause capitalised when alone.
+            var words = fps.map { String(localized: "\($0) fps, the link can’t carry \(quality)") }
+                ?? String(localized: "The link can’t carry \(quality)")
+            if let rtt = rttMs { words += " · " + String(localized: "RTT \(ms(rtt))") }
+            return words
         }
     }
 
@@ -489,7 +514,7 @@ enum StatusText {
     /// connect screen and Settings panel use; nil when neither says (loopback, an interface of no
     /// known kind). Either is kept whole when a detail wraps: a remote label's spaces are no-break
     /// ones (the source row wrapped "through" and "Tailscale" onto two lines), as Wi-Fi's hyphen is.
-    private static func routeWord(_ d: HostStatusSnapshot.Device) -> String? {
+    static func routeWord(_ d: HostStatusSnapshot.Device) -> String? {
         if let remote = d.remoteRoute { return remote.replacingOccurrences(of: " ", with: "\u{00A0}") }
         return d.route.map(word)
     }
@@ -498,29 +523,29 @@ enum StatusText {
     /// detail never splits it.
     private static func word(_ route: ClientLink.Route) -> String {
         switch route {
-        case .wired: return "Wired"
-        case .ethernet: return "Ethernet"
-        case .wifi: return "Wi\u{2011}Fi"
-        case .direct: return "Direct"
+        case .wired: return String(localized: "Wired")
+        case .ethernet: return String(localized: "Ethernet")
+        case .wifi: return String(localized: "Wi\u{2011}Fi")
+        case .direct: return String(localized: "Direct", comment: "How a device reaches the Mac: a direct connection")
         }
     }
 
     /// One of a device's reported times. Negative is the client's "no sample this second" (-1),
     /// never a time.
-    private static func ms(_ v: Int) -> String { v < 0 ? "–" : "\(v) ms" }
+    private static func ms(_ v: Int) -> String { v < 0 ? "–" : String(localized: "\(String(v)) ms") }
 
     /// The menu's Virtual Desktop subtitle (VirtualDesktopWords.menuSubtitle): "A desktop for your devices, after your
     /// screens" off; why it cannot be made; "On iPad mini: 1218 × 800, 60 Hz" while a device shows it; else how to reach it.
     private static func virtualDesktopNote(_ s: HostStatusSnapshot, on: Bool) -> String {
         let d = s.sillDisplay.flatMap { $0.virtualDesktop ? $0 : nil }
-        return VirtualDesktopWords.menuSubtitle(on: on, note: s.virtualDesktop.note, shownOn: s.virtualDesktop.shown ? (d?.device ?? "a device") : nil,
+        return VirtualDesktopWords.menuSubtitle(on: on, note: s.virtualDesktop.note, shownOn: s.virtualDesktop.shown ? (d?.device ?? String(localized: "a device (on it)", defaultValue: "a device", comment: "After “On”: “On a device: 1218 × 800, 60 Hz”")) : nil,
                                                 size: d.map { ($0.widthPt, $0.heightPt) }, hz: d?.hz)
     }
 
     private static func virtualDisplayNote(_ s: HostStatusSnapshot) -> String {
-        if let problem = s.virtualDisplayProblem { return "Unavailable: \(problem)" }
-        if s.virtualDisplayOn, s.stream?.onVirtualDisplay == true { return "The streamed window is on the virtual display" }
-        return "Picked windows leave this screen while they stream"
+        if let problem = s.virtualDisplayProblem { return String(localized: "Unavailable: \(problem)") }
+        if s.virtualDisplayOn, s.stream?.onVirtualDisplay == true { return String(localized: "The streamed window is on the virtual display") }
+        return String(localized: "Picked windows leave this screen while they stream")
     }
 
     /// "Safari — A very long window title that goes on" → "Safari — A very long…that goes on".

@@ -1,0 +1,29 @@
+# Autocorrect and Suggestions (docs/steps/2026-12-27-ios-suggestions.md) on the agents' Duo (iOS 27.1): the switch in Settings ›
+# Keyboard and Dictation, then iOS's keyboard with its suggestions over it in every pose, and the rows over both heights as the
+# place changes under it: writing (the bar), then code (no bar), then writing again. Nothing of it needs a Mac.
+#   Scripts/harness-photos.sh Scripts/harness-photos/suggestions-duo.cases
+settings-cover          -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsScroll suggestions --pose=closed-upright --wait=5
+settings-cover-on       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsScroll suggestions -Sill.systemSuggestions 1 --pose=closed-upright --wait=5
+settings-cover-older    -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsScroll suggestions -SillSettingsCase legacy --pose=closed-upright --wait=5
+settings-flat           -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll suggestions
+cover-text              -SillLayout 466x678 -SillHinge closed -SillHardwareKeyboard 0 -SillTextField 'place-text@2' -Sill.textFieldKeyboard 1 -Sill.systemSuggestions 1 --pose=closed-upright --log --wait=6
+cover-code              -SillLayout 466x678 -SillHinge closed -SillHardwareKeyboard 0 -SillTextField 'place-text@2;place-code@4' -Sill.textFieldKeyboard 1 -Sill.systemSuggestions 1 --pose=closed-upright --log --wait=7
+cover-back              -SillLayout 466x678 -SillHinge closed -SillHardwareKeyboard 0 -SillTextField 'place-text@2;place-code@4;place-text@6' -Sill.textFieldKeyboard 1 -Sill.systemSuggestions 1 --pose=closed-upright --log --wait=9
+flat-text               -SillLayout 669x951 -SillHinge flat -SillHardwareKeyboard 0 -SillTextField 'place-text@2' -Sill.textFieldKeyboard 1 -Sill.systemSuggestions 1 --log --wait=6
+flat-code               -SillLayout 669x951 -SillHinge flat -SillHardwareKeyboard 0 -SillTextField 'place-text@2;place-code@4' -Sill.textFieldKeyboard 1 -Sill.systemSuggestions 1 --log --wait=7
+flat-back               -SillLayout 669x951 -SillHinge flat -SillHardwareKeyboard 0 -SillTextField 'place-text@2;place-code@4;place-text@6' -Sill.textFieldKeyboard 1 -Sill.systemSuggestions 1 --log --wait=9
+flat-side-text          -SillLayout 951x669 -SillHinge flat -SillHardwareKeyboard 0 -SillTextField 'place-text@2' -Sill.textFieldKeyboard 1 -Sill.systemSuggestions 1 --pose=flat-landscape --log --wait=6
+flat-side-code          -SillLayout 951x669 -SillHinge flat -SillHardwareKeyboard 0 -SillTextField 'place-text@2;place-code@4' -Sill.textFieldKeyboard 1 -Sill.systemSuggestions 1 --pose=flat-landscape --log --wait=7
+flat-side-back          -SillLayout 951x669 -SillHinge flat -SillHardwareKeyboard 0 -SillTextField 'place-text@2;place-code@4;place-text@6' -Sill.textFieldKeyboard 1 -Sill.systemSuggestions 1 --pose=flat-landscape --log --wait=9
+cover-side-text         -SillLayout 678x466 -SillHinge closed -SillHardwareKeyboard 0 -SillTextField 'place-text@2' -Sill.textFieldKeyboard 1 -Sill.systemSuggestions 1 --pose=closed-side --log --wait=6
+cover-side-code         -SillLayout 678x466 -SillHinge closed -SillHardwareKeyboard 0 -SillTextField 'place-text@2;place-code@4' -Sill.textFieldKeyboard 1 -Sill.systemSuggestions 1 --pose=closed-side --log --wait=7
+cover-side-back         -SillLayout 678x466 -SillHinge closed -SillHardwareKeyboard 0 -SillTextField 'place-text@2;place-code@4;place-text@6' -Sill.textFieldKeyboard 1 -Sill.systemSuggestions 1 --pose=closed-side --log --wait=9
+# A password field, a field at the picture's foot on its side, thumbnails hidden, a hardware keyboard, the switch off.
+cover-password          -SillLayout 466x678 -SillHinge closed -SillHardwareKeyboard 0 -SillTextField place-password@2 -Sill.textFieldKeyboard 1 -Sill.systemSuggestions 1 --pose=closed-upright --log --wait=6
+flat-side-low           -SillLayout 951x669 -SillHinge flat -SillHardwareKeyboard 0 -SillTextField 'tap-low@2;place-text@4' -SillPictureFill 1 -Sill.textFieldKeyboard 1 -Sill.systemSuggestions 1 --pose=flat-landscape --log --wait=7
+cover-tucked            -SillLayout 466x678 -SillHinge closed -SillHardwareKeyboard 0 -SillTextField place-text@2 -Sill.hideThumbnailsWhileTyping 1 -Sill.textFieldKeyboard 1 -Sill.systemSuggestions 1 --pose=closed-upright --log --wait=6
+cover-attached          -SillLayout 466x678 -SillHinge closed -SillHardwareKeyboard 1 -SillTextField 'place-text@2;button@3' -Sill.textFieldKeyboard 1 -Sill.systemSuggestions 1 --pose=closed-upright --log --wait=6
+cover-off               -SillLayout 466x678 -SillHinge closed -SillHardwareKeyboard 0 -SillTextField place-text@2 -Sill.textFieldKeyboard 1 --pose=closed-upright --log --wait=6
+# The laptop pose, where iOS says nothing of the keyboard's height and Sill reads it: writing, then code, bent for real.
+laptop-text             -SillLayout device -SillHardwareKeyboard 0 -SillKeyboardProbe 1 -SillTextField place-text@4 -Sill.textFieldKeyboard 1 -Sill.systemSuggestions 1 --pose=laptop --log --wait=9
+laptop-code             -SillLayout device -SillHardwareKeyboard 0 -SillKeyboardProbe 1 -SillTextField 'place-text@4;place-code@7' -Sill.textFieldKeyboard 1 -Sill.systemSuggestions 1 --pose=laptop --log --wait=12

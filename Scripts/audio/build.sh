@@ -1,8 +1,8 @@
 #!/bin/bash
 # Builds the encoder-free sound harness (docs/audio-plan.md §11; run.sh's first step):
 #   - the host: the working tree's Sources/SillHost/StreamServer.swift with the neighbours it compiles
-#     with (Scripts/pacing/build.sh's list) and the sound's host files (AudioPipeline, AudioSourceRule,
-#     SyntheticAudio, TestTone), its Sources/StreamProtocol, Sources/SillAudio (the encoder and the
+#     with (Scripts/pacing/build.sh's list) and the sound's host files (AnswerWithin, AudioPipeline,
+#     AudioSourceRule, AudioQuiet, SyntheticAudio, TestTone), its Sources/StreamProtocol, Sources/SillAudio (the encoder and the
 #     packetizer among it, a target of its own as in the real package) and Scripts/audio/main.swift, as
 #     a throwaway SwiftPM package under .build/audio/host (git-ignored); named "sill" like the real
 #     package, so the host files' `package` access compiles unchanged;
@@ -19,12 +19,23 @@ root="$(cd "$here/../.." && pwd)"
 out="$root/.build/audio"
 cd "$root"
 host_files=(StreamServer Backlog CableLink CatalogHold ClientLink DarkenPolicy DeviceGate DeviceNote DirectRest Door DoorPolicy HomePacing HostConfig
-            HostIdentity HostLog InterfaceSnapshot KeyStrokes LinkJudge ListenerRetry LockPolicy OriginPolicy PairingWindow PenTablet
+            HostIdentity HostLog InterfaceSnapshot KeyStrokes LineBudget LinkJudge ListenerRetry LockPolicy OriginPolicy PairingWindow PenTablet TextFocusWhy
             PointerControl PointerWatch PrivacyPolicy RefusalSummary ServiceRefresh StallRun Stats TestHooks VirtualDesktopSize
-            AudioPipeline AudioSourceRule AudioQuiet SyntheticAudio TestTone)
+            AnswerWithin AudioPipeline AudioSourceRule AudioQuiet SyntheticAudio TestTone)
 
 # Whether a hello takes the Mac's text focus (kind 64, #500) is TextFocusPolicy's.
-host_files+=(TextFocusPolicy)
+host_files+=(TextFocusPolicy TextPlacePolicy)
+# Whether any device hears the sound (StreamServer, 2026-12-26) is AudioIdle's.
+host_files+=(AudioIdle)
+# What a device's hello says of native touch (kind 57, #682: StreamServer) is NativeTouchPolicy's, with the two files it needs.
+host_files+=(NativeTouchPolicy TouchscreenReports CaptureScale)
+# What macOS's network filter says as devices can't connect (#704: Door) is FilterLog's, by FilterSigns.
+host_files+=(FilterLog FilterSigns)
+# Why a device's input goes nowhere (#730) is LostInput's, which NativeTouchPolicy names.
+host_files+=(LostInput)
+host_files+=(DevicePace)
+# A test host's made-up weak link (StreamServer.weakLink, 2026-12-28) is TestLink's.
+host_files+=(TestLink)
 
 put() {   # put DEST: stdin to DEST, only if it differs
     local dest="$1" tmp

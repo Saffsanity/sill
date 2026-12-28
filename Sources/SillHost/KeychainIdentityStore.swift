@@ -30,6 +30,14 @@ import Security
 /// - Require pairing: a generic password, same service, account `require-pairing`: "1", or "0."
 ///   and a signature by the Mac's key (RequirePairingValue, docs/home-pairing-plan.md §4.8). A
 ///   missing item, or one without that signature, reads as on, so deleting it only turns pairing on.
+/// - The post-quantum key (docs/post-quantum-plan.md, step 3): a generic password, same service, account `quantum-key`,
+///   QuantumKeys' record: the Secure Enclave's sealed form in the data-protection keychain where this Mac's Enclave has
+///   ML-DSA, else the 32-byte seed. Made at the first session of a device that takes it, never on a macOS before 26. In the
+///   login keychain another process could plant one, as it could the key: no worse than there, for both keys must hold.
+///   Beside it, account `quantum-note`: the P-256 fingerprint it was made beside, so that a key gone from here is not made
+///   again by itself (QuantumKeyPolicy).
+/// - Pair over the USB cable without asking: the same, account `cable-pairing` (CableAsk.Record): on only with that
+///   signature, else off.
 ///
 /// **No migration from the login keychain — by design (the security review, 2026-09-27).** An
 /// earlier draft copied a Mac's existing legacy items into the data-protection keychain on the first
@@ -64,6 +72,9 @@ package final class KeychainIdentityStore: IdentityStore {
     static let recognitionAccount = "recognition-key"
     static let pairedAccount = "paired-devices"
     static let requirePairingAccount = "require-pairing"
+    static let quantumAccount = "quantum-key"
+    static let quantumNoteAccount = "quantum-note"
+    static let cablePairingAccount = "cable-pairing"
 
     /// The data-protection access group, or nil for the legacy login keychain. Immutable.
     let accessGroup: String?
@@ -107,7 +118,7 @@ package final class KeychainIdentityStore: IdentityStore {
         if status == errSecSuccess, let item, CFGetTypeID(item) == SecKeyGetTypeID() {
             return item as! SecKey      // the type was just checked
         }
-        guard status == errSecItemNotFound else { throw Self.error("the key couldn’t be read", status) }
+        guard status == errSecItemNotFound else { throw Self.error(String(localized: "the key couldn’t be read"), status) }
         // No key here: make a fresh one. In data-protection mode this store never reads the login
         // keychain (no migration: it could not tell Sill's own legacy key from a planted one — see
         // the type), so a Mac with only a legacy key gets a fresh Mac ID and re-pairs; that is why
@@ -134,15 +145,15 @@ package final class KeychainIdentityStore: IdentityStore {
         }
         var error: Unmanaged<CFError>?
         guard let key = SecKeyCreateRandomKey(attributes as CFDictionary, &error) else {
-            let reason = error.map { "\($0.takeRetainedValue())" } ?? "no reason given"
-            throw IdentityStoreError("no key could be made in the keychain (\(reason))")
+            let reason = error.map { "\($0.takeRetainedValue())" } ?? String(localized: "no reason given")
+            throw IdentityStoreError(String(localized: "no key could be made in the keychain (\(reason))"))
         }
         return key
     }
 
     package func loadOrCreateRecognitionKey() throws -> Data {
         if let data = try read(Self.recognitionAccount) {
-            guard data.count == 32 else { throw IdentityStoreError("the recognition key in the keychain is damaged") }
+            guard data.count == 32 else { throw IdentityStoreError(String(localized: "the recognition key in the keychain is damaged")) }
             return data
         }
         let data = try MemoryIdentityStore.randomBytes(32)
@@ -158,7 +169,7 @@ package final class KeychainIdentityStore: IdentityStore {
             return []
         }
         guard let list = try? JSONDecoder().decode([PairedDevice].self, from: data) else {
-            throw IdentityStoreError("the paired devices in the keychain are damaged")
+            throw IdentityStoreError(String(localized: "the paired devices in the keychain are damaged"))
         }
         return list
     }
@@ -175,6 +186,34 @@ package final class KeychainIdentityStore: IdentityStore {
 
     package func saveRequirePairing(_ record: Data) throws {
         try write(record, account: Self.requirePairingAccount, label: "\(Self.label) (require pairing)")
+    }
+
+    package func loadQuantumKey() throws -> Data? {
+        try read(Self.quantumAccount)
+    }
+
+    package func saveQuantumKey(_ record: Data) throws {
+        try write(record, account: Self.quantumAccount, label: "\(Self.label) (post-quantum key)")
+    }
+
+    package func loadQuantumNote() throws -> Data? {
+        try read(Self.quantumNoteAccount)
+    }
+
+    package func saveQuantumNote(_ note: Data) throws {
+        try write(note, account: Self.quantumNoteAccount, label: "\(Self.label) (post-quantum key\u{2019}s note)")
+    }
+
+    /// The data-protection keychain's items are this device's alone; the login keychain is a file that a restore or Migration
+    /// Assistant carries to another Mac, where a Secure Enclave's key would be of no use.
+    package var staysOnThisMac: Bool { dataProtection }
+
+    package func loadCablePairing() throws -> Data? {
+        try read(Self.cablePairingAccount)
+    }
+
+    package func saveCablePairing(_ record: Data) throws {
+        try write(record, account: Self.cablePairingAccount, label: "\(Self.label) (cable pairing)")
     }
 
     // MARK: Generic passwords
@@ -194,7 +233,7 @@ package final class KeychainIdentityStore: IdentityStore {
         var item: CFTypeRef?
         let status = MainWork.run("the keychain", mayAsk: !dataProtection) { SecItemCopyMatching(query as CFDictionary, &item) }
         if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess, let data = item as? Data else { throw Self.error("\(account) couldn’t be read", status) }
+        guard status == errSecSuccess, let data = item as? Data else { throw Self.error(String(localized: "\(account) couldn’t be read"), status) }
         return data
     }
 
@@ -209,17 +248,17 @@ package final class KeychainIdentityStore: IdentityStore {
         query.merge(scope()) { _, new in new }
         let updated = MainWork.run("the keychain", mayAsk: !dataProtection) { SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary) }
         if updated == errSecSuccess { return }
-        guard updated == errSecItemNotFound else { throw Self.error("\(account) couldn’t be saved", updated) }
+        guard updated == errSecItemNotFound else { throw Self.error(String(localized: "\(account) couldn’t be saved"), updated) }
         var add = query
         add[kSecValueData as String] = data
         add[kSecAttrLabel as String] = label
         if let accessible { add[kSecAttrAccessible as String] = accessible }
         let added = MainWork.run("the keychain", mayAsk: !dataProtection) { SecItemAdd(add as CFDictionary, nil) }
-        guard added == errSecSuccess else { throw Self.error("\(account) couldn’t be saved", added) }
+        guard added == errSecSuccess else { throw Self.error(String(localized: "\(account) couldn’t be saved"), added) }
     }
 
     private static func error(_ what: String, _ status: OSStatus) -> IdentityStoreError {
-        let message = SecCopyErrorMessageString(status, nil).map { $0 as String } ?? "error \(status)"
+        let message = SecCopyErrorMessageString(status, nil).map { $0 as String } ?? String(localized: "error \(String(status))")
         return IdentityStoreError("\(what): \(message)")
     }
 }

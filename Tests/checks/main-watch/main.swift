@@ -169,11 +169,11 @@ do {
     check(c.words(at: 85) == "Sill is in the keychain there, for 65 s.", c.words(at: 85))
     c.enter("asking macOS for Launch at Login", at: 30)
     check(c.words(at: 95) == "Sill is in asking macOS for Launch at Login there, for 65 s.", "the innermost: \(c.words(at: 95))")
-    c.leave()
+    c.leave(at: 95)
     check(c.words(at: 95) == "Sill is in the keychain there, for 75 s.", "back in the outer: \(c.words(at: 95))")
-    c.leave()
+    c.leave(at: 95)
     check(c.words(at: 95) == "The last thing Sill noted there: asking macOS for Launch at Login, 65 s ago.", c.words(at: 95))
-    c.leave()                       // one leave too many
+    c.leave(at: 95)                 // one leave too many
     check(c.inside.isEmpty, "an extra leave leaves nothing")
     c.began("a wake", at: 100)
     check(c.words(at: 101) == "The last thing Sill noted there: a wake, 1 s ago.", c.words(at: 101))
@@ -299,6 +299,21 @@ do {
     s.tick(at: 1300, asleep: 0, every: every); s.tick(at: 1310, asleep: 50, every: every); s.tick(at: 1330, asleep: 50, every: every)
     check(s.stuck(at: 1330) == 20, "nor before a wake: \(s.stuck(at: 1330))")
 
+    // A question until 85 s, answered then: what comes after it has its own 60 s (GitHub's runs of #673 and #717).
+    s = O.Seen()
+    s.question(until: 5)
+    check(s.stuck(at: 9) == 0, "a question before the first tick: nothing counted yet")
+    s.tick(at: 0, asleep: 0, every: every); s.answered(at: 0)
+    for t in [20.0, 40, 60, 80] { s.tick(at: t, asleep: 0, every: every) }
+    s.question(until: 85); s.tick(at: 100, asleep: 0, every: every)
+    check(s.stuck(at: 100) == 15, "from the answer to the question: \(s.stuck(at: 100))")
+    s.question(until: 85); s.question(until: 30)
+    check(s.stuck(at: 100) == 15, "the same one, or one before it, again: \(s.stuck(at: 100))")
+    s.tick(at: 200, asleep: 0, every: every)
+    check(s.stuck(at: 200) == 41, "a gap after it still counts as a tick: \(s.stuck(at: 200))")
+    s.question(until: 210); s.tick(at: 220, asleep: 0, every: every)
+    check(s.stuck(at: 220) == 10, "nothing lost before a question counts after it: \(s.stuck(at: 220))")
+
     // The main run loop, asked beside the main queue.
     var l = O.LoopAsk()
     l.turned()                      // an old ask's, answered late
@@ -330,6 +345,7 @@ do {
     check(j { $0.past = [96_401, 99_100, 99_200] } == .stay(.bound), "a second less does")
     check(j { $0.past = [100_000, 100_000, 100_000] } == .stay(.bound), "this very moment counts")
     check(j { $0.past = [200_000, 200_001, 200_002] } == .reopen(1), "a clock set back since: not held for a day")
+    check(j { $0.past = O.records("99000.000 stuck none\n99100.000 crash away\n99200.000 crash none\n").map(\.at) } == .stay(.bound), "crashes' reopenings count towards the bound")
 
     // A Sill that is stuck again right after every start, for a week: 3 reopenings, then none (nothing starts a next one).
     var records: [O.Record] = [], wall = 1_000_000.0, lives = 1
@@ -361,7 +377,7 @@ do {
 do {
     let r = O.Record(at: 1_766_400_000.5, why: .stuck, owed: true)
     check(r.text == "1766400000.500 stuck away", r.text)
-    for owed in [nil, true, false] as [Bool?] { for why in [O.Record.Why.stuck, .dark] {
+    for owed in [nil, true, false] as [Bool?] { for why in [O.Record.Why.stuck, .dark, .crash] {
         let x = O.Record(at: 12.25, why: why, owed: owed)
         check(O.Record(Substring(x.text)) == x, "there and back: \(x.text)")
     } }
@@ -375,6 +391,8 @@ do {
     let past = [O.Record(at: 100, why: .stuck, owed: nil), O.Record(at: 200, why: .dark, owed: true)]
     check(O.launched(past, now: 205) == past[1] && O.launched(past, now: 260) == past[1], "a launch within a minute is Sill's own")
     check(O.launched(past, now: 260.1) == nil && O.launched(past, now: 199) == nil && O.launched([], now: 5) == nil, "a later one, or none, is not")
+    // A crash's counts with the rest, but the launch after it is told by a record of its own (CrashReopen).
+    check(O.launched(past + [.init(at: 203, why: .crash, owed: true)], now: 205) == nil, "a crash's reopening is not told here")
 
     check(O.goLine(2) == "Watch: Sill quits and opens itself again now, so devices can connect again (2 of at most 3 in an hour).", O.goLine(2))
     check(O.openedLine(1) == "Watch: Sill opened itself again because its main thread had stopped answering (1 of at most 3 in an hour); the lines before say what it was in.", O.openedLine(1))
@@ -389,7 +407,11 @@ do {
     check(O.putBackLine(keys: 0, buttons: 1, windows: 0, dry: true) == "Watch: before it went, Sill would have let go of what a device held down (0 keys, 1 button).", "a dry run says so")
     var c = W.Crumbs()
     c.enter("the keychain", at: 1, mayAsk: true); c.enter("inside it", at: 2)
-    check(c.mayAsk, "a call that may ask, around another"); c.leave(); check(c.mayAsk, "still"); c.leave(); check(!c.mayAsk, "left")
+    check(c.mayAsk, "a call that may ask, around another"); c.leave(at: 3)
+    check(c.mayAsk && c.askedUntil == nil, "still, and the other's end is no question's"); c.leave(at: 4)
+    check(!c.mayAsk && c.askedUntil == 4, "left, and when")
+    c.enter("another", at: 5); c.leave(at: 6); c.leave(at: 7)
+    check(c.askedUntil == 4, "a call that asks nothing, and a leave too many, change nothing: \(String(describing: c.askedUntil))")
 }
 
 // MARK: - For real: the whole watch, then the main thread's calls
@@ -401,16 +423,21 @@ if !wiringOnly {
 /// What the watch asks for, and what it is told.
 final class Asked: @unchecked Sendable {
     let lock = NSLock()
-    var past: [Double] = [], updating = false, went = 0, still = false
+    var past: [Double] = [], updating = false, went = 0, still = false, wentAt = 0.0
     func with<T>(_ f: (Asked) -> T) -> T { lock.lock(); defer { lock.unlock() }; return f(self) }
 }
 let asked = Asked()
 let reopening = MainWatch.Reopening(on: true, opens: true, past: { asked.with { $0.past } }, updating: { asked.with { $0.updating } },
-                                    go: { still in let s = still(); asked.with { $0.went += 1; $0.still = s }; return .notStarted("the check") })
+                                    go: { still in let s = still(); asked.with { $0.went += 1; $0.still = s; $0.wentAt = MainWork.uptime() }; return .notStarted("the check") })
 
+/// Where `printed` keeps what the watch prints, and that so far.
+let file = FileManager.default.temporaryDirectory.appendingPathComponent("main-watch-\(getpid()).txt")
+func soFar() -> [String] {
+    fflush(stdout)
+    return ((try? String(contentsOf: file, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
+}
 /// What the watch prints while `body` runs.
 func printed(_ body: () -> Void) -> [String] {
-    let file = FileManager.default.temporaryDirectory.appendingPathComponent("main-watch-\(getpid()).txt")
     FileManager.default.createFile(atPath: file.path, contents: nil)
     fflush(stdout)
     let saved = dup(1), to = open(file.path, O_WRONLY | O_TRUNC)
@@ -419,9 +446,18 @@ func printed(_ body: () -> Void) -> [String] {
     fflush(stdout)
     dup2(saved, 1); close(saved)
     defer { try? FileManager.default.removeItem(at: file) }
-    return ((try? String(contentsOf: file, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
+    return soFar()
 }
 func turn(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
+/// `step` again and again until `line` is printed: the event, however slow the machine. The limit only ends a watch that never
+/// says it.
+func wait(for line: String, _ step: () -> Void) {
+    let end = MainWork.uptime() + 10
+    while MainWork.uptime() < end, !soFar().contains(where: { $0.hasPrefix(line) }) { step() }
+}
+/// The main thread held until `line` is printed, and for two ticks more, for what must not come.
+func hold(until line: String) { wait(for: line) { Thread.sleep(forTimeInterval: 0.05) }; Thread.sleep(forTimeInterval: 0.45) }
+let back = "Watch: Sill's main thread answers again, after "
 
 do {
     let read = DispatchSemaphore(value: 0)
@@ -439,6 +475,7 @@ do {
             if change { w.closely() }
             Thread.sleep(forTimeInterval: 1.7)
             turn(0.5)
+            if change { wait(for: back) { turn(0.05) } }
         }
     }
     w.start(appKitLoop: true, testHost: false, reopening: reopening, environment: [:])
@@ -460,6 +497,7 @@ do {
         MainWatch.shared.start(appKitLoop: true, testHost: true, reopening: reopening, environment: ["SILL_TEST_MAIN_WATCH": "0.2 1", "SILL_TEST_MAIN_STALL": "0.5 2.2"])
         MainWatch.shared.start(appKitLoop: true, testHost: true, reopening: reopening, environment: ["SILL_TEST_MAIN_STALL": "0.1 9"])      // once only
         turn(3.6)
+        wait(for: back) { turn(0.05) }
     }
     check(lines.first == "Test watch: the main queue is held for 2 s in 0 s (SILL_TEST_MAIN_STALL).", "the test's own line: \(lines.first ?? "none")")
     let hung = lines.filter { $0.contains("has not answered for") }
@@ -475,30 +513,43 @@ do {
     check(lines.filter { $0 == O.stayLine(.notStarted("the check")) }.count == 1, "and that it did not, once")
     print("the watch over a held main queue: \(lines.count) lines, \(calls.count) calls")
 
-    /// The main queue held once more by `body`, the watch's lines meanwhile, and whether it was asked to open Sill again.
+    /// The main queue held once more by `body`, the watch's lines until it answers again, and whether it was asked to open Sill
+    /// again. (Until 2026-12-27 the lines ended 0.6 s on, answered or not: on a slow machine the main thread was then stuck for
+    /// real while the check went on, and the watch said so.)
     func held(_ body: @escaping () -> Void) -> (lines: [String], went: Bool) {
+        turn(0.05)
         asked.with { $0.went = 0 }
-        let l = printed { DispatchQueue.main.async(execute: body); turn(0.6) }
+        let l = printed { DispatchQueue.main.async(execute: body); wait(for: back) { turn(0.05) } }
         check(l.filter { $0.contains("has not answered for") }.count == 1, "a hang of its own each time: \(l)")
         return (l, asked.with { $0.went } > 0)
     }
     // A panel run from within the main queue: its loop turns, the queue does not. (The loop's modes are the common ones.)
     // A timer keeps it turning, as a panel's own events do: a loop with nothing to wait for ends at once.
+    // Then half a second of the same work: the question is over, the main queue has not answered yet, and Sill is not stuck.
+    // By one clock: it may be asked for a second (the limit) after the question's end, never before, however slow the machine.
+    var ended = 0.0
+    func early(_ r: (lines: [String], went: Bool)) -> Bool { r.went && asked.with { $0.wentAt } - ended < 0.95 }
     var r = held {
-        let events = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { _ in }
-        turn(1.8)
+        let events = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { _ in }
+        wait(for: O.holdLine(.question)) { turn(0.05) }
+        turn(0.45)
         events.invalidate()
+        ended = MainWork.uptime()
+        Thread.sleep(forTimeInterval: 0.5)
     }
-    check(!r.went && r.lines.filter { $0 == O.holdLine(.question) }.count == 1, "a loop that turns is a question: \(r.lines.suffix(3))")
+    check(!early(r) && r.lines.filter { $0 == O.holdLine(.question) }.count == 1, "a loop that turns is a question: \(r.lines.suffix(3))")
     // A call macOS may ask about, and the same without that word.
-    r = held { MainWork.run("the keychain", mayAsk: true) { Thread.sleep(forTimeInterval: 1.8) } }
-    check(!r.went && r.lines.filter { $0 == O.holdLine(.question) }.count == 1, "said again for the next hang: \(r.lines.suffix(3))")
+    r = held {
+        MainWork.run("the keychain", mayAsk: true) { hold(until: O.holdLine(.question)); ended = MainWork.uptime() }
+        Thread.sleep(forTimeInterval: 0.5)
+    }
+    check(!early(r) && r.lines.filter { $0 == O.holdLine(.question) }.count == 1, "said again for the next hang: \(r.lines.suffix(3))")
     asked.with { $0.updating = true }
-    r = held { MainWork.run("the keychain") { Thread.sleep(forTimeInterval: 1.8) } }
+    r = held { MainWork.run("the keychain") { hold(until: O.holdLine(.update)) } }
     check(!r.went && r.lines.filter { $0 == O.holdLine(.update) }.count == 1, "an update: \(r.lines.suffix(3))")
     let now = Date().timeIntervalSince1970
     asked.with { $0.updating = false; $0.past = [now - 300, now - 200, now - 100] }
-    r = held { Thread.sleep(forTimeInterval: 1.8) }
+    r = held { hold(until: O.stayLine(.bound)!) }
     check(!r.went && r.lines.filter { $0 == O.stayLine(.bound) }.count == 1, "the bound, once: \(r.lines.suffix(3))")
     // Nothing of a reopening is said of a main queue that is only slow: the hang's own line comes first.
     let said = r.lines.firstIndex { $0.contains("has not answered for") } ?? 99, bound = r.lines.firstIndex { $0 == O.stayLine(.bound) } ?? -1
@@ -590,6 +641,32 @@ do {
         let at = coordinator.range(of: place).map { String(coordinator[$0.lowerBound...].prefix(900)) } ?? ""
         check(at.contains("MainWork.began(\"\(what)\")"), "noted as it begins: \(what)")
     }
+    // The main thread waits for no service of macOS's without a bound (the review of 2026-12-21): the lock's queue at an
+    // unlock, the controllers' at Quit, the Mac's sound service at launch, the privacy service at each change of the status.
+    // An AI agent's step does wait for the queue (`unlockedNow`), on the thread of its own that the AI's connection runs on.
+    let agents = part(lock, from: "    package func unlockedNow() -> Bool {", to: "\n    }\n"), agentHost = source("Sources/SillMenuBar/AgentHost.swift")
+    check(agents.contains("queue.sync { look(") && part(agentHost, from: "    private static func conditions(", to: "\n    }\n").contains("DispatchQueue.main.sync {"),
+          "an AI agent's step looks at the lock off the main thread, which it asks in turn")
+    let up = part(lock, from: "    package func lockScreenUpNow() -> Bool {", to: "\n    }\n")
+    check(up.contains("queue.async(") && !up.contains("queue.sync") && up.contains("done.wait(timeout: .now() + Self.upNowWait) == .success") && up.contains("            return false\n")
+          && lock.contains("private static let upNowWait = 0.5\n") && !lock.replacingOccurrences(of: agents, with: "").contains("queue.sync"), "an unlock waits half a second for the lock's queue, and no answer types nothing")
+    let follow = part(coordinator, from: "    private func followUnlock(", to: "\n    }\n")
+    check(follow.contains("let up = await SessionLock.shared.lockScreenUp()") && follow.contains("screenLockedNow: up,") && !follow.contains("lockScreenUpNow()"), "what became of it is asked for without holding the main thread")
+    let pads = part(source("Sources/SillHost/PadHub.swift"), from: "    func quit() {", to: "\n    }\n")
+    check(pads.contains("queue.async {") && !pads.contains("queue.sync") && pads.contains("done.wait(timeout: .now() + 1)"), "Quit waits a second for the controllers")
+    let feed = source("Sources/SillHost/SillMicrophoneFeed.swift")
+    let made = part(feed, from: "    init(queue: DispatchQueue, app: URL?) {", to: "\n    }\n")
+    check(made.contains("state = SillMicrophoneDevice.stateByFiles(app: app)") && !made.contains("SillMicrophoneDevice.read("), "the microphone's feed asks the Mac's sound service nothing as it is made")
+    check(part(feed, from: "    func watch() {", to: "\n    }\n").contains("        reread() "), "its first reading is on its own queue")
+    let files = part(source("Sources/SillHost/SillMicrophoneDevice.swift"), from: "    package static func stateByFiles(", to: "\n    }\n")
+    check(!files.isEmpty && files.contains("feedFound: false") && !files.contains("device(") && !files.contains("AudioObject"), "and what it says until then is the files' alone")
+    let access = source("Sources/SillMenuBar/Permissions.swift")
+    let observed = part(model, from: "    private func observePresentation() {", to: "\n    }\n")
+    let two = part(access, from: "    private func readStatus() {", to: "\n    }\n")
+    check(observed.contains("self?.permissions.refreshStatus()") && !observed.contains("permissions.refresh()"), "a change of the status reads the two permissions it shows")
+    check(two.contains("CGPreflightScreenCaptureAccess()") && two.contains("AXIsProcessTrusted()") && !two.contains("cameraAccess()") && !two.contains("RemovableVolumesAccess")
+          && !two.contains("MacClipboard") && !two.contains("AudioCaptureAccess"), "and no other")
+    check(part(access, from: "    func refresh() {", to: "\n    }\n").contains("        readStatus()\n"), "a whole look reads them too")
     let hooks = source("Sources/SillHost/TestHooks.swift")
     check(hooks.contains("\"SILL_TEST_MAIN_WATCH\", \"SILL_TEST_MAIN_STALL\", \"SILL_TEST_REOPEN\""), "the test's variables are said ignored elsewhere")
     check(source("Sources/SillHost/MainWatch.swift").contains("        if close, !stillClose {\n            close = false\n            schedule()\n        }\n"),
@@ -617,7 +694,7 @@ do {
     check(count("_exit(", reopener) == 1, "one end")
     check(part(reopener, from: "        if real {\n", to: "        return MainWatch.Reopening").contains("command = DarkenPolicy.reopenCommand(bundlePath: Bundle.main.bundleURL.path)")
           && reopener.contains("} else if testHost, let path = env[\"SILL_TEST_REOPEN\"]"), "Sill.app by the watchdog's command, a test host only with its variable")
-    check(reopener.contains("return records().last?.text == r.text"), "the count read back before anything ends")
+    check(reopener.contains("        return ReopenCount.remember(") && source("Sources/SillHost/ReopenCount.swift").contains("        return records(in: folder).last?.text == r.text\n"), "the count read back before anything ends")
     let right = part(reopener, from: "    static func putRight(dry: Bool) {", to: "\n    }\n}")
     check(right.contains("        if !dry {\n") && right.contains("VirtualStage.emergencyRestore()") && right.contains("s.keys.subtracting(modifiers).sorted() + modifiers.sorted()"),
           "a dry run posts and moves nothing; the modifiers up last; the window on Sill's display home")

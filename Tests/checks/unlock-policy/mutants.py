@@ -23,6 +23,8 @@ MUTANTS = [
     ("U90 the button past the pane's foot", '        return max(clear, min(middle, pane.height - gap - height))', '        return max(clear, middle)'),
     ("U50 offered on a Mac that doesn't type it", 'guard screenLocked, sessionPaired == true, verified, hostTypes, saved else { return nil }', 'guard screenLocked, sessionPaired == true, verified, saved else { return nil }'),
     ('U51 offered while an answer is awaited', 'case .waiting: return nil', 'case .waiting: return .unlock'),
+    ("U93 Settings asks for the switch at a lock nothing says", '{ !hostTypes(unlockTyping) && !screenLocked }', '{ !hostTypes(unlockTyping) }'),
+    ("U94 Settings never asks for the switch", '{ !hostTypes(unlockTyping) && !screenLocked }', '{ false }'),
     ('U52 generation 0 types', '(unlockTyping ?? 0) >= 1', '(unlockTyping ?? 0) >= 0'),
     ("U53 any token's answer taken", 'guard case .waiting(let awaited, _) = phase, awaited == token else { return phase }', 'guard case .waiting = phase else { return phase }'),
     ('U54 a refusal taken as typed', 'return result == "typed" ? .typed(at: now) : .idle', 'return .typed(at: now)'),
@@ -38,8 +40,8 @@ MUTANTS = [
     ('U67 unknown taken as changed', 'guard let kept, let now, !kept.isEmpty, !now.isEmpty else { return false }', 'guard let kept, let now else { return true }'),
     ('U68 the old service kept', 'static let oldServices = ["me.saffer.sill.unlock"]', 'static let oldServices: [String] = []'),
     ('U69 the new items under the old service', 'static let service = "me.saffer.sill.unlock.biometry"', 'static let service = "me.saffer.sill.unlock"'),
-    ("W7 the race's note lost", 'case "unlocked": return "\\(m) was already unlocked. Nothing was typed."', ''),
-    ('W8 an unknown answer read as typed', 'default: return "\\(m) didn’t type it."', 'default: return nil'),
+    ("W7 the race's note lost", 'case "unlocked": return String(localized: "\\(m) was already unlocked. Nothing was typed.")', ''),
+    ('W8 an unknown answer read as typed', 'default: return String(localized: "\\(m) didn’t type it.")', 'default: return nil'),
     ('W9 the untypable note lost', 'case "untypable": return', 'case "untypable!": return'),
     ("W10 Caps Lock's note lost", 'case "capsLock": return', 'case "capsLock!": return'),
     ("W11 the switch's note lost", 'case "off": return', 'case "off!": return'),
@@ -67,10 +69,10 @@ MUTANTS = [
     ("W1 Touch ID's name", 'case .touchID: return "Touch ID"', 'case .touchID: return "Face ID"'),
     ('W2 the footnote without the risk', ' Anyone who can pass \\(method.name) on this \\(device) can unlock \\(Copy.mac(mac)).', ''),
     ('W3 the footnote without never the passcode', ', never with the passcode', ''),
-    ('W4 no name falls to empty', 'name.isEmpty ? "the Mac" : name', 'name'),
+    ('W4 no name falls to empty', 'name.isEmpty ? String(localized: "the Mac") : name', 'name'),
     ('W5 the still-locked title', '"\\(Copy.mac(mac)) is still locked"', '"Still locked"'),
     ("W6 the switch's title in title case", '"Unlock \\(Copy.mac(mac)) with \\(method.name)"', '"Unlock \\(Copy.mac(mac)) With \\(method.name)"'),
-    ('W12 the passcode offered after a lockout', '"\\(method.name) is locked. Type the password on \\(macs(mac)) screen."', '"\\(method.name) is locked. Use your passcode instead."'),
+    ('W12 the passcode offered after a lockout', '"\\(method.name) is locked. Type the password on \\(Copy.mac(mac))’s screen."', '"\\(method.name) is locked. Use your passcode instead."'),
 ]
 caught = 0
 for name, old, new in MUTANTS:

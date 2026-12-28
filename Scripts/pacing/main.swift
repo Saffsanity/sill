@@ -22,7 +22,7 @@ import StreamProtocol
 // usage: Harness [--port P] [--kf BYTES] [--delta BYTES] [--fps N] [--gop S] [--icons N]
 //                [--icon-bytes B] [--thumbs N] [--thumb-bytes B] [--seconds S] [--log PATH]
 //                [--plain | --home] [--sizes-at T:KF:DELTA,…] [--still-at T:D,…]
-//                [--restart-at T:D,…] [--bitrate B] [--audio] [--pick-after S]
+//                [--restart-at T:D,…] [--bitrate B] [--audio] [--pick-after S] [--link WORDS]
 // --plain: the remote door without TLS; --home: plain TCP served as a home client (run.py's
 // DOOR=Home).
 // --bitrate: the running quality the link's reports speak of (default Pro, 40000000): each change of
@@ -44,6 +44,8 @@ import StreamProtocol
 // --pick-after: nothing streams until S seconds after the first device connected, as on a Mac that streams
 //   nothing when a device comes and asks for the Desktop on its first window list: no frame, and the server
 //   told so (setStreaming); then the stream starts (resetForNewStream, a keyframe). It prints "Pick: …".
+// --link: the server's own made-up weak link for every device (TestLink; what SILL_TEST_LINK says to a test host:
+//   "down=1,delay=40,loss=2"), for a run without a relay. A side whose StreamServer has none refuses it.
 // --log: the host's lines with Sill.log's timestamps (HostLog), which summarize.py reads.
 // --audio: Send Audio on (docs/audio-plan.md H6): while a device plays the sound (device.py --audio), the
 //   test tone goes through the real AudioPipeline and StreamServer's send path, as SillHost --synthetic
@@ -130,6 +132,16 @@ var firstConnected: Date?
 let server = try StreamServer(advertise: false)
 let psPayload = ParameterSets(nalUnitHeaderLength: 4, sets: [Data(count: 24), Data(count: 40), Data(count: 8)]).encoded()
 
+let linkWords = value("--link", "")
+#if TEST_LINK
+if !linkWords.isEmpty {
+    guard let shape = TestLinkShape(linkWords) else { print("--link \(linkWords): not a link (TestLinkShape)."); exit(2) }
+    server.weakLink = shape
+    print(shape.line)
+}
+#else
+if !linkWords.isEmpty { print("--link needs a StreamServer with TestLink."); exit(2) }
+#endif
 server.onKeyframeNeeded = { Stats.shared.bump("hx.ask"); encoder.requestKeyframe() }
 #if LINK_JUDGE
 server.onClientLinkChanged = { _, v in
@@ -229,9 +241,9 @@ door.newConnectionHandler = { c in
                 #endif
                 print("Home client connected: \(c.endpoint)")
             } else {
-                // From this Mac's loopback, as through a tunnel program here; with bottleneck.py --tell the path is one
+                // From this Mac's loopback, as through a tunnel program here; with bottleneck.py --tell, or --link, the path is one
                 // whose TCP ends at the device, as a VPN's does (CatalogHold tells the two apart).
-                let direct = ProcessInfo.processInfo.environment["PACING_HIDDEN"] != nil
+                let direct = ProcessInfo.processInfo.environment["PACING_HIDDEN"] != nil || !linkWords.isEmpty
                 let route = ClientRoute.remote(origin: direct ? .vpn : .relay, label: "through Tailscale", fingerprint: Data([1, 2, 3]), name: "harness")
                 #if PACING_SERVE_BEFORE_HOME_PAIRING
                 server.serve(c, route: route)
@@ -331,3 +343,6 @@ DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
 }
 print("Harness: keyframe \(keyBytes) B, delta \(deltaBytes) B, \(fps) fps, gop \(gop) s, \(icons) icons × \(iconBytes) B, \(thumbs) thumbs × \(thumbBytes) B")
 dispatchMain()
+
+/// The host has no encoder here (HEVCEncoder.swift needs VideoToolbox): the note StreamServer takes with a frame, alone.
+enum HEVCEncoder { struct Note { let pts: Double; let leavable: Bool } }

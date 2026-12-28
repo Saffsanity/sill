@@ -86,7 +86,7 @@ func encoded(_ hdr: HDRChoice, letters: Bool = false, comparing: Bool = false) -
     guard let enc = try? HEVCEncoder(width: comparing ? ComparePicture.width : width, height: comparing ? ComparePicture.height : height, fps: 30, bitrate: 20_000_000, prioritizeSpeed: true, software: true, hdr: hdr) else { return nil }
     let done = DispatchSemaphore(value: 0)
     var got: (Data, ParameterSets)?
-    enc.onEncoded = { data, isKey, sets in if got == nil, isKey, let sets { got = (data, sets); done.signal() } }
+    enc.onEncoded = { data, isKey, sets, _ in if got == nil, isKey, let sets { got = (data, sets); done.signal() } }
     let frame = comparing ? ComparePicture.frame() : letters ? lettersFrame(hdr) : pattern()
     let fed = letters || comparing ? frame : hdr.isOn ? HDRTestFrame(width: width, height: height, hdr: hdr)?.convert(frame) : frame
     guard let fed else { return nil }

@@ -115,6 +115,10 @@ check(o(availability: .lockedOut(.faceID)) == .lockedOut && o(.waiting(token: 1,
 // Whether the Mac types it itself.
 check(!U.hostTypes(nil) && !U.hostTypes(0) && !U.hostTypes(-1), "nil, 0 and nonsense: no")
 check(U.hostTypes(1) && U.hostTypes(2), "1 and any later generation: yes")
+for generation in [nil, 0, 1, 2] as [Int?] { for locked in [false, true] {
+    check(U.saysTurnOn(unlockTyping: generation, screenLocked: locked) == ((generation ?? 0) < 1 && !locked),
+          "Settings asks for the Mac's switch: \(String(describing: generation)) locked \(locked)")
+} }
 
 // The Mac's answer.
 let w: U.Phase = .waiting(token: 3, at: 100)
@@ -174,7 +178,10 @@ check(U.isValid("\u{20}x"), "0x20 is allowed")
 check(U.Method.faceID.name == "Face ID" && U.Method.touchID.name == "Touch ID" && U.Method.opticID.name == "Optic ID", "the methods")
 check(U.Availability.ready(.touchID).method == .touchID && U.Availability.lockedOut(.faceID).method == .faceID
       && U.Availability.none.method == nil && U.Availability.noPasscode.method == nil, "each availability's method")
-check(U.Copy.mac("") == "the Mac" && U.Copy.mac("Studio") == "Studio" && U.Copy.macs("Studio") == "Studio’s", "the Mac's name")
+check(U.Copy.mac("") == "the Mac" && U.Copy.mac("Studio") == "Studio", "the Mac's name")
+check(U.Copy.refusal("offConsole", mac: "") == "Another user is on the Mac’s screen. Nothing was typed."
+      && U.Copy.refusal("untypable", mac: "Studio") == "Studio’s keyboard has no key for a character of this password. Nothing was typed; type it on the Mac."
+      && U.Copy.lockedOut(mac: "Studio", method: .touchID) == "Touch ID is locked. Type the password on Studio’s screen.", "what is the Mac's, in a whole sentence")
 check(U.Copy.rowTitle(mac: "Studio", method: .faceID) == "Unlock Studio with Face ID", "the switch's title")
 check(U.Copy.changePassword == "Change Password…", "Change Password…")
 let foot = U.Copy.footnote(mac: "Studio", method: .faceID, device: "iPhone")

@@ -38,6 +38,7 @@ MUTANTS = [
     ("M17 watched while paused", "sceneForegroundActive || (pip.active && !pip.paused)", "sceneForegroundActive || pip.active"),
     ("M18 heard with this window's scene away", "(appForeground && sceneForeground) || (pip.active && !pip.paused)",
         "appForeground || (pip.active && !pip.paused)"),
+    ("M18b silent in a call with Sill away", " || (pip.active && !pip.paused) || inCall\n", " || (pip.active && !pip.paused)\n"),
     ("M19 heard while paused", "(appForeground && sceneForeground) || (pip.active && !pip.paused)",
         "(appForeground && sceneForeground) || pip.active"),
     ("M20 not running while paused", "static func running(appForeground: Bool, pip: State) -> Bool { appForeground || pip.active }",
@@ -78,8 +79,8 @@ MUTANTS = [
     ("M40 a second willStart starts it afresh", "guard !state.active else { return .none }\n            state = State(active: true, paused: false)",
         "state = State(active: true, paused: false)"),
     # The words.
-    ("M41 the footnote without iOS's own switch",
-        "\"iOS starts it only while its own Start PiP Automatically setting is on.\"", "\"\""),
+    ("M41 the footnote without iOS's own switch", " \\(system) starts it only while its own Start PiP Automatically setting is on.", ""),
+    ("M41b before 2026-12-26: iOS said on an iPad", "\\(system) starts", "iOS starts"),
 ]
 # The check must pass on the rule as it is first: a check that fails anyway catches every mutant for nothing.
 base = os.path.join(OUT, "unmutated")

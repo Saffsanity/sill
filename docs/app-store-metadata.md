@@ -375,7 +375,7 @@ More room
 Your Mac, your network
 • Connect over Wi-Fi, or over a USB cable.
 • Mac nearby but on another network? Turn on Direct Wireless Connection on the Mac and connect straight to it.
-• Pair each device with your Mac once by scanning a code. Over a USB cable it pairs by itself. By default your Mac lets in only the devices you paired, and every connection is encrypted.
+• Pair each device with your Mac once by scanning a code. Over a USB cable, click Allow on your Mac instead. By default your Mac lets in only the devices you paired, and every connection is encrypted.
 • Away from home, reach your Mac through your own VPN. Sill starts at a quality a slower connection can carry, tells you when the connection can’t keep up, and moves back to your home network by itself when you get home.
 
 Private
@@ -686,7 +686,7 @@ SET UP THE MAC (about 2 minutes)
 CONNECT AND PAIR (once per device)
 5. Open Sill on the iPhone or iPad and allow Local Network access.
 6. The Mac appears under "Connect to a Mac", marked "Not paired". Tap it.
-7. The Mac shows a QR code and a 12-digit code. Scan it with the device's camera, or tap Enter Code Instead and type it. The Mac's desktop appears. Over a USB-C cable the device pairs by itself while the Mac is unlocked.
+7. The Mac shows a QR code and a 12-digit code. Scan it with the device's camera, or tap Enter Code Instead and type it. The Mac's desktop appears. Over a USB-C cable the Mac asks instead: click Allow.
 
 WHAT TO TRY
 - Apps (magnifying glass): pick a window, or search and open an app.
@@ -786,10 +786,19 @@ that declared the mode for AirPlay and Picture in Picture (Apple Developer Forum
 - Picture in Picture (Settings > This iPad, off by default): leaving the app floats the Mac's live picture in iOS's Picture in Picture window, with the Mac's sound if Send Audio is on. The audio background mode is declared for this alone; nothing plays in the background otherwise. To try: turn it on, stream a window, swipe home.
 ```
 
+The first version with Sill's Live Activities (docs/live-activities-plan.md) changes the last two sentences of that line: the
+microphone uses the audio mode too. Its notes say instead, in place of "The audio background mode is declared for this
+alone; nothing plays in the background otherwise.":
+
+```text
+The audio background mode is declared for this and for Share Microphone (Settings > Sound, Camera and Microphone, off at every launch): while the user shares the microphone and an app on their Mac uses it, it keeps recording and plays the Mac's sound after they leave the app, always under a Live Activity that names the Mac and has a Stop Microphone button. Swiping that away stops it. Live Activities can be turned off in Settings > Connection and Security.
+- Files the user sends or gets finish in the background with a continued processing task (BGContinuedProcessingTask, iOS 26), started by their tap.
+```
+
 Since 0.7.1 Stay Connected in the Background (Settings > Connection and Security) is on by default (Noah,
 2026-12-22). Nothing in these notes said otherwise, and the line above stays true: it asks iOS once for time as the
 app leaves with a session (`beginBackgroundTask`, about 30 seconds at most, no background mode), the Mac's sound stops
-as the app leaves, and the session is closed when the time ends. If App Review asks:
+as the app leaves (but with the shared microphone, above), and the session is closed when the time ends. If App Review asks:
 
 ```text
 - Stay Connected in the Background (Settings > Connection and Security, on by default): when the user leaves the app with a session open, the app asks iOS for the usual finite background time (beginBackgroundTask) so a short trip to another app returns to the same window. The session closes when that time ends. No background mode is used and no audio plays.

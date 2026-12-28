@@ -31,6 +31,11 @@ enum FoldInfo: Equatable {
         return nil
     }
 
+    /// Whether a sideways bar's colour goes on to the screen's ends, past the safe area at its sides: on every device
+    /// without a hinge (an iPhone on its side, whose ends are 62 pt past its buttons). Not on the iPhone Duo, whose
+    /// column beside the bar is the camera's and stays empty (docs/steps/2026-12-20-duo-cover-rows.md, part 2).
+    var barReachesEnds: Bool { self == .inferred }
+
     /// A fold down the middle of a screen held sideways: the book pose.
     var verticalBand: CGRect? {
         guard let band, band.height > band.width else { return nil }
@@ -67,6 +72,10 @@ struct DuoPosture: Equatable {
     /// The display's fold (its `.division` reserved region, margins included) in the screen's own
     /// space, in the way or not; nil on a display without one (the cover).
     var fold: CGRect? = nil
+    /// The display is open flat and laid out as half folded like a laptop all the same (LaptopFlat, `asLaptop`): the hinge
+    /// and the fold above are then the laptop pose's, for every layout, and only iOS's keyboard and Settings go by the
+    /// display itself (`bentInfo`).
+    var openFlat = false
 
     static let unknown = DuoPosture()
 
@@ -152,7 +161,7 @@ struct DuoPosture: Equatable {
         var words = pose(size).rawValue
         if let fold {
             let along = fold.height > fold.width ? "x \(n(fold.minX))–\(n(fold.maxX))" : "y \(n(fold.minY))–\(n(fold.maxY))"
-            words += ", the fold \(along) " + (foldActive ? "in the way" : "flat")
+            words += ", the fold \(along) " + (openFlat ? "taken as in the way, open flat" : foldActive ? "in the way" : "flat")
         }
         return words + ", \(n(size.width))×\(n(size.height))"
     }
@@ -330,7 +339,9 @@ extension DuoPosture {
     /// coming back to the front).
     enum KeyboardCause: Equatable { case show, modeChange, sameMode, other }
 
-    static func keyboardHintKey(mode: String?, width: CGFloat) -> String { "\(mode ?? "")@\(Int(width.rounded()))" }
+    /// `height`: with iOS's suggestions over it, or its password keyboard, a mode's keyboard is another height
+    /// (SystemSuggestions.Traits.height); "" is Sill's own, whose readings from before are kept.
+    static func keyboardHintKey(mode: String?, width: CGFloat, height: String = "") -> String { "\(mode ?? "")@\(Int(width.rounded()))\(height)" }
     static func keyboardWidthKey(_ width: CGFloat) -> String { "@\(Int(width.rounded()))" }
 
     /// Two keyboard heights are the same keyboard within 1.5 pt (a look puts the emoji keyboard at 444 where
@@ -636,6 +647,17 @@ extension DuoPosture {
         let strip = width - n * (button + close)
         guard strip < leastStrip else { return BarRoom(buttonWidth: button, gap: close, strip: strip) }
         return BarRoom(buttonWidth: max(0, (width - (n - 1) * close) / n), gap: close, strip: nil)
+    }
+
+    /// The same for a bar without Aa (AaButton) and nothing in its place: its other buttons stay as they stand beside Aa, their
+    /// size and gaps the same, so none of them moves as it goes and comes (in an iPad's window 560 pt
+    /// wide they grew 8 pt and Keyboard moved 32), and the thumbnails take its room. In a row with no thumbnails even then, the buttons share it. `buttons`: without Aa.
+    static func barRoom(withoutAa buttons: Int, width: CGFloat, buttonWidth: CGFloat, gap: CGFloat, thumbWidth: CGFloat) -> BarRoom {
+        let beside = barRoom(width: width, buttons: buttons + 1, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth)
+        guard let strip = beside.strip else {
+            return barRoom(width: width, buttons: buttons, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth)
+        }
+        return BarRoom(buttonWidth: beside.buttonWidth, gap: beside.gap, strip: strip + beside.buttonWidth + beside.gap)
     }
 
     /// The landscape bar's buttons besides Menus and Spotlight: Apps, Aa, Keyboard, Desktop and Settings.

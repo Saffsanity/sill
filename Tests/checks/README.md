@@ -16,8 +16,9 @@ a check prints its own cases when it runs, and `run.sh --mutants` its mutants ca
 this file kept until 2026-11-12, with its counts and their history, is in `HISTORY.md`, frozen.
 
 ```
-Tests/checks/run-all.sh                   # every check, about five minutes on an M-series Mac
+Tests/checks/run-all.sh                   # every check, over an hour since late 2026
 Tests/checks/run-all.sh policy fence      # only these
+Tests/checks/run-all.sh --shard 1/3       # the first of three parts that take about as long, as CI runs them
 Tests/checks/policy/run.sh                # one check, with its whole output
 Tests/checks/run-all.sh --mutants         # also the mutants: well over an hour
 Tests/checks/list.sh                      # every check and what it checks, from its README.md
@@ -26,6 +27,23 @@ Tests/checks/list.sh                      # every check and what it checks, from
 `run-all.sh` prints one line per check and, for a failing one, its `FAIL` lines and last lines; its
 exit status is the number of checks that failed. Binaries, data and logs go to
 `.build/checks/<name>/`. A check prints `ok` or `FAIL` per case and exits non-zero on any failure.
+
+CI runs the checks on three Macs side by side, a part each. `shards.py` splits them by how long each took
+on GitHub's Mac (`shard-seconds.tsv`, which `shards.py --from-log` writes from a run's logs, never a hand):
+the same split each time, and refused when a check is in no part or in two. A new check goes to the lightest part by
+itself, and nothing has to be measured or edited for it. When the parts no longer end together, measure
+again: `gh run view --job ID --log > FILE` for each of a run's three jobs, then
+`python3 Tests/checks/shards.py --from-log FILE FILE FILE`. A fourth Mac is a `4` in `ci.yml`'s
+`shard: [1, 2, 3]`. `check-shards` holds all of it.
+
+**One build for the mutants.** `run_mutants` (common.sh) hands every mutants script to `mutants_once.py`, which finds out
+what each mutant changes, puts every one that can be a switch into one copy of the sources (`if __sillOn(7) { the
+mutant's } else { the original }`, the whole body, first value or default round it), compiles that once and lets the
+script judge each by starting the build with that mutant on. A mutant that cannot be a switch (a declaration, an enum's
+raw value, one the compiler refuses) is compiled by itself as before; the first line says how many of each. A
+mutants script needs nothing for it: write it as always, a `swiftc` found by its name for each mutant.
+`SILL_MUTANTS_OLD=1` runs the script alone, `python3 Tests/checks/mutants_once.py --plan NAME` only counts, and
+`--compare NAME` runs both ways and compares every verdict. Its own check is `mutants-once`.
 
 A mutant changes the checked file in one place and must make the check fail: `run.sh --mutants`
 (or `run-all.sh --mutants`) passes only when the script's last line counts every mutant as caught.
