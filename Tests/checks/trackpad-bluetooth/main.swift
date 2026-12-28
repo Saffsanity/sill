@@ -107,5 +107,39 @@ for index in 0..<4_096 {
 }
 check(refused, "a stalled Bluetooth transport has a bounded button-edge queue")
 
+// The Mac's side of one trial (Gate): whose writes it takes, all of a batch or none of it, and until when.
+let phone = UUID(), stranger = UUID()
+func sealed(_ sequence: UInt64, x: Double = 0, event: InputEvent? = nil) -> Data? {
+    Bluetooth.seal(.init(sequence: sequence, x: x, y: 0, event: event), key: key)
+}
+var posted: [InputEvent] = [], firsts: [Bool] = [], takes = true
+func give(_ gate: inout Bluetooth.Gate, _ writes: [Data?], from: UUID = phone, at now: TimeInterval) -> Bool {
+    gate.take(writes, from: from, key: key, at: now) { events, first in
+        guard takes else { return false }
+        posted += events; firsts.append(first)
+        return true
+    }
+}
+var gate = Bluetooth.Gate(deadline: 12)
+check(!give(&gate, [sealed(1, event: down)], at: 1) && !give(&gate, [sealed(1, x: 0.1)], at: 1) && !give(&gate, [sealed(2)], at: 1)
+      && gate.central == nil && posted.isEmpty, "the first frame only proves the key: number one, no movement, no event")
+check(!give(&gate, [Bluetooth.seal(.init(sequence: 1, x: 0, y: 0, event: nil), key: anotherKey)], at: 1) && !give(&gate, [nil], at: 1),
+      "another key's, and one that is no write of this trial")
+takes = false
+check(!give(&gate, [sealed(1)], at: 1) && gate.central == nil, "a trial the Mac may not start does not start")
+takes = true
+check(give(&gate, [sealed(1)], at: 2) && gate.central == phone && firsts == [true] && posted.isEmpty, "the first frame taken: this phone's trial")
+check(gate.deadline == 2 + Bluetooth.Gate.quiet && !gate.expired(at: 3.4) && gate.expired(at: 3.5), "and the wait for a phone becomes the wait for its next word")
+check(!give(&gate, [sealed(2, x: 0.5)], from: stranger, at: 2.1) && posted.isEmpty, "no other phone writes, with the key or not")
+check(!give(&gate, [sealed(2, x: 0.25, event: down), nil], at: 2.2) && posted.isEmpty, "one bad write refuses the batch, the good one before it too")
+takes = false
+check(!give(&gate, [sealed(2, x: 0.25, event: down)], at: 2.3), "what the Mac's own rules refuse is refused")
+takes = true
+check(give(&gate, [sealed(2, x: 0.25, event: down), sealed(3, x: 0.5)], at: 2.4) && posted == [.nudge(dx: 0.25, dy: 0), down, .nudge(dx: 0.25, dy: 0)]
+      && firsts == [true, false], "the same frames after a refusal: nothing was applied or lost by it")
+let until = gate.deadline
+check(give(&gate, [sealed(2, x: 0.25, event: down)], at: 3) && posted.count == 3 && gate.deadline == until, "one repeated: no error, no second press, no longer wait")
+check(!give(&gate, [sealed(4)], at: until), "too late")
+
 print("trackpad-bluetooth: \(checked) checks, \(failed) failed")
 exit(failed == 0 ? 0 : 1)

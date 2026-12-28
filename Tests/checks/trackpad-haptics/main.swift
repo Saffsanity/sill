@@ -27,7 +27,11 @@ eq(TrackpadHapticPolicy.strengthKey, "Sill.trackpadHapticStrength", "strengthKey
 eq(TrackpadHapticPolicy.enabled(stored: nil), true, "enabled(stored: nil) defaults true")
 eq(TrackpadHapticPolicy.enabled(stored: true), true, "enabled(stored: true)")
 eq(TrackpadHapticPolicy.enabled(stored: false), false, "enabled(stored: false)")
-eq(TrackpadHapticPolicy.enabled(stored: "invalid"), true, "enabled(stored: non-Bool) defaults true")
+// A launch argument (`-Sill.trackpadHaptics 0`) is a string, read as the Settings switch reads it.
+for (text, on) in [("0", false), ("NO", false), ("false", false), ("1", true), ("YES", true), ("true", true)] {
+    eq(TrackpadHapticPolicy.enabled(stored: text), on, "enabled(stored: \"\(text)\")")
+}
+eq(TrackpadHapticPolicy.enabled(stored: Data()), true, "enabled(stored: neither) defaults true")
 
 eq(TrackpadHapticPolicy.Strength.stored(nil), .medium, "Strength.stored(nil) defaults medium")
 eq(TrackpadHapticPolicy.Strength.stored(""), .medium, "Strength.stored(empty) defaults medium")
@@ -114,6 +118,19 @@ for strength in TrackpadHapticPolicy.Strength.allCases {
     check(left != nil && right != nil, "left & right non-nil @ \(strength)")
     check(left != right, "leftClick != rightClick @ \(strength)")
     check(left?.style != right?.style, "leftClick style != rightClick style @ \(strength)")
+    // `style` is the UIKit fallback's alone: what Core Haptics plays differs too.
+    check(left?.sharpness != right?.sharpness && left?.secondPulseDelay != right?.secondPulseDelay,
+          "leftClick's sharpness and second pulse != rightClick's @ \(strength)")
+}
+
+// MARK: - Firm's extra thump: a button going down, never what is meant to be softer
+
+for event in TrackpadHapticPolicy.Event.allCases {
+    for strength in TrackpadHapticPolicy.Strength.allCases {
+        let reinforced = TrackpadHapticPolicy.feedback(for: event, enabled: true, strength: strength)?.reinforced
+        eq(reinforced, strength == .firm && [.leftClick, .rightClick, .dragEngage].contains(event),
+           "\(event) @ \(strength) reinforced")
+    }
 }
 
 // MARK: - Copy strings non-empty

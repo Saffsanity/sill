@@ -3,7 +3,7 @@ import Foundation
 
 // H3 of docs/pointer-visibility-plan.md, the device's part: PointerPresence, PointerFeedState and
 // PointerFeed, and PadCursor (iOSClient/PointerPresence.swift), compiled on their own:
-//   swiftc -O iOSClient/PointerPresence.swift Tests/checks/pointer-presence/main.swift -o check
+//   swiftc -O iOSClient/PointerPresence.swift iOSClient/TrackpadMotion.swift Tests/checks/pointer-presence/main.swift -o check
 var failures = 0, checks = 0
 func check(_ ok: Bool, _ what: @autoclosure () -> String, line: Int = #line) {
     checks += 1
@@ -657,15 +657,69 @@ check(speeds.map(\.label).first == "0.5×" && TrackpadSpeed.standard.label == "1
       && TrackpadSpeed.rowTitle == "Trackpad Speed" && TrackpadSpeed.reset == "Reset", "the row's words")
 
 // 1.0× is the pad's constant before the setting, TrackpadSurface.travel = 1.25, bit for bit.
-check(TrackpadStrokeStart.firstStep(CGPoint(x: 1, y: 1), after: 2) == nil,
-      "small motion at touch-down does not move the cursor")
-check(TrackpadStrokeStart.firstStep(CGPoint(x: 0, y: -2), after: 2) == nil,
-      "at the slop boundary there is no movement yet")
-check(TrackpadStrokeStart.firstStep(CGPoint(x: 2.25, y: 0), after: 2) == CGPoint(x: 0.25, y: 0),
-      "the first movement excludes the travel consumed by the dead zone")
-let firstDiagonal = TrackpadStrokeStart.firstStep(CGPoint(x: -3, y: 4), after: 2)!
-check(abs(firstDiagonal.x + 1.8) < 0.00001 && abs(firstDiagonal.y - 2.4) < 0.00001,
-      "a diagonal first step preserves direction and removes two points of travel")
+check(TrackpadSpeed.standard.travel == 1.25, "1.0×: 1.25 frames for a stroke across the pad, as before")
+check(speeds.allSatisfy { abs($0.travel - 1.25 * CGFloat($0.tenths) / 10) < 1e-12 }, "each its multiple of it")
+
+// The step: 1.0×'s is the formula TrackpadSurface.moveCursor had, bit for bit, over 5,000 random moves and pads.
+do {
+    var rng = SystemRandomNumberGenerator()
+    var same = true, linear = true, even = true, scaled = true
+    for _ in 0..<5_000 {
+        let dx = CGFloat.random(in: -40...40, using: &rng), dy = CGFloat.random(in: -40...40, using: &rng)
+        let w = CGFloat.random(in: 100...1400, using: &rng), h = CGFloat.random(in: 80...2400, using: &rng)
+        let n = TrackpadSpeed.standard.step(dx: dx, dy: dy, width: w, ySpan: h)
+        if n != CGPoint(x: dx / w * 1.25, y: dy / h * 1.25) { same = false }
+        for s in speeds {
+            let one = s.step(dx: dx, dy: dy, width: w, ySpan: h)
+            let two = s.step(dx: 2 * dx, dy: 2 * dy, width: w, ySpan: h)
+            // No acceleration: twice the finger's travel is twice the pointer's, whatever its speed.
+            if abs(two.x - 2 * one.x) > 1e-9 || abs(two.y - 2 * one.y) > 1e-9 { linear = false }
+            // Across and down alike: the speed scales both by its multiple.
+            let k = CGFloat(s.tenths) / 10
+            if abs(one.x - n.x * k) > 1e-9 || abs(one.y - n.y * k) > 1e-9 { scaled = false }
+            if s != .standard, (dx != 0 && one.x == n.x) || (dy != 0 && one.y == n.y) { even = false }
+        }
+    }
+    check(same, "1.0×'s step: the finger's travel ÷ the pad's width (and ÷ its span down) × 1.25, as before the setting")
+    check(linear, "every speed linear: no acceleration, as before")
+    check(scaled, "every speed scales a stroke across and down by its multiple")
+    check(even, "every speed but 1.0× moves the pointer a different distance from it")
+}
+check(speeds.first!.step(dx: 100, dy: 0, width: 400, ySpan: 300) == CGPoint(x: 0.15625, y: 0)
+      && speeds.last!.step(dx: 0, dy: -150, width: 400, ySpan: 300) == CGPoint(x: 0, y: -1.125),
+      "a quarter stroke across at 0.5× is 0.156 of the frame; half a span up at 1.8× 1.125 of it (the edge stops it)")
+// The span is the layout's: down a pad 300 pt wide, a portrait monitor's span (#538, PhonePortraitLayout.tallPictureSpan)
+// stretches the stroke down, and Trackpad Speed scales that the same as across.
+check(TrackpadSpeed(tenths: 8).step(dx: 300, dy: 300 * 3840 / 2160, width: 300, ySpan: 300 * 3840 / 2160) == CGPoint(x: 1, y: 1),
+      "a picture taller than wide: a stroke of the pad's width across and of its span down move the pointer alike")
+check(speeds.allSatisfy {
+          $0.step(dx: 10, dy: 10, width: 0, ySpan: 300) == .zero && $0.step(dx: 10, dy: 10, width: 300, ySpan: 0) == .zero
+              && $0.step(dx: 10, dy: 10, width: -1, ySpan: 300) == .zero
+      }, "a pad with no size moves nothing")
+
+// The words under the row.
+let speedWords = "How far the pointer moves when you drag on the trackpad"
+check(TrackpadSpeed.footnote(device: "iPhone", isiOSAppOnMac: false) == speedWords + ", and on the picture in Trackpad mode.",
+      "the footnote on an iPhone: \(TrackpadSpeed.footnote(device: "iPhone", isiOSAppOnMac: false))")
+check(TrackpadSpeed.footnote(device: "iPad", isiOSAppOnMac: false)
+        == speedWords + ", and on the picture in Trackpad mode. A trackpad connected to this iPad moves at the iPad’s own speed.",
+      "the footnote on an iPad: \(TrackpadSpeed.footnote(device: "iPad", isiOSAppOnMac: false))")
+check(TrackpadSpeed.footnote(device: "iPad", isiOSAppOnMac: true) == speedWords + ".",
+      "the footnote on a Mac (which says iPad): no Trackpad mode, no connected trackpad of an iPad")
+check(TrackpadSpeed.footnote(device: "iPhone", isiOSAppOnMac: false).contains("in Trackpad mode") == TouchMode.offered(isiOSAppOnMac: false)
+      && TrackpadSpeed.footnote(device: "iPad", isiOSAppOnMac: true).contains("Trackpad mode") == TouchMode.offered(isiOSAppOnMac: true),
+      "the footnote names Trackpad mode exactly where Settings offers Touch Mode")
+
+// MARK: How motion starts and accelerates (TrackpadMotion.swift)
+
+for pictureless in [false, true] {
+    check(TrackpadStrokeStart.after(pt(1, 1), pictureless: pictureless) == .waiting, "a small motion at touch-down moves nothing")
+    check(TrackpadStrokeStart.after(pt(0, -2), pictureless: pictureless) == .waiting, "nor one at the dead zone's edge")
+}
+check(TrackpadStrokeStart.after(pt(-3, 4), pictureless: false) == .moves(pt(-3, 4)),
+      "with a picture the pointer makes up the whole of the travel, as before Trackpad Only")
+check(TrackpadStrokeStart.after(pt(9, 0), pictureless: true) == .anchors,
+      "without one the first sample past the dead zone moves nothing, however far it is")
 // Double-Tap Drag Speed: stored gap clamps to the slider range and falls back to 0.3 s.
 check(TrackpadTapDrag.gap(nil) == 0.3 && TrackpadTapDrag.gap("0.5") == 0.3,
       "unset or non-number gaps use the 0.3 s default")
@@ -720,58 +774,67 @@ do {
     let onNarrow = narrow.step(dx: 5, dy: 0, at: 1, displayWidth: 2560)
     check(abs(onWide.x * 1470 - onNarrow.x * 2560) < 1e-9, "the fraction is compensated by the Mac's display width")
 }
-check(TrackpadSpeed.standard.travel == 1.25, "1.0×: 1.25 frames for a stroke across the pad, as before")
-check(speeds.allSatisfy { abs($0.travel - 1.25 * CGFloat($0.tenths) / 10) < 1e-12 }, "each its multiple of it")
 
-// The step: 1.0×'s is the formula TrackpadSurface.moveCursor had, bit for bit, over 5,000 random moves and pads.
+// Time: the finger's real speed whatever the samples' spacing, and the easy start at a stroke's start alone.
 do {
-    var rng = SystemRandomNumberGenerator()
-    var same = true, linear = true, even = true, scaled = true
-    for _ in 0..<5_000 {
-        let dx = CGFloat.random(in: -40...40, using: &rng), dy = CGFloat.random(in: -40...40, using: &rng)
-        let w = CGFloat.random(in: 100...1400, using: &rng), h = CGFloat.random(in: 80...2400, using: &rng)
-        let n = TrackpadSpeed.standard.step(dx: dx, dy: dy, width: w, ySpan: h)
-        if n != CGPoint(x: dx / w * 1.25, y: dy / h * 1.25) { same = false }
-        for s in speeds {
-            let one = s.step(dx: dx, dy: dy, width: w, ySpan: h)
-            let two = s.step(dx: 2 * dx, dy: 2 * dy, width: w, ySpan: h)
-            // No acceleration: twice the finger's travel is twice the pointer's, whatever its speed.
-            if abs(two.x - 2 * one.x) > 1e-9 || abs(two.y - 2 * one.y) > 1e-9 { linear = false }
-            // Across and down alike: the speed scales both by its multiple.
-            let k = CGFloat(s.tenths) / 10
-            if abs(one.x - n.x * k) > 1e-9 || abs(one.y - n.y * k) > 1e-9 { scaled = false }
-            if s != .standard, (dx != 0 && one.x == n.x) || (dy != 0 && one.y == n.y) { even = false }
+    typealias M = TrackpadMacTracking
+    /// Mac points moved by a stroke of `speed` points a second, sampled at `times` after its anchor.
+    func travel(_ speed: Double, _ times: [Double]) -> CGFloat {
+        var m = M(), last = 5.0, sum: CGFloat = 0
+        m.anchor(at: last)
+        for t in times {
+            sum += m.step(dx: CGFloat((5 + t - last) * speed), dy: 0, at: 5 + t, displayWidth: 1000).x * 1000
+            last = 5 + t
         }
+        return sum
     }
-    check(same, "1.0×'s step: the finger's travel ÷ the pad's width (and ÷ its span down) × 1.25, as before the setting")
-    check(linear, "every speed linear: no acceleration, as before")
-    check(scaled, "every speed scales a stroke across and down by its multiple")
-    check(even, "every speed but 1.0× moves the pointer a different distance from it")
+    func every(_ hz: Double, for seconds: Double) -> [Double] { (1...Int((seconds * hz).rounded())).map { Double($0) / hz } }
+    for speed in [20.0, 300, 1500] {
+        let at120 = travel(speed, every(120, for: 1)), at60 = travel(speed, every(60, for: 1))
+        check(abs(at120 - at60) / at120 < 0.03, "\(speed) pt/s goes as far at 60 Hz as at 120: \(at60), \(at120)")
+        let steady = M.pointerSpeed(CGFloat(speed) / M.pointsPerInch * M.velocityScale)
+        check(abs(at120 - steady) / steady < 0.03, "\(speed) pt/s: the curve's speed: \(at120), \(steady)")
+        // A main thread that held up a sample for 40 ms, or a slow finger whose samples are that far apart.
+        let hitch = travel(speed, every(120, for: 0.5) + [0.54] + every(120, for: 0.46).map { 0.54 + $0 })
+        check(abs(hitch - at120) / at120 < 0.03, "\(speed) pt/s loses nothing in a 40 ms gap: \(hitch), \(at120)")
+        let sparse = travel(speed, every(20, for: 1))
+        check(abs(sparse - at120) / at120 < 0.08, "\(speed) pt/s sampled every 50 ms is as fast: \(sparse), \(at120)")
+    }
+    // The start: 40% of the speed, over the anchor's real time.
+    for interval in [1.0 / 120, 1.0 / 60] {
+        var m = M()
+        m.anchor(at: 5)
+        let first = m.step(dx: CGFloat(300 * interval), dy: 0, at: 5 + interval, displayWidth: 1000).x * 1000
+        let want = M.pointerSpeed(300 / M.pointsPerInch * M.startShare * M.velocityScale) * CGFloat(interval)
+        check(abs(first - want) < 1e-9, "a stroke's first move is eased, timed from its anchor: \(first), \(want)")
+        check(abs(m.step(dx: 0, dy: 0, at: 6, displayWidth: 1000).x) == 0, "no travel moves nothing")
+    }
+    // The feel, in numbers: Mac points for each of the finger's, once it is under way, and a first move's.
+    for (speed, gain) in [(20.0, 0.461), (141, 0.789), (600, 2.046)] {
+        let got = travel(speed, every(120, for: 2)) - travel(speed, every(120, for: 1))
+        check(abs(got / CGFloat(speed) - gain) < 0.005, "\(speed) pt/s moves the pointer \(gain) times as far: \(got / CGFloat(speed))")
+    }
+    let eased = travel(300, [1.0 / 120]) * 120 / 300
+    check(abs(eased - 0.293) < 0.005, "and a stroke's first move at 300 pt/s 0.29 times, not 1.22: \(eased)")
+    // Half the way to a new speed in one sample at 120 Hz.
+    var m = M()
+    m.anchor(at: 5)
+    for i in 1...60 { _ = m.step(dx: 1, dy: 0, at: 5 + Double(i) / 120, displayWidth: 1000) }
+    let quick = m.step(dx: 3, dy: 0, at: 5 + 61.0 / 120, displayWidth: 1000).x * 1000
+    let half = M.pointerSpeed(240 / M.pointsPerInch * M.velocityScale) / 120
+    check(abs(quick - half) < 0.01, "the speed is smoothed as it was at 120 Hz: \(quick), \(half)")
+    // Clocks and sizes that are none.
+    var back = M()
+    _ = back.step(dx: 5, dy: 0, at: 5, displayWidth: 1000)
+    for time in [5.0, 4.0] {
+        let p = back.step(dx: 5, dy: 0, at: time, displayWidth: 1000)
+        check(p.x.isFinite && p.x > 0 && p.x < 0.1, "a clock that stands still or goes back flings nothing")
+    }
+    for width in [CGFloat.zero, -1, .nan] {
+        check(back.step(dx: 5, dy: 0, at: 9, displayWidth: width) == .zero, "a display with no width moves nothing")
+    }
+    check(back.step(dx: .nan, dy: 0, at: 9, displayWidth: 1000) == .zero, "nor does travel that is no number")
 }
-check(speeds.first!.step(dx: 100, dy: 0, width: 400, ySpan: 300) == CGPoint(x: 0.15625, y: 0)
-      && speeds.last!.step(dx: 0, dy: -150, width: 400, ySpan: 300) == CGPoint(x: 0, y: -1.125),
-      "a quarter stroke across at 0.5× is 0.156 of the frame; half a span up at 1.8× 1.125 of it (the edge stops it)")
-// The span is the layout's: down a pad 300 pt wide, a portrait monitor's span (#538, PhonePortraitLayout.tallPictureSpan)
-// stretches the stroke down, and Trackpad Speed scales that the same as across.
-check(TrackpadSpeed(tenths: 8).step(dx: 300, dy: 300 * 3840 / 2160, width: 300, ySpan: 300 * 3840 / 2160) == CGPoint(x: 1, y: 1),
-      "a picture taller than wide: a stroke of the pad's width across and of its span down move the pointer alike")
-check(speeds.allSatisfy {
-          $0.step(dx: 10, dy: 10, width: 0, ySpan: 300) == .zero && $0.step(dx: 10, dy: 10, width: 300, ySpan: 0) == .zero
-              && $0.step(dx: 10, dy: 10, width: -1, ySpan: 300) == .zero
-      }, "a pad with no size moves nothing")
-
-// The words under the row.
-let speedWords = "How far the pointer moves when you drag on the trackpad"
-check(TrackpadSpeed.footnote(device: "iPhone", isiOSAppOnMac: false) == speedWords + ", and on the picture in Trackpad mode.",
-      "the footnote on an iPhone: \(TrackpadSpeed.footnote(device: "iPhone", isiOSAppOnMac: false))")
-check(TrackpadSpeed.footnote(device: "iPad", isiOSAppOnMac: false)
-        == speedWords + ", and on the picture in Trackpad mode. A trackpad connected to this iPad moves at the iPad’s own speed.",
-      "the footnote on an iPad: \(TrackpadSpeed.footnote(device: "iPad", isiOSAppOnMac: false))")
-check(TrackpadSpeed.footnote(device: "iPad", isiOSAppOnMac: true) == speedWords + ".",
-      "the footnote on a Mac (which says iPad): no Trackpad mode, no connected trackpad of an iPad")
-check(TrackpadSpeed.footnote(device: "iPhone", isiOSAppOnMac: false).contains("in Trackpad mode") == TouchMode.offered(isiOSAppOnMac: false)
-      && TrackpadSpeed.footnote(device: "iPad", isiOSAppOnMac: true).contains("Trackpad mode") == TouchMode.offered(isiOSAppOnMac: true),
-      "the footnote names Trackpad mode exactly where Settings offers Touch Mode")
 
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

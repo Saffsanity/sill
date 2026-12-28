@@ -6,6 +6,8 @@ WT = sys.argv[1]
 src = open(os.path.join(WT, "Sources/SillHost/TrackpadPointer.swift")).read()
 MUTANTS = [
     ("the way down by less than the width", "CGFloat(max(-longest, min(longest, dy))) * width", "CGFloat(max(-longest, min(longest, dy))) * width * 0.6"),
+    ("by the width of the display it is on", "width: mainWidth > 0 ? mainWidth : display.frame.width)", "width: display.frame.width)"),
+    ("no width of its own to fall back on", "width: mainWidth > 0 ? mainWidth : display.frame.width)", "width: mainWidth)"),
     ("the place forgotten at once", "now - last.at < Self.settle", "now - last.at < 0"),
     ("the place kept for good", "now - last.at < Self.settle", "now - last.at < 1e9"),
     ("a clock set back keeps the place", "now >= last.at, ", ""),

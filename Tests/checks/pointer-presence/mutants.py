@@ -1,8 +1,9 @@
-"""H3 (docs/pointer-visibility-plan.md) mutants of iOSClient/PointerPresence.swift: each changes it in one
+"""H3 (docs/pointer-visibility-plan.md) mutants of iOSClient/PointerPresence.swift, and of TrackpadMotion.swift: each changes it in one
 place, is compiled with the check and must make it fail. usage: mutants.py WORKTREE"""
 import os, subprocess, sys, tempfile
 WT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
 F = os.path.join(WT, "iOSClient/PointerPresence.swift")
+MOTION = os.path.join(WT, "iOSClient/TrackpadMotion.swift")
 MUTANTS = [
     # The sprite
     ("no portrait check", "                guard portrait else { return nil }\n", ""),
@@ -125,15 +126,30 @@ MUTANTS = [
     ("the footnote's iPad sentence on a Mac", 'device == "iPad" && !isiOSAppOnMac ?', 'device == "iPad" ?'),
     ("the footnote's iPad sentence on an iPhone", 'device == "iPad" && !isiOSAppOnMac ?', '!isiOSAppOnMac ?'),
 ]
+OTHER = {"PointerPresence.swift": MOTION, "TrackpadMotion.swift": F}
+MOTION_MUTANTS = [
+    ("the dead zone gone", "guard hypot(travel.x, travel.y) > slop", "guard hypot(travel.x, travel.y) > 0"),
+    ("Trackpad Only's first sample jumps", "return pictureless ? .anchors : .moves(travel)", "return .moves(travel)"),
+    ("the picture's pad drops its first sample", "return pictureless ? .anchors : .moves(travel)", "return .anchors"),
+    ("smoothed by the sample, not the time", "CGFloat(1 - exp(-seconds / Self.smoothing))", "0.1"),
+    ("a slower smoothing", "static let smoothing: TimeInterval = 0.012", "static let smoothing: TimeInterval = 0.03"),
+    ("no easy start", "static let startShare: CGFloat = 0.4", "static let startShare: CGFloat = 1"),
+    ("the easy start after every gap", "if let velocity {", "if let velocity, seconds <= 0.032 {"),
+    ("the anchor's time forgotten", "mutating func anchor(at time: TimeInterval) { lastTime = time }", "mutating func anchor(at time: TimeInterval) {}"),
+    ("a long gap cut short", "?? Self.assumedInterval, Self.shortest)", "?? Self.assumedInterval, Self.shortest) * 0 + min(max(lastTime.map { time - $0 } ?? Self.assumedInterval, Self.shortest), 0.02)"),
+    ("a clock set back taken", "static let shortest: TimeInterval = 1.0 / 240", "static let shortest: TimeInterval = -1000"),
+    ("the feel changed", "static let velocityScale: CGFloat = 0.65", "static let velocityScale: CGFloat = 0.65 * 1.5"),
+    ("travel that is no number", "distance > 0, distance.isFinite, ", "!(distance <= 0), "),
+]
 caught = 0
-for name, old, new in MUTANTS:
+for F, name, old, new in [(F, *m) for m in MUTANTS] + [(MOTION, *m) for m in MOTION_MUTANTS]:
     src = open(F, encoding="utf-8").read()
     if src.count(old) != 1:
         print(f"{name}: NOT APPLIED (pattern found {src.count(old)} times)"); continue
     with tempfile.TemporaryDirectory() as t:
-        mf = os.path.join(t, "PointerPresence.swift"); open(mf, "w", encoding="utf-8").write(src.replace(old, new, 1))
+        mf = os.path.join(t, os.path.basename(F)); open(mf, "w", encoding="utf-8").write(src.replace(old, new, 1))
         exe = os.path.join(t, "c")
-        b = subprocess.run(["swiftc", "-O", mf, os.path.join(HERE, "main.swift"), "-o", exe], capture_output=True, text=True)
+        b = subprocess.run(["swiftc", "-O", mf, OTHER[os.path.basename(F)], os.path.join(HERE, "main.swift"), "-o", exe], capture_output=True, text=True)
         if b.returncode != 0 or not os.path.exists(exe):
             print(f"{name}: did not compile\n{b.stderr[:400]}"); continue
         r = subprocess.run([exe], capture_output=True, text=True, timeout=300)
@@ -143,5 +159,5 @@ for name, old, new in MUTANTS:
             print(f"{name}: caught ({failed[0][:100] if failed else f'exit status {r.returncode}'})")
         else:
             print(f"{name}: NOT CAUGHT")
-print(f"mutants caught: {caught} of {len(MUTANTS)}")
-sys.exit(0 if caught == len(MUTANTS) else 1)
+print(f"mutants caught: {caught} of {len(MUTANTS) + len(MOTION_MUTANTS)}")
+sys.exit(0 if caught == len(MUTANTS) + len(MOTION_MUTANTS) else 1)

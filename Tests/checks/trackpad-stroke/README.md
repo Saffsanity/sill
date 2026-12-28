@@ -1,0 +1,5 @@
+# `trackpad-stroke`
+
+**Checks:** `TrackpadStroke`, what a stroke on the pad is besides motion: a landing soon after a tap only a candidate for tap-drag, moving nothing until it is past the drag's distance, the left button held from its first move after that; lifted before, drifted or not, the second click of a double-click, once, whatever UIKit's tap says; a second finger (a scroll, a right click, a three-finger swipe) dropping the candidate, in one touch event or in several; only the dragging finger's lift or cancellation letting the button go, once; a drag's own tap not clicking again and the next stroke's tap clicking; a pad taken away mid-drag; a two-finger tap by how far each finger got from where it landed, not by the jitter of its path, and never after a scroll or a drag. `TrackpadPalmGuard`: a finger landing in the edge band taken by nothing, on every edge, but while a button is held, with no band, or on a pad with no size
+
+**Compiles:** `iOSClient/TrackpadStroke.swift`, `iOSClient/TrackpadPalmGuard.swift`

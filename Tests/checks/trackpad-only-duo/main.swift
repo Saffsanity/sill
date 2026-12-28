@@ -36,24 +36,12 @@ let iPhoneLandscapeSize = size(852, 393)
 let iPadLandscapeSize = size(1024, 768)
 let iPadPortraitSize = size(768, 1024)
 
-// MARK: - 1. ShortcutDeck defaults
-
-check(TrackpadOnlyLayout.shortcutSlots.count == 6, "default shortcut deck has 6 slots (no duplicate keyboard)")
-check(
-    TrackpadOnlyLayout.shortcutSlots.map(\.action) == [
-        .dictation, .spotlight, .missionControl, .playPause, .volumeDown, .volumeUp
-    ],
-    "default shortcut deck actions match expected order"
-)
-
 // MARK: - 2. Laptop Pose (669x951, horizontal fold 455.5..495.5)
 
 do {
     let base = TrackpadOnlyLayout(
         size: laptopSize,
-        safeTop: 0,
         safeBottom: 0,
-        coverColumn: 0,
         fold: laptopFold,
         keyboardTop: nil,
         keyRowVisible: false
@@ -61,7 +49,6 @@ do {
 
     check(base.arrangement == .laptop, "laptop pose resolves to .laptop")
     check(base.edgeInset == 10, "laptop edgeInset is 10")
-    check(base.keyboardDismissAlwaysVisible, "keyboardDismissAlwaysVisible is true")
     check(base.foldBand == laptopBand, "laptop foldBand preserved")
     check(base.leadingHeader == nil && base.trailingHeader == nil, "laptop has no split book headers")
     check(base.keyRow == nil, "laptop keyRow nil when hidden")
@@ -82,15 +69,14 @@ do {
     // Widget grid: fixed 5-wide × 3-high cells dividing the deck rect.
     check(TrackpadOnlyLayout.laptopDeckColumns == 5, "laptop widget deck is 5 columns wide")
     check(TrackpadOnlyLayout.laptopDeckRows == 3, "laptop widget deck is 3 rows high")
-    if let cell = base.shortcutDeckCell {
+    do {
+        let cell = LaptopWidgetGrid(size: deck.size).cell
         let spacing = TrackpadOnlyLayout.laptopDeckSpacing
         let gridW = 5 * cell.width + 4 * spacing
         let gridH = 3 * cell.height + 2 * spacing
         check(abs(gridW - deck.width) < 0.01, "5 widget cells + spacing fill deck width (\(gridW) vs \(deck.width))")
         check(abs(gridH - deck.height) < 0.01, "3 widget cells + spacing fill deck height (\(gridH) vs \(deck.height))")
         check(cell.width > 100 && cell.height > 80, "widget cells are large touch targets (\(cell))")
-    } else {
-        check(false, "laptop deck provides a widget cell size")
     }
 
     // Zero overlap with fold band for upper-half controls and lower-half trackpad (hingeTaskbar intentionally lives in the crease).
@@ -106,9 +92,7 @@ do {
     // With keyRowVisible = true in laptop pose
     let withKeys = TrackpadOnlyLayout(
         size: laptopSize,
-        safeTop: 0,
         safeBottom: 0,
-        coverColumn: 0,
         fold: laptopFold,
         keyboardTop: nil,
         keyRowVisible: true
@@ -118,12 +102,11 @@ do {
         check(!kr.intersects(laptopBand), "laptop keyRow does not intersect fold band")
         check(kr.maxY < krTaskbar.minY, "laptop keyRow sits above hingeTaskbar")
         check(kr.minY > krDeck.maxY, "laptop keyRow sits below shortcutDeck")
-        check(krTaskbar == taskbar, "hingeTaskbar stays anchored flush above crease when keyRow opens")
-        if let cell = withKeys.shortcutDeckCell {
+        check(krTaskbar == taskbar, "hingeTaskbar stays anchored in the crease when keyRow opens")
+        do {
+            let cell = LaptopWidgetGrid(size: krDeck.size).cell
             let gridH = 3 * cell.height + 2 * TrackpadOnlyLayout.laptopDeckSpacing
             check(abs(gridH - krDeck.height) < 0.01, "widget cells still fill the shorter deck with key row open")
-        } else {
-            check(false, "laptop deck with key row provides a widget cell size")
         }
     }
 
@@ -132,9 +115,7 @@ do {
     for kbTop in [CGFloat(555), CGFloat(506), CGFloat(455.5)] {
         let kbNoKeys = TrackpadOnlyLayout(
             size: laptopSize,
-            safeTop: 0,
             safeBottom: 0,
-            coverColumn: 0,
             fold: laptopFold,
             keyboardTop: kbTop,
             keyRowVisible: false
@@ -145,9 +126,7 @@ do {
 
         let kbWithKeys = TrackpadOnlyLayout(
             size: laptopSize,
-            safeTop: 0,
             safeBottom: 0,
-            coverColumn: 0,
             fold: laptopFold,
             keyboardTop: kbTop,
             keyRowVisible: true
@@ -171,9 +150,7 @@ do {
 do {
     let book = TrackpadOnlyLayout(
         size: bookSize,
-        safeTop: 0,
         safeBottom: 0,
-        coverColumn: 0,
         fold: bookFold,
         keyboardTop: nil,
         keyRowVisible: true
@@ -181,7 +158,6 @@ do {
 
     check(book.arrangement == .book, "book pose resolves to .book")
     check(book.edgeInset == 14, "book edgeInset is 14")
-    check(book.keyboardDismissAlwaysVisible, "book keyboardDismissAlwaysVisible is true")
     check(book.shortcutDeck == nil && book.hingeTaskbar == nil, "book has no laptop shortcutDeck or hingeTaskbar")
     check(book.leadingHeader != nil && book.trailingHeader != nil, "book splits header across leading and trailing pages")
 
@@ -205,9 +181,7 @@ do {
 do {
     let flatL = TrackpadOnlyLayout(
         size: flatLandscapeSize,
-        safeTop: 0,
         safeBottom: 0,
-        coverColumn: 0,
         fold: .known(nil),
         keyboardTop: nil,
         keyRowVisible: true
@@ -250,24 +224,23 @@ do {
 
     let cover = TrackpadOnlyLayout(
         size: coverUprightSize,
-        safeTop: 12,
         safeBottom: 20,
-        coverColumn: coverCol,
         fold: .known(nil),
         keyboardTop: nil,
         keyRowVisible: true
     )
     check(cover.arrangement == .cover, "382x678 cover upright resolves to .cover")
     check(cover.edgeInset == 8, "cover edgeInset is 8")
-    check(cover.coverColumn == 84, "cover layout records coverColumn = 84")
     check(cover.shortcutDeck == nil && cover.hingeTaskbar == nil, "cover has no laptop deck/taskbar")
-    check(cover.header.maxX <= coverUprightSize.width - coverCol, "cover header narrows by coverColumn in camera band")
+    // 382 is what the reader reports: the 466 pt cover without the camera's 84. Taking the column off
+    // again left the header 278 pt wide.
+    check(coverUprightSize.width == 466 - coverCol, "the cover's reader ends at the camera's column")
+    check(cover.header.minX == 10 && cover.header.maxX == coverUprightSize.width - 10,
+          "cover header runs to the column, not 84 pt short of it (\(cover.header))")
 
     let coverKB = TrackpadOnlyLayout(
         size: coverUprightSize,
-        safeTop: 12,
         safeBottom: 20,
-        coverColumn: coverCol,
         fold: .known(nil),
         keyboardTop: 390,
         keyRowVisible: true
@@ -281,14 +254,12 @@ do {
 
     let coverSide = TrackpadOnlyLayout(
         size: coverSideSize,
-        safeTop: 0,
         safeBottom: 0,
-        coverColumn: DuoPosture.coverColumn(.closedSide, trailingInset: 84),
         fold: .known(nil),
         keyboardTop: nil,
         keyRowVisible: false
     )
-    check(coverSide.arrangement == .flat, "594x466 cover side (landscape, coverColumn 0) resolves to .flat")
+    check(coverSide.arrangement == .flat, "594x466 cover side (landscape) resolves to .flat")
     check(coverSide.shortcutDeck == nil && coverSide.hingeTaskbar == nil, "cover side has no laptop deck/taskbar")
     check(coverSide.trackpad.width >= 540 && coverSide.trackpad.height >= 375, "cover side maximizes trackpad")
 }
@@ -296,98 +267,50 @@ do {
 // MARK: - 6. Standard iPhone & iPad Sizes (FoldInfo.inferred)
 
 do {
-    let iphoneP = TrackpadOnlyLayout(size: iPhonePortraitSize, safeTop: 59, safeBottom: 34, fold: .inferred)
+    let iphoneP = TrackpadOnlyLayout(size: size(393, 852 - 59), safeBottom: 34, fold: .inferred)
     check(iphoneP.arrangement == .cover, "iPhone portrait resolves to .cover")
     check(iphoneP.edgeInset == 8, "iPhone portrait edgeInset is 8")
-    check(iphoneP.header.minY >= 59, "iPhone portrait respects safeTop")
 
-    let iphoneL = TrackpadOnlyLayout(size: iPhoneLandscapeSize, safeTop: 0, safeBottom: 21, fold: .inferred)
+    let iphoneL = TrackpadOnlyLayout(size: iPhoneLandscapeSize, safeBottom: 21, fold: .inferred)
     check(iphoneL.arrangement == .flat, "iPhone landscape resolves to .flat")
     check(iphoneL.edgeInset == 14, "iPhone landscape edgeInset is 14")
 
-    let ipadL = TrackpadOnlyLayout(size: iPadLandscapeSize, safeTop: 24, safeBottom: 20, fold: .inferred)
+    let ipadL = TrackpadOnlyLayout(size: iPadLandscapeSize, safeBottom: 20, fold: .inferred)
     check(ipadL.arrangement == .flat, "iPad landscape resolves to .flat")
     check(ipadL.edgeInset == 14, "iPad landscape edgeInset is 14")
 
-    let ipadP = TrackpadOnlyLayout(size: iPadPortraitSize, safeTop: 24, safeBottom: 20, fold: .inferred)
+    let ipadP = TrackpadOnlyLayout(size: iPadPortraitSize, safeBottom: 20, fold: .inferred)
     check(ipadP.arrangement == .flat, "iPad portrait resolves to .flat")
     check(ipadP.edgeInset == 14, "iPad portrait edgeInset is 14")
 }
 
-// MARK: - 7. TrackpadPalmGuard
+// MARK: - 7. The screen's real insets: the reader starts under the top inset and runs to the bottom edge
 
 do {
-    let bounds = rect(0, 0, 645, 435)
-    var guardState = TrackpadPalmGuard()
-    check(guardState.config.edgeInset == 14, "default edgeInset is 14")
-    check(guardState.config.inwardCommit == 18, "default inwardCommit is 18")
-    check(guardState.config.maxFingerRadius == 38, "default maxFingerRadius is 38")
-    check(guardState.acceptedCount == 0, "initial acceptedCount is 0")
-
-    // 7a. Normal interior finger touch -> .accept
-    let d1 = guardState.began(.init(id: 1, point: pt(200, 200), majorRadius: 12, radiusReliable: true), in: bounds, holdingDrag: false)
-    check(d1 == .accept, "interior finger accepted")
-    check(guardState.isAccepted(1) && guardState.acceptedCount == 1, "acceptedCount tracks interior finger")
-
-    // 7b. Already-accepted touch stays accepted FOREVER even if radius grows past maxFingerRadius or moves into edge
-    let d1Broad = guardState.moved(.init(id: 1, point: pt(6, 200), majorRadius: 65, radiusReliable: true), in: bounds)
-    check(d1Broad == .accept && guardState.isAccepted(1), "already-accepted touch never dropped when radius broadens or hits edge")
-
-    // 7c. Palm landing with reliable majorRadius > 38 -> .rejectPalm, excluded from acceptedCount
-    let d2 = guardState.began(.init(id: 2, point: pt(300, 220), majorRadius: 42, radiusReliable: true), in: bounds, holdingDrag: false)
-    check(d2 == .rejectPalm, "large reliable radius rejected as palm")
-    check(!guardState.isAccepted(2), "rejected palm is not accepted")
-    check(guardState.acceptedCount == 1, "rejected palm excluded from acceptedCount")
-
-    // Rejected palm stays rejected even if it moves or shrinks
-    let d2Move = guardState.moved(.init(id: 2, point: pt(320, 220), majorRadius: 10, radiusReliable: true), in: bounds)
-    check(d2Move == .rejectPalm && guardState.acceptedCount == 1, "rejected palm stays rejected on move")
-
-    // 7d. Large radius when radiusReliable == false is NOT rejected as palm
-    let d3 = guardState.began(.init(id: 3, point: pt(250, 180), majorRadius: 60, radiusReliable: false), in: bounds, holdingDrag: false)
-    check(d3 == .accept && guardState.acceptedCount == 2, "unreliable large radius is not rejected")
-
-    // 7e. holdingDrag == true NEVER rejects even on bezel edge with huge radius
-    let d4 = guardState.began(.init(id: 4, point: pt(2, 200), majorRadius: 55, radiusReliable: true), in: bounds, holdingDrag: true)
-    check(d4 == .accept && guardState.isAccepted(4) && guardState.acceptedCount == 3, "holdingDrag never rejects")
-
-    // 7f. Edge touch held, stays held when sliding parallel to bezel, rescued on inward swipe
-    let d5 = guardState.began(.init(id: 5, point: pt(5, 200), majorRadius: 14, radiusReliable: true), in: bounds, holdingDrag: false)
-    check(d5 == .holdEdge && !guardState.isAccepted(5) && guardState.acceptedCount == 3, "left-edge touch held and excluded from acceptedCount")
-
-    let d5Slide = guardState.moved(.init(id: 5, point: pt(5, 260), majorRadius: 14, radiusReliable: true), in: bounds)
-    check(d5Slide == .holdEdge && !guardState.isAccepted(5), "bezel-parallel slide stays held")
-
-    let d5SmallInward = guardState.moved(.init(id: 5, point: pt(18, 260), majorRadius: 14, radiusReliable: true), in: bounds)
-    check(d5SmallInward == .holdEdge, "small inward movement (< 18 pt) stays held")
-
-    let d5Rescue = guardState.moved(.init(id: 5, point: pt(23, 260), majorRadius: 14, radiusReliable: true), in: bounds)
-    check(d5Rescue == .accept && guardState.isAccepted(5) && guardState.acceptedCount == 4, "inward travel >= 18 pt rescues edge touch to .accept")
-
-    // 7g. Right, top, and bottom edge holds + rescue by crossing edgeInset + inwardCommit
-    let dRight = guardState.began(.init(id: 6, point: pt(638, 200), majorRadius: 12, radiusReliable: true), in: bounds, holdingDrag: false)
-    check(dRight == .holdEdge, "right-edge touch held")
-    let dRightRescue = guardState.moved(.init(id: 6, point: pt(610, 200), majorRadius: 12, radiusReliable: true), in: bounds)
-    check(dRightRescue == .accept, "right-edge touch rescued past edgeInset + inwardCommit")
-
-    let dTop = guardState.began(.init(id: 7, point: pt(300, 4), majorRadius: 12, radiusReliable: true), in: bounds, holdingDrag: false)
-    check(dTop == .holdEdge, "top-edge touch held")
-    let dTopRescue = guardState.moved(.init(id: 7, point: pt(300, 22), majorRadius: 12, radiusReliable: true), in: bounds)
-    check(dTopRescue == .accept, "top-edge touch rescued on 18 pt inward move")
-
-    let dBottom = guardState.began(.init(id: 8, point: pt(300, 430), majorRadius: 12, radiusReliable: true), in: bounds, holdingDrag: false)
-    check(dBottom == .holdEdge, "bottom-edge touch held")
-    let dBottomRescue = guardState.moved(.init(id: 8, point: pt(300, 412), majorRadius: 12, radiusReliable: true), in: bounds)
-    check(dBottomRescue == .accept, "bottom-edge touch rescued on 18 pt inward move")
-
-    // 7h. ended(_:) decrements acceptedCount
-    let countBeforeEnd = guardState.acceptedCount
-    guardState.ended(1)
-    check(!guardState.isAccepted(1) && guardState.acceptedCount == countBeforeEnd - 1, "ended removes accepted touch")
-
-    // 7i. reset() clears all state
-    guardState.reset()
-    check(guardState.acceptedCount == 0 && !guardState.isAccepted(5) && !guardState.isAccepted(6), "reset clears all tracked touches")
+    /// The rect on the screen of one the layout gives in its reader, which starts at the insets' corner.
+    func onScreen(_ r: CGRect, top: CGFloat) -> CGRect { r.offsetBy(dx: 0, dy: top) }
+    for (name, screen, top, bottom, fold) in [
+        ("iPhone upright", size(393, 852), CGFloat(59), CGFloat(34), FoldInfo.inferred),
+        ("iPhone on its side", size(734, 393), 0, 21, .inferred),
+        ("iPad", size(1024, 768), 24, 20, .inferred),
+        ("Duo laptop pose", laptopSize, 0, 21, laptopFold),
+        ("Duo book pose", bookSize, 0, 21, bookFold)
+    ] {
+        for keys in [false, true] {
+            let l = TrackpadOnlyLayout(size: size(screen.width, screen.height - top), safeBottom: bottom, fold: fold, keyRowVisible: keys)
+            let header = onScreen(l.header, top: top), pad = onScreen(l.trackpad, top: top)
+            check(header.minY >= top && header.minY <= top + 20, "\(name): the header is right under the top inset, counted once (\(header.minY) of \(top))")
+            check(pad.maxY <= screen.height - bottom, "\(name): the pad ends above the home indicator (\(pad.maxY))")
+            if let row = l.keyRow { check(onScreen(row, top: top).maxY <= screen.height - bottom, "\(name): so does the key row") }
+        }
+    }
+    // The keyboard up: the row and the pad stand above it in every pose but the laptop's.
+    for (name, reader, fold) in [("flat", flatPortraitSize, FoldInfo.known(nil)), ("book", bookSize, bookFold), ("cover", coverUprightSize, .known(nil))] {
+        let top = reader.height - 300
+        let l = TrackpadOnlyLayout(size: reader, safeBottom: 21, fold: fold, keyboardTop: top, keyRowVisible: true)
+        check((l.keyRow?.maxY ?? .infinity) < top && l.trackpad.maxY < top, "\(name): nothing under the keyboard")
+        check(l.trackpad.height > 0, "\(name): the pad stays")
+    }
 }
 
 // MARK: - 8. Laptop widget layout (per-phone 5 × 3 grid with sizes and migration)
@@ -497,6 +420,165 @@ do {
     check(LaptopWidgetLayout.decoded(nil) == nil && LaptopWidgetLayout.decoded("") == nil
           && LaptopWidgetLayout.decoded("not json") == nil && LaptopWidgetLayout.decoded("{}") == nil,
           "missing or malformed saved layout falls back (nil)")
+}
+
+// MARK: - 9. Stored numbers nobody can trust, and what the Mac chose that does not fit
+
+do {
+    // A layout stored damaged must be dropped, never trap in `column + width`.
+    for (c, r, w, h) in [(1, 0, Int.max, 1), (0, 1, 1, Int.max), (Int.max, 0, 1, 1), (0, Int.max, 1, 1),
+                         (Int.min, 0, 1, 1), (0, 0, Int.min, 1), (-1, 0, 2, 1), (0, 0, 0, 0)] {
+        let bad = LaptopWidget(kind: "dictation", column: c, row: r, width: w, height: h)
+        check(!bad.isInsideGrid, "(\(c), \(r)) \(w) × \(h) is outside the grid")
+        let good = LaptopWidget(kind: "spotlight", column: 0, row: 0, width: 1, height: 1)
+        _ = bad.intersects(good)
+        let kept = LaptopWidgetLayout(widgets: [bad, good]).resolved(valid: ["dictation", "spotlight"])
+        check(kept.widgets == [good], "the damaged one goes, the other stays")
+        let raw = "[{\"kind\":\"dictation\",\"column\":\(c),\"row\":\(r),\"width\":\(w),\"height\":\(h)}]"
+        check(LaptopWidgetLayout.decoded(raw)?.resolved(valid: ["dictation"]).widgets.isEmpty == true, "read from storage too")
+    }
+    var layout = LaptopWidgetLayout.filled(["a", "b"])
+    check(!layout.move("a", toColumn: Int.max, row: Int.max) && !layout.canPlace("c", column: Int.max, row: 0, width: 1, height: 1),
+          "a move past every number is refused")
+
+    // The Mac offers sixteen shortcuts and the grid holds fifteen: the first fifteen, and the rest named.
+    let sixteen = (1...16).map { "s\($0)" }
+    check(LaptopWidgetLayout.filled(sixteen).widgets.map(\.kind) == Array(sixteen.prefix(15)), "the first fifteen, in order")
+    check(LaptopWidgetLayout.leftOut(sixteen) == ["s16"], "the sixteenth is named, not lost without a word")
+    check(LaptopWidgetLayout.leftOut(Array(sixteen.prefix(15))).isEmpty, "fifteen all fit")
+
+    // A corner dragged into a neighbour: the largest size that fits, never past what was asked.
+    var both = LaptopWidgetLayout()
+    both.add("volume")
+    both.add("spotify")
+    check(both.fitting("volume", width: 3, height: 3)! == (1, 3), "beside Spotify the volume grows down alone")
+    check(both.fitting("spotify", width: 99, height: 99)! == (4, 3), "Spotify fills what is free")
+    check(both.fitting("spotify", width: -4, height: 0)! == (1, 1), "never under one cell")
+    check(both.fitting("missing", width: 1, height: 1) == nil, "nothing for a widget that is not there")
+    check(both.isTaken(column: 0, row: 0) && both.isTaken(column: 3, row: 0) && !both.isTaken(column: 4, row: 0) && !both.isTaken(column: 0, row: 1),
+          "which cells are under a widget")
+}
+
+// MARK: - 10. The grid's geometry and the resize corner
+
+do {
+    for (deck, name) in [(size(621, 200), "deck"), (size(340, 170), "editor on the cover"), (size(600, 340), "editor open flat")] {
+        let grid = LaptopWidgetGrid(size: deck)
+        let last = grid.frame(LaptopWidget(kind: "x", column: 4, row: 2, width: 1, height: 1))
+        check(abs(last.maxX - deck.width) < 0.01 && abs(last.maxY - deck.height) < 0.01, "\(name): the cells fill it")
+        let whole = grid.frame(LaptopWidget(kind: "x", column: 0, row: 0, width: 5, height: 3))
+        check(abs(whole.width - deck.width) < 0.01 && abs(whole.height - deck.height) < 0.01, "\(name): 5 × 3 is all of it")
+        check(grid.cells(for: size(grid.cell.width + grid.spacing, -(grid.cell.height + grid.spacing))) == (1, -1), "\(name): one cell's drag is one cell")
+        check(grid.cells(for: size(grid.cell.width * 0.4, 0)) == (0, 0), "\(name): less than half a cell is none")
+        // The corner's touch area is 44 pt and leaves the card itself most of a single cell.
+        let card = grid.cell, handle = LaptopWidgetGrid.handle(on: card)
+        check(handle.width == 44 && handle.height == 44, "\(name): 44 pt to touch")
+        let covered = handle.intersection(CGRect(origin: .zero, size: card))
+        check(!handle.contains(pt(card.width / 2, card.height / 2)) && covered.width * covered.height < 0.25 * card.width * card.height,
+              "\(name): the card's middle still selects and moves (\(covered) of \(card))")
+    }
+    check(LaptopWidgetGrid(size: .zero).cells(for: size(100, 100)) == (0, 0), "no room, no cells, no trap")
+}
+
+// MARK: - 11. The layout editor's pages around the fold
+
+do {
+    func pages(_ s: CGSize, _ fold: FoldInfo) -> LaptopEditorPages { LaptopEditorPages(size: s, fold: fold, minPage: 200, minColumn: 300) }
+    let book = pages(bookSize, bookFold)
+    check(book.head == rect(0, 0, 455.5, 669), "book: the preview's page ends at the fold (\(book.head))")
+    check(book.editor == rect(495.5, 0, 455.5, 669), "book: the editor's page starts past it (\(String(describing: book.editor)))")
+    let laptop = pages(laptopSize, laptopFold)
+    check(laptop.head == rect(0, 0, 669, 455.5) && laptop.editor == rect(0, 495.5, 669, 455.5), "laptop: above and below it")
+    for (p, band) in [(book, bookBand), (laptop, laptopBand)] {
+        check(!p.head.intersects(band) && p.editor.map { !$0.intersects(band) } == true, "neither page lies in the fold")
+    }
+    for s in [flatLandscapeSize, flatPortraitSize, coverUprightSize, coverSideSize] {
+        let one = pages(s, .known(nil))
+        check(one.editor == nil && one.head == CGRect(origin: .zero, size: s), "no fold in the way: one page (\(s))")
+    }
+    check(pages(size(951, 669), .known(rect(100, 0, 40, 669))).editor == nil, "a page too narrow is no page")
+}
+
+// MARK: - 12. Switch App: ⌘ held while the Mac's switcher is open
+
+do {
+    var hold = SwitcherHold()
+    check(!hold.holding && hold.release().isEmpty && hold.clicked(byBluetooth: false, at: 0).isEmpty && hold.elapsed(at: 1000).isEmpty, "nothing held, nothing to let go")
+    check(hold.press(at: 10) == [.commandDown, .tab], "the first press opens the switcher and leaves ⌘ down")
+    check(hold.holding && hold.deadline == 15, "for five seconds")
+    check(hold.press(at: 12) == [.tab], "the next only taps Tab")
+    check(hold.deadline == 17, "and counts afresh")
+    hold.input(at: 16)
+    check(hold.elapsed(at: 20.9).isEmpty && hold.holding, "a moving finger keeps it open")
+    check(hold.elapsed(at: 21) == [.commandUp] && !hold.holding, "five seconds without input: ⌘ up")
+    check(hold.elapsed(at: 30).isEmpty, "once")
+
+    _ = hold.press(at: 40)
+    check(hold.clicked(byBluetooth: false, at: 0) == [.commandUp] && !hold.holding, "a click picks the app, then ⌘ comes up")
+    check(hold.clicked(byBluetooth: false, at: 0).isEmpty, "the next click is only a click")
+    var late = SwitcherHold()
+    _ = late.press(at: 100)
+    check(late.clicked(byBluetooth: true, at: 101).isEmpty && late.holding, "a click by Bluetooth goes out before the ⌘ comes up")
+    late.input(at: 101.2)
+    _ = late.clicked(byBluetooth: true, at: 101.2)
+    check(late.elapsed(at: 101.25).isEmpty && late.elapsed(at: 101 + SwitcherHold.bluetoothClickSeconds) == [.commandUp],
+          "…and ⌘ comes up soon after it, whatever the finger does meanwhile")
+    _ = late.press(at: 200)
+    _ = late.clicked(byBluetooth: true, at: 201)
+    check(late.press(at: 201.1) == [.tab] && late.elapsed(at: 202).isEmpty, "Switch App again right after it opens the switcher anew")
+
+    _ = hold.press(at: 50)
+    check(hold.release() == [.commandUp] && hold.release().isEmpty, "leaving lets go, once")
+    hold.input(at: 60)
+    check(!hold.holding && hold.deadline == nil, "input never takes ⌘")
+
+    // Whatever comes, every ⌘ that went down comes up, and none comes up that is not down.
+    var seed: UInt64 = 7, down = false
+    var any = SwitcherHold()
+    for step in 0..<4000 {
+        seed = seed &* 6364136223846793005 &+ 1442695040888963407
+        let t = Double(step)
+        let steps: [SwitcherHold.Step]
+        switch (seed >> 33) % 5 {
+        case 0: steps = any.press(at: t)
+        case 1: steps = any.clicked(byBluetooth: seed & 1 == 0, at: t)
+        case 2: steps = any.elapsed(at: t)
+        case 3: steps = any.release()
+        default: any.input(at: t); steps = []
+        }
+        for s in steps {
+            switch s {
+            case .commandDown: check(!down, "⌘ down only from up"); down = true
+            case .tab: check(down, "Tab only under ⌘")
+            case .commandUp: check(down, "⌘ up only from down"); down = false
+            }
+        }
+        if down != any.holding { check(false, "what is held is what it says"); break }
+    }
+}
+
+// MARK: - 13. Trackpad Only, by Mac
+
+do {
+    typealias M = TrackpadOnlyMode
+    check(!M.choice(for: "a", asked: nil, in: [:]), "a Mac never chosen for: with its picture")
+    check(M.choice(for: "a", asked: true, in: ["a": false]) && !M.choice(for: "a", asked: false, in: ["a": true]), "what the menu asks wins")
+    check(M.choice(for: "a", asked: nil, in: ["a": true, "b": false]) && !M.choice(for: "b", asked: nil, in: ["a": true, "b": false]),
+          "a plain tap: that Mac's last choice, not another's")
+    check(!M.choice(for: nil, asked: nil, in: ["a": true]), "a Mac without an identity: with its picture")
+    check(M.remember(true, for: "a", in: ["b": false]) == ["a": true, "b": false], "remembered beside the others")
+    check(M.remember(true, for: nil, in: ["b": false]) == ["b": false], "nothing to remember it under")
+
+    let name = "trackpad-only-duo-check"
+    let d = UserDefaults(suiteName: name)!
+    d.removePersistentDomain(forName: name)
+    check(M.begin(mac: "a", asked: true, defaults: d) && d.bool(forKey: M.key), "Use as Trackpad turns it on")
+    check(!M.begin(mac: "a", asked: nil, defaults: d), "a tap later: nothing changes")
+    check(M.begin(mac: "b", asked: nil, defaults: d) && !d.bool(forKey: M.key), "another Mac: its picture")
+    check(M.begin(mac: "a", asked: nil, defaults: d) && d.bool(forKey: M.key), "and the first again as a trackpad")
+    M.set(false, mac: "a", defaults: d)
+    check(!d.bool(forKey: M.key) && !M.begin(mac: "a", asked: nil, defaults: d), "Show Picture is that Mac's choice too")
+    d.removePersistentDomain(forName: name)
 }
 
 if failures > 0 {

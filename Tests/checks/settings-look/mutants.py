@@ -118,7 +118,7 @@ MUTANTS = [
     ("F1 a scroll view finding its width where it is", P, "            .frame(width: scroll.width)\n            .padding(.leading, scroll.minX - page.minX)\n            .padding(.trailing, page.maxX - scroll.maxX)\n",
      "            .ignoresSafeArea(edges: .horizontal)\n"),
     ("F2 the rows' width found", P, "                    .frame(width: column.width, alignment: .leading)\n", ""),
-    ("F3 the pager short of the screen's edges", P, "covered: !deep.isEmpty)\n                .ignoresSafeArea(edges: .horizontal)\n", "covered: !deep.isEmpty)\n"),
+    ("F3 the pager short of the screen's edges", P, "covered: !deep.isEmpty || widgetEditorOpen)\n                    .ignoresSafeArea(edges: .horizontal)\n", "covered: !deep.isEmpty || widgetEditorOpen)\n"),
     ("F4 a menu's place not noted", P, "        firstPlace.opens(p)\n", ""),
     ("F5 the page before's place kept for this one", P, "        pagePlace.forget()\n", ""),
     ("F6 a row's press left to act at the swipe's lift", P, "                takeStroke(from: pan, in: view)\n", ""),

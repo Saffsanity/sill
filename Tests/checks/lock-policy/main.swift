@@ -530,6 +530,7 @@ full.files = 1
 full.sync = 1
 full.gamepads = 1
 full.appDates = 1
+full.widgets = 1
 full.microphone = 1
 let unlockedList = P.list(full, reading: .unlocked)
 check(sortedJSON(unlockedList) == sortedJSON(full) && Wire.encode(unlockedList).count == Wire.encode(full).count,
@@ -546,6 +547,7 @@ for rd in [Reading.screenLocked, .offConsole] {
     check(l.sync == nil && !json(l).contains(#""sync""#), "\(rd): no sync (a device lists nothing)")
     check(l.gamepads == nil && !json(l).contains("gamepads"), "\(rd): no gamepads (a device sends no controller)")
     check(l.appDates == nil && !json(l).contains("appDates"), "\(rd): no appDates (a device asks for none)")
+    check(l.widgets == nil && !json(l).contains("widgets"), "\(rd): no widgets (a device drops the volume and the song it showed)")
     check(l.microphone == nil && !json(l).contains("microphone"), "\(rd): no microphone (a device sends no kind 48, and stops recording)")
     check(l.desktopDisplays == nil && l.desktopDisplay == nil && l.desktopDisplayNames == nil && !json(l).contains("desktopDisplay")
           && !json(l).contains("DELL"), "\(rd): no displays or their names either (one stop: a device sends no kind 47, and learns nothing of the Mac's screens)")

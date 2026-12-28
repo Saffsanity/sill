@@ -779,6 +779,13 @@ do {
     var r = KeyRepeat()
     let d = ObjectIdentifier(Conn())
     check(r.step(at: 0, heard: 0, landing: .lands, holding: 0) == .idle, "nothing held: idle")
+    // Where it lands: on the source; for a device that is only the trackpad and keyboard, in the app in front whatever streams.
+    check(KeyRepeat.landing(source: true, trackpadOnly: false, waits: false) == .lands
+          && KeyRepeat.landing(source: false, trackpadOnly: false, waits: false) == .nowhere
+          && KeyRepeat.landing(source: false, trackpadOnly: true, waits: false) == .lands
+          && KeyRepeat.landing(source: true, trackpadOnly: false, waits: true) == .held
+          && KeyRepeat.landing(source: false, trackpadOnly: true, waits: true) == .held
+          && KeyRepeat.landing(source: false, trackpadOnly: false, waits: true) == .nowhere, "a repeat's landing, by the device and the source")
     r.posted(virtualKey: kLeft, down: true, flags: option, by: d, at: 1.0, timing: thisMac)
     check(r.held?.due == 1.5 && r.held?.carried == option && r.held?.pressedAt == 1.0, "a down: due after the delay, its flags carried")
     check(r.step(at: 1.2, heard: 1.2, landing: .lands, holding: option) == .wait(until: 1.5), "before it is due: wait")

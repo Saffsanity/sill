@@ -398,13 +398,13 @@ check("the first screen is always there, the page over it", pagerBody.contains("
       && pagerBody.contains("if let page, let over {\n                over\n") && !pagerBody.contains("first\n                .id(") && !panel.contains(".id(page)"))
 check("nothing inside either is animated by the slide, but a pager in it, which stills its own", pagerBody.contains(".still()") && pagerBody.contains(".still(!nests)")
       && pager.contains("        #endif\n        return transaction { if on { $0.animation = nil } }\n")
-      && panel.contains("nests: page == .connection, covered: !deep.isEmpty)") && panel.contains("nests: nests, covered: deep.count > i + 1))"))
+      && panel.contains("nests: page == .connection, covered: !deep.isEmpty || widgetEditorOpen)") && panel.contains("nests: nests, covered: deep.count > i + 1))"))
 check("a swipe back is the page's on top", pagerBody.contains("SettingsBackSwipe(active: open && !covered, moved:"))
 check("and the slide itself is outside that", pagerBody.range(of: ".still()\n                .overlay {") != nil
       && pagerBody.contains(".still(!nests)\n                    .background { Palette.bar.ignoresSafeArea(edges: .vertical) }"))
 check("nothing that moves reaches for the safe area beside it", !pager.contains("edges: .horizontal") && !pager.contains(".ignoresSafeArea()")
       && panel.components(separatedBy: ".ignoresSafeArea(edges: .horizontal)").count == 2
-      && panel.contains("nests: page == .connection, covered: !deep.isEmpty)\n                    .ignoresSafeArea(edges: .horizontal)"))
+      && panel.contains("nests: page == .connection, covered: !deep.isEmpty || widgetEditorOpen)\n                    .ignoresSafeArea(edges: .horizontal)"))
 // The words stood in their places while the ground came up behind them (Noah, 2026-12-23: "The background loads in too slowly
 // when accessing Settings"): `.move`, `.offset` or padding moves what a `still` screen draws at once and its ground slowly.
 check("a page and the first screen under it move as they are drawn, not as they are laid out",

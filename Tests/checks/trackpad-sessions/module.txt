@@ -1,0 +1,3 @@
+# Compiled as one module by ../module.py with main.swift.
+flags: -package-name sill
+Sources/SillHost/TrackpadSessions.swift

@@ -138,7 +138,7 @@ has(server, "clients.values.filter { !$0.route.isRemote && runsPeerToPeer($0.con
 has(server, "guard directItem == nil else { return }", "one wait at a time")
 has(server, "directItem = nil guard direct.waited(directDevices) else { return } wantedPeerToPeer = direct.offered onDirectResting?(direct.resting) beginSwap()",
     "the wait's end: judged again, then the listener replaced")
-has(server, "onClientCountChanged?(clients.count) directDevicesChanged()", "a device that comes or leaves", times: 2)
+has(server, "onClientCountChanged?(clients.count, Set(clients.filter { $0.value.takes.isTrackpadOnly }.keys)) directDevicesChanged()", "a device that comes or leaves", times: 2)
 has(server, "self.onClientRouteChanged?(connection, link) self.directDevicesChanged()", "a device whose way changes, at either home door", times: 2)
 has(server, "if !direct.on { disconnectPeerToPeerClients() }", "only the setting turned off disconnects, never a rest", times: 2)
 has(server, "swap == .idle, !direct.on, runsPeerToPeer(c)", "a direct device the gate held as it began to rest is let in")
