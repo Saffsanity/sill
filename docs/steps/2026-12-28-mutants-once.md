@@ -1,4 +1,4 @@
-**A check's mutants in one build (2026-12-28, branch `mutants-once` from main at d46c44f).** Noah: "Work on all 7 of
+**A check's mutants in one build (2026-12-28, branch `mutants-once` from main at d46c44f, PR #805).** Noah: "Work on all 7 of
 these suggestions."; this is the one about fault tests. Nearly every draft of that night came back "mutants written, not
 run": each mutant was a compile of its own. No app changes: only `Tests/checks/` and the docs.
 
