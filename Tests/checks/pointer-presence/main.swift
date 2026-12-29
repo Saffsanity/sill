@@ -78,6 +78,28 @@ for (portrait, layout) in layouts {
     moved.cursorIsAppOwn = true
     check(moved.sprite(now: 0) == macAt, "the Mac's over an app's own cursor too (\(layout))")
 }
+// This device's mouse or trackpad with Use the Mac's Pointer (MousePointer, issue #424): its own, in the Mac's shape, in every
+// layout, over any cursor; then the Mac's once the Mac moves it.
+for (portrait, layout) in layouts {
+    let mouse = presence(.here, mac: macAt, inside: true, own: ownAt, origin: .mouse, portrait: portrait)
+    check(mouse.sprite(now: 0) == ownAt, "the mouse in the Mac's shape: its own pointer (\(layout))")
+    check(!mouse.recentresOnNewFrame(now: 0), "a new frame leaves it: the mouse is where it is (\(layout))")
+    check(mouse.ownForKeyRow() == nil, "a key from the key row leaves it (\(layout))")
+    check(presence(.here, own: nil, origin: .mouse, portrait: portrait).sprite(now: 0) == nil, "off the picture: hidden (\(layout))")
+    check(presence(.elsewhere, mac: macAt, inside: true, own: ownAt, origin: .mouse, portrait: portrait).sprite(now: 0) == macAt, "the Mac moved it: the Mac's (\(layout))")
+    check(presence(.here, own: ownAt, origin: .mouse, portrait: portrait, streaming: false).sprite(now: 0) == nil, "nothing streams: hidden (\(layout))")
+}
+// The iPad's own pointer is hidden only where Sill's can be seen in its place, so there is always one.
+for (on, over, streaming, covered) in [(true, true, true, false), (false, true, true, false), (true, false, true, false), (true, true, false, false), (true, true, true, true)] {
+    let stands = MousePointer.standsIn(on: on, overPicture: over, streaming: streaming, covered: covered)
+    check(stands == (on && over && streaming && !covered), "stands in for iPadOS's pointer: switch \(on), over the picture \(over), streaming \(streaming), covered \(covered)")
+    check(!stands || presence(.here, own: ownAt, origin: .mouse, portrait: false, streaming: streaming).sprite(now: 0) != nil, "and then the sprite shows")
+}
+check(MousePointer.key == "Sill.macPointerForMouse" && MousePointer.defaultOn == false, "Use the Mac's Pointer: off unless turned on")
+check(MousePointer.offered(iPad: true, onAMac: false) && !MousePointer.offered(iPad: false, onAMac: false) && !MousePointer.offered(iPad: true, onAMac: true),
+      "offered on an iPad alone: an iPhone's mouse is a touch, and a Mac's pointer is the Mac's already")
+check(MousePointer.title == "Use the Mac’s Pointer" && MousePointer.footnote(mac: "Studio", device: "iPad")
+      == "With a mouse or trackpad connected to this iPad, the pointer over the picture looks as it does on Studio, like a text cursor or a drawing tool.", "its words")
 // Nothing streams: nothing shows, in any row.
 for (portrait, layout) in layouts {
     for (control, origin) in [(P.Control.elsewhere, P.Origin.none), (.here, .trackpad), (.here, .pencil), (.here, .penHover), (.here, .none)] {

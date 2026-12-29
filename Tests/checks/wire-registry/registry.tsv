@@ -742,6 +742,7 @@ key	Sill.liveActivity.wayBack	LiveActivityPolicy.swift	claimed	#725 live-activit
 key	Sill.macGroups	ConnectionList.swift, StreamClient+Remote.swift	0.6.0	main	
 key	Sill.macKeyCommands	HardwareKeyboardPolicy.swift, HostSettingsPanel.swift	0.7.0	main	
 key	Sill.macNicknames	Names.swift, StreamClient+Remote.swift	main	main	
+key	Sill.macPointerForMouse	HostSettingsPanel.swift, PointerPresence.swift	main	mouse-mac-cursor	
 key	Sill.optionAsCommand	HardwareKeyMap.swift, HostSettingsPanel.swift	main	main	
 key	Sill.pasteRightAway	ClipboardChip.swift, HostSettingsPanel.swift, StreamClient+Clipboard.swift	0.6.0	main	
 key	Sill.pencilBrushOutline	HostSettingsPanel.swift, PenStrokes.swift	0.7.0	main	

@@ -25,7 +25,7 @@ let names: Set<String> = [
     "virtualDisplay", "fillPicture", "virtualDesktop", "virtualDesktopApps", "hdr", "prioritizeSpeed", "startOnVirtual", "bringWindows",
     "fillDesktop", "smoothing", "evenMotion", "largerPicture", "startInFullScreen", "shake", "pictureInPicture", "statsForNerds",
     "sendAudio", "mute", "camera", "cameraPosition", "cameraMirror", "microphone",
-    "touchMode", "trackpadSpeed", "holdThenDrag", "reverseScrolling", "followPointer", "thumbnailHold", "gestures", "pinch", "rotate",
+    "touchMode", "trackpadSpeed", "holdThenDrag", "reverseScrolling", "followPointer", "thumbnailHold", "gestures", "pinch", "rotate", "mousePointer",
     "textFields", "suggestions", "hideThumbnails", "clipboard", "pasteRightAway", "clipboardImages", "paste", "laptopKeyboard", "laptopFlat", "creaseStrip", "swipeToType", "wordSuggestions", "arrowKeys", "functionKeys",
     "standardFunctionKeys", "soundKey", "appsKeyboard", "holdToLock", "dictatedLineBreaks", "macKeyCommands", "optionAsCommand", "capsLock",
     "gameController", "touchController", "controllerTrackpad", "combineControllers", "pencil", "pencilIgnoresFingers", "pencilSmoothing", "pencilOutline",
@@ -78,7 +78,7 @@ all.sendFiles = true; all.getFiles = true; all.syncFolder = true; all.camera = t
 all.appIcon = true; all.duo = true; all.laptopKeyboard = true; all.aroundCamera = true; all.fastScreen = true; all.language = true
 all.fillPicture = true; all.virtualDesktopApps = true; all.fillDesktop = true; all.cameraRowsUnder = true; all.rotate = true
 all.clipboardRowsUnder = true; all.clipboardImages = true; all.standardFunctionKeys = true; all.optionAsCommand = true; all.capsLock = true
-all.syncNotices = true; all.syncOwnNotices = true; all.pairsHere = true; all.controllerTrackpad = true; all.laptopKeyboardRowsUnder = true; all.tips = true; all.setup = true; all.liveActivities = true
+all.mousePointer = true; all.syncNotices = true; all.syncOwnNotices = true; all.pairsHere = true; all.controllerTrackpad = true; all.laptopKeyboardRowsUnder = true; all.tips = true; all.setup = true; all.liveActivities = true
 check("everything: every setting", M.settings(all) == Setting.allCases)
 /// What goes with one thing of the Mac's or the device's.
 func without(_ change: (inout M.Here) -> Void) -> Set<Setting> { var h = all; change(&h); return Set(Setting.allCases).subtracting(M.settings(h)) }
@@ -91,6 +91,7 @@ let goes: [(String, Set<Setting>, Set<Setting>)] = [
     ("the camera's two", without { $0.cameraRowsUnder = false }, [.cameraPosition, .cameraMirror]),
     ("the camera", without { $0.camera = false }, [.camera, .cameraPosition, .cameraMirror]),
     ("Rotate", without { $0.rotate = false }, [.rotate]),
+    ("no mouse of iPadOS's", without { $0.mousePointer = false }, [.mousePointer]),
     ("Share Clipboard off", without { $0.clipboardRowsUnder = false }, [.pasteRightAway, .clipboardImages, .paste]),
     ("images", without { $0.clipboardImages = false }, [.clipboardImages]),
     ("the arrows", without { $0.arrowKeys = false }, [.arrowKeys]),

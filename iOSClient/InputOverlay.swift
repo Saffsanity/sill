@@ -130,7 +130,23 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// mouse has iPadOS's pointer; typing and keys stand in for the Mac hiding its cursor while you
     /// type. The Pencil's position is kept, from `.pencil`, and drawn only with Q2's flip
     /// (`PointerPresence.pencilShowsPointer`), in any layout, as a Pencil here is a mouse.
-    var setOwnPointer: (CGPoint?, PointerPresence.Origin) -> Void = { _, _ in }
+    var writeOwnPointer: (CGPoint?, PointerPresence.Origin) -> Void = { _, _ in }
+    private func setOwnPointer(_ p: CGPoint?, _ origin: PointerPresence.Origin) {
+        mouseShown = origin == .mouse && p != nil
+        writeOwnPointer(p, origin)
+    }
+    /// Use the Mac's Pointer (MousePointer, issue #424): the sprite stands in for iPadOS's pointer now, which is hidden over
+    /// the picture exactly as long (`pointerInteraction(_:regionFor:defaultRegion:)`). Whatever else takes the sprite away
+    /// (typing, a finger, the picture's edge) brings iPadOS's back, so there is always one.
+    private var mouseShown = false { didSet { if mouseShown != oldValue { pointerInteraction.invalidate() } } }
+    private lazy var pointerInteraction = UIPointerInteraction(delegate: self)
+    /// A button of the iPad's mouse or trackpad is down: a hover's end then is no leaving.
+    private var mouseIsDown = false
+    /// The Mac's picture can be seen: something streams, and no locked Mac's cover lies over it (MousePointer.standsIn). As
+    /// that ends under a resting mouse, iPadOS's pointer comes back at once; Sill's again with the next move.
+    var pictureSeen: (streaming: Bool, covered: Bool) = (true, false) {
+        didSet { if mouseShown, !pictureSeen.streaming || pictureSeen.covered { setOwnPointer(nil, .none) } }
+    }
 
     /// Pan translation already turned into scroll, so each callback sends only the new delta.
     private var lastPanTranslation: CGPoint = .zero
@@ -350,6 +366,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         // the Pencil's strokes over the picture, which are the Mac's clicks and drags, could become
         // handwriting typed on the Mac. It never starts here (`scribbleInteraction(_:shouldBeginAt:)`).
         addInteraction(UIScribbleInteraction(delegate: self))
+        addInteraction(pointerInteraction)
         #if DEBUG
         // `-SillKeyboardTraits system` (ContentView's contract; keys-flash, 2026-12-21): the keyboard a plain text field
         // gets (corrections, predictions, capitals), to tell on a device whether Sill's keyboard without them is what
@@ -662,7 +679,10 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         guard let event = macPinch.event(kind, phase, value, from: source, at: { [self] in
             (point ?? zoomStroke.macAt).flatMap { normalized($0, clamped: true) }
         }) else { UnsentInput.note(.noPinch); return }
-        if phase == .began, !wasOpen { momentum.stop(); setOwnPointer(nil, .none) }
+        if phase == .began, !wasOpen {
+            momentum.stop()
+            if source == .stroke || !mouseShown { setOwnPointer(nil, .none) }
+        }
         send(event)
     }
 
@@ -731,7 +751,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
                 velocity: CGPoint, from source: ScrollSource) {
         switch state {
         case .began:
-            setOwnPointer(nil, .none)
+            if source == .finger || !mouseShown { setOwnPointer(nil, .none) }
             lastPanTranslation = .zero
             scrollChanged = false
             // A new pan while the last flick is still coasting ends the coast first, so the Mac
@@ -1103,11 +1123,12 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             case .mouse:
                 break
             }
-            let at = sendPointer(.move, at: gesture.location(in: self), clamped: true)
-            if hoverIsPencil { setOwnPointer(at, .pencil) } else { setOwnPointer(nil, .none) }
+            let point = gesture.location(in: self)
+            let at = sendPointer(.move, at: point, clamped: true)
+            if hoverIsPencil { setOwnPointer(at, .pencil) } else { mousePointer(at, over: point) }
         default:
             // The tip landed, or the Pencil left: which, a moment later (`leaveCheck`).
-            if hoverIsPencil { pencilHoverEnded() }
+            if hoverIsPencil { pencilHoverEnded() } else if mouseShown, !mouseIsDown { setOwnPointer(nil, .none) }
             hoverIsPencil = false
         }
     }
@@ -1215,9 +1236,18 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     }
 
     /// This device's own pointer after a pointer touch at `at`: the Pencil's position, from
-    /// `.pencil`; none for the iPad's own trackpad or mouse, whose pointer iPadOS draws.
+    /// `.pencil`; the iPad's own trackpad's or mouse's as `mousePointer` has it.
     private func ownPointer(_ at: CGPoint?, for touch: UITouch) {
-        if touch.type == .pencil { setOwnPointer(at, .pencil) } else { setOwnPointer(nil, .none) }
+        if touch.type == .pencil { setOwnPointer(at, .pencil) } else { mousePointer(at, over: touch.location(in: self)) }
+    }
+
+    /// The iPad's own trackpad or mouse is at `point`, sent to the Mac as `at`: with Use the Mac's Pointer on and over the
+    /// picture, the sprite in the Mac's shape; else none, as iPadOS draws its own.
+    private func mousePointer(_ at: CGPoint?, over point: CGPoint) {
+        let shows = at != nil && MousePointer.standsIn(on: UserDefaults.standard.bool(forKey: MousePointer.key),
+                                                       overPicture: normalized(point, clamped: false) != nil,
+                                                       streaming: pictureSeen.streaming, covered: pictureSeen.covered)
+        setOwnPointer(shows ? at : nil, shows ? .mouse : .none)
     }
     /// Which button the current pointer press holds down, so the up matches the down.
     private var pointerButtonIsSecondary = false
@@ -1276,6 +1306,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         if touch.type == .pencil, pencilDown(reading(of: touch, clamped: false), at: touch.timestamp) { return }
         let point = touch.location(in: self)
         guard let at = sendPointer(.move, at: point, clamped: false) else { UnsentInput.note(.offPicture); return }
+        mouseIsDown = touch.type == .indirectPointer
         ownPointer(at, for: touch)
         forgetTyped()
         // A trackpad's secondary click (two fingers, or right button) is a right click on the Mac.
@@ -1292,12 +1323,14 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
 
     private func pointerEnded(_ touch: UITouch) {
         if touch.type == .pencil, pencilUp(reading(of: touch, clamped: true), at: touch.timestamp, as: PenInput.up) { return }
+        mouseIsDown = false
         if let at = sendPointer(pointerButtonIsSecondary ? .rightUp : .leftUp, at: touch.location(in: self), clamped: true) { ownPointer(at, for: touch) }
         pointerButtonIsSecondary = false
     }
 
     private func pointerCancelled(_ touch: UITouch) {
         if touch.type == .pencil, pencilUp(reading(of: touch, clamped: true), at: touch.timestamp, as: PenInput.cancel) { return }
+        mouseIsDown = false
         // Never leave the button stuck down.
         if let at = sendPointer(pointerButtonIsSecondary ? .rightUp : .leftUp, at: touch.location(in: self), clamped: true) { ownPointer(at, for: touch) }
         pointerButtonIsSecondary = false
@@ -2614,6 +2647,15 @@ extension InputOverlayView {
     }
 }
 
+extension InputOverlayView: UIPointerInteractionDelegate {
+    /// iPadOS's pointer is hidden where the sprite stands in for it (`mouseShown`), and is its own everywhere else.
+    func pointerInteraction(_ interaction: UIPointerInteraction, regionFor request: UIPointerRegionRequest, defaultRegion: UIPointerRegion) -> UIPointerRegion? {
+        mouseShown && normalized(request.location, clamped: false) != nil ? defaultRegion : nil
+    }
+
+    func pointerInteraction(_ interaction: UIPointerInteraction, styleFor region: UIPointerRegion) -> UIPointerStyle? { .hidden() }
+}
+
 /// Scribble never writes here: the Apple Pencil is the Mac's mouse over the picture (`touchesBegan`),
 /// and its strokes are clicks and drags, never handwriting.
 extension InputOverlayView: UIScribbleInteractionDelegate {
@@ -3753,6 +3795,8 @@ struct InputOverlay: UIViewRepresentable {
     var writeZoom: ((StreamZoom) -> Void)? = nil
     /// `StreamClient.nativeTouchLink`; see `InputOverlayView.native`.
     var native = NativeTouchLink()
+    /// See `InputOverlayView.pictureSeen`.
+    var pictureSeen: (streaming: Bool, covered: Bool) = (true, false)
 
     func makeUIView(context: Context) -> InputOverlayView {
         #if DEBUG
@@ -3767,7 +3811,8 @@ struct InputOverlay: UIViewRepresentable {
     func updateUIView(_ uiView: InputOverlayView, context: Context) {
         uiView.videoSize = videoSize
         uiView.send = send
-        uiView.setOwnPointer = setOwnPointer
+        uiView.writeOwnPointer = setOwnPointer
+        uiView.pictureSeen = pictureSeen
         uiView.lockedModifiers = lockedModifiers
         uiView.latchedModifiers = latchedModifiers
         uiView.sendGesture = sendGesture

@@ -156,7 +156,7 @@ enum SettingsMenus {
         /// Send Audio, with Mute under it; Share Camera, with Front | Back and Mirror Camera under it; Share Microphone.
         case sendAudio, camera, microphone
         // Touch and Trackpad.
-        case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, gestures, pinch
+        case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, gestures, pinch, mousePointer
         // Bar and Keys.
         /// Key Row, which opens its editor (KeyRowEditor); then the row's switches: Arrow Keys, Function Keys and Standard Function
         /// Keys, Sound Key, Hold to Lock Modifiers.
@@ -247,7 +247,7 @@ enum SettingsMenus {
                     .smoothing, .evenMotion, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds]
         // In the order its name says them.
         case .sound: return [.sendAudio, .camera, .microphone]
-        case .touch: return [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .gestures, .pinch]
+        case .touch: return [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .gestures, .pinch, .mousePointer]
         // The keys, then the bar's buttons and thumbnails. Start in Full Screen and Shake to Show Controls stay on Picture and
         // Display, where they were (Noah, 2026-12-27).
         case .bar: return [.keyRow, .rowKeys, .hideAa, .thumbnailHold, .hideThumbnails]
@@ -330,6 +330,8 @@ enum SettingsMenus {
         var aroundCamera = false
         /// Sill has more than one language (AppLanguage), on an iPhone or iPad: iOS's page for it is not on a Mac.
         var language = false
+        /// Use the Mac's Pointer (MousePointer.offered): an iPad.
+        var mousePointer = false
         /// The Tip Jar (TipStore.offered): its switch is on and the App Store returned a tip.
         var tips = false
         // The rows in a group that hang on the Mac, or on another switch among them (`shows(_ setting:)`).
@@ -370,6 +372,7 @@ enum SettingsMenus {
         case .largerPicture: return h.largerPicture
         case .pictureInPicture: return h.pictureInPicture
         case .highFrameRateAway: return h.fastScreen
+        case .mousePointer: return h.mousePointer
         case .microphone: return h.microphone
         case .touchMode: return h.touchMode
         case .hideThumbnails: return h.hideThumbnails
@@ -552,6 +555,7 @@ enum SettingsMenus {
         case "mute": return .sendAudio
         case "reverse": return .reverseScrolling
         case "follow": return .followPointer
+        case "mouse": return .mousePointer
         case "touch": return .touchMode
         case "speed": return .trackpadSpeed
         case "commands", "dictation": return .keys

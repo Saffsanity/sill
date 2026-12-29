@@ -142,6 +142,9 @@ struct HostSettingsPanel: View {
     /// This device's Rotate on ‹Mac› (PinchRouting): off unless turned on, read as each stroke begins and as a
     /// trackpad's turn begins, never sent.
     @AppStorage(PinchRouting.rotateKey) private var rotateOnMac = PinchRouting.rotateDefault
+    /// This iPad's Use the Mac's Pointer (MousePointer, issue #424): off unless turned on, read by the picture's input view as
+    /// its mouse or trackpad moves, never sent.
+    @AppStorage(MousePointer.key) private var mousePointer = MousePointer.defaultOn
     /// This device's switch for Picture in Picture (#291, docs/picture-in-picture-plan.md): off unless turned
     /// on (`PictureInPicturePolicy.defaultOn`), read by PictureInPictureHub, never sent.
     @AppStorage(StreamClient.pictureInPictureKey) private var pictureInPicture = PictureInPicturePolicy.defaultOn
@@ -1694,6 +1697,7 @@ struct HostSettingsPanel: View {
         h.arrowKeys = PhoneKeyRow.offered(phoneArrangement: DuoLayout.phoneArrangement)
         h.macKeyCommands = MacKeyCommands.offered(isiOSAppOnMac: Self.onAMac)
         h.touchMode = TouchMode.offered(isiOSAppOnMac: Self.onAMac)
+        h.mousePointer = MousePointer.offered(iPad: device == "iPad", onAMac: Self.onAMac)
         h.setup = !Self.onAMac
         h.clipboard = ClipboardPolicy.hostTakes(client.hostClipboard)
         h.sendFiles = DeviceFilesCopy.rows(client.filesOffering).shown
@@ -1783,6 +1787,7 @@ struct HostSettingsPanel: View {
         case .thumbnailHold: return AnyView(thumbnailHoldRow)
         case .gestures: return AnyView(gesturesRows)
         case .pinch: return AnyView(pinchRows)
+        case .mousePointer: return AnyView(mousePointerRow)
         case .textFields: return AnyView(textFieldsRow)
         case .suggestions: return AnyView(suggestionsRow)
         case .hideThumbnails: return AnyView(hideThumbnailsRow)
@@ -1864,6 +1869,7 @@ struct HostSettingsPanel: View {
         case .gestures: return AnyView(gesturesControl)
         case .pinch: return AnyView(pinchControl)
         case .rotate: return AnyView(rotateControl)
+        case .mousePointer: return AnyView(mousePointerControl)
         case .textFields: return AnyView(textFieldsControl)
         case .suggestions: return AnyView(suggestionsControl)
         case .hideThumbnails: return AnyView(hideThumbnailsControl)
@@ -2498,6 +2504,13 @@ struct HostSettingsPanel: View {
         }
     }
 
+    @ViewBuilder private var mousePointerControl: some View {
+        Toggle(isOn: $mousePointer) {
+            RowName(MousePointer.title).foregroundStyle(Palette.text)
+        }
+        .rowFrame()
+    }
+
     @ViewBuilder private var rotateControl: some View {
         Toggle(isOn: $rotateOnMac) {
             RowName(PinchRouting.rotateTitle(mac: mac)).foregroundStyle(Palette.text)
@@ -2941,6 +2954,7 @@ struct HostSettingsPanel: View {
         case .gestures: return String(localized: "Three-Finger Gestures")
         case .pinch: return PinchRouting.title
         case .rotate: return PinchRouting.rotateTitle(mac: mac)
+        case .mousePointer: return MousePointer.title
         case .textFields: return TextFieldKeyboard.Copy.title
         case .suggestions: return SystemSuggestions.Copy.title
         case .hideThumbnails: return PhoneKeyboardLift.Copy.title
@@ -3063,6 +3077,7 @@ struct HostSettingsPanel: View {
         case .pinch: return PinchRouting.shownZoomOnMac(stored: pinchZoomsMac, macTakesPinch: macTakesPinch)
             ? PinchRouting.zoomOnMacTitle(mac: mac) : PinchRouting.zoomPictureTitle
         case .rotate: return on(rotateOnMac)
+        case .mousePointer: return on(mousePointer)
         case .textFields: return on(textFieldKeyboard)
         case .suggestions: return on(systemSuggestions)
         case .hideThumbnails: return on(hideThumbnailsWhileTyping)
@@ -3154,6 +3169,7 @@ struct HostSettingsPanel: View {
         case .gestures: return [gesturesFooter]
         case .pinch: return [PinchRouting.footnote(mac: mac, device: device, macTakesPinch: macTakesPinch)]
         case .rotate: return [PinchRouting.rotateFootnote]
+        case .mousePointer: return [MousePointer.footnote(mac: mac, device: device)]
         case .textFields: return [TextFieldKeyboard.Copy.footnote(mac: mac)]
         case .suggestions: return [SystemSuggestions.Copy.footnote(mac: mac, device: device)]
         case .hideThumbnails: return [PhoneKeyboardLift.Copy.footnote]
@@ -4070,6 +4086,14 @@ struct HostSettingsPanel: View {
         }
         Footnote(text: PinchRouting.footnote(mac: mac, device: device, macTakesPinch: macTakesPinch)
                  + (PinchRouting.rotateRowShown(zoomOnMac: pinchZoomsMac, macTakesPinch: macTakesPinch) ? sentenceGap + PinchRouting.rotateFootnote : ""))
+    }
+
+    /// Use the Mac's Pointer (MousePointer, issue #424), an iPad's alone.
+    @ViewBuilder private var mousePointerRow: some View {
+        Rows {
+            one(.mousePointer)
+        }
+        Footnote(text: MousePointer.footnote(mac: mac, device: device))
     }
 
     /// Game Controller, Touch Controller and Combine Controllers (GamepadPolicy), each with its footnote, then the controllers

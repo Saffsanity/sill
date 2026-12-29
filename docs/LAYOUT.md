@@ -2753,7 +2753,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `taker`: a finger the pad, the Pencil, a connected trackpad's clicks, hover and
   scrolls and a pinch the picture; offered on an iPhone and an iPad, never on a Mac,
   `offered`; the row's badge by the mode chosen, `badge`, drawn by HostSettingsPanel.swift's `TouchModeBadge`, and what a tap on it says, `why`, in its `BadgeCard`; Hold, Then Drag and Follow the Pointer Direct Touch's, dimmed in Trackpad
-  mode, `directTouchRowsAct`; Settings' words); `TrackpadSpeed` (Trackpad Speed, #86:
+  mode, `directTouchRowsAct`; Settings' words); `MousePointer` (Use the Mac's Pointer, #424: an iPad's switch, the sprite in
+  the Mac's shape in place of iPadOS's pointer, which InputOverlay.swift hides as long); `TrackpadSpeed` (Trackpad Speed, #86:
   how far the pointer moves for a stroke on the pad, `Sill.trackpadSpeed`, never sent; since
   2026-12-22 a slider from 0.5× to 1.8× in tenths, 1.0×, the default, in its middle and the pad's 1.25 frames a stroke,
   the five steps' stored words at their places; `step`, the pad's whole rule before Follow the Pointer's zoom; its row in
