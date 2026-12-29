@@ -35,8 +35,14 @@ rule("quickOpening = quickOpening.map(QuickOpenPolicy.sessionEnded)" in body(cli
 rule("self.rememberForQuickOpen()\n                if firstList { self.startOnLastWindow() }\n                if self.quickOpenList() { return }" in client
      and "guard quickOpening == nil, let id = session?.macID, savedMac(id) != nil," in body(wiring, "func startOnLastWindow()"),
      "Start on the Last Window: at a connection's first list alone, a saved Mac's, never over a quick launch of the person's")
-rule("if quickOpening == nil || active != .desktop { memory = QuickOpenPolicy.showing(quickShowing, in: memory) }" in wiring,
-     "the Desktop on the way to a quick launch's window is not remembered as watched last")
+rule(wiring.count("onDesktop") == 2 and "onDesktop" not in body(wiring, "func rememberForQuickOpen(") and "onDesktop" not in client
+     and "guard !(desktop && quickOpenActs)," in body(wiring, "func chose(desktop: Bool)"),
+     "that the Desktop streams is never taken for the person's choice: a locked Mac, a window brought there and another device make it stream too")
+rule("chose(desktop: source == .desktop)" in body(client, "func select(_ source: StreamSource)") and body(client, "func tapDesktop()").count("chose(desktop: true)") == 2
+     and all("chose(desktop: false)" in body(client, f) for f in ("func bringToDesktop(window", "func launch(bundleID: String)")),
+     "chosen: by a pick, the Desktop's button and its steps, a window or an app brought to the Desktop, an app opened")
+rule("if next == nil, [.desktop, .virtualDesktop].contains(QuickOpen.opening(pending.target)) { chose(desktop: true) }" in body(wiring, "func quickOpenList()"),
+     "and by a widget, even where the Desktop shows already")
 rule("if byPerson, QuickOpenPolicy.inputEnds(streaming: active != .none, locked: macLocked) { endQuickOpen() }" in client,
      "the person's input ends it by the rule alone")
 rule("rememberBrought(window: window, app: app)" in body(client, "func bringToDesktop(window") and "if let brought { memory = QuickOpenPolicy.watching(brought, in: memory) }" in wiring,

@@ -296,19 +296,10 @@ enum QuickOpenPolicy {
     struct Memory: Codable, Equatable {
         var recent: [Recent] = []
         var names: [String: String] = [:]
-        /// Whether the Desktop was watched last, not `recent`'s first; nil in a memory from before 2026-12-29.
+        /// Whether the person last chose the Desktop, not a window (StreamClient.chose); nil in a memory from before
+        /// 2026-12-29. Never read off what streams: the Desktop does with every window brought to it (Bring Windows to the
+        /// Desktop, on by default), on a locked Mac and for another device too.
         var onDesktop: Bool?
-    }
-
-    /// What streams now, for the next connection (`startsOnLast`). Nothing streaming says nothing: the session is ending.
-    static func showing(_ showing: Showing, in memory: Memory) -> Memory {
-        var next = memory
-        switch showing {
-        case .nothing: break
-        case .desktop: next.onDesktop = true
-        case .window: next.onDesktop = false
-        }
-        return next
     }
 
     // MARK: - Start on the Last Window

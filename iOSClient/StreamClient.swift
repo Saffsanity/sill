@@ -5217,6 +5217,7 @@ final class StreamClient: ObservableObject {
     /// answers with a fresh window list. It counts for the tour as something happening.
     func select(_ source: StreamSource) {
         endQuickOpen()
+        chose(desktop: source == .desktop)
         noteAction()
         request(source)
     }
@@ -5230,6 +5231,7 @@ final class StreamClient: ObservableObject {
         // Back from an app in the Mac's full screen, which streams or shows on the Desktop: only the button says so, never a
         // pick of the Desktop (one before a swipe must leave the Mac where it is). No step, so nothing is kept on the button.
         if hostDesktopReturns {
+            chose(desktop: true)
             noteAction()
             choicesSent += 1
             onCaretMayMove?()
@@ -5243,6 +5245,7 @@ final class StreamClient: ObservableObject {
             select(.desktop)
             return
         }
+        chose(desktop: true)
         noteAction()
         choicesSent += 1
         desktopStepSentFrom = (hostDesktopDisplay, Date())
@@ -5466,6 +5469,7 @@ final class StreamClient: ObservableObject {
         let fill = UserDefaults.standard.object(forKey: DesktopPick.fillKey) as? Bool ?? DesktopPick.fillDefaultOn
         guard let payload = BringToDesktop(window: window, app: app, fill: fill).checked() else { return }
         endQuickOpen()
+        chose(desktop: false)
         rememberBrought(window: window, app: app)
         noteAction()
         choicesSent += 1   // the host changes what streams: a choice, like a pick
@@ -5476,6 +5480,7 @@ final class StreamClient: ObservableObject {
     /// Ask the host to launch an installed app; the host selects its first window itself.
     func launch(bundleID: String) {
         endQuickOpen()
+        chose(desktop: false)
         noteAction()
         choicesSent += 1   // the host picks the launched app's window: a choice, like a pick
         onCaretMayMove?()

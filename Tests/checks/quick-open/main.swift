@@ -288,10 +288,9 @@ var named = one; named.recent[0].name = "Eh"
 check(!P.sameApps(one, named) && !P.sameApps(one, P.naming(["f"], from: [("f", "Eff")], in: one)), "an app's new name, a favorite's: written")
 // MARK: Start on the Last Window (issue #510)
 do {
-    let onWindow = P.showing(.window(2), in: P.watching(last("a", "two"), in: P.Memory()))
-    let onDesktop = P.showing(.desktop, in: onWindow)
-    check(onWindow.onDesktop == false && onDesktop.onDesktop == true && onDesktop.recent == onWindow.recent, "whether the Desktop or a window was watched last, the windows kept")
-    check(P.showing(.nothing, in: onWindow) == onWindow && P.showing(.nothing, in: onDesktop) == onDesktop, "nothing streaming (the session's end) changes neither")
+    var onWindow = P.watching(last("a", "two"), in: P.Memory()), onDesktop = onWindow
+    onWindow.onDesktop = false; onDesktop.onDesktop = true
+    check(P.watching(last("b", "x"), in: onDesktop).onDesktop == true, "a list that still names a window changes no choice made since")
     check(P.startsOnLast(on: true, nothingStreams: true, memory: onWindow), "on, a window watched last: a new connection goes to it")
     check(!P.startsOnLast(on: false, nothingStreams: true, memory: onWindow), "off: as before")
     check(!P.startsOnLast(on: true, nothingStreams: false, memory: onWindow), "something streams already, for another device: never taken away from it")

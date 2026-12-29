@@ -9,9 +9,13 @@ A dropped connection that came back did the same (part of what #346 told).
   locked Mac is waited for, up to a minute; the person's own tap, key or scroll ends it. The Desktop shows for a moment
   first, as it does for the widgets: a request before something streams would race the device's own.
 - **Never another device's stream:** only when nothing streams at that first list.
-- **The Desktop watched last stays the Desktop.** The memory held only windows, so a drop on the Desktop would have opened an
-  old one. `Memory.onDesktop` says which it was. Optional, so a memory from before reads, and counts as a window. The Desktop
-  on the way to a quick launch's window is not taken for it.
+- **The Desktop chosen last stays the Desktop.** The memory held only windows, so a drop on the Desktop would have opened an
+  old one. `Memory.onDesktop` keeps the person's last choice (`StreamClient.chose`): the Desktop by its button, a pick or a
+  widget; a window or an app by a pick, a launch or being brought to the Desktop. Optional, so a memory from before reads,
+  and counts as a window. The first version read it off what streamed, and the review found the switch then did nothing for
+  most people: with Bring Windows to the Desktop on (the default) the Desktop streams whatever window is picked, and a Mac
+  that locks makes it stream too.
+- **With Bring Windows to the Desktop on**, going back to the window brings it to the Desktop, as tapping it does.
 - **No row** in a build without the App Group, which remembers nothing (`QuickOpen.file` nil).
 - **Not done:** the issue's second wish, the zoom level kept too.
 - **Verified:** `quick-open`, `settings-menus`, `settings-favorites`, `wire-registry`, `localization`; the iOS app builds.
