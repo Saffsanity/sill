@@ -122,8 +122,10 @@ public enum DesktopDisplays {
     /// itself, or the display it mirrors. Without it among them, the arrangement as it is.
     /// `virtualDesktop` (phase 2b: its switch on and Sill able to make it): the Virtual Desktop after them, the last stop
     /// (`virtualStop`); with no screen it is the only one, as Sill's display for a Mac with no screen.
+    /// A screen that mirrors the Virtual Desktop (the host's Show it on this Mac's screens too, ScreenMirror) is that stop's.
     public static func candidates(_ displays: [Display], main: UInt32?, virtualDesktop: Bool = false) -> [Display] {
-        let shown = displays.filter { $0.role == .screen && $0.online }
+        let sills = virtualDesktop ? displays.first { $0.role == .sillDesktop && $0.online }?.id : nil
+        let shown = displays.filter { $0.role == .screen && $0.online && (sills == nil || $0.mirrors != sills) }
         let byID = Dictionary(shown.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let stops = shown.filter { d in
             guard let m = d.mirrors, m != d.id, let primary = byID[m] else { return true }

@@ -15,6 +15,7 @@
 # rateWanted, ScreensLeft, rateStep, RateInPlace against the said display's rate, 2,000 random lives). Since 2026-12-24 it
 # stays while a device that showed it is connected (Holders, Refit), and only-while-shown.swift is the rule before, frozen,
 # which the switch brings back: the same sessions, every answer the same.
+# On the Mac's screens too (2026-12-29: ScreenMirror, #212): when it is asked for, how often, and where the screens go back to.
 # Color changed in place (2026-12-25: VirtualDesktopColor against a display that does what the five measured ways did, 3,000 random ones).
 #   Tests/checks/virtual-desktop/run.sh             compile and run the check
 #   Tests/checks/virtual-desktop/run.sh --mutants   one-line mutants of its files; each must fail it
@@ -25,5 +26,5 @@ rm -f "$out/check"
 swiftc -O -package-name sill Sources/SillHost/VirtualDesktopSize.swift Sources/SillHost/DisplayMakeGuard.swift Sources/SillHost/VirtualDesktopLife.swift \
     Sources/SillHost/MainDisplay.swift Sources/SillHost/DesktopWindowLedger.swift Sources/SillHost/WindowRestore.swift Sources/StreamProtocol/VirtualDesktopWords.swift \
     Sources/StreamProtocol/DesktopDisplays.swift Sources/SillHost/VirtualDesktopBudget.swift Sources/SillHost/CaptureScale.swift Sources/SillHost/DevicePace.swift \
-    Sources/SillHost/VirtualDesktopColor.swift "$here/only-while-shown.swift" "$here/main.swift" -o "$out/check"
+    Sources/SillHost/VirtualDesktopColor.swift Sources/SillHost/ScreenMirror.swift "$here/only-while-shown.swift" "$here/main.swift" -o "$out/check"
 "$out/check" "$out"

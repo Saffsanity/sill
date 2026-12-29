@@ -293,8 +293,8 @@ if let make = coordinator.range(of: "    private func makeVirtualDesktop(at now:
     check(made != nil && gives != nil && back != nil && made!.lowerBound < gives!.lowerBound && gives!.lowerBound < back!.lowerBound,
           "the main place given back once it is made, before its windows come back, to where it is then")
 } else { check(false, "makeVirtualDesktop not found") }
-check(coordinator.contains("s.isMain = headlessDisplay.map { $0.displayID != 0 && CGMainDisplayID() == $0.displayID } ?? false"),
-      "the rule sees which display is the main one")
+check(coordinator.contains("s.isMain = headlessDisplay.map { $0.displayID != 0 && CGMainDisplayID() == $0.displayID && !ScreenMirror.holds(screensNow(), sills: $0.displayID) } ?? false"),
+      "the rule sees which display is the main one, but where the Mac's screens mirror it (ScreenMirror)")
 check(coordinator.contains("        case .handBack:\n            virtualDesktopWaited = nil\n            Task { @MainActor in await self.handMainBack() }\n")
       && coordinator.contains("guard desktopLife.look(virtualDesktopSeen(), at: CFAbsoluteTimeGetCurrent()) == .handBack else { return }\n        virtualDesktopChanging = true "),
       "the main place given back later when the rule says so, and still does")
@@ -309,8 +309,14 @@ check(occurrences("self.catalog.keepsSills = self.sillsFirst", coordinator) == 2
       "kept as the Virtual Desktop, it comes after the screens, never first among the Desktop's displays")
 check(coordinator.contains("code = Self.configureOrigins(plan.origins, remember: plan.remember)")
       && coordinator.contains("for (id, o) in origins where CGDisplayMirrorsDisplay(id) == kCGNullDirectDisplay {")
-      && occurrences("CGCompleteDisplayConfiguration(", coordinator) == 1 && occurrences("remember: plan.remember)", coordinator) == 2,
-      "one configuration, a mirror left out, kept by macOS only where the plan says so")
+      && occurrences("CGCompleteDisplayConfiguration(", coordinator) == 2 && coordinator.contains("return CGCompleteDisplayConfiguration(config, .forAppOnly).rawValue") && occurrences("remember: plan.remember)", coordinator) == 2,
+      "one configuration, a mirror left out, kept by macOS only where the plan says so; ScreenMirror's for this run of Sill only")
+// The Virtual Desktop on this Mac's screens too (ScreenMirror, #212).
+check(occurrences("endMirror()", coordinator) == 5 && occurrences("await followMirror()", coordinator) == 1 && occurrences("await self.followMirror()", coordinator) == 1,
+      "mirrored at a make and at a look; ended by the switch, before its windows go, when macOS took it, and at Quit")
+check(coordinator.contains("        endMirror()                     // the Mac's screens their own first: the Desktop and the windows go to one of them\n        catalog.sillsAsVirtualDesktop = false\n"),
+      "ended before the Desktop leaves the display")
+check(coordinator.contains("        guard !lockReading.locked, !displayWatch.asleep else { return .none }\n"), "never asked for while locked or asleep, when macOS refuses it")
 check(coordinator.contains("        if testVirtualDesktop {\n            took = testMainDisplay?.handBack(remember: plan.remember) ?? false\n        } else {\n            code = Self.configureOrigins("),
       "a test host moves no display")
 check(coordinator.contains("        case .remove, .handBack: return true\n"), "the darkening waits for it, as for a removal")

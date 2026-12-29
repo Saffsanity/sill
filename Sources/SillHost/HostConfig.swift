@@ -231,6 +231,12 @@ package struct HostConfig: Equatable, Sendable {
     /// nothing on the wire. Applied at once (`StreamCoordinator.adopt`: turned on, the wait counts from then), never by a
     /// restart of the pipeline. Not a parameter of `init`: set after it.
     package var virtualDesktopOnlyWhileShown = false
+    /// Show the Virtual Desktop on this Mac's screens too (Settings › Displays; ScreenMirror, issue #212): each screen mirrors
+    /// it, so the Mac and the device show one desktop at the device's shape. Off in both `standard` and `app`. Nothing while
+    /// `virtualDesktop` is off or `darkenScreen` is not. The Mac's alone, like `virtualDesktopOnlyWhileShown`: Sill.app's key
+    /// `virtualDesktopMirrored`, the CLI's --virtual-desktop-mirrored, nothing on the wire. Applied at once
+    /// (`StreamCoordinator.adopt`), never by a restart of the pipeline. Not a parameter of `init`: set after it.
+    package var virtualDesktopMirrored = false
     /// How long after the last device leaves this Mac locks, with Lock this Mac when the last device leaves on (PrivacyPolicy;
     /// Settings › Devices' Wait before locking): 30 s (`long`, the lock's only wait until 2026-12-08) in both `standard`
     /// and `app`, so no Mac's lock changes by itself, or 5 s (`short`). Noah, 2026-12-08, once the log showed it locked
@@ -595,6 +601,9 @@ package struct HostConfig: Equatable, Sendable {
         if filesFolder != new.filesFolder { parts.append("files folder \(filesFolder == nil ? "Downloads/Sill" : "another") → \(new.filesFolder == nil ? "Downloads/Sill" : "another")") }
         if virtualDesktopOnlyWhileShown != new.virtualDesktopOnlyWhileShown {
             parts.append("virtual desktop removed when no device shows it \(onOff(virtualDesktopOnlyWhileShown)) → \(onOff(new.virtualDesktopOnlyWhileShown))")
+        }
+        if virtualDesktopMirrored != new.virtualDesktopMirrored {
+            parts.append("virtual desktop on this Mac's screens too \(onOff(virtualDesktopMirrored)) → \(onOff(new.virtualDesktopMirrored))")
         }
         if virtualDesktopWait != new.virtualDesktopWait {
             parts.append("virtual desktop kept after no device shows it \(virtualDesktopWait.rawValue) → \(new.virtualDesktopWait.rawValue) s")

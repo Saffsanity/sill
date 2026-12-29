@@ -75,6 +75,7 @@ final class HostSettings {
         static let hdr = "hdr"
         static let virtualDesktopWait = "virtualDesktopWait"
         static let virtualDesktopOnlyWhileShown = "virtualDesktopOnlyWhileShown"
+        static let virtualDesktopMirrored = "virtualDesktopMirrored"
         static let darkenCoversDrops = "darkenCoversDrops", darkenVoiceOverLocks = "darkenVoiceOverLocks"
         static let lockNotAfterUnlockHere = "lockNotAfterUnlockHere"
         static let darkenSilencesSpeakers = "darkenSilencesSpeakers"
@@ -411,6 +412,7 @@ final class HostSettings {
             Key.virtualDesktopWait: base.virtualDesktopWait.rawValue,
             // Off, like the CLI (Noah, 2026-12-24): it stays while a device that showed it is connected.
             Key.virtualDesktopOnlyWhileShown: base.virtualDesktopOnlyWhileShown,
+            Key.virtualDesktopMirrored: base.virtualDesktopMirrored,
             // Run 9 of PR #400, on like the CLI: 30 s after a dropped connection, VoiceOver starting locks the dark Mac,
             // and the lock spares a visit unlocked here at the Mac (with darkening on).
             Key.darkenCoversDrops: base.darkenCoversDrops,
@@ -485,6 +487,7 @@ final class HostSettings {
                             cablePairsByItself: base.cablePairsByItself,
                             cameraFillsUpright: defaults.bool(forKey: Key.cameraFillsUpright)).validated()
         saved.virtualDesktopOnlyWhileShown = defaults.bool(forKey: Key.virtualDesktopOnlyWhileShown)
+        saved.virtualDesktopMirrored = defaults.bool(forKey: Key.virtualDesktopMirrored)
         saved.fillPicture = defaults.bool(forKey: Key.fillPicture)
         saved.followsFullScreenApps = defaults.bool(forKey: Key.followsFullScreenApps)
         saved.shortcutsByDevices = defaults.bool(forKey: Key.shortcutsByDevices)
@@ -567,6 +570,7 @@ final class HostSettings {
         if config.virtualDesktopOnlyWhileShown != old.virtualDesktopOnlyWhileShown {
             defaults.set(config.virtualDesktopOnlyWhileShown, forKey: Key.virtualDesktopOnlyWhileShown)
         }
+        if config.virtualDesktopMirrored != old.virtualDesktopMirrored { defaults.set(config.virtualDesktopMirrored, forKey: Key.virtualDesktopMirrored) }
         if config.virtualDesktopWait != old.virtualDesktopWait { defaults.set(config.virtualDesktopWait.rawValue, forKey: Key.virtualDesktopWait) }
         if config.darkenCoversDrops != old.darkenCoversDrops { defaults.set(config.darkenCoversDrops, forKey: Key.darkenCoversDrops) }
         if config.darkenVoiceOverLocks != old.darkenVoiceOverLocks { defaults.set(config.darkenVoiceOverLocks, forKey: Key.darkenVoiceOverLocks) }

@@ -601,7 +601,12 @@ Keep it after your device disconnects: 5 or 30 seconds, 30 by default; the CLI's
 by default; --virtual-desktop-only-while-shown), only while a device shows it and
 that wait after; while locked until the unlock; removed at once off console or when turned off; at most one make or
 removal every 3 s and ten a minute; never the main display beside a real
-screen. The windows on it move to the main display as it goes and come back as
+screen, but with Show it on this Mac's screens too on (off by default;
+--virtual-desktop-mirrored; `ScreenMirror`): then each of the Mac's screens
+mirrors it, for this run of Sill only (`.forAppOnly`), so the Mac and the device
+show one desktop at the device's shape and every Desktop asked for is that one.
+It ends before the display goes, each screen's mode and place as they were, and
+it is not done while Darken this Mac's screen is on. The windows on it move to the main display as it goes and come back as
 it returns (Accessibility; memory only), and Quit moves them first. It follows
 the device it is for in place while it shows (Noah's probes P2b and P2c of
 2026-11-23, `Scripts/display-modes-probe/p2b|p2c`; `VirtualDesktopSize.InPlace`):

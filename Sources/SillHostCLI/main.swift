@@ -221,6 +221,12 @@ if arguments.has(.noFillPicture) { config.fillPicture = false }
 let virtualDesktopOnlyWhileShown = arguments.has(.virtualDesktopOnlyWhileShown)
 if virtualDesktopOnlyWhileShown { config.virtualDesktopOnlyWhileShown = true }
 
+// `SillHost --virtual-desktop-mirrored`: this Mac's screens show the Virtual Desktop too, for this run
+// (HostConfig.virtualDesktopMirrored, ScreenMirror). Off by default, as in Sill.app (Settings › Displays, Show it on this
+// Mac's screens too). Without it the output is as it was.
+let virtualDesktopMirrored = arguments.has(.virtualDesktopMirrored)
+if virtualDesktopMirrored { config.virtualDesktopMirrored = true }
+
 // `SillHost --hdr=sdr|hdr`: Color, as Settings has it: the Virtual Desktop as an HDR display, it and the Mac's own HDR screens streamed in 10 bits while every connected
 // device's screen shows HDR (HostConfig.hdr, HDRPolicy). SDR without it (the wire's words, "off" and "pq", are taken too), as in Sill.app (Settings › Displays). A
 // paired device can change it for the run. A value it doesn't know ends it with one line.
@@ -354,6 +360,7 @@ func startHost() {
                       + "Ctrl-C moves its windows off it.")
             }
             if virtualDesktopOnlyWhileShown { print("The Virtual Desktop goes when no device shows it, for this run, though its device stays connected.") }
+            if virtualDesktopMirrored { print("This Mac's screens show the Virtual Desktop too while it is there, for this run.") }
             if noVirtualDesktopApps {
                 print("Open apps on the Virtual Desktop off for this run: an app picked from a device's Apps list is picked as before, its window streaming alone.")
             }

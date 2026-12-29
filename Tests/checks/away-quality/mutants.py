@@ -308,6 +308,9 @@ MUTANTS = [
     ("AQ-W8 a device's Virtual Desktop sets the wait", H + "DeviceSettings.swift", "        if let v = change.virtualDesktopApps { c.virtualDesktopApps = v }\n",
      "        if let v = change.virtualDesktopApps { c.virtualDesktopApps = v; c.virtualDesktopWait = v ? .short : .long }\n"),
     ("AQ-W9 Sill.app keeps the Virtual Desktop 5 s", H + "HostConfig.swift", "        c.virtualDesktopWait = .long\n        return c\n", "        return c\n"),
+    # Show it on this Mac's screens too (2026-12-29; HostConfig.virtualDesktopMirrored): off by default, the Mac's alone.
+    ("AQ-X1 mirrored by default", H + "HostConfig.swift", "package var virtualDesktopMirrored = false", "package var virtualDesktopMirrored = true"),
+    ("AQ-X2 its change unnamed", H + "HostConfig.swift", "        if virtualDesktopMirrored != new.virtualDesktopMirrored {\n", "        if false {\n"),
     # Remove it when no device shows it (2026-12-24; HostConfig.virtualDesktopOnlyWhileShown): off by default, the Mac's alone.
     ("AQ-V1 the old rule by default", H + "HostConfig.swift", "package var virtualDesktopOnlyWhileShown = false", "package var virtualDesktopOnlyWhileShown = true"),
     ("AQ-V2 its change unnamed", H + "HostConfig.swift", "        if virtualDesktopOnlyWhileShown != new.virtualDesktopOnlyWhileShown {\n", "        if false {\n"),

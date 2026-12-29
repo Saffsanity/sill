@@ -82,6 +82,12 @@ eq(D.candidates([display(1, "A", x: 0, mirrors: 2), display(2, "B", x: 0, mirror
    "two displays each saying they mirror the other: both kept, none lost")
 eq(D.candidates([display(1, "A", x: 0), display(2, "B", x: 1512, mirrors: 99)], main: 1).map(\.id), [1, 2],
    "a display mirroring one not listed: a stop of its own")
+let sillsMain = display(66, "SILL-DESKTOP", x: 0, w: 1032, h: 1376, role: .sillDesktop)
+eq(D.candidates([display(1, "A", x: 0, mirrors: 66), sillsMain], main: 66, virtualDesktop: true).map(\.id), [66],
+   "the Mac's screen shows the Virtual Desktop too (ScreenMirror): one stop, the Virtual Desktop")
+eq(D.candidates([display(1, "A", x: 0, mirrors: 66), display(2, "B", x: 1032), sillsMain], main: 66, virtualDesktop: true).map(\.id), [2, 66],
+   "…a screen that does not: a stop still")
+eq(D.candidates([display(1, "A", x: 0, mirrors: 66), sillsMain], main: 66).map(\.id), [1], "…without the Virtual Desktop's stop, the screen: never none")
 eq(D.candidates([display(1, "A", x: 0, mirrors: 1), display(2, "B", x: 1512)], main: 1).map(\.id), [1, 2],
    "a display that says it mirrors itself: a stop")
 // macOS's stand-in and Sill's own displays.

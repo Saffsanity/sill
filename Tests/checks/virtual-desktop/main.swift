@@ -3226,6 +3226,54 @@ var tk = MD.TestMac(kept: true)
 tk.made(screens: 1)
 check(tk.look(exists: true, screens: 1) && !tk.handBack(remember: true) && tk.look(exists: true, screens: 1), "main-kept: macOS takes none")
 
+// MARK: ScreenMirror: the Virtual Desktop on this Mac's screens too (#212)
+
+typealias SM = ScreenMirror
+check(SM.wanted(on: true, virtualDesktop: true, darkens: false), "mirrored: wanted with both switches on")
+check(!SM.wanted(on: false, virtualDesktop: true, darkens: false) && !SM.wanted(on: true, virtualDesktop: false, darkens: false), "…not with either off")
+check(!SM.wanted(on: true, virtualDesktop: true, darkens: true), "…nor while this Mac's screen is darkened: a mirror has nothing of its own to cover")
+let lap = SM.Screen(id: 1, mirrors: nil), monitor = SM.Screen(id: 2, mirrors: nil)
+var sm = SM()
+check(sm.step(wanted: false, screens: [lap], sills: 66) == .none, "off, and never asked: nothing")
+check(sm.step(wanted: true, screens: [lap], sills: 0) == .none, "no Virtual Desktop yet: nothing")
+check(sm.step(wanted: true, screens: [lap, monitor], sills: 66) == .mirror([1, 2]), "every screen of the Mac's")
+check(sm.step(wanted: true, screens: [lap, SM.Screen(id: 66, mirrors: nil)], sills: 66) == .mirror([1]), "never Sill's display itself")
+sm.asked()
+let onIt = [SM.Screen(id: 1, mirrors: 66), SM.Screen(id: 2, mirrors: 66)]
+check(sm.step(wanted: true, screens: onIt, sills: 66) == .none, "all of them on it: nothing more")
+check(sm.step(wanted: true, screens: onIt + [SM.Screen(id: 3, mirrors: nil)], sills: 66) == .mirror([3]), "a monitor that comes joins them")
+check(sm.step(wanted: true, screens: [SM.Screen(id: 1, mirrors: 2), monitor], sills: 66) == .mirror([1, 2]), "one that mirrors another screen: it too")
+check(sm.step(wanted: false, screens: onIt, sills: 66) == .end, "switched off: it ends")
+check(sm.step(wanted: true, screens: onIt, sills: 0) == .end, "Sill's display gone: it ends, each screen as it was")
+sm.ended()
+check(sm.step(wanted: false, screens: [lap], sills: 66) == .none, "…once")
+check(SM.holds(onIt, sills: 66) && !SM.holds([lap, monitor], sills: 66) && !SM.holds([lap], sills: 0), "whether a screen shows it")
+var insisted = SM()
+for _ in 0..<SM.triesMax { insisted.asked() }
+check(insisted.step(wanted: true, screens: [lap], sills: 66) == .none, "taken away \(SM.triesMax) times: Sill does not fight it")
+check(insisted.step(wanted: false, screens: [lap], sills: 66) == .end, "…and still ends it")
+insisted.made()
+check(insisted.step(wanted: true, screens: [lap], sills: 66) == .mirror([1]), "another display: asked anew")
+var turnedDown = SM()
+turnedDown.asked(); turnedDown.refused()
+check(turnedDown.step(wanted: true, screens: [lap], sills: 66) == .none, "refused once: not asked again for this display")
+check(turnedDown.step(wanted: false, screens: [lap], sills: 66) == .end, "…and what macOS did of it still ended")
+let lapFrame = CGRect(x: 0, y: 0, width: 1728, height: 1117)
+check(SM.origins(was: [1: lapFrame], sills: 66) == [1: .zero, 66: CGPoint(x: 1728, y: 0)], "it ends: the screen the main one again, Sill's display beside it")
+check(SM.origins(was: [1: lapFrame, 2: CGRect(x: 1728, y: -200, width: 2560, height: 1440)], sills: 66)
+      == [1: .zero, 2: CGPoint(x: 1728, y: -200), 66: CGPoint(x: 4288, y: -200)], "…two screens where they were, Sill's to the right of both")
+check(SM.origins(was: [1: lapFrame], sills: nil) == [1: .zero], "…with Sill's display gone already")
+check(SM.origins(was: [2: CGRect(x: 1728, y: 0, width: 2560, height: 1440)], sills: 66).isEmpty, "the main screen gone meanwhile: macOS arranges them")
+check(SM.line(screens: 1, took: true, code: 0) == "Virtual Desktop: this Mac's screen shows it too.", "its line")
+check(SM.line(screens: 2, took: true, code: 0) == "Virtual Desktop: this Mac's 2 screens show it too.", "…for two")
+check(SM.line(screens: 1, took: false, code: 0) == "Virtual Desktop: macOS did not show it on this Mac's screen too (it answered yes and changed nothing); it stays beside them.", "…not taken")
+check(SM.line(screens: 1, took: false, code: 1001) == "Virtual Desktop: macOS did not show it on this Mac's screen too (CoreGraphics error 1001); it stays beside them.", "…refused")
+check(SM.endedLine(code: 0) == "Virtual Desktop: this Mac's screens show their own desktop again.", "…ended")
+check(SM.endedLine(code: 1001) == "Virtual Desktop: this Mac's screens show their own desktop again, as macOS arranges them (CoreGraphics error 1001).", "…ended with an error")
+check(Words.mirroredMacSwitch == "Show it on this Mac’s screens too"
+      && Words.mirroredMacNote(darkens: false) == "This Mac and your device show one desktop, at your device’s shape, with everything you have open. A screen of another shape has black bars."
+      && Words.mirroredMacNote(darkens: true) == "Not while Darken this Mac’s screen is on, in Devices.", "its switch and what it says")
+
 // #576 and #535, replayed: the two issues' Macs, with macOS's side as WindowServer's own log shows it on Noah's Mac
 // (MainDisplay.swift's header): one arrangement saved for each set of displays, with each one's size and rate; a set
 // never seen arranged by default (the main one stays, the new one to the right) and saved; a set saved whose sizes and
