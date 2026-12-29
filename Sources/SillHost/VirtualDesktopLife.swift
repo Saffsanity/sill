@@ -310,6 +310,7 @@ struct VirtualDesktopLife: Equatable {
         self.role = role
         madeAt = now
         handBacks = 0               // another display: what was counted of the last one's main place is over
+        mainSince = nil             // …and since when it was the main one: a swap (HDR) has no look with none between the two
         handBackRefused = false
         record(now)
     }

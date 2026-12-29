@@ -3,7 +3,8 @@ import Foundation
 /// VirtualDesktopLife as it was until 2026-12-24 (5590de9a8), its code alone, without comments and lines: the rule that
 /// Settings' "Remove it when no device shows it" brings back. main.swift runs it beside the new one with `stays` off over the
 /// same 5,000 random sessions, whose every decision must be the same. Frozen: it changes only if that rule is changed on purpose
-/// (2026-12-25: HDR turned on or off, which main has since 2026-12-23).
+/// (2026-12-25: HDR turned on or off, which main has since 2026-12-23; 2026-12-29: a swap's new display has its own 2 s as
+/// the main one, as the new rule's).
 struct LifeBefore: Equatable {
     static let spacing: Double = 3
     static let perMinute = 10
@@ -125,6 +126,7 @@ struct LifeBefore: Equatable {
         self.role = role
         madeAt = now
         handBacks = 0
+        mainSince = nil
         handBackRefused = false
         record(now)
     }
