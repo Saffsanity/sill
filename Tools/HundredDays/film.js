@@ -255,10 +255,11 @@ function makeFilm(facts, words, options) {
     words.firstOtherLines.forEach((s, i) => line(s, FONT.mid, 128, 500 + 74 * i, a + 0.30, b));
     line(say(firstNamed ? words.firstOtherCredit : words.firstOtherCreditNoName, first), FONT.small, 128, 660, a + 0.65, b, { color: ACCENT });
   }
-  // Names side by side, in as many rows as they need: [{ name, x (its left edge), row }].
-  function rows(list, font, gap, most, extra) {
-    const w = list.map(s => width(s, font) + (extra || 0)), total = w.reduce((p, q) => p + q + gap, 0), want = total / Math.ceil(total / most), out = []; let row = 0, x = 0;
-    list.forEach((s, i) => { if (x > 0 && x + w[i] / 2 > want) { row++; x = 0; } out.push({ name: s, x, row, w: w[i] }); x += w[i] + gap; });
+  // Names side by side, in as many rows as they need: [{ name, x (its left edge), row }]. With `exactly`, in that many: each row
+  // takes its share of what is still to place, so what one row leaves over never makes a row more.
+  function rows(list, font, gap, most, extra, exactly) {
+    const w = list.map(s => width(s, font) + (extra || 0)), total = w.reduce((p, q) => p + q + gap, 0), out = []; let want = total / (exactly || Math.ceil(total / most)), row = 0, x = 0, left = total;
+    list.forEach((s, i) => { if (x > 0 && x + w[i] / 2 > want && row + 1 < (exactly || 1e9)) { row++; left -= x; x = 0; if (exactly) want = left / (exactly - row); } out.push({ name: s, x, row, w: w[i] }); x += w[i] + gap; });
     for (let r = 0; r <= row; r++) { const all = out.filter(q => q.row === r), last = all[all.length - 1], long = last.x + last.w; all.forEach(q => { q.x += 960 - long / 2 + (extra || 0); }); }
     out.rows = row + 1; return out;
   }
@@ -267,15 +268,19 @@ function makeFilm(facts, words, options) {
     line(manyLine, FONT.title, 960, who.length ? UPPER : ONE, a, b, { align: 0, veiled: true });      // the camera is still on its way back
     if (who.length) rows(who, FONT.who, 44, 1640).forEach((q, i) => line(q.name, FONT.who, q.x, LOWER + 52 * q.row, a + 0.075 * i, b, { color: ACCENT, kind: 'name', veiled: true }));
   }
+  let lower = 0;                                                      // how far "100 days." goes down under three rows of names
   // The names, as their windows light. `lit`: every later moment one of theirs lands.
   runs.forEach((r, i) => {
     // One row, no wider than the wall; only a very long one gets a second.
     let font = FONT.who, list = rows(r.who.map(p => p.name), font, font.size, 1e6); for (let z = 39; z >= 34 && list.reduce((n, q) => n + q.w + font.size, -font.size) > 1650; z--) { font = { size: z, weight: 'semibold', tracking: -0.01 * z }; list = rows(r.who.map(p => p.name), font, z, 1e6); }
-    if (list.reduce((n, q) => n + q.w + font.size, -font.size) > 1700) list = rows(r.who.map(p => p.name), font, font.size, 1650);
-    if (list.rows > 2) crowded.push('the names of days ' + r.from + ' to ' + r.to + ', in ' + list.rows + ' rows at the top');
+    // Then two, as large as they fit; a third only when two are too long at the least size, and "100 days." makes room for it.
+    const widest = () => Math.max(...[0, 1, 2].map(k => list.reduce((n, q) => q.row === k ? n + q.w + font.size : n, -font.size)));
+    for (const [z, n] of [[34, 2], [33, 2], [32, 2], [31, 2], [LEAST, 2], [LEAST, 3]]) { if (widest() <= 1700) break; font = { size: z, weight: 'semibold', tracking: -0.01 * z }; list = rows(r.who.map(p => p.name), font, z, 0, 0, n); }
+    if (widest() > 1700) crowded.push('the names of days ' + r.from + ' to ' + r.to + ', in three rows at the top');
+    const height = j => list.rows > 2 ? 44 + 38 * list[j].row : list.rows > 1 ? 50 + 42 * list[j].row : ROW; if (list.rows > 2 && i === runs.length - 1) lower = 24;
     const next = runs[i + 1] ? at[runs[i + 1].from] - 0.4 : 1e9, chars = r.who.reduce((n, p) => n + p.name.length, 0);
     const stays = bigDay > r.to ? at[bigDay] - 1.6 : S.back - 0.5, b = Math.min(Math.max(at[r.to] + 1.7, at[r.from] + 1.2 + chars / 17), next, stays);
-    r.who.forEach((p, j) => line(p.name, font, list[j].x, list.rows > 1 ? 50 + 42 * list[j].row : ROW, at[p.days[0]] + 0.05 * r.who.filter(q => q.days[0] === p.days[0]).indexOf(p), b, { color: ACCENT, kind: 'name', top: true, lit: p.days.map(d => at[d]), in: 0.22 }));
+    r.who.forEach((p, j) => line(p.name, font, list[j].x, height(j), at[p.days[0]] + 0.05 * r.who.filter(q => q.days[0] === p.days[0]).indexOf(p), b, { color: ACCENT, kind: 'name', top: true, lit: p.days.map(d => at[d]), in: 0.22 }));
   });
   const shipEnd = Math.min(at[shipDay] + 4.6, (bugDay > shipDay ? at[bugDay] : 1e9) - GAP);
   if (shipDay) sentence(at[shipDay], shipEnd, say(words.shipped, { release: shipped.version, count: shipped.outside.length }));
@@ -290,7 +295,7 @@ function makeFilm(facts, words, options) {
       bigNames.forEach((p, i) => line(p, FONT.small, 128, 584 + 50 * i, bigNameAt(i), b, { color: ACCENT, kind: 'name' }));
     } else if (bigPeople.length) line(say(words.bigMergedNoNames, { count: bigPeople.length }), FONT.small, 128, 530, a + 0.60, b, { color: GREY });
   }
-  line(words.hundred, FONT.title, 960, ONE, S.hundred, S.back - 0.2, mid);
+  line(words.hundred, FONT.title, 960, ONE + lower, S.hundred, S.back - 0.2, mid);
   {
     const space = 34, w = words.free.map(s => width(s, FONT.under)), all = w.reduce((p, q) => p + q, 0) + space * (w.length - 1), b = S.stats - 0.25;
     let x = 960 - all / 2; words.free.forEach((s, i) => { line(s, FONT.under, x, 944, S.free + 0.45 * i, b, { out: 0.25 }); x += w[i] + space; });

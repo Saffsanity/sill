@@ -39,7 +39,9 @@ The films before this one were made by a Swift package. This one is drawn by scr
 
 `facts.py` counts everything on one clock, New York's. A number it cannot read is left out of the film; nothing is guessed, carried over or typed in. It reads `gh api` for the pull requests, the bug reports, the stars (only their dates), the forks and the sponsors, and one line of the owner's public GitHub profile for the App Store rating, the channel's views, the users and the downloads. It opens no key and no secret file.
 
-`finish.sh` reads them all at its start, whatever was read before, prints what changed since the last time (`--facts-only` does that alone), and stops if one could not be read (`--with-gaps` goes on without it) or if the names no longer fit at 30 points of the frame, which are 11 on an iPhone held sideways, the least Apple's guidelines allow. Today they are 40 in the thanks and 34 at the top.
+`finish.sh` reads them all at its start, whatever was read before, prints what changed since the last time (`--facts-only` does that alone), and stops if one could not be read (`--with-gaps` goes on without it) or if the names no longer fit at 30 points of the frame, which are 11 on an iPhone held sideways, the least Apple's guidelines allow. On the facts of December 28 they are 40 in the thanks and 31 at the top.
+
+The names at the top stand in one row (40 points down to 34), or in two (34 down to 30), or, when two are too long at 30, in three; then "100 days." stands 24 points lower to make room. The last stretch, day 92 on, has 18 names as of December 28 and takes about nine more of nine letters, or six of sixteen; past that `words` stops the film. Each new name also keeps "100 days." up for the time it takes to read: about half a second for nine letters.
 
 A day's light and note come from its commits, by a curve that keeps a one-commit day visible beside a 260-commit day.
 
