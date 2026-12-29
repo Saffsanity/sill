@@ -52,15 +52,20 @@ enum Thanks {
         Person(name: "Anas Lakhani", login: "AnasLakhani"),
         Person(name: "Ben Diep", login: "bendiep"),
         Person(name: "bingcheng45", login: "bingcheng45"),
+        Person(name: "BL4CK_TR4C3", login: "BL4CK-TR4C3"),
         Person(name: "Brandon Hull", login: "brandhull"),
         Person(name: "BrodyOS", login: "brodyos-dev"),
         Person(name: "Cyrus Li", login: "Anzide"),
         Person(name: "dau888", login: "dau888"),
+        Person(name: "Druhin Tarafder", login: "Druhin13"),
+        Person(name: "Erol", login: "LastDude05"),
         Person(name: "Forensic Intelligence", login: "ForensicIntelligence"),
+        Person(name: "Gabriel Yu", login: "Gabriyuel"),
         Person(name: "Hanyhuh", login: "Hanyhuh"),
         Person(name: "happyblubby", login: "happyblubby"),
         Person(name: "hkilimci", login: "hkilimci"),
         Person(name: "Jay Dickson", login: "jaydickson02"),
+        Person(name: "Jeffrey D. Parker", login: "jeffparker"),
         Person(name: "Josiah Henry", login: "Josiahhenry23"),
         Person(name: "Junior Brito", login: "juniorbrito0"),
         Person(name: "Marvin von Rappard", login: "marvinvr"),
@@ -73,6 +78,7 @@ enum Thanks {
         Person(name: "Simon Ulmer", login: "simxn-u"),
         Person(name: "Slop_Pusher", login: "Dirtpusher"),
         Person(name: "SpartanDavie", login: "SpartanDavie"),
+        Person(name: "tjackson78", login: "tjackson78"),
         Person(name: "Vivek Nair", login: "viveknair1997"),
         Person(name: "わおん", login: "waonme"),
     ]
@@ -106,6 +112,11 @@ enum Thanks {
             Work("native tab switches followed", pull: 368),
             Work("a staged window’s sound", pull: 367),
             Work("streams held to the encoder’s size", pull: 295),
+            Work("picture smoothing", pull: 107),
+            Work("the trackpad’s speed setting", pull: 172),
+            Work("pairing from the terminal for a Mac with no screen", pull: 187),
+            Work("your iPhone or iPad’s camera on your Mac", pull: 193),
+            Work("your own names for devices", pull: 199),
             Work("fixes from an audit", pull: 93),
         ]),
         Contributor(Person(name: "Nathan Lemma", login: "Code-Tomato"), [
@@ -138,6 +149,7 @@ enum Thanks {
         Contributor(Person(name: "grub-basket", login: "grub-basket"), [
             Work("Shift-Return and Shift-Tab reaching the Mac", pull: 110),
             Work("two of Sill’s icons", pull: 386),
+            Work("the Apps drawer opening ready to search", pull: 454),
         ]),
         Contributor(Person(name: "Can", login: "eco-null"), [
             Work("saved remote destinations kept", pull: 142),
@@ -155,9 +167,14 @@ enum Thanks {
         Contributor(Person(name: "Wangnov", login: "Wangnov"), [
             Work("a home link that can’t keep up no longer flooding every device with keyframes", pull: 443),
             Work("line breaks typed as Return", pull: 439),
+            Work("line breaks in dictation that don’t send the message", pull: 440),
+            Work("connecting and pairing that work the same in every language", pull: 317),
+            Work("pairing and connecting in Simplified and Traditional Chinese", pull: 238),
         ]),
         Contributor(Person(name: "Muhammad Rizki Andika", login: "mrandika"), [
             Work("pinching the app on your Mac", pull: 261),
+            Work("unlocking your Mac with Face ID or Touch ID", pull: 506),
+            Work("typed text that follows your Mac’s keyboard layout", pull: 258),
         ]),
         Contributor(Person(name: "Bartosz Wiśniewski", login: "wedi-dev"), [
             Work("a zoomed picture that follows the trackpad’s pointer", pull: 327),
@@ -173,6 +190,50 @@ enum Thanks {
         ]),
         Contributor(Person(name: "Kyle Parisi", login: "kyleparisi"), [
             Work("a virtual display fix for Intel Macs", pull: 87),
+        ]),
+        Contributor(Person(name: "Matt Van Horn", login: "mvanhorn"), [
+            Work("a second copy of an app no longer streaming blank", pull: 350),
+        ]),
+        Contributor(Person(name: "Maddie Thomas", login: "TanookiStudios"), [
+            Work("an even pointer speed on an upright monitor", pull: 520),
+        ]),
+        Contributor(Person(name: "Frank", login: "Frank05210000"), [
+            Work("the first letters after switching the keyboard’s language", pull: 514),
+        ]),
+        Contributor(Person(name: "Jeremiah Ifeanyichukwu", login: "jeremiahAI"), [
+            Work("a keyboard that follows your Mac’s text fields", pull: 500),
+        ]),
+        Contributor(Person(name: "sunlightcandy", login: "sunlightcandy"), [
+            Work("windows that resize reliably after you turn your device", pull: 497),
+        ]),
+        Contributor(Person(name: "Ethan Liu", login: "lie5860"), [
+            Work("clicks and scrolls that get through beside other input tools", pull: 483),
+        ]),
+        Contributor(Person(name: "dahda-app", login: "dahda-app"), [
+            Work("staying connected through a trip to another app", pull: 448),
+        ]),
+        Contributor(Person(name: "Tiger Kaovilai", login: "kaovilai"), [
+            Work("adding an address to a saved Mac without pairing again", pull: 446),
+        ]),
+        Contributor(Person(name: "conradwhitmore", login: "conradwhitmore"), [
+            Work("the picture’s shape kept when a window can’t shrink", pull: 385),
+        ]),
+        Contributor(Person(name: "Likhith", login: "notlikki"), [
+            Work("less memory held while recording", pull: 644),
+            Work("stopping a capture that has only just started", pull: 646),
+            Work("a recording’s last moments saved when it stops", pull: 777),
+        ]),
+        Contributor(Person(name: "Fabian Faraz Farid", login: "farazfarid"), [
+            Work("the way to Accessibility on macOS 27", pull: 662),
+        ]),
+        Contributor(Person(name: "michael", login: "zrgo1"), [
+            Work("a file you save while the Sill Folder updates it, kept", pull: 696),
+        ]),
+        Contributor(Person(name: "Asahi", login: "YoshiokaAsahi"), [
+            Work("Sill in Japanese", pull: 474),
+        ]),
+        Contributor(Person(name: "zkkzkk", login: "zkkzkk"), [
+            Work("Sill in Simplified Chinese", pull: 308),
         ]),
     ]
 
