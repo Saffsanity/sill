@@ -878,10 +878,29 @@ final class StreamZoomModel: ObservableObject {
     /// (one for one at the pane's top-left for an iPhone's pixel-for-pixel Virtual Desktop, #408).
     func followTrackpadPointer(_ point: CGPoint, videoSize: CGSize, screenScale: CGFloat?) {
         var z = zoom
-        let videoRect = HEVCDisplayView.videoRect(in: CGRect(origin: .zero, size: z.pane),
-                                                videoSize: videoSize, screenScale: screenScale)
-        z.followTrackpadPointer(point, videoRect: videoRect)
+        z.followTrackpadPointer(point, videoRect: videoRect(videoSize, screenScale))
         set(z)
+    }
+
+    /// One step of a pinch on Sill's trackpad, about its pointer (Zoom from the Trackpad, issue #508).
+    func pinchAtPointer(_ factor: CGFloat, _ point: CGPoint, videoSize: CGSize, screenScale: CGFloat?) {
+        var z = zoom
+        z.pinchAtPointer(factor: factor, pointer: point, videoRect: videoRect(videoSize, screenScale))
+        set(z)
+    }
+
+    private func videoRect(_ videoSize: CGSize, _ screenScale: CGFloat?) -> CGRect {
+        HEVCDisplayView.videoRect(in: CGRect(origin: .zero, size: zoom.pane), videoSize: videoSize, screenScale: screenScale)
+    }
+}
+
+extension TrackpadFollow {
+    /// The link to the picture `model` zooms, for every trackpad under a stream screen.
+    init(_ model: StreamZoomModel, client: StreamClient, screenScale: CGFloat?) {
+        self.init(zoom: { model.zoom },
+                  follow: { model.followTrackpadPointer($0, videoSize: client.videoSize, screenScale: screenScale) },
+                  pinch: { model.pinchAtPointer($0, $1, videoSize: client.videoSize, screenScale: screenScale) },
+                  set: { model.set($0) })
     }
 }
 

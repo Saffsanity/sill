@@ -984,6 +984,69 @@ do {
           && covers(next, next.pane))
 }
 
+// MARK: - A pinch on the trackpad, about the pointer (issue #508)
+
+do {
+    let pane = CGSize(width: 400, height: 300)
+    let whole = CGRect(origin: .zero, size: pane)
+    /// Where the pointer (a fraction of the frame) shows in the pane.
+    func shown(_ p: CGPoint, _ z: Z, _ rect: CGRect) -> CGPoint {
+        z.zoomedPoint(CGPoint(x: rect.minX + p.x * rect.width, y: rect.minY + p.y * rect.height), in: pane)
+    }
+    let pointer = CGPoint(x: 0.7, y: 0.4)
+    var z = Z()
+    z.pinchAtPointer(factor: 2, pointer: pointer, videoRect: whole)
+    check("before the picture has a pane, a pinch on the pad does nothing", z == Z())
+    z.resized(to: pane)
+    let before = shown(pointer, z, whole)
+    z.pinchAtPointer(factor: 2, pointer: pointer, videoRect: whole)
+    check("a spread on the pad zooms, and the pointer stays where it was on screen",
+          near(z.scale, 2) && near(shown(pointer, z, whole), before) && covers(z, pane))
+    z.pinchAtPointer(factor: 1.5, pointer: pointer, videoRect: whole)
+    check("and again from there", near(z.scale, 3) && near(shown(pointer, z, whole), before))
+    z.pinchAtPointer(factor: 0.1, pointer: pointer, videoRect: whole)
+    check("a pinch in all the way gives back the whole picture", z.scale == 1 && z.offset == .zero)
+
+    let letterbox = CGRect(x: 0, y: 50, width: 400, height: 200)
+    var boxed = Z(); boxed.resized(to: pane)
+    let at = shown(pointer, boxed, letterbox)
+    boxed.pinchAtPointer(factor: 2, pointer: pointer, videoRect: letterbox)
+    check("a letterboxed picture: about the pointer in the picture, not in the pane", near(shown(pointer, boxed, letterbox), at))
+
+    // Zoomed at the left edge, the pointer far to the right and out of sight: about the pane's nearest edge.
+    var away = zoomed(4, at: .zero, in: pane)
+    let edge = CGPoint(x: 400, y: 0), under = away.unzoomedPoint(edge, in: pane)
+    away.pinchAtPointer(factor: 1.25, pointer: CGPoint(x: 1, y: 0), videoRect: whole)
+    check("a pointer out of sight: about the edge nearest to it", near(away.scale, 5) && near(away.unzoomedPoint(edge, in: pane), under))
+    let kept = away
+    away.pinchAtPointer(factor: 2, pointer: CGPoint(x: CGFloat.nan, y: 0), videoRect: whole)
+    away.pinchAtPointer(factor: 2, pointer: pointer, videoRect: .zero)
+    check("no pointer or no picture: nothing", away == kept)
+
+    var rng = SystemRandomNumberGenerator()
+    var ranged = true, covered = true
+    for _ in 0..<20_000 {
+        var r = Z(); r.resized(to: pane)
+        for _ in 0..<4 {
+            r.pinchAtPointer(factor: .random(in: 0.3...3, using: &rng),
+                             pointer: CGPoint(x: .random(in: 0...1, using: &rng), y: .random(in: 0...1, using: &rng)), videoRect: letterbox)
+            if !inRange(r) { ranged = false }
+            if !covers(r, pane) { covered = false }
+        }
+    }
+    check("20,000 random pinches on the pad: 1× to 5×", ranged)
+    check("20,000 random pinches on the pad: the pane covered", covered)
+
+    // The pad asks the Mac's rule (`Target.mac`), so two fingers still scroll on a zoomed picture.
+    var s = S(), zoomedIn = zoomed(3, at: CGPoint(x: 200, y: 150), in: pane)
+    let was = zoomedIn
+    s.down(1, at: CGPoint(x: 100, y: 100), zoom: zoomedIn, target: .mac(turns: false))
+    s.down(2, at: CGPoint(x: 160, y: 100), zoom: zoomedIn, target: .mac(turns: false))
+    s.moved([1: CGPoint(x: 100, y: 130), 2: CGPoint(x: 160, y: 130)], zoom: &zoomedIn, in: pane)
+    s.panBegan()
+    check("on a zoomed picture, two fingers moving together on the pad scroll", s.scrollsMac && zoomedIn == was)
+}
+
 // MARK: - Follow the Pointer: the switch (PR #327; the review of 2026-11-18)
 
 typealias F = StreamZoom.FollowPointer

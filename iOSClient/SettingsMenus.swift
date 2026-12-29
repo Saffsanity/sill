@@ -337,7 +337,7 @@ enum SettingsMenus {
         /// under Bring Windows to the Desktop.
         var fillPicture = false, virtualDesktopApps = false, fillDesktop = false
         /// Camera: Front | Back and Mirror Camera; Rotate on ‹Mac› under Pinch.
-        var cameraRowsUnder = false, rotate = false
+        var cameraRowsUnder = false, rotate = false, trackpadZooms = false
         /// The rows under Share Clipboard, Include Images among them where the Mac takes images.
         var clipboardRowsUnder = false, clipboardImages = false
         /// Standard Function Keys; a hardware keyboard's Use Option as ⌘ and Caps Lock.

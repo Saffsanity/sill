@@ -9,7 +9,7 @@ OUT = os.path.join(ROOT, ".build", "checks", "pinch-routing")
 os.makedirs(OUT, exist_ok=True)
 SRC = os.path.join(ROOT, "iOSClient/PinchRouting.swift")
 orig = open(SRC).read()
-RULE = "        if zoomOnMac && macTakesPinch { return .mac }\n        return source == .fingers ? .picture : .none\n"
+RULE = "        if zoomOnMac && macTakesPinch { return .mac }\n        return source == .fingers || (source == .pad && trackpadZooms) ? .picture : .none\n"
 MUTANTS = [
     # Who a pinch belongs to.
     ("P1 a Mac that cannot take the pinch is sent it", RULE,
@@ -24,6 +24,14 @@ MUTANTS = [
      "        if source != .fingers { return macTakesPinch ? .mac : .none }\n        if zoomOnMac && macTakesPinch { return .mac }\n        return .picture\n"),
     ("P6 Zoom on Mac only for fingers", RULE,
      "        if zoomOnMac && macTakesPinch && source == .fingers { return .mac }\n        return source == .fingers ? .picture : .none\n"),
+    # Zoom from the Trackpad (issue #508).
+    ("P33 a connected trackpad's pinch zooms the picture too", RULE,
+     "        if zoomOnMac && macTakesPinch { return .mac }\n        return source == .fingers || trackpadZooms ? .picture : .none\n"),
+    ("P34 Zoom from the Trackpad takes the Mac's pinch", RULE,
+     "        if source == .pad && trackpadZooms { return .picture }\n        if zoomOnMac && macTakesPinch { return .mac }\n        return source == .fingers ? .picture : .none\n"),
+    ("P35 Zoom from the Trackpad on by default", "static let trackpadZoomsDefault = false", "static let trackpadZoomsDefault = true"),
+    ("P36 its row under Zoom on Mac too", "static func trackpadRowShown(zoomOnMac: Bool, macTakesPinch: Bool) -> Bool { !(zoomOnMac && macTakesPinch) }",
+     "static func trackpadRowShown(zoomOnMac: Bool, macTakesPinch: Bool) -> Bool { true }"),
     # The turn.
     ("P7 the turn without Rotate on Mac", "rotate && owner(source, zoomOnMac: zoomOnMac, macTakesPinch: macTakesPinch) == .mac",
      "owner(source, zoomOnMac: zoomOnMac, macTakesPinch: macTakesPinch) == .mac"),

@@ -80,6 +80,8 @@ enum Step {
     /// Trackpad mode (TouchMode, #178): a third surface, the trackpad laid over the overlay as the app lays it over
     /// the picture, shown (true) or hidden again.
     case padOver(Bool)
+    /// Zoom from the Trackpad (#508) on or off for the on-screen trackpad's strokes, whose picture is the rig's own.
+    case trackpadZooms(Bool)
 }
 
 /// UIKit's own pan threshold, measured: a pan beside every other recognizer, taking no touch, that logs its
@@ -480,6 +482,33 @@ func holdScenarios(_ c: CGPoint) -> [(String, [Step])] {
     ]
 }
 
+#if PADZOOM
+/// The picture the on-screen trackpad's pinch zooms (Zoom from the Trackpad, #508), filling its pane.
+var padPicture = StreamZoom()
+let padPane = CGRect(x: 0, y: 0, width: 800, height: 500)
+
+func padZoomScenarios(_ c: CGPoint) -> [(String, [Step])] {
+    let mid = CGPoint(x: 400, y: 250), two = Gesture.fingers(2, around: c)
+    func on(_ zoom: CGFloat, _ steps: [Step]) -> [Step] { [.trackpadZooms(true), .zoom(zoom, mid)] + steps + [.logZoom] }
+    // Two fingers 16 pt further apart each (a pinch, under the 24 pt after which no third finger silences), then a third.
+    let apart = [CGPoint(x: two[0].x - 16, y: two[0].y), CGPoint(x: two[1].x + 16, y: two[1].y)]
+    func third(_ between: [Step]) -> [Step] {
+        var steps: [Step] = [.begin(two)]
+        for k in 1...4 { steps.append(.move((0..<2).map { CGPoint(x: two[$0].x + (apart[$0].x - two[$0].x) * CGFloat(k) / 4, y: two[$0].y) })) }
+        return steps + [.logZoom] + between + [.begin([CGPoint(x: c.x, y: c.y + 80)]), .wait(4), .end([0, 1, 2])]
+    }
+    return [
+        ("on, at 1x: 2-finger spread to 2.5", on(1, Gesture.pinch(2, at: c, scale: 2.5))),
+        ("on, zoomed 2x: 2-finger scroll up 150", on(2, Gesture.swipe(2, at: c, dx: 0, dy: -150, frames: 8))),
+        ("on, at 2.5x: 2-finger pinch in to 0.3", on(2.5, Gesture.pinch(2, at: c, scale: 0.3))),
+        ("on, zoomed 2x: 2-finger tap", on(2, Gesture.tap(2, at: c))),
+        ("on, zoomed 2x: a spread, then a third finger", on(2, third([]))),
+        ("on, zoomed 2x: a spread, another window, then a third finger", on(2, third([.zoom(1, mid)]))),
+        ("off, at 1x: 2-finger spread to 2.5", [.trackpadZooms(false), .zoom(1, mid)] + Gesture.pinch(2, at: c, scale: 2.5) + [.logZoom]),
+    ]
+}
+#endif
+
 // MARK: - The runner
 
 final class Runner {
@@ -541,7 +570,18 @@ final class Runner {
         case .end(let idx): synth.end(IndexSet(idx)); RigLog.log("[touch] end \(idx.count) → \(synth.activeCount) down")
         case .cancel: synth.cancelAll(); RigLog.log("[touch] cancel all")
         case .wait(let n): waitLeft = n - 1
+        case .trackpadZooms(let on):
+            #if PADZOOM
+            UserDefaults.standard.set(on, forKey: PinchRouting.trackpadZoomsKey)
+            #endif
+            RigLog.log("[pad] zooms the picture \(on)")
         case .zoom(let factor, let at):
+            #if PADZOOM
+            if view is TrackpadSurface {
+                padPicture = StreamZoom()
+                padPicture.pinch(factor: factor, from: at, to: at, in: padPane.size)
+            }
+            #endif
             #if ZOOM
             if let overlay = view as? InputOverlayView {
                 var z = StreamZoom()
@@ -551,6 +591,9 @@ final class Runner {
             }
             #endif
         case .logZoom:
+            #if PADZOOM
+            if view is TrackpadSurface { RigLog.log("zoom: " + Runner.zoomText(padPicture)) }
+            #endif
             #if ZOOM
             if let overlay = view as? InputOverlayView { RigLog.log("zoom: " + Runner.zoomText(overlay.zoom)) }
             #endif
@@ -634,6 +677,11 @@ final class Root: UIViewController {
         padOver.pointerTouch = { phase, touch, _ in RigLog.log("padover  hands on \(touch.type.rawValue) phase \(phase.rawValue)") }
         #endif
         overlay.videoSize = CGSize(width: 1512, height: 948)
+        #if PADZOOM
+        trackpad.picture = TrackpadFollow(zoom: { padPicture }, follow: { padPicture.followTrackpadPointer($0, videoRect: padPane) },
+                                          pinch: { padPicture.pinchAtPointer(factor: $0, pointer: $1, videoRect: padPane) },
+                                          set: { padPicture = $0 })
+        #endif
         #if GESTURES
         let on = ProcessInfo.processInfo.environment["RIG_SWITCH"] != "off"
         trackpad.sendGesture = { g, n in RigLog.log("trackpad gesture \(g.rawValue) fingers \(n)" + (on ? "" : " (switch off: not sent)")); return on }
@@ -724,6 +772,12 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         #if ZOOM
         if only.isEmpty || only == "zoom" {
             for (title, steps) in zoomScenarios(oc) { runner.add("OVERLAY ZOOM \(title)", root.overlay, steps) }
+        }
+        #endif
+        // Zoom from the Trackpad (#508): the on-screen trackpad's pinch on the picture. RIG_ONLY=padzoom: these alone.
+        #if PADZOOM
+        if only.isEmpty || only == "padzoom" {
+            for (title, steps) in padZoomScenarios(tc) { runner.add("TRACKPAD ZOOM \(title)", root.trackpad, steps) }
         }
         #endif
         // At the left edge: the surfaces laid against it first (each stroke's first step), back after the last.

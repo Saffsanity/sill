@@ -63128,6 +63128,7 @@
         }
       }
     },
+    "Pinch on Sill’s trackpad to zoom the picture around the pointer. Two fingers moving together still scroll. Turning this on also turns on Follow the Pointer, which stays on if you turn this off." : {},
     "Pinned" : {
       "localizations" : {
         "de" : {
@@ -105730,6 +105731,7 @@
         }
       }
     },
+    "Zoom from the Trackpad" : {},
     "Zoom on %@" : {
       "localizations" : {
         "de" : {

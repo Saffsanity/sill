@@ -162,6 +162,7 @@ default: | break  ## a state that says nothing
 
 @ TrackpadView.swift @ private func sendPadPinch(
 guard !pinchStroke.macSteps.isEmpty else { return }  ## nothing to send
+if zoomsPicture { zoomPicture(); return }  ## the picture’s pinch, done: Zoom from the Trackpad, which sends nothing
 return (Double(cursor.x), Double(cursor.y))  ## the closure’s own value
 
 @ StreamClient.swift @ private func sendInput(

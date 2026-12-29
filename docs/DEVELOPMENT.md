@@ -1443,7 +1443,20 @@ portrait stream screen gives every trackpad on it the picture's zoom and follow
 (`TrackpadFollow`, in the environment), which `TrackpadSurface.moveCursor` reads
 at each move and follows only with the switch on: the upright pad, and Trackpad
 mode's pad over the picture, which has nothing to follow (no pinch reaches the
-picture there), so Trackpad mode dims the switch.
+picture there), so Trackpad mode dims the switch, unless Zoom from the Trackpad
+is on.
+
+Zoom from the Trackpad, under Settings' Pinch while it is Zoom Picture (issue
+#508), is off unless turned on (`Sill.trackpadZooms`, PinchRouting), the
+device's own, never sent. On, a pinch on any of Sill's trackpads (the upright
+one, Trackpad mode's over the picture either way up, the touch controller's)
+zooms the picture on this device about the pointer, or about the pane's edge
+nearest to a pointer out of sight (`StreamZoom.pinchAtPointer`). Two fingers
+moving together still scroll the Mac, on a zoomed picture too: the pad asks the
+rule of the Mac's own pinch, not the picture's, by which any two fingers on a
+zoomed picture move it. Turning it on turns Follow the Pointer on, which then
+acts in Trackpad mode too, where nothing else moves a zoomed picture; that can
+be turned off again. Turning it off gives back the whole picture.
 
 ## Picture in Picture
 

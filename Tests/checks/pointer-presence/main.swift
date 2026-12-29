@@ -625,6 +625,17 @@ check(TouchMode.followPointerInTrackpadMode == "In Trackpad mode, a pinch doesn�
 check(TouchMode.footnote(mac: "Mac mini", device: "iPhone").contains("In Trackpad mode, a pinch doesn’t zoom the picture")
       && TouchMode.followPointerInTrackpadMode.hasPrefix("In Trackpad mode, a pinch doesn’t zoom the picture"),
       "Follow the Pointer's line says the pinch as Touch Mode's footnote does")
+// Zoom from the Trackpad (PinchRouting, issue #508): on, a pinch in Trackpad mode does zoom the picture, so Follow the
+// Pointer acts there and neither footnote says otherwise.
+check(TouchMode.allCases.allSatisfy { TouchMode.followPointerActs($0, trackpadZooms: false) == TouchMode.directTouchRowsAct($0) },
+      "Zoom from the Trackpad off: Follow the Pointer acts in Direct Touch alone, as before")
+check(TouchMode.followPointerActs(.direct, trackpadZooms: true) && TouchMode.followPointerActs(.trackpad, trackpadZooms: true)
+      && !TouchMode.followPointerActs(.native, trackpadZooms: true), "on: in Trackpad mode too, never in Native Touch")
+check(TouchMode.allCases.allSatisfy { (TouchMode.followPointerNote($0, trackpadZooms: true) == nil) == TouchMode.followPointerActs($0, trackpadZooms: true) },
+      "on: a note exactly where it does not act")
+check(TouchMode.footnote(mac: "Mac mini", device: "iPad", trackpadZooms: true)
+      == TouchMode.footnote(mac: "Mac mini", device: "iPad").replacingOccurrences(of: " In Trackpad mode, a pinch doesn’t zoom the picture.", with: ""),
+      "on: Touch Mode's footnote without the pinch's sentence, the rest as it was")
 
 // MARK: Trackpad Speed (issues #86 and #428; PR #172): how far the pointer moves for a stroke on the pad
 

@@ -757,6 +757,7 @@ key	Sill.quantumKeyNote	DeviceQuantumIdentity.swift	claimed	#666 pqc-identity
 key	Sill.recordSound	HostSettingsPanel.swift, StreamClient+Recording.swift	0.7.0	main	
 key	Sill.reverseScroll	HostSettingsPanel.swift, StreamClient.swift	0.6.0	main	
 key	Sill.rotateOnMac	HostSettingsPanel.swift, PinchRouting.swift, StreamScreen.swift	0.7.0	main	
+key	Sill.trackpadZooms	HostSettingsPanel.swift, PinchRouting.swift, StreamScreen.swift	main	trackpad-pinch-zoom	
 key	Sill.savedMacs	SavedMacs.swift, StreamClient+Remote.swift	0.3.0	main	
 key	Sill.settings.favorites	SettingsFavoritesView.swift	claimed	#680 settings-favorites, #681 settings-search	
 key	Sill.settings.favorites.foot	SettingsFavoritesView.swift	claimed	#680 settings-favorites, #681 settings-search	
