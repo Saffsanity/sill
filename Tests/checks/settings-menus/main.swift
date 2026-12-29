@@ -43,7 +43,7 @@ for row in settings {
 check("the first screen's settings: Quality, Resolution and Frame Rate (one card) and Full Screen, nothing else",
       M.firstScreenRows.filter { $0.kind == .setting } == [.stream, .fullScreen])
 check("the first screen: the callouts, the card, Full Screen, Favorites, the menus, the version", M.firstScreenRows == [.notices, .stream, .fullScreen, .favorites, .menus, .version])
-check("fifty-six settings in all: the fifty-one, the Keys group in three, Key Row, Autocorrect and Suggestions, and the Tip Jar", settings.count == 56)
+check("fifty-seven settings in all: the fifty-one, the Keys group in three, Key Row, Autocorrect and Suggestions, the Tip Jar, and Start on the Last Window", settings.count == 57)
 check("no page lists what the screens place themselves (the menus, the version, This iPad, the problem, the line while loading)",
       Page.allCases.allSatisfy { p in !M.rows(p).contains { [.favorites, .menus, .version, .deviceHeading, .problem, .macStatus, .notices].contains($0) } })
 check("page(of:) agrees", settings.allSatisfy { r in M.page(of: r).map { M.rows($0).contains(r) } ?? M.firstScreenRows.contains(r) })
@@ -60,7 +60,7 @@ let expected: [Page: [Row]] = [
     .pencil: [.pencil],
     .files: [.sendFiles, .getFiles, .syncFolder],
     .recording: [.recording],
-    .connection: [.connectionTest, .directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .name, .keepInBackground, .liveActivities, .unlock],
+    .connection: [.connectionTest, .directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .startOnLastWindow, .name, .keepInBackground, .liveActivities, .unlock],
     .look: [.appIcon, .cameraCorner, .hingeDown, .language],
     .about: [.tour, .tips, .thanks],
 ]
@@ -135,7 +135,7 @@ check("in the order its name says them", M.rows(.sound) == [.sendAudio, .camera,
 // MARK: - What shows here
 
 var all = M.Here()
-all.setup = true
+all.setup = true; all.remembersWindows = true
 all.macSettings = true; all.virtualDesktop = true; all.hdr = true; all.directWireless = true; all.awayFromHome = true; all.macHasSound = true
 all.microphone = true; all.iPad = true; all.pencilRowsUnder = true; all.pictureInPicture = true; all.largerPicture = true
 all.hideThumbnails = true; all.arrowKeys = true; all.macKeyCommands = true; all.touchMode = true; all.clipboard = true
@@ -200,7 +200,7 @@ check("the same with neither: no heading over nothing", M.content(.sound, noMic)
 check("one of them alone, under the heading", M.content(.sound, { var h = noMic; h.camera = true; return h }()).device == [.deviceHeading, .camera]
       && M.content(.sound, { var h = noMic; h.microphone = true; return h }()).device == [.deviceHeading, .microphone])
 check("Connection: the Mac's, This iPad, High Frame Rate Away, the name, the background, Unlock", M.content(.connection, all).mac
-      == [.connectionTest, .problem, .directWireless, .sillHostNote, .awayFromHome] && M.content(.connection, all).device == [.deviceHeading, .highFrameRateAway, .name, .keepInBackground, .liveActivities, .unlock])
+      == [.connectionTest, .problem, .directWireless, .sillHostNote, .awayFromHome] && M.content(.connection, all).device == [.deviceHeading, .highFrameRateAway, .startOnLastWindow, .name, .keepInBackground, .liveActivities, .unlock])
 check("High Frame Rate Away: only where the screen shows more than 60 fps", !M.shows(.highFrameRateAway, phone)
       && !M.content(.connection, phone).device.contains(.highFrameRateAway) && M.shows(.highFrameRateAway, all))
 // MARK: - Two pages side by side (Noah, 2026-12-25)

@@ -30,7 +30,7 @@ let names: Set<String> = [
     "standardFunctionKeys", "soundKey", "appsKeyboard", "holdToLock", "dictatedLineBreaks", "macKeyCommands", "optionAsCommand", "capsLock",
     "gameController", "touchController", "controllerTrackpad", "combineControllers", "pencil", "pencilIgnoresFingers", "pencilSmoothing", "pencilOutline",
     "sendFiles", "sendPhotos", "getFiles", "askBeforeReceiving", "savePhotos", "syncFolder", "syncNotices", "syncOwnNotices",
-    "recording", "recordSound", "connectionTest", "directWireless", "pairDevice", "highFrameRateAway", "name", "keepInBackground",
+    "recording", "recordSound", "connectionTest", "directWireless", "pairDevice", "highFrameRateAway", "startOnLastWindow", "name", "keepInBackground",
     "liveActivities", "unlock", "appIcon", "cameraCorner", "hingeDown", "hideAa", "language", "tour", "settingsTour", "whatsNew", "setUpAgain", "tips", "thanks",
     "keyRow",
 ]
@@ -78,7 +78,7 @@ all.sendFiles = true; all.getFiles = true; all.syncFolder = true; all.camera = t
 all.appIcon = true; all.duo = true; all.laptopKeyboard = true; all.aroundCamera = true; all.fastScreen = true; all.language = true
 all.fillPicture = true; all.virtualDesktopApps = true; all.fillDesktop = true; all.cameraRowsUnder = true; all.rotate = true
 all.clipboardRowsUnder = true; all.clipboardImages = true; all.standardFunctionKeys = true; all.optionAsCommand = true; all.capsLock = true
-all.syncNotices = true; all.syncOwnNotices = true; all.pairsHere = true; all.controllerTrackpad = true; all.laptopKeyboardRowsUnder = true; all.tips = true; all.setup = true; all.liveActivities = true
+all.remembersWindows = true; all.syncNotices = true; all.syncOwnNotices = true; all.pairsHere = true; all.controllerTrackpad = true; all.laptopKeyboardRowsUnder = true; all.tips = true; all.setup = true; all.liveActivities = true
 check("everything: every setting", M.settings(all) == Setting.allCases)
 /// What goes with one thing of the Mac's or the device's.
 func without(_ change: (inout M.Here) -> Void) -> Set<Setting> { var h = all; change(&h); return Set(Setting.allCases).subtracting(M.settings(h)) }
@@ -91,6 +91,7 @@ let goes: [(String, Set<Setting>, Set<Setting>)] = [
     ("the camera's two", without { $0.cameraRowsUnder = false }, [.cameraPosition, .cameraMirror]),
     ("the camera", without { $0.camera = false }, [.camera, .cameraPosition, .cameraMirror]),
     ("Rotate", without { $0.rotate = false }, [.rotate]),
+    ("a build that remembers no windows", without { $0.remembersWindows = false }, [.startOnLastWindow]),
     ("Share Clipboard off", without { $0.clipboardRowsUnder = false }, [.pasteRightAway, .clipboardImages, .paste]),
     ("images", without { $0.clipboardImages = false }, [.clipboardImages]),
     ("the arrows", without { $0.arrowKeys = false }, [.arrowKeys]),

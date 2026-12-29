@@ -175,6 +175,7 @@ extension StreamClient {
         let last = quickMemory()?[pending.macID]?.recent.first
         let (action, next) = QuickOpenPolicy.decide(pending, list: list, last: last, now: ProcessInfo.processInfo.systemUptime)
         quickOpening = next
+        if next == nil, [.desktop, .virtualDesktop].contains(QuickOpen.opening(pending.target)) { chose(desktop: true) }
         if next == nil { quickOpenSays(QuickOpenPolicy.ended(QuickOpenPolicy.end(pending, action, now: ProcessInfo.processInfo.systemUptime))) }
         guard action != .none else { return false }
         #if DEBUG
@@ -221,6 +222,25 @@ extension StreamClient {
     /// The window list as the rules read it.
     private var quickWindows: [QuickOpenPolicy.Window] {
         windows.map { .init(id: $0.id, app: $0.bundleID, title: $0.title, minimized: $0.minimized == true) }
+    }
+
+    /// A connection's first list: with Start on the Last Window on, back to the window watched last on this Mac, by a quick
+    /// launch's own way (`quickOpenList`, after the Desktop below streams). One the person asked for goes first.
+    func startOnLastWindow() {
+        guard quickOpening == nil, let id = session?.macID, savedMac(id) != nil,
+              QuickOpenPolicy.startsOnLast(on: UserDefaults.standard.bool(forKey: QuickOpenPolicy.startKey), nothingStreams: active == .none,
+                                           memory: quickMemory()?[id]) else { return }
+        quickOpenSays(QuickOpenPolicy.came(.start, .lastWindow, .here))
+        quickOpening = QuickOpenPolicy.start(macID: id, since: ProcessInfo.processInfo.systemUptime)
+    }
+
+    /// The person chose the Desktop, or a window or an app, for Start on the Last Window. The Desktop a quick launch asks for on
+    /// its way (`quickOpenActs`) is no choice.
+    func chose(desktop: Bool) {
+        guard !(desktop && quickOpenActs), let id = session?.macID, savedMac(id) != nil, var all = quickMemory(),
+              all[id]?.onDesktop != desktop else { return }
+        all[id, default: .init()].onDesktop = desktop
+        storeQuickMemory(all)
     }
 
     /// The window that streams, or the one just `brought`, and the favorites' names, as the connected saved Mac has them now.

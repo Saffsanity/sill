@@ -286,6 +286,26 @@ check(!P.sameApps(one, P.watching(last("b", "make"), in: one)) && !P.sameApps(P.
       "another app, or the other one first: written")
 var named = one; named.recent[0].name = "Eh"
 check(!P.sameApps(one, named) && !P.sameApps(one, P.naming(["f"], from: [("f", "Eff")], in: one)), "an app's new name, a favorite's: written")
+// MARK: Start on the Last Window (issue #510)
+do {
+    var onWindow = P.watching(last("a", "two"), in: P.Memory()), onDesktop = onWindow
+    onWindow.onDesktop = false; onDesktop.onDesktop = true
+    check(P.watching(last("b", "x"), in: onDesktop).onDesktop == true, "a list that still names a window changes no choice made since")
+    check(P.startsOnLast(on: true, nothingStreams: true, memory: onWindow), "on, a window watched last: a new connection goes to it")
+    check(!P.startsOnLast(on: false, nothingStreams: true, memory: onWindow), "off: as before")
+    check(!P.startsOnLast(on: true, nothingStreams: false, memory: onWindow), "something streams already, for another device: never taken away from it")
+    check(!P.startsOnLast(on: true, nothingStreams: true, memory: onDesktop), "the Desktop watched last: the Desktop, not a window from before it")
+    check(!P.startsOnLast(on: true, nothingStreams: true, memory: P.Memory()) && !P.startsOnLast(on: true, nothingStreams: true, memory: nil), "nothing watched yet: the Desktop")
+    let old = try? JSONDecoder().decode(P.Memory.self, from: Data(#"{"recent":[{"app":"com.a","name":"A","title":"t"}],"names":{}}"#.utf8))
+    check(old?.recent.count == 1 && P.startsOnLast(on: true, nothingStreams: true, memory: old), "a memory from before it reads, and its last window counts")
+    let start = P.start(macID: mac, since: 100)
+    check(start == pend(.lastWindow) { $0.dialled = true }, "the start is a quick launch for the last window, on the connection just made")
+    check(P.decide(start, list: .init(showing: .nothing, windows: ws), last: last("a", "two"), now: 101) == (.none, start), "it waits for the Desktop to stream first")
+    check(P.decide(start, list: .init(showing: .desktop, windows: ws), last: last("a", "two"), now: 101) == (.pick(2), nil), "then the window")
+    check(P.decide(start, list: .init(showing: .desktop, windows: ws), last: last("d", "two"), now: 101) == (.none, nil), "the window gone: the Desktop stays")
+    check(P.startKey == "Sill.startOnLastWindow" && P.startDefaultOn == false, "off unless turned on, under a key of its own")
+}
+
 var big = P.Memory(); for i in 0..<12 { big = P.watching(last("a\(i)", ""), in: big) }
 check(big.recent.count == 8 && big.recent.first?.app == "a11", "eight at most, the oldest go")
 m = P.naming(["f", "g"], from: [("f", "Eff"), ("g", "Gee"), ("h", "Aitch")], in: m)

@@ -273,7 +273,7 @@ struct SettingsSearch {
         .recording: "record screen video capture", .recordSound: "audio video capture",
         .connectionTest: "speed wifi network latency ping lag slow", .directWireless: "awdl airdrop wifi network",
         .pairDevice: "remote code vpn internet", .highFrameRateAway: "fps 120 cellular data remote", .name: "device rename",
-        .keepInBackground: "battery disconnect app switch", .liveActivities: "lock screen dynamic island background microphone files progress", .unlock: "password lock fingerprint face security login",
+        .startOnLastWindow: "remember restore reconnect resume app connect", .keepInBackground: "battery disconnect app switch", .liveActivities: "lock screen dynamic island background microphone files progress", .unlock: "password lock fingerprint face security login",
         .appIcon: "logo home screen", .cameraCorner: "cover ring dots animation dynamic island", .hingeDown: "rotate rotation landscape",
         .hideAa: "text size font", .language: "english japanese translation locale region", .tour: "help how tutorial guide", .settingsTour: "help how tutorial guide tips", .whatsNew: "help changes update release", .tips: "donate support money sponsor coffee",
         .setUpAgain: "first time setup start over begin wizard help",
