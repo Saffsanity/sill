@@ -32,6 +32,11 @@ rule("quickOpening = QuickOpenPolicy.here(request.target, macID: request.macID, 
      "a session from before the tap is asked nothing at once")
 rule("quickOpening = quickOpening.map(QuickOpenPolicy.sessionEnded)" in body(client, "func tearDown(") and "quickOpening = nil" not in client
      and "self.quickOpenHeard(sent: sent)" in client, "a session's end leaves the request to the next, and the Mac's answers reach it")
+rule("self.rememberForQuickOpen()\n                if firstList { self.startOnLastWindow() }\n                if self.quickOpenList() { return }" in client
+     and "guard quickOpening == nil, let id = session?.macID, savedMac(id) != nil," in body(wiring, "func startOnLastWindow()"),
+     "Start on the Last Window: at a connection's first list alone, a saved Mac's, never over a quick launch of the person's")
+rule("if quickOpening == nil || active != .desktop { memory = QuickOpenPolicy.showing(quickShowing, in: memory) }" in wiring,
+     "the Desktop on the way to a quick launch's window is not remembered as watched last")
 rule("if byPerson, QuickOpenPolicy.inputEnds(streaming: active != .none, locked: macLocked) { endQuickOpen() }" in client,
      "the person's input ends it by the rule alone")
 rule("rememberBrought(window: window, app: app)" in body(client, "func bringToDesktop(window") and "if let brought { memory = QuickOpenPolicy.watching(brought, in: memory) }" in wiring,

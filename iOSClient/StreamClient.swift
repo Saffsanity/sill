@@ -6246,7 +6246,8 @@ final class StreamClient: ObservableObject {
                 self.hostSyncChanged(list.sync)
                 // The microphone: offer, record or stop as the Mac's word and this device's switch say.
                 self.hostMicrophoneChanged(list.microphone)
-                if !self.sessionListed {
+                let firstList = !self.sessionListed
+                if firstList {
                     self.sessionListed = true
                     #if DEBUG
                     switch (list.hostVersion, list.protocol) {
@@ -6304,6 +6305,7 @@ final class StreamClient: ObservableObject {
                 }
                 // A quick launch's next request (QuickOpenPolicy), which waits for the Desktop below to stream first.
                 self.rememberForQuickOpen()
+                if firstList { self.startOnLastWindow() }
                 if self.quickOpenList() { return }
                 // The device starts on the Desktop, never on an empty panel (DiscoveryPolicy.autoDesktop):
                 // on the first list of a connection, again when the Mac stopped the Desktop it streamed

@@ -160,14 +160,8 @@ extension StreamClient {
     @discardableResult
     func quickOpenList() -> Bool {
         guard let pending = quickOpening, connected, session?.macID == pending.macID else { return false }
-        let showing: QuickOpenPolicy.Showing
-        switch active {
-        case .none: showing = .nothing
-        case .desktop: showing = .desktop
-        case .window(let id): showing = .window(id)
-        }
         let list = QuickOpenPolicy.List(
-            showing: showing,
+            showing: quickShowing,
             windows: quickWindows,
             stops: hostDesktopDisplays, stop: hostDesktopDisplay, virtual: hostDesktopVirtual, returns: hostDesktopReturns, locked: macLocked,
             byName: (hostDesktopByName ?? 0) >= DesktopDisplays.byNameGeneration,
@@ -223,6 +217,25 @@ extension StreamClient {
         windows.map { .init(id: $0.id, app: $0.bundleID, title: $0.title, minimized: $0.minimized == true) }
     }
 
+    /// What streams, as the rules read it.
+    private var quickShowing: QuickOpenPolicy.Showing {
+        switch active {
+        case .none: return .nothing
+        case .desktop: return .desktop
+        case .window(let id): return .window(id)
+        }
+    }
+
+    /// A connection's first list: with Start on the Last Window on, back to the window watched last on this Mac, by a quick
+    /// launch's own way (`quickOpenList`, after the Desktop below streams). One the person asked for goes first.
+    func startOnLastWindow() {
+        guard quickOpening == nil, let id = session?.macID, savedMac(id) != nil,
+              QuickOpenPolicy.startsOnLast(on: UserDefaults.standard.bool(forKey: QuickOpenPolicy.startKey), nothingStreams: active == .none,
+                                           memory: quickMemory()?[id]) else { return }
+        quickOpenSays(QuickOpenPolicy.came(.start, .lastWindow, .here))
+        quickOpening = QuickOpenPolicy.start(macID: id, since: ProcessInfo.processInfo.systemUptime)
+    }
+
     /// The window that streams, or the one just `brought`, and the favorites' names, as the connected saved Mac has them now.
     func rememberForQuickOpen(_ brought: QuickOpenPolicy.Recent? = nil) {
         guard let id = session?.macID, savedMac(id) != nil, let all = quickMemory() else { return }
@@ -232,6 +245,8 @@ extension StreamClient {
             memory = QuickOpenPolicy.watching(.init(app: w.bundleID, name: w.appName, title: w.title), in: memory)
         }
         if let brought { memory = QuickOpenPolicy.watching(brought, in: memory) }
+        // The Desktop on the way to what a quick launch asked for is not what the person watches.
+        if quickOpening == nil || active != .desktop { memory = QuickOpenPolicy.showing(quickShowing, in: memory) }
         if !apps.isEmpty { memory = QuickOpenPolicy.naming(FavoriteApps.list(QuickOpenShelf.favorites, id: id, name: macName), from: apps.map { (id: $0.bundleID, name: $0.name) }, in: memory) }
         guard memory != before else { return }
         let next = all.merging([id: memory]) { $1 }

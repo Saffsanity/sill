@@ -148,6 +148,9 @@ struct HostSettingsPanel: View {
     /// This device's switch for Stay Connected in the Background (BackgroundStay): on unless turned off, read by
     /// StreamClient as Sill goes to the background (`keepInBackgroundOn`), never sent.
     @AppStorage(BackgroundStay.key) private var keepInBackground = BackgroundStay.defaultOn
+    /// This device's Start on the Last Window (QuickOpenPolicy, issue #510): off unless turned on, read by StreamClient at a
+    /// connection's first window list, never sent.
+    @AppStorage(QuickOpenPolicy.startKey) private var startOnLastWindow = QuickOpenPolicy.startDefaultOn
     /// Live Activities (LiveActivities): the switch, on unless turned off, and whether a tick was moved: the ticks
     /// themselves are read through `LiveActivities.choice`.
     @AppStorage(LiveActivities.key) private var liveActivities = LiveActivities.defaultOn
@@ -1711,6 +1714,7 @@ struct HostSettingsPanel: View {
         h.virtualDesktopApps = shown?.virtualDesktopApps != nil && !DesktopPick.offered(host: client.hostDesktopPick)
         h.fillDesktop = bringWindows
         h.cameraRowsUnder = cameraRowsUnder
+        h.remembersWindows = QuickOpen.file != nil
         h.rotate = PinchRouting.rotateRowShown(zoomOnMac: pinchZoomsMac, macTakesPinch: macTakesPinch)
         h.clipboardRowsUnder = clipboardOn
         h.clipboardImages = ClipboardPolicy.hostTakesImages(client.hostClipboard)
@@ -1809,6 +1813,7 @@ struct HostSettingsPanel: View {
         case .awayFromHome: return AnyView(awayFromHome)
         case .name: return AnyView(nameRow)
         case .keepInBackground: return AnyView(keepInBackgroundRow)
+        case .startOnLastWindow: return AnyView(startOnLastWindowRow)
         case .liveActivities: return AnyView(liveActivityRows)
         case .highFrameRateAway: return AnyView(highFrameRateAwayRow)
         case .unlock: return AnyView(unlockRow)
@@ -1911,6 +1916,7 @@ struct HostSettingsPanel: View {
         case .highFrameRateAway: return AnyView(highFrameRateAwayControl)
         case .name: return AnyView(NameRow(device: device))
         case .keepInBackground: return AnyView(keepInBackgroundControl)
+        case .startOnLastWindow: return AnyView(startOnLastWindowControl)
         case .liveActivities: return AnyView(liveActivitiesControl)
         case .unlock: return AnyView(unlockControl)
         case .appIcon: return AnyView(AppIconPicker())
@@ -2322,6 +2328,13 @@ struct HostSettingsPanel: View {
         }
         .rowFrame()
         .onChange(of: liveActivities) { _, _ in client.liveActivitiesChosen() }
+    }
+
+    @ViewBuilder private var startOnLastWindowControl: some View {
+        Toggle(isOn: $startOnLastWindow) {
+            RowName(QuickOpenPolicy.startTitle).foregroundStyle(Palette.text)
+        }
+        .rowFrame()
     }
 
     @ViewBuilder private var keepInBackgroundControl: some View {
@@ -2988,6 +3001,7 @@ struct HostSettingsPanel: View {
         case .highFrameRateAway: return StreamFrameRate.awayTitle
         case .name: return CustomDeviceName.Copy.rowTitle
         case .keepInBackground: return BackgroundStay.title
+        case .startOnLastWindow: return QuickOpenPolicy.startTitle
         case .liveActivities: return LiveActivities.Copy.title
         case .unlock: return UnlockPolicy.Copy.rowTitle(mac: mac, method: UnlockPasswordStore.availability().method ?? .faceID)
         case .appIcon: return AppIconChoice.Copy.title
@@ -3104,6 +3118,7 @@ struct HostSettingsPanel: View {
         case .highFrameRateAway: return on(highFrameRateAway)
         case .name: return customDeviceName.isEmpty ? device : customDeviceName
         case .keepInBackground: return on(keepInBackground)
+        case .startOnLastWindow: return on(startOnLastWindow)
         case .liveActivities: return on(liveActivities)
         case .unlock: return on(client.session?.macID.map(UnlockPasswordStore.isSaved))
         case .appIcon: return AppIconChoice.current(alternateIconName: AppIconNow.alternateName()).title
@@ -3199,6 +3214,7 @@ struct HostSettingsPanel: View {
         case .highFrameRateAway: return [StreamFrameRate.awayFootnote(device: device), StreamFrameRate.awayWarning(bitrate: bitrateAway)]
         case .name: return [nameNote]
         case .keepInBackground: return [keepInBackgroundNote]
+        case .startOnLastWindow: return [QuickOpenPolicy.startFootnote(mac: mac)]
         case .liveActivities: return [liveActivitiesNote]
         case .unlock: return [UnlockPolicy.Copy.footnote(mac: mac, method: UnlockPasswordStore.availability().method ?? .faceID, device: device)]
         case .appIcon: return [AppIconChoice.Copy.footnote(device: device)]
@@ -3778,6 +3794,14 @@ struct HostSettingsPanel: View {
         }
         Footnote(text: DebugMode.Copy.footnote)
         #endif
+    }
+
+    /// Start on the Last Window (issue #510): what connecting shows. Off unless turned on.
+    @ViewBuilder private var startOnLastWindowRow: some View {
+        Rows {
+            one(.startOnLastWindow)
+        }
+        Footnote(text: QuickOpenPolicy.startFootnote(mac: mac))
     }
 
     /// Stay Connected in the Background: about leaving Sill with a session. On unless turned off, on every iPhone and

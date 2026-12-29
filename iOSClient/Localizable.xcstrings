@@ -29621,6 +29621,7 @@
         }
       }
     },
+    "Connecting goes back to the window you were on instead of %@’s Desktop. If you were on the Desktop, or that window is gone, the Desktop shows." : {},
     "Connecting goes straight to the Virtual Desktop instead of %@’s main screen. If it can’t be made, the main screen shows." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -79742,6 +79743,7 @@
         }
       }
     },
+    "Start on the Last Window" : {},
     "Start on the Virtual Desktop" : {
       "extractionState" : "manual",
       "localizations" : {

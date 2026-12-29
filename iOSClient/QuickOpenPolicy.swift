@@ -225,7 +225,7 @@ enum QuickOpenPolicy {
     // MARK: - What it says of itself
 
     /// How a quick launch came to Sill.
-    enum Door: String { case link = "a widget's link", button = "the Control Center button", menu = "Sill's icon" }
+    enum Door: String { case link = "a widget's link", button = "the Control Center button", menu = "Sill's icon", start = "Start on the Last Window" }
 
     /// Why a link was let be. Said in these words alone, never anything the link carried: any app can open one.
     enum Refused: String {
@@ -296,6 +296,41 @@ enum QuickOpenPolicy {
     struct Memory: Codable, Equatable {
         var recent: [Recent] = []
         var names: [String: String] = [:]
+        /// Whether the Desktop was watched last, not `recent`'s first; nil in a memory from before 2026-12-29.
+        var onDesktop: Bool?
+    }
+
+    /// What streams now, for the next connection (`startsOnLast`). Nothing streaming says nothing: the session is ending.
+    static func showing(_ showing: Showing, in memory: Memory) -> Memory {
+        var next = memory
+        switch showing {
+        case .nothing: break
+        case .desktop: next.onDesktop = true
+        case .window: next.onDesktop = false
+        }
+        return next
+    }
+
+    // MARK: - Start on the Last Window
+
+    /// This device's own switch (issue #510), off unless turned on, never sent: a new connection goes back to the window
+    /// watched last on that Mac, as a quick launch for Last Window does, with all its ends (the window gone: the Desktop; a
+    /// locked Mac: waited for; the person's own tap or key: given up).
+    static let startKey = "Sill.startOnLastWindow"
+    static let startDefaultOn = false
+    static let startTitle = String(localized: "Start on the Last Window")
+    static func startFootnote(mac: String) -> String {
+        String(localized: "Connecting goes back to the window you were on instead of \(mac)’s Desktop. If you were on the Desktop, or that window is gone, the Desktop shows.")
+    }
+
+    /// Whether a connection whose first list says so starts it. Never while something streams: that is another device's.
+    static func startsOnLast(on: Bool, nothingStreams: Bool, memory: Memory?) -> Bool {
+        guard on, nothingStreams, let memory else { return false }
+        return memory.onDesktop != true && !memory.recent.isEmpty
+    }
+
+    static func start(macID: String, since: Double) -> Pending {
+        Pending(target: .lastWindow, macID: macID, since: since, dialled: true)
     }
 
     static func watching(_ window: Recent, in memory: Memory) -> Memory {

@@ -789,6 +789,7 @@ second into the remote session at a door that speaks TLS, so the move home
 runs against a synthetic `--remote --pairing` host with SILL_TEST_REMOTE_ORIGIN
 and SILL_TEST_REMOTE_DIR, dialed pinned to the saved Mac's key), `-SillDialSaved
 remotely` (as Connect Remotely: never moves home),
+`-Sill.startOnLastWindow 1` (Start on the Last Window on for one run, #510; `-SillSettingsScroll last` the panel at it),
 `-SillQuickOpen <Mac ID>|first,desktop|virtual|last|app:<bundle ID>` (a quick launch at launch, as a widget's tap
 will be: that saved Mac's row dialled once it is listed, then what it names; `last` needs the App Group; with `-SillQuickOpenAgain 1` at each `xcrun simctl spawn UDID notifyutil -p me.saffer.sill.quickopen` instead, with `link` by a widget's own link through iOS;
 what came of each link and press is in the Mac's log, `client … says: Quick launch: …`, and a Debug build keeps the same lines, with each time Sill came

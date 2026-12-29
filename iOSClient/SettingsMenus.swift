@@ -195,7 +195,7 @@ enum SettingsMenus {
         /// High Frame Rate Away: this device's, right under it (#561).
         case highFrameRateAway
         /// This device's name.
-        case name, keepInBackground
+        case startOnLastWindow, name, keepInBackground
         /// Live Activities (LiveActivities; Noah, 2026-12-26): the switch, and under it each kind with its tick.
         case liveActivities
         case unlock
@@ -256,7 +256,7 @@ enum SettingsMenus {
         case .pencil: return [.pencil]
         case .files: return [.sendFiles, .getFiles, .syncFolder]
         case .recording: return [.recording]
-        case .connection: return [.connectionTest, .directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .name, .keepInBackground, .liveActivities, .unlock]
+        case .connection: return [.connectionTest, .directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .startOnLastWindow, .name, .keepInBackground, .liveActivities, .unlock]
         case .look: return [.appIcon, .cameraCorner, .hingeDown, .language]
         case .about: return [.tour, .tips, .thanks]
         }
@@ -330,6 +330,8 @@ enum SettingsMenus {
         var aroundCamera = false
         /// Sill has more than one language (AppLanguage), on an iPhone or iPad: iOS's page for it is not on a Mac.
         var language = false
+        /// Sill keeps what was watched on a Mac (StreamClient+QuickOpen), which a build without the App Group does not.
+        var remembersWindows = false
         /// The Tip Jar (TipStore.offered): its switch is on and the App Store returned a tip.
         var tips = false
         // The rows in a group that hang on the Mac, or on another switch among them (`shows(_ setting:)`).
@@ -370,6 +372,7 @@ enum SettingsMenus {
         case .largerPicture: return h.largerPicture
         case .pictureInPicture: return h.pictureInPicture
         case .highFrameRateAway: return h.fastScreen
+        case .startOnLastWindow: return h.remembersWindows
         case .microphone: return h.microphone
         case .touchMode: return h.touchMode
         case .hideThumbnails: return h.hideThumbnails
@@ -591,6 +594,7 @@ enum SettingsMenus {
         case "mic": return .microphone
         case "unlock": return .unlock
         case "background": return .keepInBackground
+        case "last": return .startOnLastWindow
         case "live": return .liveActivities
         case "direct": return .directWireless
         case "test": return .connectionTest

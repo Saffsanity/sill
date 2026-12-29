@@ -777,6 +777,7 @@ key	Sill.soundKey	CreaseStripView.swift, HostSettingsPanel.swift, PortraitStream
 key	Sill.soundMuted	StreamClient+Audio.swift	0.6.0	main	
 key	Sill.standardFunctionKeys	FunctionKeys.swift, HostSettingsPanel.swift, PortraitStreamScreen.swift	main	main	
 key	Sill.startInFullScreen	FullScreenPolicy.swift, HostSettingsPanel.swift, StreamScreen.swift	main	main	
+key	Sill.startOnLastWindow	HostSettingsPanel.swift, QuickOpenPolicy.swift	main	start-last-window	
 key	Sill.swipeToType	HostSettingsPanel.swift, LaptopKeyboardView.swift, PortraitStreamScreen.swift, SwipeToType.swift	claimed	#755 swipe-typing	
 key	Sill.syncFolder	HostSettingsPanel.swift, StreamClient+Files.swift	main	main	
 key	Sill.syncNotices	HostSettingsPanel.swift, StreamClient+Files.swift	main	main	
