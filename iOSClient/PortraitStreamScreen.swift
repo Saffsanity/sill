@@ -241,11 +241,7 @@ struct PortraitStreamScreen: View {
         // Follow the Pointer (StreamZoom.FollowPointer, PR #327; off unless turned on), for every trackpad on
         // this screen (TrackpadFollow): each reads the picture's zoom at each move of its pointer and, with the
         // switch on, the zoomed picture follows that pointer near the pane's edges.
-        .environment(\.trackpadFollow, TrackpadFollow(
-            zoom: { [zoom] in zoom.zoom },
-            follow: { [zoom, client, displayScale] point in
-                zoom.followTrackpadPointer(point, videoSize: client.videoSize, screenScale: displayScale)
-            }))
+        .environment(\.trackpadFollow, TrackpadFollow(zoom, client: client, screenScale: displayScale))
     }
 
     // MARK: Two halves: the inner display, an iPad window
@@ -957,8 +953,9 @@ struct PortraitStreamScreen: View {
             // Trackpad mode (TouchMode, #178): the whole picture is the Mac's trackpad, as StreamScreen's is, over
             // the one below it in the halves and on a phone upright. Its clicks carry the key row's latch and lock
             // as the input view's touches do, only while the row shows them (`keys`, #268); and it takes this
-            // screen's Follow the Pointer link as the pad below does, with nothing to follow: no pinch reaches
-            // the picture in Trackpad mode, and the mode's change gave back the whole picture (#327).
+            // screen's Follow the Pointer link as the pad below does, with nothing to follow unless Zoom from the
+            // Trackpad is on (#508): no other pinch reaches the picture in Trackpad mode, and the mode's change
+            // gave back the whole picture (#327).
             if TouchMode.stored(touchModeRaw) == .trackpad {
                 TrackpadView(send: { client.sendInput($0) },
                              setPointer: { client.setOwnPointer($0, from: .trackpad) },

@@ -142,6 +142,12 @@ struct HostSettingsPanel: View {
     /// This device's Rotate on ‹Mac› (PinchRouting): off unless turned on, read as each stroke begins and as a
     /// trackpad's turn begins, never sent.
     @AppStorage(PinchRouting.rotateKey) private var rotateOnMac = PinchRouting.rotateDefault
+    /// This device's Zoom from the Trackpad (PinchRouting, issue #508): off unless turned on, read by the on-screen
+    /// trackpad as each stroke begins, never sent.
+    @AppStorage(PinchRouting.trackpadZoomsKey) private var trackpadZooms = PinchRouting.trackpadZoomsDefault
+    private var trackpadRowShown: Bool { PinchRouting.trackpadRowShown(zoomOnMac: pinchZoomsMac, macTakesPinch: macTakesPinch) }
+    /// It acts: on, and the picture is what a pinch zooms.
+    private var trackpadZoomsNow: Bool { trackpadZooms && trackpadRowShown }
     /// This device's switch for Picture in Picture (#291, docs/picture-in-picture-plan.md): off unless turned
     /// on (`PictureInPicturePolicy.defaultOn`), read by PictureInPictureHub, never sent.
     @AppStorage(StreamClient.pictureInPictureKey) private var pictureInPicture = PictureInPicturePolicy.defaultOn
@@ -1712,6 +1718,7 @@ struct HostSettingsPanel: View {
         h.fillDesktop = bringWindows
         h.cameraRowsUnder = cameraRowsUnder
         h.rotate = PinchRouting.rotateRowShown(zoomOnMac: pinchZoomsMac, macTakesPinch: macTakesPinch)
+        h.trackpadZooms = trackpadRowShown
         h.clipboardRowsUnder = clipboardOn
         h.clipboardImages = ClipboardPolicy.hostTakesImages(client.hostClipboard)
         h.standardFunctionKeys = rowHasFunctionKeys && macTakesSpecialKeys
@@ -1864,6 +1871,7 @@ struct HostSettingsPanel: View {
         case .gestures: return AnyView(gesturesControl)
         case .pinch: return AnyView(pinchControl)
         case .rotate: return AnyView(rotateControl)
+        case .trackpadZooms: return AnyView(trackpadZoomsControl)
         case .textFields: return AnyView(textFieldsControl)
         case .suggestions: return AnyView(suggestionsControl)
         case .hideThumbnails: return AnyView(hideThumbnailsControl)
@@ -2469,7 +2477,7 @@ struct HostSettingsPanel: View {
         Toggle(isOn: $followPointer) {
             RowName(StreamZoom.FollowPointer.title).foregroundStyle(Palette.text)
         }
-        .disabled(!directTouchRowsAct)
+        .disabled(!TouchMode.followPointerActs(touchMode, trackpadZooms: trackpadZoomsNow))
         .rowFrame()
     }
 
@@ -2496,6 +2504,14 @@ struct HostSettingsPanel: View {
             .fixedSize()
             .disabled(!PinchRouting.enabled(macTakesPinch: macTakesPinch))
         }
+    }
+
+    @ViewBuilder private var trackpadZoomsControl: some View {
+        // On, Follow the Pointer with it: in Trackpad mode nothing else moves a zoomed picture. It can be turned off after.
+        Toggle(isOn: Binding(get: { trackpadZooms }, set: { trackpadZooms = $0; if $0 { followPointer = true } })) {
+            RowName(PinchRouting.trackpadTitle).foregroundStyle(Palette.text)
+        }
+        .rowFrame()
     }
 
     @ViewBuilder private var rotateControl: some View {
@@ -2941,6 +2957,7 @@ struct HostSettingsPanel: View {
         case .gestures: return String(localized: "Three-Finger Gestures")
         case .pinch: return PinchRouting.title
         case .rotate: return PinchRouting.rotateTitle(mac: mac)
+        case .trackpadZooms: return PinchRouting.trackpadTitle
         case .textFields: return TextFieldKeyboard.Copy.title
         case .suggestions: return SystemSuggestions.Copy.title
         case .hideThumbnails: return PhoneKeyboardLift.Copy.title
@@ -3063,6 +3080,7 @@ struct HostSettingsPanel: View {
         case .pinch: return PinchRouting.shownZoomOnMac(stored: pinchZoomsMac, macTakesPinch: macTakesPinch)
             ? PinchRouting.zoomOnMacTitle(mac: mac) : PinchRouting.zoomPictureTitle
         case .rotate: return on(rotateOnMac)
+        case .trackpadZooms: return on(trackpadZooms)
         case .textFields: return on(textFieldKeyboard)
         case .suggestions: return on(systemSuggestions)
         case .hideThumbnails: return on(hideThumbnailsWhileTyping)
@@ -3144,7 +3162,7 @@ struct HostSettingsPanel: View {
         case .camera: return [cameraNote]
         case .cameraMirror: return [CameraPolicy.Copy.mirrorFootnote(mac: mac)]
         case .microphone: if case .shown(_, let footnote) = client.microphoneRow(mac: mac) { return [footnote] } else { return [] }
-        case .touchMode: return [TouchMode.footnote(mac: mac, device: device, native: TouchMode.offersNative(client.hostNativeTouch))]
+        case .touchMode: return [TouchMode.footnote(mac: mac, device: device, native: TouchMode.offersNative(client.hostNativeTouch), trackpadZooms: trackpadZoomsNow)]
             + (TouchMode.offersNative(client.hostNativeTouch) ? [TouchMode.whenTouchesStop] : [])
         case .trackpadSpeed: return [TrackpadSpeed.footnote(device: device, isiOSAppOnMac: Self.onAMac)]
         case .holdThenDrag: return [TouchHold.footnote]
@@ -3154,6 +3172,7 @@ struct HostSettingsPanel: View {
         case .gestures: return [gesturesFooter]
         case .pinch: return [PinchRouting.footnote(mac: mac, device: device, macTakesPinch: macTakesPinch)]
         case .rotate: return [PinchRouting.rotateFootnote]
+        case .trackpadZooms: return [PinchRouting.trackpadFootnote]
         case .textFields: return [TextFieldKeyboard.Copy.footnote(mac: mac)]
         case .suggestions: return [SystemSuggestions.Copy.footnote(mac: mac, device: device)]
         case .hideThumbnails: return [PhoneKeyboardLift.Copy.footnote]
@@ -3985,7 +4004,7 @@ struct HostSettingsPanel: View {
             Rows {
                 one(.touchMode)
             }
-            Footnote(text: TouchMode.footnote(mac: mac, device: device, native: TouchMode.offersNative(client.hostNativeTouch)))
+            Footnote(text: TouchMode.footnote(mac: mac, device: device, native: TouchMode.offersNative(client.hostNativeTouch), trackpadZooms: trackpadZoomsNow))
             if TouchMode.offersNative(client.hostNativeTouch) { Footnote(text: TouchMode.whenTouchesStop, top: 0) }
         }
     }
@@ -4024,11 +4043,12 @@ struct HostSettingsPanel: View {
         // Follow the Pointer (PR #327, issue #311; StreamZoom.FollowPointer): off unless turned on, on every
         // device (the on-screen trackpad shows wherever a portrait layout does: a phone or the iPhone Duo
         // upright, an iPad's narrow window). Beside Reverse Scrolling, the other row about the trackpad and
-        // the picture. Dimmed in Trackpad mode, which zooms nothing (TouchMode.directTouchRowsAct).
+        // the picture. Dimmed in Trackpad mode, which zooms nothing without Zoom from the Trackpad
+        // (TouchMode.followPointerActs).
         Rows {
             one(.followPointer)
         }
-        Footnote(text: StreamZoom.FollowPointer.footnote + (TouchMode.followPointerNote(touchMode).map { sentenceGap + $0 } ?? ""))
+        Footnote(text: StreamZoom.FollowPointer.footnote + (TouchMode.followPointerNote(touchMode, trackpadZooms: trackpadZoomsNow).map { sentenceGap + $0 } ?? ""))
     }
 
     @ViewBuilder private var thumbnailHoldRow: some View {
@@ -4067,9 +4087,14 @@ struct HostSettingsPanel: View {
                 RowDivider()
                 one(.rotate)
             }
+            // Zoom from the Trackpad (#508) in Rotate's place while the picture is what a pinch zooms.
+            if trackpadRowShown {
+                RowDivider()
+                one(.trackpadZooms)
+            }
         }
         Footnote(text: PinchRouting.footnote(mac: mac, device: device, macTakesPinch: macTakesPinch)
-                 + (PinchRouting.rotateRowShown(zoomOnMac: pinchZoomsMac, macTakesPinch: macTakesPinch) ? sentenceGap + PinchRouting.rotateFootnote : ""))
+                 + sentenceGap + (trackpadRowShown ? PinchRouting.trackpadFootnote : PinchRouting.rotateFootnote))
     }
 
     /// Game Controller, Touch Controller and Combine Controllers (GamepadPolicy), each with its footnote, then the controllers

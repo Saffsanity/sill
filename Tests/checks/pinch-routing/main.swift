@@ -132,6 +132,26 @@ check("the footnote for a Mac that cannot take the pinch: update Sill there",
 check("Rotate's footnote, the review's words",
       R.rotateFootnote == "Turn two fingers to rotate what’s under them in apps that rotate, such as Preview, Photos and Maps.")
 
+// MARK: - Zoom from the Trackpad (issue #508)
+
+check("Zoom from the Trackpad: off unless turned on, under a key of its own",
+      R.trackpadZoomsDefault == false && R.trackpadZoomsKey == "Sill.trackpadZooms")
+for z in bools { for m in bools {
+    let mac = z && m
+    check("on, zoomOnMac \(z) macTakes \(m): the pad's pinch is \(mac ? "still the Mac's" : "the picture's")",
+          R.owner(.pad, zoomOnMac: z, macTakesPinch: m, trackpadZooms: true) == (mac ? .mac : .picture))
+    check("on, zoomOnMac \(z) macTakes \(m): fingers and a connected trackpad as with it off",
+          [R.Source.fingers, .pointer].allSatisfy {
+              R.owner($0, zoomOnMac: z, macTakesPinch: m, trackpadZooms: true) == R.owner($0, zoomOnMac: z, macTakesPinch: m) })
+    check("off, zoomOnMac \(z) macTakes \(m): the pad's pinch as before",
+          R.owner(.pad, zoomOnMac: z, macTakesPinch: m, trackpadZooms: false) == (mac ? .mac : .none))
+    check("its row shows exactly while the picture is what a pinch zooms, zoomOnMac \(z) macTakes \(m)",
+          R.trackpadRowShown(zoomOnMac: z, macTakesPinch: m) == !mac
+          && R.trackpadRowShown(zoomOnMac: z, macTakesPinch: m) != R.rotateRowShown(zoomOnMac: z, macTakesPinch: m))
+} }
+check("its name and words", R.trackpadTitle == "Zoom from the Trackpad"
+      && R.trackpadFootnote == "Pinch on Sill’s trackpad to zoom the picture around the pointer. Two fingers moving together still scroll. Turning this on also turns on Follow the Pointer.")
+
 // MARK: - What a surface has open on the Mac (MacPinchSent)
 
 do {

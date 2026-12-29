@@ -90,11 +90,15 @@ private struct DotGrid: View {
 /// again), and the picture's follow, handed the pointer (a fraction of the frame) after a move with the switch on
 /// while the picture is zoomed. The portrait stream screen gives it to everything on it (`.environment(\.trackpadFollow,
 /// …)` on its body), so every `TrackpadView` there takes it, the upright pad and one laid over the picture alike
-/// (`moveCursor`); the landscape screen gives none, its only pad being Trackpad mode's over the picture, which no
-/// pinch zooms (TouchMode.directTouchRowsAct). Without one, the whole picture and nothing to follow.
+/// (`moveCursor`), and the landscape screen to Trackpad mode's over the picture. Without one, the whole picture and
+/// nothing to follow. With Zoom from the Trackpad on (PinchRouting, issue #508) the pad's pinch zooms the picture
+/// through it too (`TrackpadSurface.zoomPicture`).
 struct TrackpadFollow {
     var zoom: () -> StreamZoom = { StreamZoom() }
     var follow: (CGPoint) -> Void = { _ in }
+    /// One step of a pinch, times this, about the pointer (a fraction of the frame); and the zoom as it is to be.
+    var pinch: (CGFloat, CGPoint) -> Void = { _, _ in }
+    var set: (StreamZoom) -> Void = { _ in }
     /// How far the picture's pane is moved up over the keyboard, for the pad laid over it (TextFieldInView gives it to what is in
     /// its pane; `TrackpadSurface.point(inside:with:)`). Nil for every other pad.
     var pane: TextFieldLift.Moved? = nil
@@ -324,6 +328,12 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     /// The stroke under way sent the Mac a pinch or a turn: its two fingers' lift is no right click
     /// (`handleTwoFingerTap`). Cleared as the next stroke's first finger lands.
     private var pinchedThisStroke = false
+    /// This stroke's pinch zooms the picture (Zoom from the Trackpad, issue #508), not the Mac. `pinchStroke` decides it
+    /// by the Mac's rule all the same: by the picture's, any two fingers on a zoomed picture move it, and the pad's
+    /// have to go on scrolling.
+    private var zoomsPicture = false
+    /// The picture's zoom as this stroke's pinch found it, which three fingers give back (`strokeSilenced`).
+    private var zoomBefore: StreamZoom?
 
     /// How far the pointer travels for a full swipe across the pad: Trackpad Speed (`TrackpadSpeed`, issue #86; 1.25
     /// frames per swipe at 1.0×, the default and the pad's constant before it). The client does not know the Mac's
@@ -867,6 +877,9 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
         var none = StreamZoom()
         pinchStroke.silenced(zoom: &none)
         sendPadPinch()
+        // The picture goes back to how the stroke found it, as under three fingers on it (StreamZoom.Stroke.silenced).
+        if let before = zoomBefore { picture.set(before) }
+        zoomBefore = nil
     }
 
     /// The stroke's gesture, decided as one of its three fingers lifts: to the Mac, with a light tick
@@ -880,13 +893,18 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     // MARK: - A pinch for the Mac
 
     /// Every finger of a stroke, from the stroke observer, to the picture's one rule (`pinchStroke`), with the pad's
-    /// own points: the pad zooms no picture, so the rule only says whether two fingers scroll or pinch for the Mac.
-    /// What a pinch is for is taken as the stroke's first finger lands (`padTarget`).
+    /// own points: the rule only says whether two fingers scroll or pinch, for the Mac or, with Zoom from the Trackpad
+    /// on, for the picture. What a pinch is for is taken as the stroke's first finger lands (`padTarget`).
     private func pinchTouch(_ touch: StrokeObserver.Touch) {
         var none = StreamZoom()
         switch touch {
         case .down(let id, let point):
-            if pinchStroke.fingers == 0 { pinchedThisStroke = false }
+            if pinchStroke.fingers == 0 {
+                pinchedThisStroke = false
+                zoomBefore = nil
+                zoomsPicture = PinchRouting.owner(.pad, zoomOnMac: PinchRouting.zoomOnMacStored, macTakesPinch: macTakesPinch,
+                                                  trackpadZooms: PinchRouting.trackpadZoomsStored) == .picture
+            }
             pinchStroke.down(id, at: point, zoom: none, target: padTarget())
         case .moved(let moves): pinchStroke.moved(moves, zoom: &none, in: bounds.size)
         case .up(let id), .cancelled(let id): pinchStroke.up(id, zoom: &none)
@@ -895,8 +913,10 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     }
 
     /// The Mac's own pinch, and its turn with Rotate on ‹Mac›, under Zoom on ‹Mac› for a Mac that takes it
-    /// (PinchRouting, `.pad`); otherwise `.picture`, which the pad never asks about: its two fingers scroll.
+    /// (PinchRouting, `.pad`), and the picture's by the same rule (`zoomsPicture`); otherwise `.picture`, which the pad
+    /// never asks about: its two fingers scroll.
     private func padTarget() -> StreamZoom.Stroke.Target {
+        if zoomsPicture { return .mac(turns: false) }
         let zoomOnMac = PinchRouting.zoomOnMacStored
         guard PinchRouting.owner(.pad, zoomOnMac: zoomOnMac, macTakesPinch: macTakesPinch) == .mac else { return .picture }
         return .mac(turns: PinchRouting.turns(.pad, zoomOnMac: zoomOnMac, rotate: PinchRouting.rotateStored, macTakesPinch: macTakesPinch))
@@ -919,6 +939,7 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     /// scroll does, and shows this device's pointer there.
     private func sendPadPinch() {
         guard !pinchStroke.macSteps.isEmpty else { return }
+        if zoomsPicture { zoomPicture(); return }
         guard macTakesPinch else { UnsentInput.note(.noPinch); pinchSent.forget(); return }
         for step in pinchStroke.macSteps {
             let wasOpen = pinchSent.isOpen
@@ -938,6 +959,26 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
             }
             pinchedThisStroke = true
             send(event)
+        }
+    }
+
+    /// The rule's last steps on the picture, about the pointer (Zoom from the Trackpad). Nothing goes to the Mac, so the
+    /// pointer stays whoever's it is.
+    private func zoomPicture() {
+        for case .magnify(let phase, let amount) in pinchStroke.macSteps {
+            switch phase {
+            case .began:
+                momentum.stop()
+                catchUp()
+                pinchedThisStroke = true
+                if zoomBefore == nil { zoomBefore = picture.zoom() }
+            case .changed:
+                picture.pinch(CGFloat(1 + amount), cursor)
+            case .ended:
+                var zoom = picture.zoom()
+                zoom.settle()
+                picture.set(zoom)
+            }
         }
     }
 

@@ -41,6 +41,10 @@ MUTANTS = [
     ("F8 follow past the picture's edge across (the pane uncovered)",
      "offset = CGSize(width: min(maxX, max(-maxX, offset.width + shift(at.x, span: pane.width))),",
      "offset = CGSize(width: offset.width + shift(at.x, span: pane.width),"),
+    # A pinch on the trackpad, about the pointer (issue #508).
+    ("T1 the pad's pinch about the pane's corner", "pinch(factor: factor, from: about, to: about, in: pane)", "pinch(factor: factor, from: .zero, to: .zero, in: pane)"),
+    ("T2 about a pointer out of sight as it is", "let about = CGPoint(x: min(pane.width, max(0, at.x)), y: min(pane.height, max(0, at.y)))", "let about = at"),
+    ("T3 about the pointer in the pane, not in the picture", "y: videoRect.minY + pointer.y * videoRect.height), in: pane)", "y: pointer.y * pane.height), in: pane)"),
     # Follow the Pointer, the switch over the follow and the pad's step (the review of 2026-11-18).
     ("P1 Follow the Pointer on by default", "static let defaultOn = false", "static let defaultOn = true"),
     ("P2 another key (-Sill.followPointer 1 does nothing)", "static let key = \"Sill.followPointer\"", "static let key = \"Sill.followThePointer\""),

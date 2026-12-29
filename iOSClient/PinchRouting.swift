@@ -9,7 +9,8 @@ import Foundation
 /// - Zoom Picture, the default, is as before: two fingers on the picture zoom it on this device, up to 5×
 ///   (StreamZoom), and nothing goes to the Mac. A pinch on a trackpad (the on-screen one, Trackpad mode's over the
 ///   picture, or one connected to an iPad) does what it did: the on-screen trackpad's two fingers scroll, and a
-///   connected trackpad's pinch goes nowhere.
+///   connected trackpad's pinch goes nowhere. With Zoom from the Trackpad on (issue #508), a pinch on Sill's own
+///   trackpad zooms the picture too, around the pointer.
 /// - Zoom on ‹Mac›, for a Mac whose window list says `pinch` (`Pinch.generation`), sends every pinch to the
 ///   Mac as its own trackpad's (`InputEvent.magnify`): fingers on the picture at the point between them,
 ///   a trackpad's where the pointer is. With Rotate on ‹Mac› on, two fingers turning go too
@@ -56,12 +57,16 @@ enum PinchRouting {
     static let rotateKey = "Sill.rotateOnMac"
     /// Off unless turned on, as the Mac keeps Rotate a checkbox of its own in its Trackpad settings.
     static let rotateDefault = false
+    /// UserDefaults' key for Zoom from the Trackpad (`-Sill.trackpadZooms 1` for one run), off unless turned on.
+    static let trackpadZoomsKey = "Sill.trackpadZooms"
+    static let trackpadZoomsDefault = false
 
     /// Who a pinch from `source` belongs to, with Pinch at Zoom on ‹Mac› (`zoomOnMac`) or not, for a Mac that
     /// takes the pinch (`macTakesPinch`: its window list says `pinch` 1 or more) or not.
-    static func owner(_ source: Source, zoomOnMac: Bool, macTakesPinch: Bool) -> Owner {
+    /// `trackpadZooms`: Zoom from the Trackpad (issue #508), which gives the picture the pinch of Sill's own trackpad.
+    static func owner(_ source: Source, zoomOnMac: Bool, macTakesPinch: Bool, trackpadZooms: Bool = false) -> Owner {
         if zoomOnMac && macTakesPinch { return .mac }
-        return source == .fingers ? .picture : .none
+        return source == .fingers || (source == .pad && trackpadZooms) ? .picture : .none
     }
 
     /// Whether two fingers from `source` turning go to the Mac as well: only with its pinch, and Rotate on ‹Mac› on.
@@ -92,6 +97,10 @@ enum PinchRouting {
     static var rotateStored: Bool {
         on(stored: UserDefaults.standard.object(forKey: rotateKey), standard: rotateDefault)
     }
+    /// Zoom from the Trackpad as stored now (`-Sill.trackpadZooms 1` too).
+    static var trackpadZoomsStored: Bool {
+        on(stored: UserDefaults.standard.object(forKey: trackpadZoomsKey), standard: trackpadZoomsDefault)
+    }
 
     // MARK: The Settings panel's rows
 
@@ -103,6 +112,8 @@ enum PinchRouting {
     static func enabled(macTakesPinch: Bool) -> Bool { macTakesPinch }
     /// Rotate on ‹Mac›'s row shows under Zoom on ‹Mac›, for a Mac that takes the pinch.
     static func rotateRowShown(zoomOnMac: Bool, macTakesPinch: Bool) -> Bool { zoomOnMac && macTakesPinch }
+    /// Zoom from the Trackpad's row shows while the picture is what a pinch zooms.
+    static func trackpadRowShown(zoomOnMac: Bool, macTakesPinch: Bool) -> Bool { !(zoomOnMac && macTakesPinch) }
 
     static let title = String(localized: "Pinch")
     static let zoomPictureTitle = String(localized: "Zoom Picture")
@@ -123,6 +134,11 @@ enum PinchRouting {
 
     /// Under Rotate on ‹Mac› (the review's words).
     static let rotateFootnote = String(localized: "Turn two fingers to rotate what’s under them in apps that rotate, such as Preview, Photos and Maps.")
+
+    static let trackpadTitle = String(localized: "Zoom from the Trackpad")
+    /// Under Zoom from the Trackpad. It turns Follow the Pointer on with it (HostSettingsPanel): in Trackpad mode nothing else
+    /// moves a zoomed picture.
+    static let trackpadFootnote = String(localized: "Pinch on Sill’s trackpad to zoom the picture around the pointer. Two fingers moving together still scroll. Turning this on also turns on Follow the Pointer.")
 }
 
 /// The Mac's pinch and turn a surface has open (InputOverlayView.sendMac): for each of the two, who opened it

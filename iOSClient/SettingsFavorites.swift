@@ -26,7 +26,7 @@ extension SettingsMenus {
         // Sound, Camera and Microphone.
         case sendAudio, mute, camera, cameraPosition, cameraMirror, microphone
         // Touch and Trackpad.
-        case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, gestures, pinch, rotate
+        case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, gestures, pinch, trackpadZooms, rotate
         // Bar and Keys. All but Key Row were on other pages before it (Noah, 2026-12-27), by these names.
         case keyRow, arrowKeys, functionKeys, standardFunctionKeys, soundKey, holdToLock
         case hideAa, thumbnailHold, hideThumbnails
@@ -74,7 +74,7 @@ extension SettingsMenus {
             case .followPointer: return .followPointer
             case .thumbnailHold: return .thumbnailHold
             case .gestures: return .gestures
-            case .pinch, .rotate: return .pinch
+            case .pinch, .trackpadZooms, .rotate: return .pinch
             case .textFields: return .textFields
             case .suggestions: return .suggestions
             case .hideThumbnails: return .hideThumbnails
@@ -131,6 +131,7 @@ extension SettingsMenus {
         case .mute, .recordSound: return h.macHasSound
         case .cameraPosition, .cameraMirror: return h.cameraRowsUnder
         case .rotate: return h.rotate
+        case .trackpadZooms: return h.trackpadZooms
         case .pasteRightAway, .paste: return h.clipboardRowsUnder
         case .clipboardImages: return h.clipboardRowsUnder && h.clipboardImages
         case .laptopFlat: return h.duo && h.laptopKeyboardRowsUnder

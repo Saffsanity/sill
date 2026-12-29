@@ -77,6 +77,17 @@ struct StreamZoom: Equatable, Sendable {
         )
     }
 
+    /// One step of a pinch on Sill's trackpad (Zoom from the Trackpad, issue #508): about `pointer` (a fraction of the
+    /// frame), which stays where it is on screen, or about the pane's edge nearest to a pointer out of sight.
+    /// `videoRect` as in `followTrackpadPointer`.
+    mutating func pinchAtPointer(factor: CGFloat, pointer: CGPoint, videoRect: CGRect) {
+        guard pane.width > 0, pane.height > 0, !videoRect.isEmpty, pointer.x.isFinite, pointer.y.isFinite else { return }
+        let at = zoomedPoint(CGPoint(x: videoRect.minX + pointer.x * videoRect.width,
+                                     y: videoRect.minY + pointer.y * videoRect.height), in: pane)
+        let about = CGPoint(x: min(pane.width, max(0, at.x)), y: min(pane.height, max(0, at.y)))
+        pinch(factor: factor, from: about, to: about, in: pane)
+    }
+
     /// The stroke that zoomed is over: a picture left within `wholeBelow` of the whole is the whole one.
     mutating func settle() {
         if scale < Self.wholeBelow { reset() }
@@ -168,8 +179,8 @@ extension StreamZoom {
     ///   the further the picture is zoomed), and the picture left where two fingers put it.
     /// The pad's two-finger scroll is neither: it scrolls as far either way.
     /// In Trackpad mode (TouchMode, #178) it has nothing to act on, and Settings dims its switch
-    /// (`TouchMode.directTouchRowsAct`): no pinch reaches the picture there, so none is zoomed. It keeps
-    /// its value and acts again in Direct Touch.
+    /// (`TouchMode.followPointerActs`): no pinch reaches the picture there, so none is zoomed, unless Zoom
+    /// from the Trackpad is on (PinchRouting, #508). It keeps its value and acts again in Direct Touch.
     enum FollowPointer {
         /// UserDefaults' key (`-Sill.followPointer 1` turns it on for one run).
         static let key = "Sill.followPointer"

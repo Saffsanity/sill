@@ -404,6 +404,8 @@ struct StreamScreen: View {
     @AppStorage(PinchRouting.zoomOnMacKey) private var pinchZoomsMac = PinchRouting.zoomOnMacDefault
     /// Rotate on ‹Mac› (PinchRouting): off unless turned on; for the tour's pinch row.
     @AppStorage(PinchRouting.rotateKey) private var rotateOnMac = PinchRouting.rotateDefault
+    /// This device's Zoom from the Trackpad, here to undo the picture's zoom as it is turned off (`padPinch`).
+    @AppStorage(PinchRouting.trackpadZoomsKey) private var trackpadZooms = PinchRouting.trackpadZoomsDefault
     /// This screen turned iOS's Shake to Undo off for the app (FullScreenPolicy.shakeToUndoOff), so it is the
     /// one to turn it back on.
     @State private var shakeToUndoTurnedOff = false
@@ -893,7 +895,8 @@ struct StreamScreen: View {
         // Who two fingers' pinch on the picture belongs to (PinchRouting): under Zoom on ‹Mac› the picture never
         // zooms, so nothing could undo a zoom made before; it is the whole picture again as the choice changes,
         // or as a Mac that takes the pinch comes or goes (the review of #261: a picture left stuck zoomed).
-        .onChange(of: fingersPinch) { _, _ in zoom.reset() }
+        // Zoom from the Trackpad turned off too: in Trackpad mode no other pinch reaches the picture (#508).
+        .onChange(of: [fingersPinch, padPinch]) { _, _ in zoom.reset() }
         // A hardware keyboard (docs/hardware-keyboard-plan.md §2): the input view takes the keyboard by
         // itself while one is attached and nothing open takes it, never as the person's own.
         .onReceive(HardwareKeyboardMonitor.shared.$attached) { overlay.update(attached: $0) }
@@ -1552,6 +1555,10 @@ struct StreamScreen: View {
     /// Zoom on ‹Mac› for a Mac that takes it (PinchRouting).
     private var fingersPinch: PinchRouting.Owner {
         PinchRouting.owner(.fingers, zoomOnMac: pinchZoomsMac, macTakesPinch: PinchRouting.macTakes(client.hostPinch))
+    }
+    /// The same for a pinch on Sill's own trackpad (Zoom from the Trackpad).
+    private var padPinch: PinchRouting.Owner {
+        PinchRouting.owner(.pad, zoomOnMac: pinchZoomsMac, macTakesPinch: PinchRouting.macTakes(client.hostPinch), trackpadZooms: trackpadZooms)
     }
 
     /// The tour's features with Pinch and Rotate on ‹Mac› as fingers have them now (TourFeatures.pinchOnMac): the
@@ -2288,11 +2295,7 @@ struct StreamScreen: View {
                     .allowsHitTesting(!overlayShown && tour == nil && !settingsOpen && !setupAgain)
                     .modifier(HiddenUnderSettings(hidden: settingsOpen || setupAgain))
                     // Follow the Pointer, as for the trackpad upright (PortraitStreamScreen).
-                    .environment(\.trackpadFollow, TrackpadFollow(
-                        zoom: { [zoom] in zoom.zoom },
-                        follow: { [zoom, client, screenScale] point in
-                            zoom.followTrackpadPointer(point, videoSize: client.videoSize, screenScale: screenScale)
-                        }))
+                    .environment(\.trackpadFollow, TrackpadFollow(zoom, client: client, screenScale: screenScale))
             }
         }
         // The Duo open flat, upright: the trackpad begins under the picture's own shape, and a Virtual Desktop takes
@@ -2947,6 +2950,8 @@ struct StreamScreen: View {
             }
             // Keyboard for Text Fields: on its side, a field tapped low on the picture comes into view over the keyboard.
             .modifier(TextFieldInView(overlay.textFields))
+            // Trackpad mode's pad zooms the picture and has it follow the pointer (Zoom from the Trackpad, #508).
+            .environment(\.trackpadFollow, TrackpadFollow(zoom, client: client, screenScale: screenScale))
             // Full screen's letterbox is black, as a film's (and edge to edge on the cover); the panel's own grey otherwise.
             .background(square ? Color.black : Palette.panel)
             // A locked Mac: its cover over the picture (LockedMac), under the link's line.

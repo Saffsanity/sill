@@ -485,11 +485,12 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
     /// while the trackpad lies over the picture; and on an iPad, that the Pencil and a connected trackpad keep
     /// clicking where they point (`taker`).
     /// With a Mac that has native touch (`native`), its sentences second, in the order of the choices.
-    static func footnote(mac: String, device: String, native: Bool = false) -> String {
+    /// `trackpadZooms`: Zoom from the Trackpad acts (PinchRouting, #508), so a pinch does zoom there.
+    static func footnote(mac: String, device: String, native: Bool = false, trackpadZooms: Bool = false) -> String {
         String(localized: "Direct Touch: tap what you want to click.") + sentenceGap
             + (native ? nativeNote(mac: mac) + sentenceGap : "")
             + String(localized: "Trackpad: the whole picture works as \(mac)’s trackpad. Drag to move the pointer, tap to click, tap with two fingers to right-click, touch and hold then drag to drag, and drag two fingers to scroll.")
-            + sentenceGap + String(localized: "In Trackpad mode, a pinch doesn’t zoom the picture.")
+            + (trackpadZooms ? "" : sentenceGap + String(localized: "In Trackpad mode, a pinch doesn’t zoom the picture."))
             + (device == "iPad" ? sentenceGap + String(localized: "The Apple Pencil and a connected trackpad still click where they point.") : "")
     }
 
@@ -517,6 +518,10 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
     /// never runs; and no pinch reaches the picture, whose zoom the change of mode gave back whole, so the pointer
     /// has no zoomed picture to move or to slow down for. Each switch keeps its value, and acts again in Direct Touch.
     static func directTouchRowsAct(_ mode: TouchMode) -> Bool { mode == .direct }
+    /// Follow the Pointer acts in Trackpad mode too while Zoom from the Trackpad does (`trackpadZooms`; #508).
+    static func followPointerActs(_ mode: TouchMode, trackpadZooms: Bool) -> Bool {
+        directTouchRowsAct(mode) || (mode == .trackpad && trackpadZooms)
+    }
 
     /// After Hold, Then Drag's footnote, in Trackpad mode (`directTouchRowsAct`).
     static let holdThenDragInTrackpadMode = String(localized: "In Trackpad mode, touch and hold, then drag, always drags, as on a trackpad.")
@@ -531,11 +536,11 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
         case .trackpad: holdThenDragInTrackpadMode
         }
     }
-    static func followPointerNote(_ mode: TouchMode) -> String? {
+    static func followPointerNote(_ mode: TouchMode, trackpadZooms: Bool = false) -> String? {
         switch mode {
         case .native: String(localized: "In Native Touch, a pinch doesn’t zoom the picture, so it has nothing to follow.")
         case .direct: nil
-        case .trackpad: followPointerInTrackpadMode
+        case .trackpad: trackpadZooms ? nil : followPointerInTrackpadMode
         }
     }
 }
