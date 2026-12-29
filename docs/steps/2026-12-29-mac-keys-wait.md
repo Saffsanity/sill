@@ -16,6 +16,6 @@ What changed: whatever has to happen before something else is now made to, and n
 - A key that waits while others go on has 60 s for that part; that a wait ends is a second press, with 0.3 s.
 
 Verified: 100 runs in a row, two at a time beside a film render, none failed; with the looks 0.1 s apart 5 of 5 pass (main's: none
-of 5); MUTANTS.
+of 5); all 221 mutants caught, in two runs (this Mac's disk filled up during the first), and the 20 of calls.py; repo-rules.
 
 Not verified: a run on GitHub.
