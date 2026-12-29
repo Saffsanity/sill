@@ -114,6 +114,7 @@ osascript -l JavaScript host.js beside <dir> Sill-100-days --only thumbnail --fa
 osascript -l JavaScript host.js sheet <out.jpg> 5 480 <picture>…            # pictures side by side
 osascript -l JavaScript host.js motion <film.mp4> --facts $F                # a window's light followed through every camera move
 osascript -l JavaScript host.js pops <film.mp4> --facts $F                  # anything that comes or goes in one frame, unexplained
+osascript -l JavaScript host.js pops <film.mp4> --facts $F --from 3000 --to 3300   # only those of the film's frames
 osascript -l JavaScript host.js nits <film.mp4> 48.6 57 37 6 --facts $F     # the light of days 57, 37 and 6, and of the type, in nits
 osascript -l JavaScript host.js pops drawn --start 5440 --facts $F          # the same (motion and year too) on the frames as they are drawn, before anything is encoded
 ```
@@ -125,6 +126,8 @@ A line starts a tenth of a second before its cue (the note, the chord or the pic
 `words` has one rule for reading: somebody who reads everything in the order it comes, at 19 characters a second, finishes every line before it starts to leave. (Subtitles for adults allow 20.) Up to the thanks, where the tune sets the time, it finds how quick a reader the lines ask for, prints it, and stops over 25 (`--quick`). A name counts the first time only; the two lists of the thanks are looked through, not read, and stay at least two seconds with everybody in them; the close's small print is the films' usual card.
 
 `pops` lets confetti burst: from the cork on it asks `party.js` where every flying piece is, and lets off only the cells those pieces cover. Everything else in the frame still counts, and so does a window of the year from the moment it has landed. `verify` looks at the year too: every window lit, and the blue ones the strokes' own.
+
+A check that reads a film gives every frame back before it asks for the next, so a 4K film takes it under 1 GB in HDR and under 4 GB otherwise. Should it come to hold over 8 GB with its decoder (`--most-memory`), or should less than 14,000 MiB of the disk be free (`--least-disk`), it stops itself and says after how many frames.
 
 `finish.sh` draws the film in pieces of five seconds and keeps the finished ones, so a stop costs a minute. A piece is reused only while the facts, the words, the code and the options are the same.
 

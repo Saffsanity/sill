@@ -6,6 +6,8 @@
 ObjC.import('Foundation'); ObjC.import('AppKit'); ObjC.import('CoreGraphics'); ObjC.import('CoreText');
 ObjC.import('Metal'); ObjC.import('ImageIO'); ObjC.import('IOSurface'); ObjC.import('CoreImage'); ObjC.import('CoreVideo'); ObjC.import('CoreMedia'); ObjC.import('AVFoundation');
 ObjC.bindFunction('MTLCreateSystemDefaultDevice', ['id', []]);
+ObjC.bindFunction('CFRelease', ['void', ['void *']]);
+ObjC.bindFunction('proc_listallpids', ['int', ['void *', 'int']]); ObjC.bindFunction('proc_name', ['int', ['int', 'void *', 'unsigned int']]); ObjC.bindFunction('proc_pid_rusage', ['int', ['int', 'int', 'void *']]);
 // setFragmentBuffer:offset:atIndex: by its own name: the bridge takes the short form for setFragmentBufferOffset:atIndex:.
 ObjC.bindFunction('objc_msgSend', ['void', ['id', 'selector', 'id', 'unsigned long', 'unsigned long']]);
 
@@ -368,11 +370,20 @@ class Writer {
 const asset = file => AV('AVURLAsset').URLAssetWithURLOptions($.NSURL.fileURLWithPath($(file)), $({ AVURLAssetPreferPreciseDurationAndTimingKey: true }));
 const track = (a, kind) => { const t = a.tracksWithMediaType($(kind)); return +t.count ? t.objectAtIndex(0) : null; };
 const seconds = t => +$.CMTimeGetSeconds(t);
-// The samples of a track, one after another: a function that returns the next, [sample, seconds], or null.
+// The samples of a track, one after another: a function that returns the next, [sample, seconds], or null. A sample is good until the
+// next one is asked for: the bridge never gives back what a `copy…` call hands it, so it is done here. (Left alone, every decoded frame
+// of a film stayed in the decoder, 24 MB each in HDR at 4K: 88 GB of a 99-second film, and the disk full of swap.)
 function samples(a, t, settings, range) {
   const reader = AV('AVAssetReader').assetReaderWithAssetError(a, $()), out = AV('AVAssetReaderTrackOutput').assetReaderTrackOutputWithTrackOutputSettings(t, settings ? $(settings) : $());
   out.alwaysCopiesSampleData = false; if (range) reader.timeRange = range; reader.addOutput(out); if (!reader.startReading) fail('cannot read', reader);
-  return () => { while (true) { const b = out.copyNextSampleBuffer, at = seconds($.CMSampleBufferGetPresentationTimeStamp(b)); if (isNaN(at)) { if (+reader.status === 1) continue; if (+reader.status !== 2) fail('reading stopped', reader); return null; } if (+$.CMSampleBufferGetNumSamples(b) > 0) return [b, at]; } };
+  let held = null; const done = () => { if (held) $.CFRelease(held); held = null; };
+  return () => {
+    while (true) {
+      done(); const b = out.copyNextSampleBuffer, at = seconds($.CMSampleBufferGetPresentationTimeStamp(b));
+      if (isNaN(at)) { if (+reader.status === 1) continue; if (+reader.status !== 2) fail('reading stopped', reader); return null; }
+      held = b; if (+$.CMSampleBufferGetNumSamples(b) > 0) return [b, at];
+    }
+  };
 }
 // Pieces of film, one after another as they are, with the sound under them; the index first, so it plays while it loads.
 function join(pieces, sound, file, title, from) {
@@ -440,8 +451,29 @@ class Reading {
     return $.CIImage.imageWithCVPixelBufferOptions(this.buffer, asItIs());
   }
 }
+// What a process holds, in GB, as Activity Monitor counts it (its physical footprint, compressed and swapped pages too).
+function holds(pid) { const m = $.NSMutableData.dataWithLength(256); return $.proc_pid_rusage(pid, 0, m.mutableBytes) === 0 ? Number(new DataView(unpack(m, 96).buffer).getBigUint64(72, true)) / 1073741824 : 0; }
+// Apple's decoder runs in a process of its own, one for each program that decodes: all there are now.
+function decoders() {
+  const m = $.NSMutableData.dataWithLength(65536), n = $.proc_listallpids(m.mutableBytes, 65536), all = new Int32Array(unpack(m, 4 * n).buffer), out = [];
+  for (const pid of all) { const s = $.NSMutableData.dataWithLength(64); if ($.proc_name(pid, s.mutableBytes, 64) > 0 && /^VTDecoderXPC/.test(String.fromCharCode(...unpack(s, 16)))) out.push(pid); } return out;
+}
+// Every 60th frame read from a file: a check that has come to hold too much stops with a sentence, instead of filling the disk with swap.
+// `--most-memory` GB (8), this process and its decoder together; `--least-disk` MiB free (14000).
+// `open` starts the reading, so that the decoder it brings up is told from those that were there.
+function watched(open, o) {
+  const before = watched.before || (watched.before = decoders()), next = open(), most = +(o['most-memory'] || 8), least = +(o['least-disk'] || 14000); let n = 0;
+  return () => {
+    if (++n % 60 === 0) {
+      const all = holds($.NSProcessInfo.processInfo.processIdentifier) + decoders().filter(p => !before.includes(p)).reduce((s, p) => s + holds(p), 0), free = +$.NSFileManager.defaultManager.attributesOfFileSystemForPathError($('/'), $()).objectForKey($('NSFileSystemFreeSize')).js / 1048576;
+      watched.peak = Math.max(watched.peak || 0, all); const why = all > most ? 'it holds ' + all.toFixed(1) + ' GB of memory with its decoder, and ' + most + ' is the most it may' : free < least ? 'only ' + free.toFixed(0) + ' MiB of the disk are free, and ' + least + ' is the least' : null;
+      if (why) throw new Error('this check stopped itself after ' + n + ' frames, so the rest was not looked at: ' + why);
+    }
+    return next();
+  };
+}
 // The film's frames from `first` on, `count` of them, one after another as pictures for Core Image: out of a finished file (whose
-// first frame is the film's frame --start), or, when the file is called `drawn`, as they are drawn now, before anything is encoded.
+// first frame is the film's frame --start; each picture is good until the next one is asked for), or, when the file is called `drawn`, as they are drawn now, before anything is encoded.
 function frames(file, film, o, first, count, what) {
   const hdr = inHDR(file, o);
   if (file === 'drawn') {
@@ -449,7 +481,7 @@ function frames(file, film, o, first, count, what) {
     if (!frames.buffer) { if ($.CVPixelBufferCreate(null, stage.w, stage.h, hdr ? L10R : BGRA, $({ IOSurfaceProperties: {}, MetalCompatibility: true }), ref) !== 0) throw new Error('no pixel buffer'); frames.buffer = ref[0]; frames.target = stage.surface($.CVPixelBufferGetIOSurface(ref[0])); if (hdr) frames.reading = new Reading('readDrawn', stage.w, stage.h); }
     let i = first; return () => { if (i >= first + count) return null; stage.draw(film, i, frames.target); i += frames.every || 1; return hdr ? frames.reading.picture([frames.reading.plane(frames.buffer, 0, BGR10, stage.w, stage.h)], what) : $.CIImage.imageWithCVPixelBufferOptions(frames.buffer, asItIs()); };
   }
-  const a = asset(file), start = +(o.start || 0), t = track(a, 'vide'), next = samples(a, t, hdr ? { PixelFormatType: X420, IOSurfaceProperties: {}, MetalCompatibility: true } : { PixelFormatType: BGRA }, $.CMTimeRangeMake($.CMTimeMake(first - start, 60), $.CMTimeMake(count, 60)));
+  const a = asset(file), start = +(o.start || 0), t = track(a, 'vide'), next = watched(() => samples(a, t, hdr ? { PixelFormatType: X420, IOSurfaceProperties: {}, MetalCompatibility: true } : { PixelFormatType: BGRA }, $.CMTimeRangeMake($.CMTimeMake(first - start, 60), $.CMTimeMake(count, 60))), o);
   if (hdr) { const w = +t.naturalSize.width, h = +t.naturalSize.height, r = new Reading('readFile', w, h); return () => { const q = next(); if (!q) return null; const b = $.CMSampleBufferGetImageBuffer(q[0]); return r.picture([r.plane(b, 0, 20, w, h), r.plane(b, 1, 60, w / 2, h / 2)], what); }; }
   return () => { const q = next(); return q ? $.CIImage.imageWithCVPixelBufferOptions($.CMSampleBufferGetImageBuffer(q[0]), asItIs()) : null; };
 }
@@ -578,12 +610,12 @@ function run(argv) {
     }
     if (bad) throw new Error('motion: ' + bad + ' uneven'); say('  motion: passed, ' + seen + ' passages'); return;
   }
-  if (command === 'pops') {                         // pops <film.mp4> --facts f.json [--start <a clip's first frame>] : anything that comes or goes in a single frame, and no note, tap or flying piece explains
+  if (command === 'pops') {                         // pops <film.mp4> --facts f.json [--start <a clip's first frame>] [--from <frame>] [--to <frame>] : anything that comes or goes in a single frame, and no note, tap or flying piece explains
     // Every frame shrunk to 48 x 27 cells; a cell that jumps far more than in the frames either side of it. Only where the
     // camera is nearly still (a moving edge crosses cells), and not under the counters, whose digits are meant to change.
     // Confetti is meant to burst: from the cork to the end, the film is asked where every flying piece is (party.flying), and
     // only the cells those pieces cover, in that frame or the ones beside it, are let off. All the others still count.
-    const f = o._.shift(), film = makeFilm(o), [k, start, long] = extent(f, film, o), next = frames(f, film, o, start, long), W = 48, H = 27, rows = [], see = k > 1 || f === 'drawn' ? 2.2 : 6, plain = plainly(), hdr = inHDR(f, o); let im;
+    const f = o._.shift(), film = makeFilm(o), [k, begins, lasts] = extent(f, film, o), start = Math.max(begins, +(o.from || 0)), long = Math.min(begins + lasts, +(o.to || Infinity)) - start, next = frames(f, film, o, start, long), W = 48, H = 27, rows = [], see = k > 1 || f === 'drawn' ? 2.2 : 6, plain = plainly(), hdr = inHDR(f, o); let im;
     while ((im = next())) {
       const c = $.CIFilter.filterWithName('CILanczosScaleTransform'), m = $.NSMutableData.dataWithLength(W * H * (hdr ? 16 : 4));
       c.setValueForKey(im.imageByClampingToExtent, $('inputImage')); c.setValueForKey($(1 / (40 * k)), $('inputScale')); c.setValueForKey($(1), $('inputAspectRatio'));
