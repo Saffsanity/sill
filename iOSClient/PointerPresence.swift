@@ -558,6 +558,11 @@ enum MousePointer {
     }
     /// An iPhone's mouse is AssistiveTouch's, a finger to every app; on a Mac the pointer is the Mac's own.
     static func offered(iPad: Bool, onAMac: Bool) -> Bool { iPad && !onAMac }
+    /// Whether the sprite stands in for iPadOS's pointer, which is hidden then: only where the sprite can be seen. Nothing
+    /// draws it while nothing streams, and a locked Mac's cover (LockedMacShade) lies over it.
+    static func standsIn(on: Bool, overPicture: Bool, streaming: Bool, covered: Bool) -> Bool {
+        on && overPicture && streaming && !covered
+    }
 }
 
 /// Between two sentences joined into one footnote: a space in English, none in Japanese or Chinese (the same key as

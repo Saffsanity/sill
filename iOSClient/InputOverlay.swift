@@ -142,6 +142,11 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     private lazy var pointerInteraction = UIPointerInteraction(delegate: self)
     /// A button of the iPad's mouse or trackpad is down: a hover's end then is no leaving.
     private var mouseIsDown = false
+    /// The Mac's picture can be seen: something streams, and no locked Mac's cover lies over it (MousePointer.standsIn). As
+    /// that ends under a resting mouse, iPadOS's pointer comes back at once; Sill's again with the next move.
+    var pictureSeen: (streaming: Bool, covered: Bool) = (true, false) {
+        didSet { if mouseShown, !pictureSeen.streaming || pictureSeen.covered { setOwnPointer(nil, .none) } }
+    }
 
     /// Pan translation already turned into scroll, so each callback sends only the new delta.
     private var lastPanTranslation: CGPoint = .zero
@@ -1239,7 +1244,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// The iPad's own trackpad or mouse is at `point`, sent to the Mac as `at`: with Use the Mac's Pointer on and over the
     /// picture, the sprite in the Mac's shape; else none, as iPadOS draws its own.
     private func mousePointer(_ at: CGPoint?, over point: CGPoint) {
-        let shows = at != nil && UserDefaults.standard.bool(forKey: MousePointer.key) && normalized(point, clamped: false) != nil
+        let shows = at != nil && MousePointer.standsIn(on: UserDefaults.standard.bool(forKey: MousePointer.key),
+                                                       overPicture: normalized(point, clamped: false) != nil,
+                                                       streaming: pictureSeen.streaming, covered: pictureSeen.covered)
         setOwnPointer(shows ? at : nil, shows ? .mouse : .none)
     }
     /// Which button the current pointer press holds down, so the up matches the down.
@@ -3788,6 +3795,8 @@ struct InputOverlay: UIViewRepresentable {
     var writeZoom: ((StreamZoom) -> Void)? = nil
     /// `StreamClient.nativeTouchLink`; see `InputOverlayView.native`.
     var native = NativeTouchLink()
+    /// See `InputOverlayView.pictureSeen`.
+    var pictureSeen: (streaming: Bool, covered: Bool) = (true, false)
 
     func makeUIView(context: Context) -> InputOverlayView {
         #if DEBUG
@@ -3803,6 +3812,7 @@ struct InputOverlay: UIViewRepresentable {
         uiView.videoSize = videoSize
         uiView.send = send
         uiView.writeOwnPointer = setOwnPointer
+        uiView.pictureSeen = pictureSeen
         uiView.lockedModifiers = lockedModifiers
         uiView.latchedModifiers = latchedModifiers
         uiView.sendGesture = sendGesture

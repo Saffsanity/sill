@@ -89,6 +89,12 @@ for (portrait, layout) in layouts {
     check(presence(.elsewhere, mac: macAt, inside: true, own: ownAt, origin: .mouse, portrait: portrait).sprite(now: 0) == macAt, "the Mac moved it: the Mac's (\(layout))")
     check(presence(.here, own: ownAt, origin: .mouse, portrait: portrait, streaming: false).sprite(now: 0) == nil, "nothing streams: hidden (\(layout))")
 }
+// The iPad's own pointer is hidden only where Sill's can be seen in its place, so there is always one.
+for (on, over, streaming, covered) in [(true, true, true, false), (false, true, true, false), (true, false, true, false), (true, true, false, false), (true, true, true, true)] {
+    let stands = MousePointer.standsIn(on: on, overPicture: over, streaming: streaming, covered: covered)
+    check(stands == (on && over && streaming && !covered), "stands in for iPadOS's pointer: switch \(on), over the picture \(over), streaming \(streaming), covered \(covered)")
+    check(!stands || presence(.here, own: ownAt, origin: .mouse, portrait: false, streaming: streaming).sprite(now: 0) != nil, "and then the sprite shows")
+}
 check(MousePointer.key == "Sill.macPointerForMouse" && MousePointer.defaultOn == false, "Use the Mac's Pointer: off unless turned on")
 check(MousePointer.offered(iPad: true, onAMac: false) && !MousePointer.offered(iPad: false, onAMac: false) && !MousePointer.offered(iPad: true, onAMac: true),
       "offered on an iPad alone: an iPhone's mouse is a touch, and a Mac's pointer is the Mac's already")

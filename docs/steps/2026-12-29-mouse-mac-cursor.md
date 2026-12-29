@@ -6,9 +6,10 @@ Noah: "Using the Mac's shape there is a good idea; I'll keep this open for it."
   iPad's own, never sent; nothing on the wire: the shape is kind 14's, which every device gets already.
 - **How:** the one pointer sprite stands in for iPadOS's pointer over the picture (`PointerPresence.Origin.mouse`), and a
   `UIPointerInteraction` hides iPadOS's there. A custom `UIPointerShape` was no way: it is a path in one colour, never an image.
-- **Never no pointer:** iPadOS's is hidden exactly while the sprite stands in for it (`InputOverlayView.mouseShown`).
-  Whatever clears the sprite (typing, a hardware key, a finger, the letterbox, leaving the picture) brings iPadOS's back at
-  once. A scroll or a pinch of the same mouse or trackpad keeps the sprite.
+- **iPadOS's pointer is hidden only while the sprite stands in for it** (`InputOverlayView.mouseShown`). Whatever clears the
+  sprite (typing, a hardware key, a finger, the letterbox, leaving the picture) brings iPadOS's back at once, and so does
+  nothing streaming or a locked Mac's cover, where the sprite can't be seen (`MousePointer.standsIn`; the review found both
+  left no pointer at all). A scroll or a pinch of the same mouse or trackpad keeps the sprite.
 - **Known and left:** when the Mac's own mouse takes the pointer off the streamed window, neither shows until the iPad's
   mouse moves. A finger on Sill's trackpad while the mouse rests: the trackpad's pointer alone shows.
 - **An iPad alone:** an iPhone's mouse is AssistiveTouch's, a finger to every app. On a Mac the pointer is the Mac's.

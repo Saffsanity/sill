@@ -15,6 +15,8 @@ MUTANTS = [
     ("a mouse in the Mac's shape hidden", "            case .mouse:\n                return own\n", "            case .mouse:\n                return nil\n"),
     ("a mouse in the Mac's shape in portrait alone", "            case .mouse:\n                return own\n", "            case .mouse:\n                return portrait ? own : nil\n"),
     ("a new frame moves the mouse's pointer from under it", "        guard origin != .mouse else { return false }\n", ""),
+    ("iPadOS's pointer hidden while nothing streams", "on && overPicture && streaming && !covered", "on && overPicture && !covered"),
+    ("iPadOS's pointer hidden under a locked Mac's cover", "on && overPicture && streaming && !covered", "on && overPicture && streaming"),
     ("Use the Mac's Pointer on an iPhone", "{ iPad && !onAMac }", "{ !onAMac }"),
     ("a new frame re-centres a hovering Pencil", "control == .here && own != nil && origin != .penHover && sprite(now: now) != nil",
      "control == .here && own != nil && sprite(now: now) != nil"),
