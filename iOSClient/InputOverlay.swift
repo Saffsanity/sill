@@ -2640,8 +2640,6 @@ extension InputOverlayView {
     }
 }
 
-/// Scribble never writes here: the Apple Pencil is the Mac's mouse over the picture (`touchesBegan`),
-/// and its strokes are clicks and drags, never handwriting.
 extension InputOverlayView: UIPointerInteractionDelegate {
     /// iPadOS's pointer is hidden where the sprite stands in for it (`mouseShown`), and is its own everywhere else.
     func pointerInteraction(_ interaction: UIPointerInteraction, regionFor request: UIPointerRegionRequest, defaultRegion: UIPointerRegion) -> UIPointerRegion? {
@@ -2651,6 +2649,8 @@ extension InputOverlayView: UIPointerInteractionDelegate {
     func pointerInteraction(_ interaction: UIPointerInteraction, styleFor region: UIPointerRegion) -> UIPointerStyle? { .hidden() }
 }
 
+/// Scribble never writes here: the Apple Pencil is the Mac's mouse over the picture (`touchesBegan`),
+/// and its strokes are clicks and drags, never handwriting.
 extension InputOverlayView: UIScribbleInteractionDelegate {
     func scribbleInteraction(_ interaction: UIScribbleInteraction, shouldBeginAt location: CGPoint) -> Bool { false }
 }
