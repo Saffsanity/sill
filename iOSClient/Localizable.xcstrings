@@ -6845,7 +6845,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$@ está mostrando um código. Aponte este %2$@ para ele."
+            "value" : "%1$@ está exibindo um código. Aponte a câmera deste %2$@ para o código."
           }
         },
         "zh-Hans" : {
@@ -17336,7 +17336,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Um código tem 12 dígitos."
+            "value" : "O código tem 12 dígitos."
           }
         },
         "zh-Hans" : {
@@ -26535,7 +26535,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Não consegue ver a tela de %1$@? Conecte este %2$@ a ele com um cabo, ou ative “Mostrar a janela de emparelhamento ao compartilhamento de tela” nos Ajustes do Sill › Dispositivos no Mac."
+            "value" : "Não consegue ver a tela de %1$@? Conecte este %2$@ ao Mac por cabo ou, no Mac, abra os Ajustes do Sill › Dispositivos e ative “Mostrar a janela de emparelhamento ao compartilhar a tela”."
           }
         },
         "zh-Hans" : {
@@ -56459,7 +56459,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "No seu Mac, escolha “Emparelhar iPhone ou iPad…” no menu do Sill e aponte este %@ para o código."
+            "value" : "No Mac, escolha “Emparelhar iPhone ou iPad…” no menu do Sill e aponte a câmera deste %@ para o código."
           }
         },
         "zh-Hans" : {
@@ -57202,7 +57202,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Emparelhe apenas com um código mostrado pelo seu próprio Mac."
+            "value" : "Para emparelhar, use apenas o código exibido no seu próprio Mac."
           }
         },
         "zh-Hans" : {
@@ -59557,7 +59557,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Emparelhe uma vez para alcançar %1$@ pela sua VPN ou pela internet. %2$@ mostra um código; escaneie-o com este %3$@."
+            "value" : "Basta emparelhar uma vez para acessar %1$@ pela VPN ou pela internet. Escaneie o código exibido em %2$@ com a câmera deste %3$@."
           }
         },
         "zh-Hans" : {
@@ -59609,7 +59609,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Emparelhe uma vez e o Sill alcança o seu Mac de qualquer lugar, pela sua VPN ou pela internet."
+            "value" : "Basta emparelhar uma vez para acessar seu Mac de qualquer lugar pelo Sill, via VPN ou internet."
           }
         },
         "zh-Hans" : {
@@ -59726,7 +59726,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Emparelhe este %1$@ com %2$@ para compartilhar a câmera."
+            "value" : "Para compartilhar a câmera deste %1$@ com %2$@, emparelhe os dois dispositivos."
           }
         },
         "zh-Hans" : {
@@ -59843,7 +59843,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Emparelhe este %1$@ com %2$@ para usar o microfone dele lá."
+            "value" : "Para usar o microfone deste %1$@ em %2$@, emparelhe os dois dispositivos."
           }
         },
         "zh-Hans" : {
@@ -60318,7 +60318,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "O emparelhamento não terminou: %@ não conseguiu mostrar que conhece o código."
+            "value" : "Não foi possível concluir o emparelhamento. %@ não conseguiu confirmar o código."
           }
         },
         "zh-Hans" : {
@@ -60370,7 +60370,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "O emparelhamento não terminou: %@ não conseguiu mostrar que conhece o código. Toque nele para tentar de novo."
+            "value" : "Não foi possível concluir o emparelhamento. %@ não conseguiu confirmar o código. Toque no Mac para tentar novamente."
           }
         },
         "zh-Hans" : {
@@ -60422,7 +60422,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "O emparelhamento não terminou: o Mac em %@ não conseguiu mostrar que conhece o código. Emparelhe a partir da mesma rede do seu Mac, ou escaneie o código."
+            "value" : "Não foi possível concluir o emparelhamento. O Mac no endereço %@ não conseguiu confirmar o código. Conecte-se à mesma rede do Mac para emparelhar ou escaneie o código."
           }
         },
         "zh-Hans" : {
@@ -60630,7 +60630,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Emparelha este %@ com um Mac para você alcançá-lo fora de casa."
+            "value" : "Emparelha este %@ com um Mac para que você possa acessá-lo fora de casa."
           }
         },
         "zh-Hans" : {
@@ -65382,7 +65382,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Alcance %@ sem emparelhar de novo."
+            "value" : "Acesse %@ sem precisar emparelhar novamente."
           }
         },
         "zh-Hans" : {
@@ -75851,7 +75851,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "O Sill não pode usar a câmera. Digite o código, ou permita a câmera nos Ajustes."
+            "value" : "O Sill não tem acesso à câmera. Digite o código ou permita o acesso à câmera nos Ajustes."
           }
         },
         "zh-Hans" : {
@@ -85511,7 +85511,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Esse código tem um erro de digitação. Compare-o com o seu Mac."
+            "value" : "Há um erro de digitação. Confira se o código digitado é igual ao que aparece no Mac."
           }
         },
         "zh-Hans" : {

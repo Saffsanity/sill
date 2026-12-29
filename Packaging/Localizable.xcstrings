@@ -710,7 +710,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ Quer Emparelhar"
+            "value" : "%@ quer emparelhar"
           }
         },
         "zh-Hans" : {
@@ -1203,7 +1203,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ não pode mais conectar. Para usá-lo de novo, emparelhe-o de novo."
+            "value" : "%@ não pode mais se conectar. Para voltar a usar esse dispositivo, emparelhe-o novamente."
           }
         },
         "zh-Hans" : {
@@ -8893,7 +8893,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Um dispositivo emparelhado pode ver e controlar este Mac na sua rede, por perto e, enquanto “Acesso Remoto” estiver ativado, de longe. Se perder um, remova-o aqui. Os dispositivos mostram o nome que dão a si mesmos. Clique duas vezes em um para chamá-lo de outra forma neste Mac."
+            "value" : "Dispositivos emparelhados podem ver e controlar este Mac pela rede local ou quando estão por perto. Com o Acesso Remoto ativado, também podem fazer isso à distância. Se perder um dispositivo, remova-o aqui. Cada dispositivo aparece com o próprio nome. Clique duas vezes nele para mudar o nome só neste Mac."
           }
         },
         "zh-Hans" : {
@@ -9471,7 +9471,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Um código errado veio de %1$@. Restam %2$lld tentativas."
+            "value" : "%1$@ enviou um código incorreto. Restam %2$lld tentativas."
           }
         },
         "zh-Hans" : {
@@ -9523,7 +9523,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Um código errado veio de %@. Resta 1 tentativa."
+            "value" : "%@ enviou um código incorreto. Resta 1 tentativa."
           }
         },
         "zh-Hans" : {
@@ -14196,7 +14196,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Não consegue escanear? Toque em “Digitar o Código” e digite:"
+            "value" : "Não consegue escanear? Toque em “Digitar o Código” e insira o seguinte código:"
           }
         },
         "zh-Hans" : {
@@ -19813,7 +19813,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cada iPhone ou iPad emparelha uma vez: pelo cabo USB, sozinho, ou no Wi‑Fi com um código que este Mac mostra quando o dispositivo pede. Tudo o que os dispositivos enviam e recebem é criptografado."
+            "value" : "Você só precisa emparelhar cada iPhone ou iPad uma vez. Pelo cabo USB, o emparelhamento é automático. Pelo Wi‑Fi, use o código que aparece neste Mac quando o dispositivo solicita o emparelhamento. Todos os dados enviados e recebidos são criptografados."
           }
         },
         "zh-Hans" : {
@@ -19865,7 +19865,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cada iPhone ou iPad emparelha uma vez: pelo cabo USB, quando você clica em “Permitir” neste Mac, ou no Wi‑Fi com um código que este Mac mostra quando o dispositivo pede. Tudo o que os dispositivos enviam e recebem é criptografado."
+            "value" : "Você só precisa emparelhar cada iPhone ou iPad uma vez. Pelo cabo USB, clique em “Permitir” neste Mac. Pelo Wi‑Fi, use o código que aparece neste Mac quando o dispositivo solicita o emparelhamento. Todos os dados enviados e recebidos são criptografados."
           }
         },
         "zh-Hans" : {
@@ -24042,7 +24042,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "No Sill do seu iPhone ou iPad, toque neste Mac, ou toque em “Adicionar um Mac…” quando estiver fora, e aponte para este código."
+            "value" : "No Sill do iPhone ou iPad, toque neste Mac. Se estiver fora de casa, toque em “Adicionar um Mac…”. Depois, aponte a câmera para este código."
           }
         },
         "zh-Hans" : {
@@ -25140,7 +25140,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Ele emparelhou sozinho pelo cabo USB, e de agora em diante também pode conectar por Wi‑Fi e por perto."
+            "value" : "O emparelhamento pelo cabo USB foi automático. Agora o dispositivo também pode se conectar pelo Wi‑Fi ou por proximidade."
           }
         },
         "zh-Hans" : {
@@ -33472,7 +33472,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Emparelhe este %1$@ com %2$@ para usar o microfone dele lá."
+            "value" : "Para usar o microfone deste %1$@ em %2$@, emparelhe os dois dispositivos."
           }
         },
         "zh-Hans" : {
@@ -33732,7 +33732,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Os dispositivos emparelhados aprendem a nova porta na próxima vez que conectarem em casa."
+            "value" : "Na próxima vez que se conectarem em casa, os dispositivos emparelhados receberão o número da nova porta."
           }
         },
         "zh-Hans" : {
@@ -34044,7 +34044,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "O emparelhamento parou depois de %lld códigos errados."
+            "value" : "O emparelhamento foi interrompido após %lld tentativas com códigos incorretos."
           }
         },
         "zh-Hans" : {
@@ -35102,7 +35102,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Conectado ao cabo, ele emparelha de novo sozinho quando pede. Desconecte-o para deixá-lo de fora."
+            "value" : "Se o cabo continuar conectado, o dispositivo será emparelhado automaticamente na próxima solicitação. Desconecte o cabo para evitar isso."
           }
         },
         "zh-Hans" : {
@@ -35206,7 +35206,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Aponte para este código, ou toque em “Digitar o Código” e digite o código."
+            "value" : "Aponte a câmera para este código ou toque em “Digitar o Código” para inseri-lo manualmente."
           }
         },
         "zh-Hans" : {
@@ -41110,7 +41110,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Mostrar a janela de emparelhamento ao compartilhamento de tela"
+            "value" : "Mostrar a janela de emparelhamento ao compartilhar a tela"
           }
         },
         "zh-Hans" : {
