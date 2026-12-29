@@ -31,6 +31,8 @@
 #     --work DIR     where the pieces are kept     (~/Downloads/sill-handoff/next/video-100-days-2/work)
 #     --repo DIR     a clone of Saffsanity/sill    (~/Downloads/sill)
 #     --as-of DATE   make it as on another day     (today, in New York)
+#     --to-come      with --as-of a day ahead: a day that has not ended yet and has no commit so far counts as a usual day,
+#                    so its window is lit, not dark; the totals and the stars stay today's
 #     --draft        only the 1080p copy: quick, to look at
 #     --review       only one 1080p film of each ending, in full quality, with its stills and every check of the picture; with
 #                    --hdr it is the HDR one (Sill-100-days-HDR-1080p.mp4), and nothing ordinary is drawn. No kit
@@ -52,14 +54,14 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 KIT=on REEL=$HOME/Downloads/wt-reelrenderer
 HAND=$HOME/Downloads/sill-handoff
 OUT=$HAND/video-100-days WORK=$HAND/next/video-100-days-2/work REPO=$HOME/Downloads/sill
-STATS=windows DAYS=glow NAMES=on CREDITS=merged WITHOUT= SUPPORTERS= SPONSORS= ASOF= DRAFT= OFFLINE= FRESH= ENDING=both FACTSONLY= GAPS= HDR= REST=643 PEAK=1000 SPREAD= GRADED= REVIEW=
+STATS=windows DAYS=glow NAMES=on CREDITS=merged WITHOUT= SUPPORTERS= SPONSORS= ASOF= DRAFT= OFFLINE= FRESH= ENDING=both FACTSONLY= GAPS= HDR= REST=643 PEAK=1000 SPREAD= GRADED= REVIEW= TOCOME=
 while [ $# -gt 0 ]; do
   case $1 in
     --kit) KIT=$2; shift ;; --reel) REEL=$2; shift ;;
     --stats) STATS=$2; shift ;; --days) DAYS=$2; shift ;; --names) NAMES=$2; shift ;; --credits) CREDITS=$2; shift ;; --without) WITHOUT=$2; shift ;; --ending) ENDING=$2; shift ;;
     --supporters) SUPPORTERS=$2; shift ;; --sponsors) SPONSORS=$2; shift ;;
     --out) OUT=$2; shift ;; --work) WORK=$2; shift ;; --repo) REPO=$2; shift ;; --as-of) ASOF=$2; shift ;;
-    --draft) DRAFT=1 ;; --review) REVIEW=1 ;; --offline) OFFLINE=1 ;; --facts-only) FACTSONLY=1 ;; --with-gaps) GAPS=1 ;; --hdr) HDR=1 ;; --hdr-rest) REST=$2; shift ;; --hdr-peak) PEAK=$2; shift ;; --hdr-spread) SPREAD=$2; shift ;; --hdr-grade) GRADED=$2; shift ;; --fresh) FRESH=1 ;;
+    --draft) DRAFT=1 ;; --review) REVIEW=1 ;; --offline) OFFLINE=1 ;; --facts-only) FACTSONLY=1 ;; --with-gaps) GAPS=1 ;; --hdr) HDR=1 ;; --hdr-rest) REST=$2; shift ;; --hdr-peak) PEAK=$2; shift ;; --hdr-spread) SPREAD=$2; shift ;; --hdr-grade) GRADED=$2; shift ;; --fresh) FRESH=1 ;; --to-come) TOCOME=1 ;;
     -h|--help) awk 'NR>1&&!/^#/{exit} NR>1' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "finish.sh: unknown option $1 (--help)" >&2; exit 2 ;;
   esac; shift
@@ -117,7 +119,7 @@ whole() { # stops for a number that could not be read: it is never guessed, and 
 }
 if [ -n "$FACTSONLY" ]; then
   T=$CODE/facts; mkdir -p "$T"; FILM[1]=$T/facts.json
-  /usr/bin/python3 "$HERE/facts.py" --repo "$REPO" --out "$T" --sponsors "$SPONSORS" --against "$FACTS" ${SUPPORTERS:+--supporters "$SUPPORTERS"} ${ASOF:+--as-of "$ASOF"}
+  /usr/bin/python3 "$HERE/facts.py" --repo "$REPO" --out "$T" --sponsors "$SPONSORS" --against "$FACTS" ${SUPPORTERS:+--supporters "$SUPPORTERS"} ${ASOF:+--as-of "$ASOF"} ${TOCOME:+--to-come}
   whole "$T/facts.json"; for e in $ENDINGS; do say "the $e ending:"; host words --ending "$e"; done
   say "nothing was made and nothing was changed"; exit 0
 fi
@@ -126,7 +128,7 @@ if [ -z "$FRESH$OFFLINE" ] && [ -f "$WORK/facts.json" ] && [ "$(find "$WORK/unfi
   OFFLINE=1; say "going on with the run that was stopped (--fresh starts over)"
 fi
 if [ -n "$OFFLINE" ] && [ -f "$WORK/facts.json" ]; then say "facts: as read before"; else
-  rm -f "$WORK/unfinished"; /usr/bin/python3 "$HERE/facts.py" --repo "$REPO" --out "$WORK" --sponsors "$SPONSORS" --against "$FACTS" ${SUPPORTERS:+--supporters "$SUPPORTERS"} ${ASOF:+--as-of "$ASOF"}
+  rm -f "$WORK/unfinished"; /usr/bin/python3 "$HERE/facts.py" --repo "$REPO" --out "$WORK" --sponsors "$SPONSORS" --against "$FACTS" ${SUPPORTERS:+--supporters "$SUPPORTERS"} ${ASOF:+--as-of "$ASOF"} ${TOCOME:+--to-come}
 fi
 whole "$FACTS"
 echo "$CHOICES" > "$WORK/unfinished"

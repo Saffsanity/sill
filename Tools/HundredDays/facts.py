@@ -391,6 +391,9 @@ def main():
     a.add_argument("--sponsors")
     a.add_argument("--supporters", type=int)
     a.add_argument("--against")
+    a.add_argument("--to-come", action="store_true",
+                   help="for a film made ahead of its last day: a day up to --as-of that has not ended yet and has no commit so far counts as a usual day "
+                        "(the commits so far over the days gone by), so its window is lit; every total stays what it is today")
     o = a.parse_args()
     today = dt.date(*map(int, o.as_of.split("-"))) if o.as_of else dt.date.today()
     last = min(day_of(today), DAYS)            # the last day that has happened
@@ -425,8 +428,15 @@ def main():
         except (RuntimeError, ValueError, KeyError) as e:
             notes.missing("App Store rating, channel views, users and downloads", str(e))
     days = []
+    # A film made ahead of its last day (--to-come): the days still to come get a usual day's commits, and say so.
+    really = dt.date.today()
+    gone = max(1, min(day_of(really) - 1, DAYS))
+    usual = max(1, round(sum(ours.get(n, 0) + theirs.get(n, 0) for n in range(1, gone + 1)) / gone))
+    ahead = []
     for n in range(1, DAYS + 1):
         d = FIRST + dt.timedelta(days=n - 1)
+        if o.to_come and n <= last and d >= really and not ours.get(n, 0) + theirs.get(n, 0):
+            ours[n] = usual; ahead.append(n)
         merged = [p for p in pulls if p["day"] == n]
         who = []
         for p in merged:
@@ -439,6 +449,10 @@ def main():
             "merged": len(merged), "outside": [{"number": p["number"], "login": p["login"]} for p in merged if p["login"] not in OWN and not p["bot"]],
             "people": sorted(who, key=str.lower), "releases": [r["name"] for r in releases if r["day"] == n],
         })
+    if ahead:
+        notes.add("Days counted ahead", "%s: %d commits each" % (", ".join("day %d" % n for n in ahead), usual), "nothing: assumed (--to-come)",
+                  "the film was made before these days ended, so each counts as a usual day (the commits so far over the %d days gone by) "
+                  "and its window is lit; the totals and the stars are today's" % gone)
     first_outside = outside[0] if outside else None
     if first_outside:
         notes.add("The first change from someone else", "#%d by %s, day %d" % (first_outside["number"], first_outside["login"], first_outside["day"]),
