@@ -1,4 +1,4 @@
-**The controls pushed away: a handle on their edge, swiped or tapped, is the quick way into Full Screen (2026-12-29, branch `push-controls-away` from main at cde2541).**
+**The controls pushed away: a handle on their edge, swiped or tapped, is the quick way into Full Screen (2026-12-29, branch `push-controls-away` from main at cde2541, PR #816).**
 
 The goal: people go in and out of Full Screen all the time, so going in should be as quick as coming out. Coming out is one swipe; going in was
 Settings, then its row, each time (#519: "a trip through Settings each time"). Full Screen itself is as it was; this is only a quicker way in.
