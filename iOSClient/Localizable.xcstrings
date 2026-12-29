@@ -102544,7 +102544,7 @@
         }
       }
     },
-    "With a mouse or trackpad connected to this iPad, the pointer over the picture looks as it does on %@, like a text cursor or a drawing tool." : {},
+    "With a mouse or trackpad connected to this %@, the pointer over the picture looks as it does on %@, like a text cursor or a drawing tool." : {},
     "With one language here, Caps Lock switches %@’s input source, as on its own keyboard; hold it for capitals." : {
       "localizations" : {
         "de" : {

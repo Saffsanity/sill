@@ -92,7 +92,7 @@ for (portrait, layout) in layouts {
 check(MousePointer.key == "Sill.macPointerForMouse" && MousePointer.defaultOn == false, "Use the Mac's Pointer: off unless turned on")
 check(MousePointer.offered(iPad: true, onAMac: false) && !MousePointer.offered(iPad: false, onAMac: false) && !MousePointer.offered(iPad: true, onAMac: true),
       "offered on an iPad alone: an iPhone's mouse is a touch, and a Mac's pointer is the Mac's already")
-check(MousePointer.title == "Use the Mac’s Pointer" && MousePointer.footnote(mac: "Studio")
+check(MousePointer.title == "Use the Mac’s Pointer" && MousePointer.footnote(mac: "Studio", device: "iPad")
       == "With a mouse or trackpad connected to this iPad, the pointer over the picture looks as it does on Studio, like a text cursor or a drawing tool.", "its words")
 // Nothing streams: nothing shows, in any row.
 for (portrait, layout) in layouts {

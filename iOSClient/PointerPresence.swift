@@ -553,8 +553,8 @@ enum MousePointer {
     static let key = "Sill.macPointerForMouse"
     static let defaultOn = false
     static let title = String(localized: "Use the Mac’s Pointer")
-    static func footnote(mac: String) -> String {
-        String(localized: "With a mouse or trackpad connected to this iPad, the pointer over the picture looks as it does on \(mac), like a text cursor or a drawing tool.")
+    static func footnote(mac: String, device: String) -> String {
+        String(localized: "With a mouse or trackpad connected to this \(device), the pointer over the picture looks as it does on \(mac), like a text cursor or a drawing tool.")
     }
     /// An iPhone's mouse is AssistiveTouch's, a finger to every app; on a Mac the pointer is the Mac's own.
     static func offered(iPad: Bool, onAMac: Bool) -> Bool { iPad && !onAMac }

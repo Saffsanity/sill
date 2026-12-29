@@ -3169,7 +3169,7 @@ struct HostSettingsPanel: View {
         case .gestures: return [gesturesFooter]
         case .pinch: return [PinchRouting.footnote(mac: mac, device: device, macTakesPinch: macTakesPinch)]
         case .rotate: return [PinchRouting.rotateFootnote]
-        case .mousePointer: return [MousePointer.footnote(mac: mac)]
+        case .mousePointer: return [MousePointer.footnote(mac: mac, device: device)]
         case .textFields: return [TextFieldKeyboard.Copy.footnote(mac: mac)]
         case .suggestions: return [SystemSuggestions.Copy.footnote(mac: mac, device: device)]
         case .hideThumbnails: return [PhoneKeyboardLift.Copy.footnote]
@@ -4093,7 +4093,7 @@ struct HostSettingsPanel: View {
         Rows {
             one(.mousePointer)
         }
-        Footnote(text: MousePointer.footnote(mac: mac))
+        Footnote(text: MousePointer.footnote(mac: mac, device: device))
     }
 
     /// Game Controller, Touch Controller and Combine Controllers (GamepadPolicy), each with its footnote, then the controllers
