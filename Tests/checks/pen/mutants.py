@@ -9,7 +9,7 @@ MODE = "guard switchOn, connected, let takes = hostPencil else { return false }"
 FORCE = "guard maximum > 0, force.isFinite, maximum.isFinite else { return 0 }"
 LEAVE = "guard stroke == nil, !hovering, canHover, told else { return false }"
 UP = "            guard tipDown else { return [] }\n            tipDown = false\n            posts.append(.up(samples.first.map(Self.place),"
-MOVES = "        return !(checked.samples ?? []).isEmpty"
+MOVES = "{ input?.samples?.isEmpty == false }"
 CURSOR = "Sources/SillHost/CursorClass.swift"
 MUTANTS = [
     # The Mac's cursor
@@ -25,9 +25,8 @@ MUTANTS = [
     ("5× enough", CURSOR, ">= 9.5 * pointWidth", ">= 4.5 * pointWidth"),
     ("no point size counts", CURSOR, "guard pointWidth > 0, bitmapWidths.count >= 4", "guard bitmapWidths.count >= 4"),
     # The pointer's settle
-    ("every pen message moves the pointer", TABLET, MOVES, "        return true"),
-    ("unchecked messages move the pointer", TABLET, "        guard let checked = input.checked() else { return false }",
-     "        let checked = input"),
+    ("every pen message moves the pointer", TABLET, MOVES, "{ true }"),
+    ("a message that did not decode moves the pointer", TABLET, MOVES, "{ input?.samples?.isEmpty != true }"),
     # Coming into range
     ("no enter before a hover", TABLET, "                enter(&posts)\n                posts.append(.move(Self.place(sample), Self.point(sample, tipDown: false)))",
      "                posts.append(.move(Self.place(sample), Self.point(sample, tipDown: false)))"),

@@ -9,7 +9,7 @@ Issue #817 (sudosebastian, who offered the pull request too). Nothing changes on
 - **The input.** Kinds 8 and 45 were decoded on the network queue (does it move the pointer?) and again on the main actor.
   The network queue decodes them once and hands the result on with the message (`StreamServer.Input`). What does not decode
   still moves nothing and still hands its device the pointer. `movesPointer(payload:)` is gone from both rules; their checks
-  decode as the server does.
+  decode as the server does. The Pencil's no longer checks a message the server has just checked.
 - **Verified:** `protocol` (a framed message is byte for byte what `serialized` makes, 0 to 70,000 bytes), `pointer-control`,
   `pen`, `catalog-hold`, `lost-input`, `hdr` (its quoted line follows the new call) and the others that build these files; a
   synthetic host on loopback with the software encoder: 58 fps, a keyframe on request, a move, a tap and a key as the dry run

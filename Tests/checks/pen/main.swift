@@ -252,7 +252,7 @@ for phase in [PenInput.hover, PenInput.down, PenInput.move, PenInput.up, PenInpu
 check(!PenTablet.movesPointer(message(PenInput.leave)), "a leave moves no pointer, as a pen leaving a tablet moves no cursor")
 check(!PenTablet.movesPointer(read(Wire.encode(message(PenInput.leave)))), "nor does its payload")
 check(!PenTablet.movesPointer(message(PenInput.cancel)), "nor does a cancel without a sample (its up goes where the pointer is)")
-check(!PenTablet.movesPointer(message("squeeze", sample(0.3, 0.4))) && !PenTablet.movesPointer(read(Data("{".utf8))),
+check(!PenTablet.movesPointer(read(Wire.encode(message("squeeze", sample(0.3, 0.4))))) && !PenTablet.movesPointer(read(Data("{".utf8))),
       "nor an unknown phase or a payload that does not decode")
 check(!PenTablet.movesPointer(PenInput(phase: PenInput.down)), "nor a down without its sample (skipped)")
 for (phase, down, up) in [(PenInput.hover, false, false), (PenInput.down, false, false), (PenInput.move, false, false),
