@@ -886,7 +886,7 @@ mackey	virtualDesktop	HostSettings.swift	0.7.0	main
 mackey	virtualDesktopApps	HostSettings.swift	0.7.0	main	
 mackey	virtualDesktopDevices	HostSettings.swift	0.7.0	main	
 mackey	virtualDesktopHz	HostSettings.swift	0.7.0	main	
-mackey	virtualDesktopMirrored	HostSettings.swift	claimed	fit-mac-to-device	
+mackey	virtualDesktopMirrored	HostSettings.swift	claimed	#827 fit-mac-to-device	
 mackey	virtualDesktopOnlyWhileShown	HostSettings.swift	claimed	#638 vd-stays	
 mackey	virtualDesktopSize	HostSettings.swift	0.7.0	main	
 mackey	virtualDesktopWait	HostSettings.swift	0.7.0	main	

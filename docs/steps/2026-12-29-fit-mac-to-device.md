@@ -1,4 +1,4 @@
-**The Virtual Desktop on this Mac's screens too: one desktop, at the device's shape (2026-12-29, branch `fit-mac-to-device` from main at 4bb0e6e).**
+**The Virtual Desktop on this Mac's screens too: one desktop, at the device's shape (2026-12-29, branch `fit-mac-to-device` from main at 4bb0e6e, pull request #827, issue #826).**
 Issue #212 asked for two ways to fill an iPad with the Mac's Desktop. The Virtual Desktop is the first: a desktop of its own, empty until
 windows are brought to it. This is the second, for a person who wants the screen they are looking at, on both, without black bars on the device.
 
