@@ -27,10 +27,10 @@ explains; both have the replayed one's rule and signature, and no other cause wa
 
 Also found: two of the counts that show the sessions did each thing could fall short by chance: "held, in place 0 times, under 1" in 1 run
 of 400, "held, HDR waiting" 55 (under 60) once and 62 at the least in 400. HDR is now turned on or off three times as often in
-those sessions: in 3,800 runs the least was 6 and 435, and every other count stayed clear of its floor too. The old code then fails 62 of
+those sessions: in 4,000 runs the least was 6 and 435, and every other count stayed clear of its floor too. The old code then fails 62 of
 4,000 runs, so the sessions also find such a fault sooner. (Seed 11000's session is another one since.)
 
-Verified: with the fix 0 of 3,800 runs of the sessions fail and 30 of 30 of the whole check pass; all 149 mutants of VirtualDesktopLife
+Verified: with the fix 0 of 4,000 runs of the sessions fail and 30 of 30 of the whole check pass; all 149 mutants of VirtualDesktopLife
 caught (the other 483, whose files are unchanged, not run: each pattern still found once); repo-rules.
 
 Not verified: a run on GitHub; the swap on a real Mac (nothing here made a display).
