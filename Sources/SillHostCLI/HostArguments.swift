@@ -25,6 +25,7 @@ enum HostArgument: String, ArgumentName {
     case noHeadlessDisplay = "--no-headless-display"
     case virtualDesktop = "--virtual-desktop"
     case virtualDesktopOnlyWhileShown = "--virtual-desktop-only-while-shown"
+    case virtualDesktopMirrored = "--virtual-desktop-mirrored"
     case virtualDesktopWait = "--virtual-desktop-wait"
     case noVirtualDesktopApps = "--no-virtual-desktop-apps"
     case hdr = "--hdr"
@@ -67,7 +68,7 @@ enum HostArgument: String, ArgumentName {
     var value: ArgumentValue {
         switch self {
         case .synthetic, .internet, .pairing, .pairCable, .directWireless, .audio, .noClipboard, .noClipboardImages, .noFiles, .letDevicesUnlock, .noDeviceShortcuts,
-             .offConsoleView, .virtualDisplay, .noFillPicture, .noHeadlessDisplay, .noVirtualDesktopApps, .virtualDesktopOnlyWhileShown, .printReachability, .printCable,
+             .offConsoleView, .virtualDisplay, .noFillPicture, .noHeadlessDisplay, .noVirtualDesktopApps, .virtualDesktopOnlyWhileShown, .virtualDesktopMirrored, .printReachability, .printCable,
              .printWindows, .encoderSelfTest, .penSelfTest, .virtualDisplaySelfTest:
             return .none
         case .remote:
@@ -126,6 +127,7 @@ enum HostArgument: String, ArgumentName {
         case .noHeadlessDisplay: "with --virtual-display: make no display when this Mac has no working screen"
         case .virtualDesktop: "a desktop of Sill's own, at the device's size and rate or this one's"
         case .virtualDesktopOnlyWhileShown: "it goes once no device shows it, though a device stays connected"
+        case .virtualDesktopMirrored: "this Mac's screens show it too, at the device's shape"
         case .virtualDesktopWait: "seconds it stays once its devices are gone (5)"
         case .noVirtualDesktopApps: "an app picked on a device doesn't open on the Virtual Desktop"
         case .hdr: "the Virtual Desktop's color (sdr)"

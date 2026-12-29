@@ -783,7 +783,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `MainDisplay` (#576, #535, 2026-12-21: why macOS makes Sill's display the main one, from WindowServer's log; `plan`,
   the Mac's screens back where they were before the make and Sill's display beside them, kept by macOS only when that is
   what the person had; the lines; TEST ONLY `TestMac`, macOS's side for SILL_TEST_VD_STEPS' `main`, `main-kept`, `main-follow`; the
-  coordinator asks macOS, `giveMainBack`; pure, `Tests/checks/virtual-desktop`) and
+  coordinator asks macOS, `giveMainBack`; pure, `Tests/checks/virtual-desktop`),
+  `ScreenMirror` (#212, 2026-12-29: Show it on this Mac's screens too, HostConfig.virtualDesktopMirrored: when each screen of
+  the Mac's mirrors the Virtual Desktop, how often Sill asks, where the screens go back to, the lines; the coordinator asks
+  macOS, `followMirror`, `endMirror`; pure, `Tests/checks/virtual-desktop`) and
   `DesktopWindowLedger` (phase 2b: the windows on it moved to the main display as it goes
   and back as it returns, one that was in full screen there into it again, last; over WindowRestore's `Access`; on the Mac `WindowSizer.DesktopWindows`; pure; both
   `Tests/checks/virtual-desktop`), `VirtualDesktopApps` (Open Apps on the Virtual Desktop, 2026-11-29: where a launch

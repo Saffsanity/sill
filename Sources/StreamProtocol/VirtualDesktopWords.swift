@@ -92,6 +92,13 @@ public enum VirtualDesktopWords {
     /// wait it changes the start of; and what it says under its title, which holds on and off.
     public static var onlyShownMacSwitch: String { String(localized: "Remove it when no device shows it") }
     public static var onlyShownMacNote: String { String(localized: "Off, it stays while your device is connected, so windows on it don’t move to this Mac’s screens when you look at something else.") }
+    /// Show it on this Mac's screens too (HostConfig.virtualDesktopMirrored), off by default, and what it says under its title;
+    /// `darkens`: Darken this Mac's screen is on, which it gives way to.
+    public static var mirroredMacSwitch: String { String(localized: "Show it on this Mac’s screens too") }
+    public static func mirroredMacNote(darkens: Bool) -> String {
+        darkens ? String(localized: "Not while Darken this Mac’s screen is on, in Devices.")
+                : String(localized: "This Mac and your device show one desktop, at your device’s shape, with everything you have open. A screen of another shape has black bars.")
+    }
     /// The wait's picker under the switches (HostConfig.virtualDesktopWait; Noah, 2026-11-29: "a choice in Settings of 5 or
     /// 30 seconds"; 30 by default since 2026-12-26), in the form of Settings › Devices' Stay dark after the last device leaves: it says
     /// what the wait counts from (`onlyShown`, as macFootnote's). The Mac's alone: a device's panel shows no wait.

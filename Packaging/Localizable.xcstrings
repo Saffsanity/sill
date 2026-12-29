@@ -30903,6 +30903,58 @@
         }
       }
     },
+    "Not while Darken this Mac’s screen is on, in Devices." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nicht, solange „Bildschirm dieses Mac abdunkeln“ unter „Geräte“ eingeschaltet ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "No mientras «Oscurecer la pantalla de este Mac» esté activado en Dispositivos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pas tant que « Assombrir l’écran de ce Mac » est activé dans Appareils."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "「デバイス」の「このMacの画面を暗くする」がオンの間は使えません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "기기에서 ‘이 Mac의 화면 어둡게 하기’가 켜져 있는 동안에는 사용할 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Não enquanto Escurecer a tela deste Mac estiver ativado em Dispositivos."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "“设备”中的“让这台 Mac 的屏幕变暗”打开时不可用。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "「裝置」中的「讓這部 Mac 的螢幕變暗」開啟時無法使用。"
+          }
+        }
+      }
+    },
     "Not yet (waiting for the network)" : {
       "localizations" : {
         "de" : {
@@ -40811,6 +40863,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示裝置⋯"
+          }
+        }
+      }
+    },
+    "Show it on this Mac’s screens too" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Auch auf den Bildschirmen dieses Mac zeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mostrarlo también en las pantallas de este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "L’afficher aussi sur les écrans de ce Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacの画面にも表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 Mac의 화면에도 표시"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mostrá-la também nas telas deste Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "也在这台 Mac 的屏幕上显示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "也在這部 Mac 的螢幕上顯示"
           }
         }
       }
@@ -52964,6 +53068,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "僅這部 Mac"
+          }
+        }
+      }
+    },
+    "This Mac and your device show one desktop, at your device’s shape, with everything you have open. A screen of another shape has black bars." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dieser Mac und dein Gerät zeigen denselben Schreibtisch im Format deines Geräts, mit allem, was du geöffnet hast. Ein Bildschirm mit anderem Format hat schwarze Balken."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este Mac y tu dispositivo muestran un mismo escritorio, con la forma de tu dispositivo y todo lo que tienes abierto. Una pantalla con otra forma tiene barras negras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ce Mac et votre appareil affichent un même bureau, au format de votre appareil, avec tout ce que vous avez ouvert. Un écran d’un autre format a des bandes noires."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacとデバイスに、開いているものすべてを含む1つのデスクトップが、デバイスの形で表示されます。形の違う画面には黒い帯が付きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 Mac과 기기가 열려 있는 모든 것을 담은 하나의 데스크탑을 기기의 화면 비율로 표시합니다. 비율이 다른 화면에는 검은 막대가 생깁니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este Mac e seu dispositivo mostram uma só mesa, no formato do seu dispositivo, com tudo o que você tem aberto. Uma tela de outro formato fica com barras pretas."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 Mac 和你的设备显示同一个桌面，采用你设备的形状，包含你打开的所有内容。形状不同的屏幕会有黑边。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這部 Mac 和你的裝置顯示同一個桌面，採用你裝置的形狀，包含你打開的所有內容。形狀不同的螢幕會有黑邊。"
           }
         }
       }

@@ -457,6 +457,10 @@ package final class StreamCoordinator {
     /// when macOS makes it the main display (`giveMainBack`). TEST ONLY beside it: macOS's side of that on a test host
     /// (SILL_TEST_VD_STEPS' `main`, `main-kept` and `main-follow`); nil otherwise.
     private var screensBefore: [MainDisplay.Place] = []
+    // Show it on this Mac's screens too (HostConfig.virtualDesktopMirrored; ScreenMirror): what was asked, and each screen as
+    // it was before: what it mirrored, its mode and its place.
+    private var mirror = ScreenMirror()
+    private var mirrorWas: [UInt32: (mirrors: UInt32?, mode: CGDisplayMode?, frame: CGRect)] = [:]
     private var testMainDisplay: MainDisplay.TestMac?
     /// The one look scheduled (the grace's end, the spacing's, a real screen's 2 s, a follow's settle), replaced by each look.
     private var virtualDesktopCheck: Task<Void, Never>?
@@ -2390,6 +2394,16 @@ package final class StreamCoordinator {
         if old.virtualDesktopOnlyWhileShown != next.virtualDesktopOnlyWhileShown {
             desktopLife.stays = !next.virtualDesktopOnlyWhileShown
             lookAtVirtualDesktop()
+        }
+        // Show it on this Mac's screens too (Settings › Displays; the Mac's alone), or darkening, which it gives way to: at once,
+        // the Desktop a device shows now going to the Virtual Desktop.
+        if old.virtualDesktopMirrored != next.virtualDesktopMirrored || (old.darkenScreen == .off) != (next.darkenScreen == .off) {
+            mirror.made()                               // chosen anew: tried anew
+            if mirrorWanted, active == .desktop, !virtualDesktopShown {
+                Task { @MainActor in if self.active == .desktop, !self.switching { await self.select(.desktop) } }
+            } else {
+                lookAtVirtualDesktop()
+            }
         }
         // Its chosen size: taken when a device shows it anew (`virtualDesktopRefits`), so whether one does now is looked at.
         if old.virtualDesktopSize != next.virtualDesktopSize { lookAtVirtualDesktop() }
@@ -4850,6 +4864,10 @@ package final class StreamCoordinator {
             // The Desktop asked for on the Virtual Desktop's stop: made first, so its capture is built on it (phase 2b; the
             // spacing may hold it back, and the Desktop shows the main display meanwhile).
             await hdrHellos()
+            if mirrorWanted, catalog.virtualDesktopStop, catalog.clientCount > 0, !lockReading.locked,
+               catalog.desktopDisplayUUID != DesktopDisplays.virtualDesktopChoice {
+                catalog.chooseDesktopDisplay(DesktopDisplays.virtualDesktopChoice)     // one desktop, on every screen (ScreenMirror)
+            }
             await ensureVirtualDesktop()
             if !lockAllowed.display {
                 // A locked Mac's Desktop (LockPolicy): the placeholder, a black still and no capture.
@@ -5134,7 +5152,8 @@ package final class StreamCoordinator {
     /// without the switch. Locked: the lock screen's main display now, the Virtual Desktop at the unlock, as for a stop
     /// chosen before a lock. False, and nothing done: the ask goes on as any device's.
     private func startOnVirtualDesktop(_ id: ObjectIdentifier) async -> Bool {
-        guard let outright = virtualStarters[id], !switching, !shuttingDown else { return false }
+        // With the Mac's screens showing it too, every device starts there: there is one desktop.
+        guard let outright = mirrorWanted ? true : virtualStarters[id], !switching, !shuttingDown else { return false }
         refreshVirtualDesktop()
         guard DesktopDisplays.startsOnVirtual(asked: true, idle: active == .none, chosen: catalog.desktopDisplayUUID,
                                               among: catalog.desktopCandidates, outright: outright) else { return false }
@@ -7073,6 +7092,7 @@ package final class StreamCoordinator {
         stage.release()
         releaseCheck?.cancel()
         virtualDesktopCheck?.cancel()
+        endMirror()          // this Mac's screens their own again, before the windows go to one of them
         // The Virtual Desktop's windows to the main display first, synchronously (a window in full screen left to macOS).
         if desktopLife.role == .virtualDesktop { _ = moveVirtualDesktopWindowsOut(waitsForFullScreen: false) }
         displays.removeAll()             // the Desktop's display (the stage's went with its window, above)
@@ -7168,7 +7188,8 @@ package final class StreamCoordinator {
         if testVirtualDesktop {
             s.isMain = testMainDisplay?.look(exists: s.exists, screens: s.realScreens) ?? false
         } else {
-            s.isMain = headlessDisplay.map { $0.displayID != 0 && CGMainDisplayID() == $0.displayID } ?? false
+            // The main one on purpose while the Mac's screens show it too (ScreenMirror): nothing to give back.
+            s.isMain = headlessDisplay.map { $0.displayID != 0 && CGMainDisplayID() == $0.displayID && !ScreenMirror.holds(screensNow(), sills: $0.displayID) } ?? false
         }
         return s
     }
@@ -7204,6 +7225,16 @@ package final class StreamCoordinator {
                 Task { @MainActor in await self.remakeVirtualDesktop(line: VirtualDesktopLife.refitLine) }
             }
             followVirtualDesktopRate()                  // the rate it should have now, shown or not (Noah, 2026-12-20)
+            if !virtualDesktopChanging, mirrorStep() != .none {
+                virtualDesktopChanging = true           // the Mac's screens show it too, or no longer (ScreenMirror)
+                Task { @MainActor in
+                    await self.followMirror()
+                    self.virtualDesktopChanging = false
+                    guard !self.shuttingDown else { return }
+                    self.lookAtVirtualDesktop()
+                    await self.followDesktopDisplay(look: true)     // each display's place is another now
+                }
+            }
             // Its display stays, and the stream alone comes down: a 120 fps device gone for its wait, one that asks 60 of the 120 Hz left.
             if !virtualDesktopChanging, active == .desktop, virtualDesktopShown, !placeholderStreams, streamRate(for: .desktop) != fps {
                 Task { @MainActor in
@@ -7407,6 +7438,10 @@ package final class StreamCoordinator {
         guard headlessDisplay === newDisplay, !shuttingDown else { return }
         print(VirtualDesktopLife.madeLine(came: came, asked: asked, hz: cameHz, id: newDisplay.displayID,
                                           ms: Int((CFAbsoluteTimeGetCurrent() - t0) * 1000), device: device, space: space, pixels: pixels))
+        // On the Mac's screens too, where its switch says so: before the Desktop's capture is built on it.
+        mirror.made()
+        await followMirror()
+        guard headlessDisplay === newDisplay, !shuttingDown else { return }
         // macOS may have brought it up as the main display (#576, #535; MainDisplay): the main place back to the Mac's own
         // screen first, before the Desktop's capture is built on it and the windows come back.
         lookAtDisplays()
@@ -7584,6 +7619,92 @@ package final class StreamCoordinator {
         guard state != status.snapshot.hdr else { return }
         status.update { $0.hdr = state }
         publishSettings()
+    }
+
+    // MARK: The Virtual Desktop on this Mac's screens too (ScreenMirror)
+
+    /// Its switch is on and nothing stands in its way. Never on a test host, whose displays are only said.
+    private var mirrorWanted: Bool {
+        !synthetic && appKitLoop && ScreenMirror.wanted(on: config.virtualDesktopMirrored, virtualDesktop: config.virtualDesktop, darkens: config.darkenScreen != .off)
+    }
+
+    /// The Mac's own screens that work, and what each mirrors.
+    private func screensNow() -> [ScreenMirror.Screen] {
+        placesNow().filter(\.screen).map { p in
+            let m = CGDisplayMirrorsDisplay(p.id)
+            return ScreenMirror.Screen(id: p.id, mirrors: m == kCGNullDirectDisplay ? nil : m)
+        }
+    }
+
+    private func mirrorStep() -> ScreenMirror.Step {
+        let sills = desktopLife.role == .virtualDesktop ? headlessDisplay?.displayID ?? 0 : 0
+        guard mirror.ours || (mirrorWanted && sills != 0) else { return .none }     // no look at the displays for a switch that is off
+        // Locked or asleep, macOS changes no display (CoreGraphics error 1014, 2026-12-29): the look at the unlock does it.
+        guard !lockReading.locked, !displayWatch.asleep else { return .none }
+        return mirror.step(wanted: mirrorWanted, screens: screensNow(), sills: sills)
+    }
+
+    /// The Mac's screens to show the Virtual Desktop too, or their own desktop again, as the switch says now; read back for a
+    /// second at most. The caller sees to it that nothing else changes the display meanwhile.
+    private func followMirror() async {
+        switch mirrorStep() {
+        case .none: return
+        case .end: endMirror()
+        case .mirror(let ids):
+            guard let sills = headlessDisplay?.displayID, sills != 0 else { return }
+            for id in ids where mirrorWas[id] == nil {
+                let m = CGDisplayMirrorsDisplay(id)
+                // Its place from before Sill's display came, which may have moved it.
+                mirrorWas[id] = (m == kCGNullDirectDisplay ? nil : m, CGDisplayCopyDisplayMode(id),
+                                 screensBefore.first { $0.id == id }?.frame ?? CGDisplayBounds(id))
+            }
+            mirror.asked()
+            let code = Self.configure { config in
+                for id in ids {
+                    let set = CGConfigureDisplayMirrorOfDisplay(config, id, sills)
+                    guard set == .success else { return set }
+                }
+                return .success
+            }
+            func took() -> Bool { ids.allSatisfy { CGDisplayMirrorsDisplay($0) == sills } }
+            for _ in 0..<20 where code == 0 && !took() { try? await Task.sleep(for: .milliseconds(50)) }
+            let done = code == 0 && took()
+            if !done { mirror.refused() }
+            print(ScreenMirror.line(screens: ids.count, took: done, code: code))
+        }
+    }
+
+    /// Each screen as it was: what it mirrored, its mode and its place, Sill's display beside them. Synchronous, so Quit and
+    /// the signals run it. Nothing when Sill asked for none.
+    private func endMirror() {
+        guard mirror.ours else { return }
+        mirror.ended()
+        let online = Set(WindowCatalog.onlineDisplayIDs())
+        let was = mirrorWas.filter { online.contains($0.key) }
+        mirrorWas = [:]
+        guard !was.isEmpty else { return }
+        let sills = headlessDisplay.flatMap { online.contains($0.displayID) ? $0.displayID : nil }
+        let origins = ScreenMirror.origins(was: was.filter { $0.value.mirrors == nil }.mapValues(\.frame), sills: sills)
+        let code = Self.configure { config in
+            for (id, w) in was {
+                let set = CGConfigureDisplayMirrorOfDisplay(config, id, w.mirrors.flatMap { online.contains($0) ? $0 : nil } ?? kCGNullDirectDisplay)
+                guard set == .success else { return set }
+                if w.mirrors == nil, let mode = w.mode { CGConfigureDisplayWithDisplayMode(config, id, mode, nil) }
+            }
+            for (id, o) in origins { CGConfigureDisplayOrigin(config, id, Int32(o.x.rounded()), Int32(o.y.rounded())) }
+            return .success
+        }
+        print(ScreenMirror.endedLine(code: code))
+    }
+
+    /// One display configuration for this run of Sill only. CoreGraphics' code, 0 on success.
+    private static func configure(_ changes: (CGDisplayConfigRef?) -> CGError) -> Int32 {
+        var config: CGDisplayConfigRef?
+        let begun = CGBeginDisplayConfiguration(&config)
+        guard begun == .success else { return begun.rawValue }
+        let set = changes(config)
+        guard set == .success else { CGCancelDisplayConfiguration(config); return set.rawValue }
+        return CGCompleteDisplayConfiguration(config, .forAppOnly).rawValue
     }
 
     // MARK: The main display beside the Virtual Desktop (MainDisplay; #576, #535)
@@ -8219,6 +8340,7 @@ package final class StreamCoordinator {
     /// False when it went meanwhile, or Sill quits. The caller holds `virtualDesktopChanging`.
     private func takeVirtualDesktopAway(movesWindows: Bool, line: ((moved: Int, of: Int, to: String), Bool) -> String) async -> Bool {
         let made = headlessDisplay?.displayID
+        endMirror()                     // the Mac's screens their own first: the Desktop and the windows go to one of them
         catalog.sillsAsVirtualDesktop = false
         removeTestVirtualStop()
         if active == .desktop, !placeholderStreams, desktopOnSills(desktopStreamDisplay) {
@@ -8246,6 +8368,7 @@ package final class StreamCoordinator {
             desktopLaunches.took(b)
             print(VirtualDesktopApps.goneBeforeLine(app: appName(b)))
         }
+        endMirror()                     // macOS took it: each screen's mode and place as they were
         virtualDesktopNow = nil
         desktopFollow = nil
         testVirtualDisplay = nil

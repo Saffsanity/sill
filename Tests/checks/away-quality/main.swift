@@ -585,6 +585,20 @@ do {
     check(only == standard, "it moves no other knob")
 }
 
+// Show the Virtual Desktop on this Mac's screens too (#212; HostConfig.virtualDesktopMirrored), the Mac's alone: off in
+// `standard` and `app`, named in the log's line both ways, kept by `validated`, never moved by a device's change.
+do {
+    check(!standard.virtualDesktopMirrored && !HostConfig.app.virtualDesktopMirrored, "standard and app: the Mac's screens keep their own desktop")
+    var both = standard
+    both.virtualDesktopMirrored = true
+    eq(standard.changes(to: both), "virtual desktop on this Mac's screens too off → on", "changes: the switch on")
+    eq(both.changes(to: standard), "virtual desktop on this Mac's screens too on → off", "changes: and off")
+    check(both.validated().virtualDesktopMirrored && both != standard, "validated keeps it, and it alone is a change")
+    var change = HostSettingsChange(token: 1, maxFPS: 60, virtualDisplay: true)
+    change.virtualDesktop = true
+    check(both.applying(change).virtualDesktopMirrored && !standard.applyingAway(change).virtualDesktopMirrored, "a device's change never moves it")
+}
+
 // A Mac with no screen's display (PR #200, issues #61 and #298), the Mac's alone: on in `standard` and `app` (Noah on #61: a
 // Mac with its lid closed or no monitor gets a display of its own; the gate also needs the AppKit loop), its switch in
 // Settings › Virtual Display and the CLI's --no-headless-display (Noah, 2026-11-18: a toggle wherever it makes sense), named

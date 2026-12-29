@@ -27,6 +27,7 @@ import StreamProtocol
 ///                                              headlessDisplay, virtualDesktop,
 ///                                              virtualDesktopSize=device|main|WxH@S, virtualDesktopHz=0|30|60|80|120,
 ///                                              virtualDesktopApps, virtualDesktopWait=5|30, virtualDesktopOnlyWhileShown,
+///                                              virtualDesktopMirrored,
 ///                                              fillPicture, followsFullScreenApps, hdr=sdr|hdr, deviceCamera, cameraFillsUpright,
 ///                                              remoteAddressName=host[:port],
 ///                                              updateCheck, showPairingWindowToScreenSharing=0|1,
@@ -437,6 +438,7 @@ enum DebugHooks {
             if let wait = Int(value).flatMap(HostConfig.DarkenWait.init(rawValue:)) { config.darkenWait = wait } else { print("SillSetAfter: darkenWait=5 or 30") }
         case "virtualDesktopApps": config.virtualDesktopApps = flag
         case "virtualDesktopOnlyWhileShown": config.virtualDesktopOnlyWhileShown = flag
+        case "virtualDesktopMirrored": config.virtualDesktopMirrored = flag
         case "fillPicture": config.fillPicture = flag
         case "followsFullScreenApps": config.followsFullScreenApps = flag
         case "hdr": if let c = HDRChoice.typed(value) { config.hdr = c } else { print("SillSetAfter: hdr=sdr or hdr") }

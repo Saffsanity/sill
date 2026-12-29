@@ -861,7 +861,8 @@ private struct VirtualDisplayPane: View {
             // by default): a desktop of Sill's own after this Mac's screens, its size and rate by default the device's (Noah,
             // 2026-11-18), which the person may choose instead ("allow the user to select resolution"); its status.
             VirtualDesktopSection(on: $settings.config.virtualDesktop,
-                                  onlyShown: $settings.config.virtualDesktopOnlyWhileShown, wait: $settings.config.virtualDesktopWait,
+                                  onlyShown: $settings.config.virtualDesktopOnlyWhileShown,
+                                  mirrored: $settings.config.virtualDesktopMirrored, darkens: settings.config.darkenScreen != .off, wait: $settings.config.virtualDesktopWait,
                                   size: $settings.config.virtualDesktopSize, hz: $settings.config.virtualDesktopHz, snapshot: snapshot,
                                   accessibility: model.permissions.accessibility,
                                   tryAgain: model.coordinator.map { c in { c.tryDisplaysAgain() } },
@@ -922,6 +923,9 @@ private struct VirtualDisplayPane: View {
 struct VirtualDesktopSection: View {
     @Binding var on: Bool
     @Binding var onlyShown: Bool
+    /// Show it on this Mac's screens too, and whether darkening stands in its way (ScreenMirror.wanted).
+    @Binding var mirrored: Bool
+    let darkens: Bool
     @Binding var wait: HostConfig.VirtualDesktopWait
     @Binding var size: String
     @Binding var hz: Int
@@ -946,10 +950,10 @@ struct VirtualDesktopSection: View {
 
     /// `draft`: Custom…'s fields as given (the previews: width, height, Retina, rate; "" for one not typed); nil: from the
     /// size in use when it is one typed, else empty.
-    init(on: Binding<Bool>, onlyShown: Binding<Bool>, wait: Binding<HostConfig.VirtualDesktopWait>, size: Binding<String>, hz: Binding<Int>,
+    init(on: Binding<Bool>, onlyShown: Binding<Bool>, mirrored: Binding<Bool> = .constant(false), darkens: Bool = false, wait: Binding<HostConfig.VirtualDesktopWait>, size: Binding<String>, hz: Binding<Int>,
          snapshot: HostStatusSnapshot, accessibility: Bool, tryAgain: (() -> Void)?, known: [VirtualDesktopBudget.Device] = [],
          hdr: Binding<HDRChoice>? = nil, draft: (width: String, height: String, retina: Bool, hz: String)? = nil) {
-        _on = on; _onlyShown = onlyShown; _wait = wait; _size = size; _hz = hz
+        _on = on; _onlyShown = onlyShown; _mirrored = mirrored; self.darkens = darkens; _wait = wait; _size = size; _hz = hz
         self.snapshot = snapshot; self.accessibility = accessibility; self.tryAgain = tryAgain; self.known = known
         self.hdr = hdr
         let typed = Self.isCustom(size.wrappedValue) ? VirtualDesktopBudget.fields(size.wrappedValue) : nil
@@ -963,6 +967,11 @@ struct VirtualDesktopSection: View {
     var body: some View {
         Section {
             Toggle(VirtualDesktopWords.macSwitch, isOn: $on)
+            Toggle(isOn: $mirrored) {
+                Text(VirtualDesktopWords.mirroredMacSwitch)
+                Text(VirtualDesktopWords.mirroredMacNote(darkens: darkens))
+            }
+            .disabled(!on || darkens)
             Toggle(isOn: $onlyShown) {
                 Text(VirtualDesktopWords.onlyShownMacSwitch)
                 Text(VirtualDesktopWords.onlyShownMacNote)
