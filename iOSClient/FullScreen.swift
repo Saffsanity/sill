@@ -185,6 +185,137 @@ extension EnvironmentValues {
     }
 }
 
+// MARK: - The controls pushed away
+
+/// The controls on their way out (PushAway), told to the views that move and to no other: StreamScreen holds it and does not
+/// watch it, so a finger's every step moves the controls and the picture and lays nothing out.
+@MainActor final class PushDrag: ObservableObject {
+    /// How far the controls have gone, in points, of `room`.
+    @Published var travel: CGFloat = 0
+    /// Whether the picture grows along; not once full screen's own layout has it there.
+    @Published var grows = false
+    private(set) var room: CGFloat = 1
+    /// Going by themselves: a finger moves nothing now.
+    var landing = false
+    /// Full screen's room for the picture, in the window's space; nil on an iPhone Duo, whose picture goes as from Settings.
+    var pictureRoom: CGRect?
+
+    var progress: Double { PushAway.progress(travel: Double(travel), room: Double(room)) }
+
+    func start(room: CGFloat) {
+        self.room = max(room, 1)
+        grows = pictureRoom != nil
+    }
+
+    func reset() {
+        landing = false
+        if travel != 0 { travel = 0 }
+        if grows { grows = false }
+    }
+}
+
+/// The controls, or a row of them, as far out as they have been pushed.
+struct PushedControls: ViewModifier {
+    @ObservedObject var push: PushDrag
+    let way: PushAway.Way
+
+    func body(content: Content) -> some View { content.offset(y: way == .up ? -push.travel : push.travel) }
+}
+
+/// The picture, growing into the room the controls leave: drawn larger, not laid out anew.
+struct PushedPicture: ViewModifier {
+    @ObservedObject var push: PushDrag
+    let video: CGSize
+
+    func body(content: Content) -> some View {
+        let progress = push.grows ? push.progress : 0, room = push.pictureRoom ?? .zero, video = video
+        content.visualEffect { content, proxy in
+            let now = PushAway.picture(from: proxy.frame(in: .global), to: room, video: video, progress: progress)
+            return content.scaleEffect(now.scale).offset(now.move)
+        }
+    }
+}
+
+/// The handle: a sheet's grabber, on the edge between the controls and the picture. It says itself what it is; a tap on it
+/// hides the controls, a swipe pushes them (PushPad, which lies under it and beside it).
+struct PushHandle: View {
+    /// How far under the middle of where it takes a tap the pill stands.
+    var lowered: CGFloat = 0
+    let tap: () -> Void
+
+    var body: some View {
+        Button(action: tap) {
+            Capsule().fill(Palette.muted)
+                .frame(width: PushAway.pill.width, height: PushAway.pill.height)
+                .offset(y: lowered)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(FullScreenPolicy.Copy.rowTitle)
+        .accessibilityHint(FullScreenPolicy.Copy.rowHint)
+    }
+}
+
+/// Where a swipe pushes the controls: a view that draws nothing and takes no touch, whose pan is on the window, as the swipe
+/// in's is, so the buttons and the thumbnails under it answer as before. A finger that lands in it and sets off the
+/// controls' way is the push, and their buttons let go of it; any other is theirs, at once.
+struct PushPad: UIViewRepresentable {
+    let way: PushAway.Way
+    /// The pan's state, the travel and the speed, the controls' way.
+    let push: (UIGestureRecognizer.State, CGFloat, CGFloat) -> Void
+
+    func makeUIView(context: Context) -> Pad { Pad(way: way) }
+    func updateUIView(_ pad: Pad, context: Context) { pad.push = push }
+    static func dismantleUIView(_ pad: Pad, coordinator: ()) { pad.detach() }
+
+    final class Pad: UIView, UIGestureRecognizerDelegate {
+        let way: PushAway.Way
+        var push: (UIGestureRecognizer.State, CGFloat, CGFloat) -> Void = { _, _, _ in }
+        private let pan = UIPanGestureRecognizer()
+        private weak var host: UIWindow?
+
+        init(way: PushAway.Way) {
+            self.way = way
+            super.init(frame: .zero)
+            isUserInteractionEnabled = false
+            isAccessibilityElement = false
+            pan.maximumNumberOfTouches = 1
+            pan.allowedTouchTypes = [UITouch.TouchType.direct, .pencil].map { NSNumber(value: $0.rawValue) }
+            pan.delegate = self
+            pan.addTarget(self, action: #selector(panned))
+        }
+        required init?(coder: NSCoder) { fatalError("not used") }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard host !== window else { return }
+            detach()
+            window?.addGestureRecognizer(pan)
+            host = window
+        }
+
+        func detach() {
+            host?.removeGestureRecognizer(pan)
+            host = nil
+        }
+
+        @objc private func panned() {
+            push(pan.state, CGFloat(PushAway.travel(y: Double(pan.translation(in: window).y), way: way)),
+                 (way == .up ? -1 : 1) * pan.velocity(in: window).y)
+        }
+
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            guard let window else { return false }
+            return convert(bounds, to: window).contains(touch.location(in: window))
+        }
+        override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            let v = pan.velocity(in: window)
+            return PushAway.begins(vx: Double(v.x), vy: Double(v.y), way: way)
+        }
+    }
+}
+
 // MARK: - The system's own overlays
 
 /// While hidden: no status bar, the home indicator fades (`persistentSystemOverlays`, UIKit's

@@ -2356,7 +2356,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Screen, the picture in the screen's room; the swipe in from the left edge, `EdgeSwipe` (a finger landing
   within max(24 pt, the left safe-area inset), judged after 8 pt: right and no steeper than 45°, let go by
   0.3 s), its finish or spring back, `EdgeReveal` (min(a third of the width, 80 pt), a 300 pt/s flick
-  after 12, back at 200), the preview's cut, `RevealCut` (each layout's picture's place, from its own
+  after 12, back at 200), the controls pushed away by their handle or a swipe on them, `PushAway` (which way, 45°,
+  80 pt or two fifths of their room, the picture's way to full screen's place), the preview's cut, `RevealCut` (each layout's picture's place, from its own
   geometry with DuoPosture's split and PhonePortraitLayout), the pointer's dwell at the edge, when it is
   offered, when the controls come back by themselves, the shake (`Sill.shakeToShowControls`), the Settings
   rows' place, the hint, Start in Full Screen (`Start`: once, at a session's start, after the tour; `SessionClock`, when a
@@ -2369,7 +2370,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `WatchesTouchesOnly`), where a held stroke landed, `heldLanding`, for the picture's scroll, and a stroke
   it held until its lift, `releasedAtLift`; UIKit only, so Tests/touchrig compiles it; A27B/F27B) and `FullScreen`
   (`FullScreenEdges`, which puts it and a hover on the window and says whether the window covers the screen
-  and its safe area, `FullScreenSystem` for the status bar, the home indicator and the deferred left edge, the
+  and its safe area, `PushHandle`, `PushPad` (the push's pan, on the window too) and `PushDrag`, how far the controls have gone, which only they
+  and the picture watch, `FullScreenSystem` for the status bar, the home indicator and the deferred left edge, the
   shake through `UIWindow.motionEnded`, the hint, the swipe in's preview cut, `RevealCutMask`, the hidden
   picture's element, DEBUG `FullScreenDebug`; A27A/F27A), `KeyChords`
   (`KeyModifiers`; a

@@ -203,6 +203,65 @@ enum EdgeReveal {
     }
 }
 
+/// Sill's controls pushed away (issue #279): the way into full screen that starts where the controls are. A handle on the
+/// edge between them and the picture; swiped, the controls go with the finger off the edge of the screen they sit by (the
+/// bar on its side up, the controls under an upright picture down), the picture growing into the room they leave; tapped,
+/// they go by themselves. The swipe may start on the handle or on the row beside it, never on the picture, the key row or
+/// the trackpad: every touch there is the Mac's, which is why the flick from the picture's edge that hid them at first
+/// caught 6 strokes of 38 (docs/full-screen-plan.md, "Noah's device test"). The mirror of the swipe in: nothing is laid
+/// out anew, and the Mac hears of no new room, until the controls have gone.
+enum PushAway {
+    /// Where the controls go.
+    enum Way: Equatable { case up, down }
+
+    /// The handle's pill, a sheet's grabber.
+    static let pill = CGSize(width: 44, height: 5)
+    /// How wide the handle takes a tap.
+    static let tapWidth: CGFloat = 120
+    /// From the picture's pane down to a phone's row 1, the handle's room there (PhonePortraitLayout: 8 + 10 + 6).
+    static let phoneGap: CGFloat = 24
+
+    /// How far a finger that went (`x`, `y`) has pushed the controls: only their way, never back past where they stand.
+    static func travel(y: Double, way: Way) -> Double { max(0, way == .up ? -y : y) }
+
+    /// Whether a finger setting off at this speed pushes the controls: their way, and steeper than 45°, so the thumbnails
+    /// still scroll and Aa's ruler still turns.
+    static func begins(vx: Double, vy: Double, way: Way) -> Bool {
+        let along = way == .up ? -vy : vy
+        return along > abs(vx)
+    }
+
+    /// The controls go by themselves past this share of their room...
+    static let share: Double = 0.4
+    /// ...and never further than the swipe in needs.
+    static func distance(room: Double) -> Double { min(share * room, EdgeReveal.pull) }
+
+    /// At the lift: whether the controls go the rest of the way (true) or come back. A flick counts as the swipe in's does:
+    /// a finger on the bar on its side has 40 pt of glass above it.
+    static func finishes(travel: Double, speed: Double, room: Double) -> Bool {
+        guard room > 0 else { return false }
+        if speed <= -EdgeReveal.backSpeed { return false }
+        if speed >= EdgeReveal.flickSpeed, travel >= EdgeReveal.flickTravel { return true }
+        return travel + EdgeReveal.coast * max(speed, 0) >= distance(room: room)
+    }
+
+    /// How far they have gone, 0…1, of the `room` they take.
+    static func progress(travel: Double, room: Double) -> Double { room > 0 ? min(max(travel / room, 0), 1) : 0 }
+
+    /// How long the controls take to go the rest of the way, `progress` of it behind them.
+    static func landSeconds(progress: Double) -> Double { 0.14 + 0.14 * (1 - min(max(progress, 0), 1)) }
+
+    /// What takes the picture `progress` of the way from its pane (`from`) to full screen's room (`to`): a scale round its
+    /// middle and a move, so that at 1 a picture of `video`'s shape is where full screen draws it, to the point.
+    static func picture(from: CGRect, to: CGRect, video: CGSize, progress: Double) -> (scale: CGFloat, move: CGSize) {
+        guard progress > 0, from.width > 0, from.height > 0, to.width > 0, to.height > 0 else { return (1, .zero) }
+        let shape = video.width > 0 && video.height > 0 ? video : from.size
+        func fit(_ r: CGRect) -> CGFloat { min(r.width / shape.width, r.height / shape.height) }
+        let p = CGFloat(min(progress, 1))
+        return (1 + (fit(to) / fit(from) - 1) * p, CGSize(width: (to.midX - from.midX) * p, height: (to.midY - from.midY) * p))
+    }
+}
+
 /// The swipe in's preview (StreamScreen's `revealPreview`) is the shown interface coming in with the finger over
 /// the hidden picture. Until the controls land it draws them with the background they sit on and nothing of the
 /// picture's place: no pane, rim, margin or room's black over the hidden picture (Noah,

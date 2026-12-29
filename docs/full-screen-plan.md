@@ -114,6 +114,9 @@ reached: the swipe in's recognizer is off, and nothing else of full screen's lis
   Sill does not fill the screen, the button is dimmed and the line reads "Full Screen works while Sill fills
   the screen."). The first three times a card by the left edge says "Controls hidden — Swipe in from the left
   edge to bring them back." for 2.5 s.
+- The handle on the edge between the controls and the picture (since 2026-12-29, `PushAway`,
+  docs/steps/2026-12-29-push-controls-away.md): swiped, the controls go with the finger, up from the bar on its side,
+  down from under an upright picture, and the picture grows into their room; tapped, they go by themselves.
 - Swipe in from the left edge: the controls come in with the finger, with the background they sit on and
   nothing of the picture's place (no pane, rim, margin or room's black), so the hidden picture stays as it is
   under them until they land; let go after 80 pt (less on a screen under 240 pt wide), or with a quick flick
