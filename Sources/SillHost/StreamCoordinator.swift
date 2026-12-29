@@ -1571,8 +1571,8 @@ package final class StreamCoordinator {
         }
         // Each message with the gate's reading as it arrived (the network queue's): judged by the more
         // restrictive of that and the reading when it is handled (LockPolicy.restrictive).
-        server.onMessage = { [weak self] message, connection, arrived in
-            Task { @MainActor in await self?.handle(message, from: connection, arrived: arrived) }
+        server.onMessage = { [weak self] message, input, connection, arrived in
+            Task { @MainActor in await self?.handle(message, input, from: connection, arrived: arrived) }
         }
         // Files go from the network queue straight to their own (FileHub), with the reading as they arrived.
         server.onFileMessage = { [files] message, connection, arrived, done in
@@ -2969,13 +2969,15 @@ package final class StreamCoordinator {
     // MARK: Client messages
 
     /// `arrived`: the lock's reading as the network queue read the message (StreamServer.onMessage).
-    private func handle(_ message: StreamMessage, from connection: NWConnection, arrived: LockPolicy.Reading) async {
+    /// `read`: its input, decoded as the network queue read it (StreamServer.Input).
+    private func handle(_ message: StreamMessage, _ read: StreamServer.Input, from connection: NWConnection, arrived: LockPolicy.Reading) async {
         MainWork.began("a device's message")
-        // Input decoded once, for the display's rule and for its case below.
-        let input = message.kind == .input ? Wire.decode(InputEvent.self, from: message.payload) : nil
-        // An Apple Pencil's message (kind 45), decoded once too: the lock and a revoked device judge it
-        // as they do kind 8, by what of it still lets its pen go (PenTablet.stillGoes).
-        let pen = message.kind == .pen ? Wire.decode(PenInput.self, from: message.payload)?.checked() : nil
+        // Input, for the display's rule and for its case below; and an Apple Pencil's message (kind 45): the
+        // lock and a revoked device judge it as they do kind 8, by what of it still lets its pen go
+        // (PenTablet.stillGoes).
+        var input: InputEvent?, pen: PenInput?
+        if case .event(let event) = read { input = event }
+        if case .pen(let checked) = read { pen = checked }
         // A device the Mac no longer serves (`revoked`): only the up of a key or a button it holds down
         // on the Mac still goes, where the pointer is; nothing else of it acts, wakes the display or
         // raises a window. Its connection closes within 0.25 s.
@@ -5407,16 +5409,16 @@ package final class StreamCoordinator {
         }
         let server = self.server
         enc.rests = { server.pictureRests }
-        enc.onEncoded = { [weak self] data, isKey, parameterSets, note in
-            let now = Date().timeIntervalSince1970
+        enc.onEncoded = { [weak self] data, _, parameterSets, note in
+            guard let frame = StreamMessage(framed: data) else { return }
             if let ps = parameterSets {
                 let sets = ps.encoded()
-                server.broadcast(StreamMessage(kind: .parameterSets, timestamp: now, isKeyframe: true, payload: sets), picture: picture, hdr: hdr.isOn)
+                server.broadcast(StreamMessage(kind: .parameterSets, timestamp: frame.timestamp, isKeyframe: true, payload: sets), picture: picture, hdr: hdr.isOn)
                 // Every keyframe repeats them; a new frame size goes out with the first that differ.
                 let sentAt = CFAbsoluteTimeGetCurrent()
                 Task { @MainActor in self?.parameterSetsSent(sets, at: sentAt) }
             }
-            server.broadcast(StreamMessage(kind: .frame, timestamp: now, isKeyframe: isKey, payload: data), picture: picture, hdr: hdr.isOn, note: note)
+            server.broadcast(frame, picture: picture, hdr: hdr.isOn, note: note, framed: data)
         }
         if source == .desktop, picture != .placeholder, desktopStartsToFail > 0 {
             // TEST ONLY (SILL_TEST_DESKTOP_FAIL, a --synthetic host): this start fails where the capture

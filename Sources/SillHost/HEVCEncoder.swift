@@ -74,8 +74,9 @@ final class HEVCEncoder {
     /// replaces it; read there and in `deinit`.
     private var session: VTCompressionSession?
 
-    /// Called on VideoToolbox's callback thread with one access unit (length-prefixed NALs).
-    var onEncoded: ((_ data: Data, _ isKeyframe: Bool, _ parameterSets: ParameterSets?, _ note: Note) -> Void)?
+    /// Called on VideoToolbox's callback thread with one access unit (length-prefixed NALs) as the whole message it goes
+    /// out as, its header before it (StreamMessage.framed).
+    var onEncoded: ((_ frame: Data, _ isKeyframe: Bool, _ parameterSets: ParameterSets?, _ note: Note) -> Void)?
     /// What the server goes by to leave a frame out for a slower device (DevicePace): when it was shown, in seconds, and whether no later frame needs it
     /// (kCMSampleAttachmentKey_IsDependedOnByOthers said false: "A frame is considered droppable if and only if" it does, CMSampleBuffer.h).
     struct Note { let pts: Double; let leavable: Bool }
@@ -680,12 +681,11 @@ final class HEVCEncoder {
         }
         guard let block = CMSampleBufferGetDataBuffer(sb) else { return }
         let length = CMBlockBufferGetDataLength(block)
-        var data = Data(count: length)
-        let copied = data.withUnsafeMutableBytes { raw -> OSStatus in
-            CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: raw.baseAddress!)
-        }
-        guard copied == noErr else { return }
-        onEncoded?(data, isKey, ps, Note(pts: CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sb)), leavable: leavable))
+        guard let frame = StreamMessage.framed(kind: .frame, timestamp: Date().timeIntervalSince1970, isKeyframe: isKey, payloadLength: length, write: { room in
+            guard let base = room.baseAddress else { return false }
+            return CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: base) == noErr
+        }) else { return }
+        onEncoded?(frame, isKey, ps, Note(pts: CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sb)), leavable: leavable))
     }
 
     static func parameterSets(from desc: CMFormatDescription) -> ParameterSets? {

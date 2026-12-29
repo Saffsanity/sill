@@ -209,15 +209,10 @@ package struct PenTablet: Sendable {
     /// pointer events do: one with a sample. A leave, and a cancel without a sample, move nothing
     /// (the pen goes out of range, or its button comes up, where the pointer is), as a pen leaving a
     /// Mac tablet, or Sidecar's Pencil, moves no cursor. Either still hands its device the pointer, as
-    /// every input does. A message that does not decode moves nothing.
-    package static func movesPointer(_ input: PenInput) -> Bool {
-        guard let checked = input.checked() else { return false }
+    /// every input does. A message that does not decode (nil) moves nothing.
+    package static func movesPointer(_ input: PenInput?) -> Bool {
+        guard let checked = input?.checked() else { return false }
         return !(checked.samples ?? []).isEmpty
-    }
-
-    /// The same for a kind 45 payload as the host reads it.
-    package static func movesPointer(payload: Data) -> Bool {
-        Wire.decode(PenInput.self, from: payload).map(movesPointer) ?? false
     }
 
     /// Whether a message still goes when it has nowhere to land (nothing streams): an up or a

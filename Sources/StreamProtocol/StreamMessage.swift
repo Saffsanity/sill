@@ -295,12 +295,34 @@ public struct StreamMessage {
 
     public func serialized() -> Data {
         var d = Data(capacity: Self.headerLength + payload.count)
+        d.append(Self.header(kind: kind, timestamp: timestamp, isKeyframe: isKeyframe, payloadLength: payload.count))
+        d.append(payload)
+        return d
+    }
+
+    private static func header(kind: StreamMessageKind, timestamp: Double, isKeyframe: Bool, payloadLength: Int) -> Data {
+        var d = Data(capacity: headerLength)
         d.append(kind.rawValue)
         d.appendBigEndian(timestamp.bitPattern)
         d.append(isKeyframe ? 1 : 0)
-        d.appendBigEndian(UInt32(payload.count))
-        d.append(payload)
+        d.appendBigEndian(UInt32(payloadLength))
         return d
+    }
+
+    /// The bytes `serialized` makes, the payload written by `write` straight into its place after the header: a video
+    /// frame is copied out of the encoder's buffer once, not once more to put 14 bytes before it (issue #817). Nil when
+    /// `write` says it could not.
+    public static func framed(kind: StreamMessageKind, timestamp: Double, isKeyframe: Bool, payloadLength: Int,
+                              write: (UnsafeMutableRawBufferPointer) -> Bool) -> Data? {
+        var d = Data(count: headerLength + payloadLength)
+        d.replaceSubrange(0..<headerLength, with: header(kind: kind, timestamp: timestamp, isKeyframe: isKeyframe, payloadLength: payloadLength))
+        return d.withUnsafeMutableBytes { write(UnsafeMutableRawBufferPointer(rebasing: $0[headerLength...])) } ? d : nil
+    }
+
+    /// The message whose bytes `framed` made. Its payload shares them, so it is a slice: its indices start after the header.
+    public init?(framed data: Data) {
+        guard let header = Self.parseHeader(data), data.count == Self.headerLength + header.payloadLength else { return nil }
+        self.init(kind: header.kind, timestamp: header.timestamp, isKeyframe: header.isKeyframe, payload: data.dropFirst(Self.headerLength))
     }
 
     /// A header's timestamp as every reader may count with it: seconds since 1970, or 0 for what is no time at all (not a

@@ -223,17 +223,19 @@ let pointerEvents: [InputEvent] = [.pointer(.move, x: 0.25, y: 0.5), .pointer(.l
                                    .pointer(.rightDown, x: 0.5, y: 0.5), .pointer(.rightUp, x: 0.5, y: 0.5),
                                    .scroll(x: 0.5, y: 0.5, dx: 0, dy: 0.1), .scrollGesture(.began, x: 0.5, y: 0.5),
                                    .scrollGesture(.momentumEnded, x: 0.1, y: 0.9)]
+/// A kind 8 payload as the host reads it, once (StreamServer.receiveLoop); nil when it does not decode.
+func read(_ payload: Data) -> InputEvent? { Wire.decode(InputEvent.self, from: payload) }
 for e in pointerEvents {
-    check(C.movesPointer(e) && C.movesPointer(payload: Wire.encode(e)), "\(e) moves the pointer")
+    check(C.movesPointer(e) && C.movesPointer(read(Wire.encode(e))), "\(e) moves the pointer")
 }
 for e in [InputEvent.text("a"), .text("\n"), .key(hidUsage: 4, down: true, modifiers: 0), .key(hidUsage: 44, down: false, modifiers: 1 << 20),
           .inputSource(language: "zh-Hans"), .inputSource(language: nil), .specialKey(name: "volumeUp", modifiers: 0), .combination(character: "z", modifiers: 1 << 20)] {
-    check(!C.movesPointer(e) && !C.movesPointer(payload: Wire.encode(e)), "\(e) does not")
+    check(!C.movesPointer(e) && !C.movesPointer(read(Wire.encode(e))), "\(e) does not")
 }
-check(!C.movesPointer(payload: Data()) && !C.movesPointer(payload: Data("{}".utf8)) && !C.movesPointer(payload: Data("{\"pointer\":{}}".utf8)),
+check(!C.movesPointer(read(Data())) && !C.movesPointer(read(Data("{}".utf8))) && !C.movesPointer(read(Data("{\"pointer\":{}}".utf8))),
       "a payload that does not decode moves nothing")
-check(C.movesPointer(payload: Data(#"{"pointer":{"_0":"move","x":0.25,"y":0.5}}"#.utf8)), "the wire's own move (sillclient.py's --move)")
-check(!C.movesPointer(payload: Data(#"{"key":{"down":true,"hidUsage":4,"modifiers":0}}"#.utf8)), "the wire's own key (sillclient.py's --key)")
+check(C.movesPointer(read(Data(#"{"pointer":{"_0":"move","x":0.25,"y":0.5}}"#.utf8))), "the wire's own move (sillclient.py's --move)")
+check(!C.movesPointer(read(Data(#"{"key":{"down":true,"hidUsage":4,"modifiers":0}}"#.utf8))), "the wire's own key (sillclient.py's --key)")
 
 // MARK: Random runs against the rules' invariants
 

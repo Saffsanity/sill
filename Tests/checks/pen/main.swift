@@ -243,14 +243,16 @@ check(PenTablet.pointerEvent(for: message(PenInput.cancel)) == .pointer(.leftUp,
 check(PenTablet.pointerEvent(for: message(PenInput.leave)) == nil && PenTablet.pointerEvent(for: message("squeeze")) == nil, "a leave and an unknown phase to nothing")
 check(PenTablet.pointerEvent(for: PenInput(phase: PenInput.down)) == nil, "a down without a sample to nothing")
 // Which messages open the pointer's settle (StreamServer): those with a sample, never a leave.
+/// A kind 45 payload as the host reads it, once (StreamServer.receiveLoop); nil when it does not decode or check.
+func read(_ payload: Data) -> PenInput? { Wire.decode(PenInput.self, from: payload)?.checked() }
 for phase in [PenInput.hover, PenInput.down, PenInput.move, PenInput.up, PenInput.cancel] {
     check(PenTablet.movesPointer(message(phase, sample(0.3, 0.4))), "a \(phase) with a sample moves the pointer")
-    check(PenTablet.movesPointer(payload: Wire.encode(message(phase, sample(0.3, 0.4)))), "and so does its payload")
+    check(PenTablet.movesPointer(read(Wire.encode(message(phase, sample(0.3, 0.4))))), "and so does its payload")
 }
 check(!PenTablet.movesPointer(message(PenInput.leave)), "a leave moves no pointer, as a pen leaving a tablet moves no cursor")
-check(!PenTablet.movesPointer(payload: Wire.encode(message(PenInput.leave))), "nor does its payload")
+check(!PenTablet.movesPointer(read(Wire.encode(message(PenInput.leave)))), "nor does its payload")
 check(!PenTablet.movesPointer(message(PenInput.cancel)), "nor does a cancel without a sample (its up goes where the pointer is)")
-check(!PenTablet.movesPointer(message("squeeze", sample(0.3, 0.4))) && !PenTablet.movesPointer(payload: Data("{".utf8)),
+check(!PenTablet.movesPointer(message("squeeze", sample(0.3, 0.4))) && !PenTablet.movesPointer(read(Data("{".utf8))),
       "nor an unknown phase or a payload that does not decode")
 check(!PenTablet.movesPointer(PenInput(phase: PenInput.down)), "nor a down without its sample (skipped)")
 for (phase, down, up) in [(PenInput.hover, false, false), (PenInput.down, false, false), (PenInput.move, false, false),
