@@ -420,6 +420,25 @@ for (what, c) in [("no width", cursor(0, 0, 0, 20)), ("a height below nothing", 
     check("a cursor with \(what) is none", c == nil)
 }
 
+// A frame's payload written straight after its header, copied once (issue #817): the bytes `serialized` makes.
+for n in [0, 1, 13, 14, 15, 70_000] {
+    for key in [false, true] {
+        let payload = Data((0..<n).map { UInt8(truncatingIfNeeded: $0 &* 31 &+ 5) })
+        let plain = StreamMessage(kind: .frame, timestamp: 1_767_000_000.125, isKeyframe: key, payload: payload)
+        let framed = StreamMessage.framed(kind: .frame, timestamp: 1_767_000_000.125, isKeyframe: key, payloadLength: n) { room in
+            guard room.count == n else { return false }
+            room.copyBytes(from: payload); return true
+        }
+        check("a frame of \(n) bytes\(key ? ", a keyframe" : ""), framed: byte for byte what serialized makes", framed == plain.serialized())
+        let back = framed.flatMap { StreamMessage(framed: $0) }
+        check("a frame of \(n) bytes\(key ? ", a keyframe" : ""), read back from its frame", back?.kind == .frame && back?.timestamp == plain.timestamp
+              && back?.isKeyframe == key && back?.payload == payload)
+    }
+}
+check("a payload that could not be copied: no frame", StreamMessage.framed(kind: .frame, timestamp: 1, isKeyframe: false, payloadLength: 4) { _ in false } == nil)
+check("not a whole frame: no message", StreamMessage(framed: Data(count: 13)) == nil
+      && StreamMessage(framed: StreamMessage(kind: .frame, timestamp: 1, isKeyframe: false, payload: Data(count: 9)).serialized().dropLast()) == nil)
+
 // The plan's example: the first packet of a segment, epoch 3, 162 bytes of AAC-ELD.
 let eld = Data((0..<162).map { UInt8(truncatingIfNeeded: $0 &* 7 &+ 1) })
 let audioExample = audioPackets(3, 0, true, [eld])

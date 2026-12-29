@@ -297,6 +297,14 @@ let kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder = "Requi
 // MARK: - StreamProtocol's and SillHostCore's names
 
 struct ParameterSets { let nalUnitHeaderLength: Int; let sets: [Data] }
+/// The frame as the message it goes out as, here its payload alone (`FakeVT.origin` reads it).
+enum StreamMessage {
+    enum Kind { case frame }
+    static func framed(kind: Kind, timestamp: Double, isKeyframe: Bool, payloadLength: Int, write: (UnsafeMutableRawBufferPointer) -> Bool) -> Data? {
+        var d = Data(count: payloadLength)
+        return d.withUnsafeMutableBytes(write) ? d : nil
+    }
+}
 
 /// SillHostCore's counters, as HEVCEncoder.swift and EncoderProbe.swift use them.
 final class Stats {

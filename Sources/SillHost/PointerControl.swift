@@ -115,20 +115,16 @@ struct PointerControl {
     }
 
     /// Whether an input can move the pointer, and so opens the settle: a pointer, scroll or
-    /// scroll-gesture event. Keys, typed text and a switch of the input source cannot.
-    static func movesPointer(_ event: InputEvent) -> Bool {
+    /// scroll-gesture event. Keys, typed text and a switch of the input source cannot, nor can one that
+    /// did not decode (nil; it still hands its device the pointer, as every kind 8 does).
+    static func movesPointer(_ event: InputEvent?) -> Bool {
+        guard let event else { return false }
         switch event {
         case .pointer, .scroll, .scrollGesture, .magnify, .rotate: return true
         case .text, .key, .inputSource: return false
         case .specialKey: return false
         case .combination: return false
         }
-    }
-
-    /// The same for a kind 8 payload as the host reads it; one that does not decode moves nothing
-    /// (it still hands its device the pointer, as every kind 8 does).
-    static func movesPointer(payload: Data) -> Bool {
-        Wire.decode(InputEvent.self, from: payload).map(movesPointer) ?? false
     }
 
     /// Where `p` is in the streamed source's rectangle `r` (both in top-left global points, the

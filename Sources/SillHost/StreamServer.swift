@@ -280,9 +280,13 @@ final class StreamServer {
     /// A connected home client's link changed with its connection's path. Only reported, never
     /// acted on: the menu card shows it. Called on the network queue.
     var onClientRouteChanged: ((NWConnection, ClientLink.Route?) -> Void)?
+    /// What a kind 8 or 45 says, decoded once, as it is read; `none` when it does not decode, and for every other kind.
+    enum Input {
+        case none, event(InputEvent), pen(PenInput)
+    }
     /// A message from a client (selectSource, launchApp), with the lock's reading as it arrived (the
     /// gate's, LockPolicy.restrictive). Called on the network queue.
-    var onMessage: ((StreamMessage, NWConnection, LockPolicy.Reading) -> Void)?
+    var onMessage: ((StreamMessage, Input, NWConnection, LockPolicy.Reading) -> Void)?
     /// Kinds 34 and 49 from a client (FileHub, docs/files-plan.md §7.2), with the lock's reading as they
     /// arrived, never through `onMessage`; the last argument is called once the message is dealt with (on
     /// any queue). Nil (the harnesses): they go to `onMessage`, which ignores them. Called on the network queue.
@@ -2429,6 +2433,9 @@ final class StreamServer {
                 // The lock's reading as this message arrived (LockPolicy): the coordinator judges it by the
                 // more restrictive of this and the reading when it handles it.
                 let arrived = self.lockGate.reading
+                let event = header.kind == .input ? Wire.decode(InputEvent.self, from: payload) : nil
+                let pen = header.kind == .pen ? Wire.decode(PenInput.self, from: payload)?.checked() : nil
+                let input: Input = event.map { .event($0) } ?? pen.map { .pen($0) } ?? .none
                 if client.revoked {
                     // The Mac no longer serves it (`closeSessions`): until its connection closes, only a
                     // key's or a button's up goes on, which the coordinator posts only if it lets go of
@@ -2436,11 +2443,8 @@ final class StreamServer {
                     // leave, which it posts only while that device's pen has its tip down or is in range
                     // (PenTablet.stillGoes). No pong, no stats line, no pointer handed to it; the rest of
                     // its input is counted (`in.revoked`).
-                    if header.kind == .input, let event = Wire.decode(InputEvent.self, from: payload), RevokedInput.mayLetGo(event) {
-                        self.onMessage?(StreamMessage(kind: header.kind, timestamp: header.timestamp, isKeyframe: header.isKeyframe, payload: payload), c, arrived)
-                    } else if header.kind == .pen, let pen = Wire.decode(PenInput.self, from: payload)?.checked(),
-                              PenTablet.mayLetGo(pen) {
-                        self.onMessage?(StreamMessage(kind: header.kind, timestamp: header.timestamp, isKeyframe: header.isKeyframe, payload: payload), c, arrived)
+                    if event.map(RevokedInput.mayLetGo) ?? pen.map(PenTablet.mayLetGo) ?? false {
+                        self.onMessage?(StreamMessage(kind: header.kind, timestamp: header.timestamp, isKeyframe: header.isKeyframe, payload: payload), input, c, arrived)
                     } else if header.kind == .input || header.kind == .gesture || header.kind == .pen || header.kind == .gamepad || header.kind == .touches {
                         // A revoked device's controllers: nothing more of them (PadHub lets its players go as the
                         // pairing's removal reaches it).
@@ -2459,8 +2463,7 @@ final class StreamServer {
                     // in the same queue turn as every sample, so no kind 26 carries the new count
                     // with the old controller (docs/pointer-visibility-plan.md §3.3).
                     client.inputsRead += 1
-                    let moves = header.kind == .pen ? PenTablet.movesPointer(payload: payload)
-                                                    : PointerControl.movesPointer(payload: payload)
+                    let moves = header.kind == .pen ? PenTablet.movesPointer(pen) : PointerControl.movesPointer(event)
                     self.pointerWatch?.inputArrived(from: ObjectIdentifier(c), movesPointer: moves)
                 }
                 // A finger as a finger (kind 57) moves the Mac's pointer to where it lands and lifts (the coordinator's
@@ -2582,7 +2585,7 @@ final class StreamServer {
                     // rather than queue too much of them, so this loop never waits for it.
                     onMicrophone(StreamMessage(kind: header.kind, timestamp: header.timestamp, isKeyframe: header.isKeyframe, payload: payload), c, arrived)
                 } else {
-                    self.onMessage?(StreamMessage(kind: header.kind, timestamp: header.timestamp, isKeyframe: header.isKeyframe, payload: payload), c, arrived)
+                    self.onMessage?(StreamMessage(kind: header.kind, timestamp: header.timestamp, isKeyframe: header.isKeyframe, payload: payload), input, c, arrived)
                 }
                 self.receiveLoop(client)
             }
@@ -2726,8 +2729,10 @@ final class StreamServer {
     ///
     /// `note`: a frame's own word for the devices that ask for fewer (DevicePace): one no later frame needs is left out for them as their rate says.
     /// It is kept, and goes to that device alone (`only`) when no newer one came in time: the last frame of a movement always arrives.
-    func broadcast(_ message: StreamMessage, picture: LockPolicy.Picture? = nil, hdr: Bool = false, note: HEVCEncoder.Note? = nil) {
-        let data = message.serialized()
+    ///
+    /// `framed`: the message's bytes, where they are made already (a frame's, StreamMessage.framed).
+    func broadcast(_ message: StreamMessage, picture: LockPolicy.Picture? = nil, hdr: Bool = false, note: HEVCEncoder.Note? = nil, framed: Data? = nil) {
+        let data = framed ?? message.serialized()
         queue.async { self.pass(message, data, picture: picture, hdr: hdr, note: note, only: nil) }
     }
 

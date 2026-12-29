@@ -4,6 +4,9 @@ import os, shutil, subprocess, sys, tempfile
 WT = sys.argv[1]
 HERE = os.path.dirname(os.path.abspath(__file__))
 MUTANTS = [
+    ("a framed payload over its header", "StreamMessage.swift", "rebasing: $0[headerLength...]", "rebasing: $0[..<(payloadLength)]"),
+    ("a frame that could not be written goes out", "StreamMessage.swift", "$0[headerLength...])) } ? d : nil", "$0[headerLength...])) } ? d : d"),
+    ("a frame cut short taken for a message", "StreamMessage.swift", ", data.count == Self.headerLength + header.payloadLength else", " else"),
     ("a header's time as it came", "StreamMessage.swift", "{ ts.isFinite && abs(ts) < 1e11 ? ts : 0 }", "{ ts }"),
     ("a header's time thousands of years away", "StreamMessage.swift", "{ ts.isFinite && abs(ts) < 1e11 ? ts : 0 }", "{ ts.isFinite ? ts : 0 }"),
     ("a cursor of no size", "Viewport.swift", "        guard f(2) > 0, f(3) > 0, f(2) <= maxPoints", "        guard f(2) <= maxPoints"),

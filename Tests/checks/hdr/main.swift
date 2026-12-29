@@ -316,7 +316,7 @@ check(host.contains("guard hdrOwed else { hdrOwed = true; return }") && host.con
 check(host.contains("stage.hdr = stageHDR(for: id, cameFrom: home ?? w.frame)"), "a window's display by the screen it came from")
 let stageSource = source("Sources/SillHost/VirtualStage.swift")
 check(stageSource.contains("displays.sharing(.stage) == nil, d.hdr == hdr,") && stageSource.components(separatedBy: "if hdr { withoutHDR(").count == 3, "and made anew for it; one that can't be made HDR is made ordinary at once")
-check(host.contains("payload: data), picture: picture, hdr: hdr.isOn, note: note)") && host.contains("payload: sets), picture: picture, hdr: hdr.isOn)"), "every 10-bit frame and its parameter sets are said to be")
+check(host.contains("server.broadcast(frame, picture: picture, hdr: hdr.isOn, note: note, framed: data)") && host.contains("payload: sets), picture: picture, hdr: hdr.isOn)"), "every 10-bit frame and its parameter sets are said to be")
 check(server.contains("                if hdr, !client.takesHDR {\n                    Stats.shared.bump(\"net.notHDR\")\n                    client.needsKeyframe = true\n                    continue\n")
       && server.contains("client.takesHDR = HDRWire.deviceTakes(hello.hdr)"), "and go to no device that did not say it takes them")
 let segments = source("Sources/SillMenuBar/ColorSegments.swift")
