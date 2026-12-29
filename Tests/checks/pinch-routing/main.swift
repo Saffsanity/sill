@@ -150,7 +150,7 @@ for z in bools { for m in bools {
           && R.trackpadRowShown(zoomOnMac: z, macTakesPinch: m) != R.rotateRowShown(zoomOnMac: z, macTakesPinch: m))
 } }
 check("its name and words", R.trackpadTitle == "Zoom from the Trackpad"
-      && R.trackpadFootnote == "Pinch on Sill’s trackpad to zoom the picture around the pointer. Two fingers moving together still scroll. Turning this on also turns on Follow the Pointer.")
+      && R.trackpadFootnote == "Pinch on Sill’s trackpad to zoom the picture around the pointer. Two fingers moving together still scroll. Turning this on also turns on Follow the Pointer, which stays on if you turn this off.")
 
 // MARK: - What a surface has open on the Mac (MacPinchSent)
 

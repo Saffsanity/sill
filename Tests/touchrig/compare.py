@@ -12,6 +12,7 @@ usage: compare.py BASE.log NEW.log [OFF.log]
                                              strokes after one the swipe in held must still be answered (the pad's finger
                                              counter, made to wait, kept it from resetting); and the picture under the pad
                                              sends nothing in any of them
+       compare.py --padzoom NEW.log          Zoom from the Trackpad (#508), within the one log
        compare.py --edge BASE.log NEW.log    full screen at the left edge (docs/full-screen-plan.md): EDGE ON strokes
                                              (the controls shown, nothing of full screen's listening) send exactly
                                              what main's surfaces send; EDGE REVEAL strokes (hidden, a swipe in from
@@ -277,7 +278,36 @@ def pad_main(log):
     print(f"{checks} checks, {fails} failed")
     sys.exit(1 if fails or checks == 0 else 0)
 
+def padzoom_main(log):
+    """Zoom from the Trackpad (#508; TRACKPAD ZOOM strokes), judged within one log."""
+    T = "TRACKPAD ZOOM "
+    fails = 0
+    def check(ok, what):
+        nonlocal fails
+        fails += not ok
+        print(("ok   " if ok else "FAIL ") + what)
+    def zooms(t): return [float(m.group(1)) for e in log.get(T + t, []) if (m := re.match(r"zoom: ([\d.]+)x", e))]
+    def sent(t): return [e for e in log.get(T + t, []) if " send " in e]
+    def scrolled(t): return any("scrollGesture.began" in e for e in sent(t)) and any(" scroll(" in e or "scrollGesture.ended" in e for e in sent(t))
+    t = "on, at 1x: 2-finger spread to 2.5"
+    check(zooms(t)[-1:] and 2.2 < zooms(t)[-1] < 2.8 and not sent(t), f"{t}: the picture zooms, nothing sent ({zooms(t)}, {sent(t)[:3]})")
+    t = "on, zoomed 2x: 2-finger scroll up 150"
+    check(zooms(t) == [2.0] and scrolled(t), f"{t}: the Mac scrolls, the zoom stays ({zooms(t)}, {len(sent(t))} sent)")
+    t = "on, at 2.5x: 2-finger pinch in to 0.3"
+    check(zooms(t) == [1.0] and not sent(t), f"{t}: the whole picture, nothing sent ({zooms(t)}, {sent(t)[:3]})")
+    t = "on, zoomed 2x: 2-finger tap"
+    check(zooms(t) == [2.0] and any("rightDown" in e for e in sent(t)), f"{t}: a right click, the zoom stays ({zooms(t)})")
+    t = "on, zoomed 2x: a spread, then a third finger"
+    check(len(zooms(t)) == 2 and zooms(t)[0] > 2.1 and zooms(t)[1] == 2.0, f"{t}: the zoom back as it was ({zooms(t)})")
+    t = "on, zoomed 2x: a spread, another window, then a third finger"
+    check(len(zooms(t)) == 2 and zooms(t)[0] > 2.1 and zooms(t)[1] == 1.0, f"{t}: the other window's stays whole ({zooms(t)})")
+    t = "off, at 1x: 2-finger spread to 2.5"
+    check(zooms(t) == [1.0], f"{t}: no zoom ({zooms(t)})")
+    print(f"7 checks, {fails} failed")
+    sys.exit(1 if fails else 0)
+
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--padzoom": padzoom_main(load(sys.argv[2]))
     if len(sys.argv) == 3 and sys.argv[1] == "--pad":
         pad_main(load(sys.argv[2]))
     if len(sys.argv) == 4 and sys.argv[1] in ("--edge", "--all"):

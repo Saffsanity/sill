@@ -332,8 +332,10 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     /// by the Mac's rule all the same: by the picture's, any two fingers on a zoomed picture move it, and the pad's
     /// have to go on scrolling.
     private var zoomsPicture = false
-    /// The picture's zoom as this stroke's pinch found it, which three fingers give back (`strokeSilenced`).
+    /// The picture's zoom as this stroke's pinch found it, which three fingers give back (`strokeSilenced`), and as it left
+    /// it: one changed meanwhile by something else (another source, a turn) stays, as under StreamZoom.Stroke.silenced.
     private var zoomBefore: StreamZoom?
+    private var zoomMade: StreamZoom?
 
     /// How far the pointer travels for a full swipe across the pad: Trackpad Speed (`TrackpadSpeed`, issue #86; 1.25
     /// frames per swipe at 1.0×, the default and the pad's constant before it). The client does not know the Mac's
@@ -878,7 +880,7 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
         pinchStroke.silenced(zoom: &none)
         sendPadPinch()
         // The picture goes back to how the stroke found it, as under three fingers on it (StreamZoom.Stroke.silenced).
-        if let before = zoomBefore { picture.set(before) }
+        if let before = zoomBefore, picture.zoom() == zoomMade { picture.set(before) }
         zoomBefore = nil
     }
 
@@ -972,12 +974,15 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
                 catchUp()
                 pinchedThisStroke = true
                 if zoomBefore == nil { zoomBefore = picture.zoom() }
+                zoomMade = picture.zoom()
             case .changed:
                 picture.pinch(CGFloat(1 + amount), cursor)
+                zoomMade = picture.zoom()
             case .ended:
                 var zoom = picture.zoom()
                 zoom.settle()
                 picture.set(zoom)
+                zoomMade = zoom
             }
         }
     }

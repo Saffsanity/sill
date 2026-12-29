@@ -18,7 +18,11 @@ trackpad to the picture, and in Trackpad mode going back to Direct Touch first.
   are one initializer now. Turning the switch off gives back the whole picture, or Trackpad mode would be stuck zoomed.
 - **Verified:** `stream-zoom` (the pointer staying where it is on screen, 20,000 random pinches), `pinch-routing`,
   `pointer-presence`, `settings-favorites`, `settings-menus`, `lost-input`, `localization`, `wire-registry`; every mutant of
-  the first two; the iOS app builds. The touch rig was not run: it makes a simulator of its own.
+  the first two; the iOS app builds.
+- **From the review:** three fingers give the zoom back only while it is still the one this pinch made, as on the picture;
+  the footnote says Follow the Pointer stays on; and the touch rig has the pad's strokes (`RIG_ONLY=padzoom`, `compare.py
+  --padzoom`): a pinch, a scroll of a zoomed picture, a right click, a third finger. **Compiled, not run:** the Mac it was
+  written on has no iOS simulator runtime. Run it before this merges.
 - **Untested, for a device:** how a pinch feels on glass, whether a scroll is ever taken for a pinch there (12 pt, the
   rule's own number), three fingers right after a pinch, and Trackpad mode sideways on an iPhone. The new words are English
   in every language until someone translates them.

@@ -138,7 +138,7 @@ enum PinchRouting {
     static let trackpadTitle = String(localized: "Zoom from the Trackpad")
     /// Under Zoom from the Trackpad. It turns Follow the Pointer on with it (HostSettingsPanel): in Trackpad mode nothing else
     /// moves a zoomed picture.
-    static let trackpadFootnote = String(localized: "Pinch on Sill’s trackpad to zoom the picture around the pointer. Two fingers moving together still scroll. Turning this on also turns on Follow the Pointer.")
+    static let trackpadFootnote = String(localized: "Pinch on Sill’s trackpad to zoom the picture around the pointer. Two fingers moving together still scroll. Turning this on also turns on Follow the Pointer, which stays on if you turn this off.")
 }
 
 /// The Mac's pinch and turn a surface has open (InputOverlayView.sendMac): for each of the two, who opened it
