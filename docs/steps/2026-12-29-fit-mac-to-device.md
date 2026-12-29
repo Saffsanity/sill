@@ -21,6 +21,8 @@ shape for those 5 or 30 seconds; that a device has no switch for it.
 
 Verified: `swift build -c release`; the pure checks, with new cases in virtual-desktop, desktop-displays, away-quality, cli-arguments and
 sill-displays; the new mutants caught; the pane rendered with `-SillRenderPreviews`. `swipe-typing` fails here on main too (2 of 12145).
-Not verified: the mirroring itself on an awake Mac, with a device: nobody has seen it yet. What to look for: windows after it ends (macOS may
-have made some smaller to fit), a turn of the device while mirrored, a monitor plugged in meanwhile, a change of Color. The translations are
-drafts (`needs_review`).
+The display calls by themselves on a MacBook Pro (M5 Pro, macOS 27.3.1; a small program with `VirtualDisplay`, `ScreenMirror.origins` and
+the same CoreGraphics calls, a 1376×1032 @2× display at 120 Hz): mirrored in 355 ms, all 4 windows on it, then the screen's own mode and
+place back and the main one again. 2 of the 4 windows did not come back to their exact place or size: nothing records them before mirroring.
+Not verified: Sill itself with a device. What to look for: windows after it ends, a turn of the device while mirrored, a monitor plugged in
+meanwhile, a change of Color. The translations are drafts (`needs_review`).
