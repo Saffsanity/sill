@@ -98895,6 +98895,7 @@
         }
       }
     },
+    "Use the Mac’s Pointer" : {},
     "Use the USB cable, or a faster network: %@" : {
       "comment" : "What to do, and why, a whole sentence: “Low at 60 fps needs 4 Mbps, and 3 get through.”",
       "extractionState" : "manual",
@@ -102543,6 +102544,7 @@
         }
       }
     },
+    "With a mouse or trackpad connected to this iPad, the pointer over the picture looks as it does on %@, like a text cursor or a drawing tool." : {},
     "With one language here, Caps Lock switches %@’s input source, as on its own keyboard; hold it for capitals." : {
       "localizations" : {
         "de" : {

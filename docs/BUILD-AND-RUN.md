@@ -924,7 +924,8 @@ build's `hands:` lines say each touch's width on the trackpad under it and what 
 `-Sill.creaseStripTrial drawn`; a Debug build's `crease:` lines say where the strip is and each finger that fell between its icons;
 `-SillWindowMenu N` holds its Nth window, `-SillScaleOpen 1` opens Aa's ruler on it, `-SillMenusOpen 1` its Menus), `-Sill.thumbnailHold 0.3` (the thumbnails' hold at 0.3 s
 for one run, in the normal app too; the console's `thumbnails: hold 0.3 s` when a bar
-first reads it and at each change), `-Sill.followPointer 1` (its Follow the Pointer on for one
+first reads it and at each change), `-Sill.macPointerForMouse 1` (an iPad's Use the Mac's Pointer on for one run, #424;
+`-SillSettingsScroll mouse` the panel at it), `-Sill.followPointer 1` (its Follow the Pointer on for one
 run, in the normal app too: with the picture zoomed, the portrait trackpad's pointer moves it near
 the pane's edges and the pad's travel is divided by the zoom; StreamZoom.FollowPointer, PR #327;
 `-SillSettingsScroll follow` the panel at its switch), `-Sill.largerPicture 1` (its Larger Picture on for one run,

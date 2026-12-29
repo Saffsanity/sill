@@ -26,7 +26,7 @@ extension SettingsMenus {
         // Sound, Camera and Microphone.
         case sendAudio, mute, camera, cameraPosition, cameraMirror, microphone
         // Touch and Trackpad.
-        case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, gestures, pinch, rotate
+        case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, gestures, pinch, rotate, mousePointer
         // Bar and Keys. All but Key Row were on other pages before it (Noah, 2026-12-27), by these names.
         case keyRow, arrowKeys, functionKeys, standardFunctionKeys, soundKey, holdToLock
         case hideAa, thumbnailHold, hideThumbnails
@@ -75,6 +75,7 @@ extension SettingsMenus {
             case .thumbnailHold: return .thumbnailHold
             case .gestures: return .gestures
             case .pinch, .rotate: return .pinch
+            case .mousePointer: return .mousePointer
             case .textFields: return .textFields
             case .suggestions: return .suggestions
             case .hideThumbnails: return .hideThumbnails

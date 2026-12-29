@@ -33,6 +33,8 @@ import Foundation
 ///     this device, a finger on the stream,   any         hidden
 ///       typing, a hardware key, the iPad's
 ///       own trackpad or mouse
+///     the iPad's own trackpad or mouse,      any         this device's own, in place of iPadOS's pointer
+///       with Use the Mac's Pointer on (#424)
 ///     this device, the Pencil                any         hidden (Q2)
 ///     this device, the Pencil hovering        any         this device's own while the Mac's cursor is an
 ///       as a pen (kind 29)                                app's own (a drawing app's brush outline);
@@ -48,7 +50,8 @@ struct PointerPresence: Equatable {
     /// Who moved the pointer last: this device, or the Mac or another device.
     enum Control: Equatable { case here, elsewhere }
     /// What drew this device's own pointer.
-    enum Origin: Equatable { case trackpad, pencil, penHover, none }
+    /// `mouse`: a mouse or trackpad connected to the iPad, with Use the Mac's Pointer on (MousePointer).
+    enum Origin: Equatable { case trackpad, pencil, penHover, mouse, none }
 
     /// A new session: the Mac has the pointer until this device's first input (Q6).
     var control: Control = .elsewhere
@@ -97,6 +100,8 @@ struct PointerPresence: Equatable {
                 return pencilShowsPointer ? own : nil
             case .penHover:
                 return cursorIsAppOwn ? own : nil
+            case .mouse:
+                return own
             case .none:
                 return nil
             }
@@ -154,9 +159,10 @@ struct PointerPresence: Equatable {
     /// middle, and the Mac's pointer is moved there too, so the two agree (as before this plan). The
     /// Mac's arrow needs nothing: the host's next report is in the new geometry. Nor does a hovering
     /// Pencil's: its next hover says where it is, and a move to the middle would pull the Mac's
-    /// pointer away from under it.
+    /// pointer away from under it. Nor a mouse's, for the same reason.
     func recentresOnNewFrame(now: Double) -> Bool {
-        control == .here && own != nil && origin != .penHover && sprite(now: now) != nil
+        guard origin != .mouse else { return false }
+        return control == .here && own != nil && origin != .penHover && sprite(now: now) != nil
     }
 
     /// §3.3: a report (kind 26) counts only if the Mac had read every input this device sent on the
@@ -538,6 +544,20 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
         case .trackpad: followPointerInTrackpadMode
         }
     }
+}
+
+/// Use the Mac's Pointer (issue #424): with a mouse or trackpad connected to the iPad, the sprite stands in for iPadOS's
+/// pointer over the picture, in the Mac's shape (InputOverlayView, `Origin.mouse`). This iPad's own switch, off unless turned
+/// on, never sent.
+enum MousePointer {
+    static let key = "Sill.macPointerForMouse"
+    static let defaultOn = false
+    static let title = String(localized: "Use the Mac’s Pointer")
+    static func footnote(mac: String) -> String {
+        String(localized: "With a mouse or trackpad connected to this iPad, the pointer over the picture looks as it does on \(mac), like a text cursor or a drawing tool.")
+    }
+    /// An iPhone's mouse is AssistiveTouch's, a finger to every app; on a Mac the pointer is the Mac's own.
+    static func offered(iPad: Bool, onAMac: Bool) -> Bool { iPad && !onAMac }
 }
 
 /// Between two sentences joined into one footnote: a space in English, none in Japanese or Chinese (the same key as
