@@ -400,7 +400,7 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
 
 @MainActor final class Standin: MacKeyDoing {
     var did: [String] = []
-    var playing = 0, mutedNow = false, slow = 0.0, runEnds: No? = nil, sleeps = true, awakeWorks = true, pick: Result<String, No> = .success("#010203")
+    var playing = 0, mutedNow = false, runEnds: No? = nil, sleeps = true, awakeWorks = true, pick: Result<String, No> = .success("#010203")
     var disks: (gone: [String], busy: [String]) = (["A"], [])
     /// The keys that never come back, until `answer`.
     var never: Set<String> = []
@@ -410,16 +410,15 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     func answer(_ what: String) { let mine = held.filter { $0.0 == what }; held.removeAll { $0.0 == what }; never.remove(what); mine.forEach { $0.1.resume() } }
     var opens: Result<Int32?, No> = .success(42)
     let folders = MacFolderMemory()
-    func pause() async { if slow > 0 { try? await Task.sleep(for: .seconds(slow)) } }
-    func shortcuts() async -> Result<[MacKeyAnswer.Item], No> { did.append("list"); await pause(); return .success(many) }
-    func run(shortcut id: String) async -> No? { did.append("run \(id.prefix(4))"); await pause(); return runEnds }
+    func shortcuts() async -> Result<[MacKeyAnswer.Item], No> { did.append("list"); await hold("list"); return .success(many) }
+    func run(shortcut id: String) async -> No? { did.append("run \(id.prefix(4))"); await hold("run"); return runEnds }
     func output() async -> Result<String, No> { .success("out \(playing)") }
-    func nextOutput() async -> Result<String, No> { await pause(); playing += 1; did.append("out"); return .success("out \(playing)") }
+    func nextOutput() async -> Result<String, No> { await hold("out"); playing += 1; did.append("out"); return .success("out \(playing)") }
     func microphones() async -> Result<MacMics, No> { .success(MacMics(muted: mutedNow, unmutable: ["Raw"])) }
     func mute(_ on: Bool) async -> Result<MacMics, No> { mutedNow = on; did.append("mute \(on)"); return .success(MacMics(muted: on, unmutable: ["Raw"])) }
     func stayAwake(_ on: Bool) async -> Bool { did.append("awake \(on)"); await hold("awake"); return awakeWorks }
-    func eject() async -> Result<(gone: [String], busy: [String]), No> { did.append("eject"); await hold("eject"); await pause(); return .success(disks) }
-    func pickColor() async -> Result<String, No> { did.append("pick"); await pause(); return pick }
+    func eject() async -> Result<(gone: [String], busy: [String]), No> { did.append("eject"); await hold("eject"); return .success(disks) }
+    func pickColor() async -> Result<String, No> { did.append("pick"); await hold("pick"); return pick }
     func canSleep() async -> Bool { sleeps }
     var switchesAppearance = true, appearance: No?
     func switchAppearance() async -> No? { did.append("appearance"); await hold("appearance"); return appearance }
@@ -442,6 +441,8 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     var panels: [MacKey: Result<String?, MacKeyPolicy.No>] = [:]
     var opened: [Int32?] = []
     var folderOut: [Bool] = []
+    /// As an answer goes, before the hub does anything more: what has to be so by then waits for no look at `sent`.
+    var asSent: () -> Void = {}
     var n = 0
     /// Every rig stays until the end: what one started may still be on its way.
     static var kept: [Rig] = []
@@ -451,7 +452,7 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
         let s = MacKeyHub.Standing(offered: all, paired: true, locked: false, shortcuts: true)
         standing = [ObjectIdentifier(phone): s, ObjectIdentifier(pad): s]
         hub.standing = { [unowned self] in standing[$0] }
-        hub.send = { [unowned self] in sent.append((to: $1, answer: $0)) }
+        hub.send = { [unowned self] in sent.append((to: $1, answer: $0)); asSent() }
         hub.say = { [unowned self] in log.append($0) }
         hub.moveWindow = { [unowned self] in mac.did.append("move \($0.rawValue)"); await mac.hold("move"); return $0 == .nextDisplay ? MacKeyPolicy.No(.nothing) : nil }
         hub.switchApp = { [unowned self] _ in mac.did.append("switch"); return nil }
@@ -479,20 +480,26 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
 
 @MainActor func waitingChecks() async {
     // Open, never answered: the device hears so within the limit, a second press begins nothing, everything else goes on.
+    // Its time does not end while the others are asked for, however long this Mac takes over them (2026-12-29).
     var r = Rig()
-    r.hub.within = { _ in 0.3 }
+    r.hub.within = { _ in 60 }
     r.mac.never = ["open"]
-    var began = ContinuousClock.now
-    let first = r.ask("open", with: "~/Documents")
+    var began: ContinuousClock.Instant
+    let held = r.ask("open", with: "~/Documents")
     await r.until { r.mac.holds == 1 }
     check(r.log == ["Key from iPhone: Open, taken."], "the log names the key before the Mac has answered: \(r.log)")
     var x = await r.answer(r.ask("open", with: "~/Desktop", from: r.b))
     check(x?.why == "busy" && x?.say == P.words(.busy, .open) && r.mac.did.count == 1, "a second folder while the first waits, from another device too: said, not begun")
     r.mac.never = []
     x = await r.answer(r.ask("open", with: "getsill.app")); check(x?.done == true && r.opened == [42], "an address is opened all the same")
-    x = await r.answer(r.ask("leftHalf")); check(x?.done == true && !r.sent.contains { $0.answer.n == first }, "and no other key waits for it")
+    x = await r.answer(r.ask("leftHalf")); check(x?.done == true && !r.sent.contains { $0.answer.n == held }, "and no other key waits for it")
+    r.mac.answer("open"); x = await r.answer(held)
+    check(x?.done == true && r.opened == [42, 42] && r.hub.out.isEmpty, "answered within its time: opened")
+    r.hub.within = { _ in 0.3 }
+    r.mac.never = ["open"]
+    let first = r.ask("open", with: "~/Documents")
     x = await r.answer(first)
-    check(x?.why == "waiting" && x?.done == false && x?.say == P.words(.waiting, .open) && ContinuousClock.now - began < .seconds(2), "not answered in time: the device hears it, and where to look")
+    check(x?.why == "waiting" && x?.done == false && x?.say == P.words(.waiting, .open), "not answered in time: the device hears it, and where to look")
     check(r.hub.out == ["open a folder"], "it is still out")
     let count = r.mac.did.count
     x = await r.answer(r.ask("open", with: "~/Documents")); check(x?.why == "busy" && r.mac.did.count == count, "pressed again after that: still not begun twice")
@@ -531,13 +538,16 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
 
     // One of macOS's own things at a time, whatever the key; a second press while it is looked for is answered at once.
     r = Rig()
-    r.hub.within = { _ in 0.3 }
+    r.hub.within = { _ in 60 }
     r.mac.never = ["panel"]
     let panel = r.ask("controlCenter")
     await r.until { r.mac.holds == 1 }
     x = await r.answer(r.ask("notificationCenter")); check(x?.why == "busy" && r.mac.did == ["open controlCenter for iPhone"], "a second one while the first is looked for")
     x = await r.answer(r.ask("leftHalf")); check(x?.done == true && !r.sent.contains { $0.answer.n == panel }, "no other key waits for it")
-    x = await r.answer(panel); check(x?.why == "waiting", "and its wait has an end")
+    r.mac.answer("panel"); x = await r.answer(panel); check(x?.done == true, "found within its time")
+    r.hub.within = { _ in 0.3 }
+    r.mac.never = ["panel"]
+    x = await r.answer(r.ask("controlCenter")); check(x?.why == "waiting", "and its wait has an end")
     r.mac.answer("panel"); await r.until { r.hub.out.isEmpty }; check(r.hub.out.isEmpty, "none left out")
 
     // The disks.
@@ -771,37 +781,41 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
 
     // Judged again when its turn comes; what was read before a lock does not go out after it.
     r = Rig()
-    r.mac.slow = 0.1
+    r.mac.never = ["out"]
     r.ask("soundOutput"); let second = r.ask("leftHalf")
-    await r.settle(0.02); r.standing[r.a]?.locked = true
+    await r.until { r.mac.holds == 1 }; r.standing[r.a]?.locked = true; r.mac.answer("out")
     x = await r.answer(second); check(x?.why == "locked" && !r.mac.did.contains("move leftHalf"), "locked before its turn: not done")
     r = Rig()
-    r.mac.slow = 0.1
+    r.mac.never = ["list"]
     let listing = r.ask("shortcut", look: true)
-    await r.settle(0.02); r.standing[r.a]?.locked = true
+    await r.until { r.mac.holds == 1 }; r.standing[r.a]?.locked = true; r.mac.answer("list")
     x = await r.answer(listing); check(x?.why == "locked" && x?.items == nil, "locked while the Mac read the list: no name goes out")
 
     // Shortcuts.
     r = Rig()
     x = await r.answer(r.ask("shortcut", look: true)); check(x?.items?.count == 500 && x?.more == true, "the list, cut")
-    r.mac.slow = 0.05
+    r.mac.never = ["list"]
     let one = r.ask("shortcut", look: true), two = r.ask("shortcut", look: true, from: r.b)
+    await r.until { r.mac.holds == 1 }; r.mac.answer("list")
     let (p, q) = (await r.answer(one), await r.answer(two))
     check(p?.items?.count == 500 && q?.items?.count == 500 && r.mac.did == ["list", "list"], "two who ask at once: the list is read once for both")
-    r.mac.slow = 0; r.mac.did = ["list"]
+    r.mac.did = ["list"]
     for bad in [nil, "My Day", "--help", ""] { x = await r.answer(r.ask("shortcut", with: bad)); check(x?.why == "notThat", "not run: \(bad ?? "nothing")") }
     check(r.mac.did == ["list"], "only the list was read")
     x = await r.answer(r.ask("shortcut", with: id)); check(x?.done == true && r.mac.did.last == "run 6D0F", "run by its identifier")
     r.mac.runEnds = MacKeyPolicy.No(.gone)
     x = await r.answer(r.ask("shortcut", with: id)); check(x?.done == false && x?.why == "gone", "one deleted since")
-    r.mac.runEnds = MacKeyPolicy.No(.failed); r.mac.slow = 0.6
+    r.mac.runEnds = MacKeyPolicy.No(.failed); r.mac.never = ["run"]
     let long = r.ask("shortcut", with: id), again = r.ask("shortcut", with: id.lowercased())
     x = await r.answer(again); check(x?.why == "busy", "the same one twice at once: not run twice")
-    x = await r.answer(long); check(x?.done == true, "a long one is answered while it runs")
+    x = await r.answer(long); check(x?.done == true && r.mac.holds == 1, "a long one is answered while it runs")
+    r.mac.answer("run")
     await r.until { r.log.contains { $0.contains("stopped before it was done") } }
     check(r.sent.filter { $0.answer.n == long }.count == 1 && r.log.contains { $0.contains("stopped before it was done") }, "answered once; what became of it is in the log")
+    r.mac.never = ["run"]
     let more = ["1", "2", "3", "4", "5"].map { r.ask("shortcut", with: "\($0)" + id.dropFirst()) }
     x = await r.answer(more[4]); check(x?.why == "busy" && x?.say?.contains("4") == true, "four at once")
+    r.mac.answer("run")
     r.standing[r.a]?.shortcuts = false; r.standing[r.a]?.offered = P.offered(identity: true, appKit: true, shortcuts: false, macOS: 27, darkMode: true)
     x = await r.answer(r.ask("shortcut", look: true)); check(x?.why == "off" && x?.items == nil, "the switch off: no list")
     x = await r.answer(r.ask("shortcut", with: id)); check(x?.why == "off", "and none run")
@@ -812,17 +826,23 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     x = await r.answer(r.ask("ejectDisks")); check(x?.done == true && x?.say == "You can unplug “A” now.", "ejected")
     r.mac.disks = (["A"], ["B"]); x = await r.answer(r.ask("ejectDisks")); check(x?.done == false && x?.say == "You can unplug “A” now. “B” is still in use.", "one in use")
     r.mac.disks = ([], []); x = await r.answer(r.ask("ejectDisks")); check(x?.why == "nothing" && x?.say == P.words(.nothing, .ejectDisks), "none")
-    r.mac.slow = 0.1
+    r.mac.never = ["pick"]
     let first = r.ask("pickColor"); x = await r.answer(r.ask("pickColor", from: r.b)); check(x?.why == "busy", "one picker at a time")
     x = await r.answer(r.ask("leftHalf")); check(x?.done == true && !r.sent.contains { $0.answer.n == first }, "nothing waits for the person to pick")
-    x = await r.answer(first); check(x?.say == "#010203", "the color's code")
+    r.mac.answer("pick"); x = await r.answer(first); check(x?.say == "#010203", "the color's code")
     r.mac.pick = .failure(MacKeyPolicy.No(.cancelled)); x = await r.answer(r.ask("pickColor")); check(x?.why == "cancelled" && x?.say == nil, "none picked: nothing to say")
     r = Rig()
-    x = await r.answer(r.ask("sleep")); check(x?.done == true && r.mac.did.isEmpty, "answered before it sleeps")
+    var asItWent: [String]?
+    r.asSent = { [unowned r] in asItWent = r.mac.did }
+    x = await r.answer(r.ask("sleep")); check(x?.done == true && asItWent == [], "answered before it sleeps")
     await r.until { r.mac.did == ["sleep"] }; check(r.mac.did == ["sleep"], "then it sleeps")
-    x = await r.answer(r.ask("sleep")); r.standing[r.a]?.paired = false; await r.settle(0.2); check(r.mac.did == ["sleep"], "not for a device removed meanwhile")
+    // Removed as its answer goes, not once this check has seen it: on a busy Mac that was after the sleep (2026-12-29). The other
+    // device's key has its turn when the sleep before it is over, one way or the other, so no wait says how long that is.
+    r.asSent = { [unowned r] in r.standing[r.a]?.paired = false }
+    r.ask("sleep"); x = await r.answer(r.ask("leftHalf", from: r.b)); r.asSent = {}
+    check(x?.done == true && r.mac.did == ["sleep", "move leftHalf"], "not for a device removed meanwhile")
     r.standing[r.a]?.paired = true; r.mac.sleeps = false; x = await r.answer(r.ask("sleep")); check(x?.why == "failed", "a Mac that cannot sleep says so")
-    r.hub.quit(); r.ask("leftHalf"); r.ask("shortcut", with: id); await r.settle(); check(r.mac.did == ["sleep", "quit"], "Sill quits: nothing more")
+    r.hub.quit(); r.ask("leftHalf"); r.ask("shortcut", with: id); await r.settle(); check(r.mac.did == ["sleep", "move leftHalf", "quit"], "Sill quits: nothing more")
 
     await waitingChecks()
 
@@ -847,15 +867,15 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     link.press(.stayAwake); await r.until { link.on[.stayAwake] == true }
     check(link.on == [.stayAwake: true] && String(decoding: wire.last!, as: UTF8.self).contains(#""on":true"#), "pressed: the other way from how it stood here, said and not flipped")
     r.hub.endStayAwake(); await r.until { link.on == [.stayAwake: false] }; check(link.on == [.stayAwake: false], "turned off at the Mac")
-    r.mac.slow = 0.2
+    r.mac.never = ["eject", "pick"]
     link.press(.ejectDisks) { got.append($0) }
     check(late.last?.0 == 180, "a disk may take its time"); late.last?.1(); check(got.count == 4 && got[3] == nil, "no answer in time: said as none")
-    await r.settle(0.3); check(got.count == 4, "one that comes later is nobody's")
+    await r.until { r.mac.holds == 1 }; r.mac.answer("eject"); await r.until { r.hub.out.isEmpty }; await r.settle(); check(got.count == 4, "one that comes later is nobody's")
     let waits = late.count
     link.press(.pickColor) { got.append($0) }; check(late.count == waits, "a color takes as long as it takes")
     link.ended()
     check(got.count == 5 && got[4] == nil && link.offered == nil && link.on.isEmpty, "the session ended: nobody waits, nothing of that Mac stays")
-    await r.settle(0.3); check(got.count == 5, "and its answer is nobody's")
+    await r.until { r.mac.holds == 1 }; r.mac.answer("pick"); await r.settle(); check(got.count == 5, "and its answer is nobody's")
     check(MacKeyLink.patience(.shortcut) == 20 && P.Shortcuts.listWithin < 20 && P.Shortcuts.answersAfter < 20, "the Mac's own ends come first")
     link.listed(["muteMic"]); link.received(MacKeyAnswer(key: "fill", n: wire.count + 1, on: true)); check(link.on.isEmpty, "a key that is no toggle has no state")
 
