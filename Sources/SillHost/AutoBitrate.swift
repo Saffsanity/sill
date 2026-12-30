@@ -9,7 +9,8 @@ import Foundation
 ///   last minute.
 /// - A second drags when that picture came more than `dragsBy` ms later: something waits all the time, and it is no more than the connection holds.
 /// - Down after 2 bad seconds of 3, or once it holds the stream lower after 5 in a row that drag, to what the connection carried (`LinkReading`) less a reserve and its keyframes. Never when it carried far more
-///   than is asked: then it was gone for a moment, and fewer bits would not have helped. A second in which nothing at all crossed counts for nothing.
+///   than is asked: then it was gone for a moment, and fewer bits would not have helped. A second in which nothing at all crossed, or nothing came
+///   from the device (it pings four times a second), counts for nothing.
 /// - What waits already goes first: the step says how long nothing should be encoded (`Move.pause`). A picture that was never made needs no
 ///   keyframe after it.
 /// - Up by a fifth after 4 good seconds that used the bits; near what the connection carried, or what failed last, only after 15, as a try. One
@@ -137,7 +138,7 @@ struct AutoBitrate: Equatable {
         }
         // A picture that hardly changes says nothing.
         let offered = s.link.sent + s.link.withheld
-        guard offered > 0, 3 * offered >= load.fps, s.crossed else { return nil }
+        guard offered > 0, 3 * offered >= load.fps, s.crossed, s.link.heard else { return nil }
         let bad = late || LinkJudge.isShort(s.link)
         recent = (recent + [bad]).suffix(Self.down.of)
         let ran = min(bits, load.running)
