@@ -35,3 +35,9 @@ still missing from its line there; it needs the time Even Motion set for the fra
 A sweep of every cross-cutting check over this branch found one red: `localization` took `", cpu "` (Viewport.swift, the client
 line's new piece) for words a person reads. It is a piece of the Mac's one-second line in the log, English like its eight
 neighbours, and now stands with them in `Tests/checks/localization/english.txt`. After: 23 of 23 rules hold.
+
+## A fault of test-link that could no longer be applied (2026-12-30, afternoon)
+
+This branch gives the completion of a file part's send its error (`_ in` became `error in`), and test-link's mutant "W1 a part of
+a file passes it by" is found by that line, so it applied nowhere. The check itself held. The mutant reads the line as it is now;
+test-link: all passed, 33 of 33 mutants caught. Found by a scan of every draft's mutants for text that is gone from its branch.

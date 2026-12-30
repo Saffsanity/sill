@@ -44,8 +44,8 @@ MUTANTS = [
 S = "Sources/SillHost/StreamServer.swift"
 C = "Sources/SillHost/StreamCoordinator.swift"
 WIRING = [
-    ("W1 a part of a file passes it by", S, "        client.send(content: data, completion: .contentProcessed { [weak self, weak client] _ in\n            guard let client else { return }\n            client.pendingBytes -= data.count",
-     "        client.connection.send(content: data, completion: .contentProcessed { [weak self, weak client] _ in\n            guard let client else { return }\n            client.pendingBytes -= data.count"),
+    ("W1 a part of a file passes it by", S, "        client.send(content: data, completion: .contentProcessed { [weak self, weak client] error in\n            guard let client else { return }\n            client.pendingBytes -= data.count",
+     "        client.connection.send(content: data, completion: .contentProcessed { [weak self, weak client] error in\n            guard let client else { return }\n            client.pendingBytes -= data.count"),
     ("W2 a payload passes it by", S, "        client.receive(minimumIncompleteLength: want,", "        c.receive(minimumIncompleteLength: want,"),
     ("W3 the kernel's count of what is acknowledged", S, "        if let link = client.weakLink { return client.handed - client.pendingBytes - link.unacknowledged }\n", ""),
     ("W4 a goodbye overtakes", S, "if let link { link.send(content: data, size: wireBytes(data.count), completion: sent) } else { connection.send(content: data, completion: sent) }",
