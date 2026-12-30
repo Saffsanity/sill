@@ -63,7 +63,11 @@ right one; by then it must be decoded. The rounding up is room for a frame that 
   24 frames too (a fifth of a second), shows none, and goes (`DecodeTimer`). The quicker quarter of its times counts, as it shares
   the hardware with the layer. Again at the next keyframe once the device got warmer or cooler, or after half a minute.
 - Between two of those iOS's count stands in: 6 frames lost in 4 seconds that had a refresh of their own raise it by half a refresh,
-  twice at most, until the size or the warmth changes.
+  twice at most. Until 2026-12-30 that stayed until the size or the warmth changed, so one bad spell, whatever its cause, left every
+  later frame of the session 4 or 8 ms later. Now half a refresh is let go once 3,600 frames running (30 s of motion at 120), each given a
+  refresh of its own, lost none. If 3 are lost in 4 seconds before 3,600 more came, it was needed: it is back, and waits for 7,200 frames
+  next, then 14,400. In the check's model a bad spell of 2 s costs 0.10 ms a frame over the next hour in place of 8.3, and a device that does need the half
+  refresh loses 44 frames in an hour of motion, 6 times about 6 of them, in place of the first 8.
 - A longer time counts at once, a shorter one only 1 ms under and for three readings, as each change costs a refresh.
 
 `-SillEvenLead <ms>` takes a fixed one instead, in every build.

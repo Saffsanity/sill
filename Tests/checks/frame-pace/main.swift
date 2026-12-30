@@ -715,7 +715,7 @@ check(says(0, -1, .nan, .infinity) == 12.5, "no time is no reading")
 // What iOS says it never showed, second by second: (lost, of them without a refresh of their own).
 func after(_ seconds: [(Int, Int)], decode: Double = 11.4) -> Double {
     var l = Lead(); l.measured(decode / 1000)
-    for (lost, shared) in seconds { l.second(lost: lost, shared: shared) }
+    for (lost, shared) in seconds { l.second(lost: lost, shared: shared, paced: 120) }
     return (l.value(interval: hz120) * 10_000).rounded() / 10
 }
 check(after([(2, 0), (2, 0), (1, 0), (2, 0)]) == 20.8, "seven in four seconds, as with 12 ms on the Duo: half a refresh more")
@@ -723,11 +723,81 @@ check(after([(0, 0), (1, 0), (0, 0), (1, 0), (1, 0), (0, 0), (1, 0), (1, 0), (1,
 check(after([(20, 20), (0, 0), (0, 0), (0, 0)]) == 16.7 && after([(0, 20), (20, 0), (0, 0), (0, 0)]) == 16.7, "a burst after a stall is none of it, in its second or the next")
 check(after([(30, 0)]) == 20.8 && after([(30, 0), (30, 0)]) == 25 && after([(30, 0), (30, 0), (30, 0)]) == 25, "again, and no more than twice")
 check(after(Array(repeating: (30, 0), count: 9), decode: 1) == 16.7, "twice at most, where three refreshes are far")
-var again = Lead(); again.measured(0.0114); again.second(lost: 30, shared: 0)
+var again = Lead(); again.measured(0.0114); again.second(lost: 30, shared: 0, paced: 120)
 var warmer = again; warmer.afresh(sameSize: true)
 check(near(warmer.value(interval: hz120), 2 * hz120) && warmer.decode == 0.0114, "the device's warmth changed: from the measured time again")
 var resized = again; resized.measured(0.003); resized.afresh(sameSize: false)
 check(resized == Lead() && near(resized.value(interval: hz120), 2 * hz120), "another size: nothing known")
+
+// And down again, as carefully (2026-12-30: until then a bad spell's delay stayed for as long as the size and the warmth did).
+func ms(_ l: Lead) -> Double { (l.value(interval: hz120) * 10_000).rounded() / 10 }
+var spell = Lead(); spell.measured(0.0114)
+func seconds(_ n: Int, lost: Int = 0, shared: Int = 0, paced: Int = 120) { for _ in 0..<n { spell.second(lost: lost, shared: shared, paced: paced) } }
+seconds(2, lost: 30)
+check(ms(spell) == 25, "a bad spell: a refresh more")
+seconds(29)
+check(ms(spell) == 25, "29 s without a frame lost: kept")
+seconds(1)
+check(ms(spell) == 20.8, "30 s: half a refresh of it let go, not all: \(ms(spell))")
+seconds(30)
+check(ms(spell) == 16.7, "30 s more: as before the spell")
+seconds(600)
+check(ms(spell) == 16.7, "and never under what its decoding takes")
+seconds(1, lost: 8)
+seconds(29); seconds(1, lost: 1); seconds(29)
+check(ms(spell) == 20.8, "one lost on the way: counted from there again")
+seconds(1)
+check(ms(spell) == 16.7, "and 30 s after it")
+spell.afresh(sameSize: true)
+seconds(1, lost: 8); seconds(600, paced: 5)
+check(ms(spell) == 20.8, "ten minutes of a key now and then prove nothing: it is the frames that count")
+spell.afresh(sameSize: true)
+seconds(1, lost: 8); seconds(600, paced: 0)
+check(ms(spell) == 20.8, "nor do frames that went at once")
+spell.afresh(sameSize: true)
+seconds(1, lost: 8); seconds(29); seconds(1, lost: 20, shared: 20); seconds(1)
+check(ms(spell) == 16.7, "a stall's burst is no frame lost here either")
+/// A device that does need half a refresh more than its decoding was measured at: it loses `each` a second without it. How often it
+/// is let go over `time` seconds of motion, and the frames that cost.
+func needing(_ each: Int, for time: Int) -> (trials: [Int], lost: Int) {
+    var l = Lead(), trials: [Int] = [], lost = 0, late = 0
+    l.measured(0.0114)
+    for s in 0..<time {
+        let before = ms(l), now = before < 20.8 ? each : 0
+        l.second(lost: late, shared: 0, paced: 120)
+        late = now
+        lost += now
+        if before == 20.8, ms(l) < 20.8 { trials.append(s) }
+    }
+    return (trials, lost)
+}
+let hour = needing(2, for: 3600)
+print("an hour of motion on a device that needs the half refresh: let go at \(hour.trials) s, \(hour.lost) frames lost of 432000; until 2026-12-30 \(needing(2, for: 30).lost)")
+check(hour.trials.count == 6 && zip(hour.trials, hour.trials.dropFirst()).allSatisfy { $1 - $0 > 45 } && hour.trials[5] - hour.trials[4] > 900,
+      "needed after all: each trial waits twice as long as the last: \(hour)")
+check(hour.lost < 60, "and an hour of them costs under 60 frames, one in 7,200: \(hour.lost)")
+spell.afresh(sameSize: true)
+seconds(1, lost: 8); seconds(30); seconds(1, lost: 2)
+check(ms(spell) == 16.7, "two lost while it is on trial: nothing")
+seconds(1, lost: 1)
+check(ms(spell) == 20.8, "the third within four seconds: back")
+seconds(59)
+check(ms(spell) == 20.8, "and 30 s are not enough now"); seconds(1)
+check(ms(spell) == 16.7, "60 are")
+seconds(60); seconds(1, lost: 5); seconds(4)
+check(ms(spell) == 16.7, "once it held as long it takes six again, as ever")
+seconds(1, lost: 8); seconds(31)
+check(ms(spell) == 16.7, "and a spell after that is 30 s again")
+spell.afresh(sameSize: true)
+for _ in 0..<3 { seconds(1, lost: 8); seconds(400) }       // let go, and it held: another spell is another matter
+seconds(1, lost: 8); seconds(30)
+check(ms(spell) == 16.7, "let go for good, then another spell: 30 s again, not longer each time")
+print("a bad spell of 2 s, then an hour of motion, added to every frame on average: until 2026-12-30 8.3 ms, now " + {
+    var l = Lead(), sum = 0.0
+    l.measured(0.0114)
+    for s in 0..<3600 { l.second(lost: s < 2 ? 30 : 0, shared: 0, paced: 120); sum += ms(l) - 16.7 }
+    return String(format: "%.2f ms", sum / 3600)
+}())
 
 check(Lead.typical([]) == nil && Lead.typical([1, 1, 1, 1]) == nil, "a decoder starting says nothing")
 check(Lead.typical([90, 90, 90, 90, 5, 1, 4, 2, 3, 8, 7, 6]) == 3, "the quicker quarter's slowest: \(String(describing: Lead.typical([90, 90, 90, 90, 5, 1, 4, 2, 3, 8, 7, 6])))")
