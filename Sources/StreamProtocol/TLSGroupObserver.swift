@@ -42,6 +42,42 @@ public final class TLSGroupObserver: NWProtocolFramerImplementation {
             if seen.count > Self.kept { seen.removeFirst(seen.count - Self.kept) }
         }
 
+        private var reached: [(peer: String, reach: TLSHello.Reach)] = []
+
+        /// How far the connection with `remote` has got, while it goes on: from the moment TCP is up and TLS may start.
+        func mark(_ reach: TLSHello.Reach, _ remote: NWEndpoint?) {
+            guard let remote else { return }
+            let peer = Self.peer(remote)
+            lock.lock(); defer { lock.unlock() }
+            reached.removeAll { $0.peer == peer }
+            reached.append((peer, reach))
+            if reached.count > Self.kept { reached.removeFirst(reached.count - Self.kept) }
+        }
+
+        /// How far the connection with one of `remotes` got; for a dialed connection the furthest of its attempts, since
+        /// one that never was ready may not say which address it dialed. Nil when TLS never started on it.
+        func reach(_ remotes: [NWEndpoint], dialed: Bool) -> TLSHello.Reach? {
+            lock.lock(); defer { lock.unlock() }
+            for r in remotes {
+                if let hit = reached.last(where: { $0.peer == Self.peer(r) }) { return hit.reach }
+            }
+            guard dialed else { return nil }
+            return reached.reduce(nil) { best, one in best.map { !one.reach.isFurther(than: $0) } ?? false ? best : one.reach }
+        }
+
+        /// A peer by its address's bytes and its port: the same connection's endpoint is spelled with its interface in one
+        /// place and without it in another, and an IPv4 address may stand inside an IPv6 one.
+        static func peer(_ e: NWEndpoint) -> String {
+            guard case .hostPort(let host, let port) = e else { return "\(e)" }
+            let bytes: [UInt8]
+            switch host {
+            case .ipv4(let a): bytes = [UInt8](a.rawValue)
+            case .ipv6(let a): bytes = [UInt8]((a.asIPv4?.rawValue) ?? a.rawValue)
+            default: return "\(e)"
+            }
+            return bytes.map { String(format: "%02x", $0) }.joined() + " \(port.rawValue)"
+        }
+
         /// What was seen with `remote`; for a dialed connection whose path does not name its address yet, what every
         /// attempt under these parameters agreed on, and nothing when they did not.
         func find(_ remotes: [NWEndpoint], dialed: Bool) -> TLSHello.Observation? {
@@ -71,6 +107,16 @@ public final class TLSGroupObserver: NWProtocolFramerImplementation {
         observation(of: connection, dialed: dialed).flatMap(KeyExchange.init)
     }
 
+    /// How far `connection`'s TLS has got, ready or not, ended or not (TLSHello.Reach); nil when it never started, below
+    /// TLS nothing having come up, or when its parameters carry no observer. `dialed` as in `observation(of:dialed:)`.
+    public static func reach(of connection: NWConnection, dialed: Bool) -> TLSHello.Reach? {
+        for case let framer as NWProtocolFramer.Options in connection.parameters.defaultProtocolStack.applicationProtocols {
+            guard let box = framer[reportKey] as? Box else { continue }
+            return box.reach([connection.currentPath?.remoteEndpoint, connection.endpoint].compactMap { $0 }, dialed: dialed)
+        }
+        return nil
+    }
+
     /// Puts the observer right below TLS in `parameters` (between TLS and TCP), with `report`.
     /// Parameters without TLS are left as they are.
     public static func add(to parameters: NWParameters, report: @escaping Report) {
@@ -96,12 +142,25 @@ public final class TLSGroupObserver: NWProtocolFramerImplementation {
     private var reported = false
     private var inputPassed = false
     private var outputPassed = false
+    /// What the box was last told (`mark`).
+    private var marked: TLSHello.Reach?
 
     public required init(framer: NWProtocolFramer.Instance) {
         box = framer.options[Self.reportKey] as? Box
     }
 
-    public func start(framer: NWProtocolFramer.Instance) -> NWProtocolFramer.StartResult { .ready }
+    public func start(framer: NWProtocolFramer.Instance) -> NWProtocolFramer.StartResult {
+        mark(framer)
+        return .ready
+    }
+
+    /// Tells the box how far this connection has got, when that changed: a handful of times, all before TLS is up.
+    private func mark(_ framer: NWProtocolFramer.Instance) {
+        let reach = TLSHello.Reach(heard: inbound, said: outbound)
+        guard reach != marked else { return }
+        marked = reach
+        box?.mark(reach, framer.remote)
+    }
 
     public func handleInput(framer: NWProtocolFramer.Instance) -> Int {
         while !inputPassed {
@@ -132,6 +191,7 @@ public final class TLSGroupObserver: NWProtocolFramerImplementation {
 
     /// Steps aside in each direction whose hello is complete, and reports once both are known.
     private func settle(_ framer: NWProtocolFramer.Instance) {
+        mark(framer)
         if inbound.isFinished, !inputPassed { inputPassed = true; framer.passThroughInput() }
         if outbound.isFinished, !outputPassed { outputPassed = true; framer.passThroughOutput() }
         let o = TLSHello.Observation(inbound, outbound)

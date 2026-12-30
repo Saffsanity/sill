@@ -302,5 +302,20 @@ eq(rows(card(hybrid, onDevice, route: nil))[2], "Connected: Since 10:42 AM", "a 
 eq(rows(card(hybrid, onDevice, route: nil, ago: nil)).count, 3, "neither: no row")
 eq(rows(card(hybrid, onDevice, pairedDays: 400)).last, "Paired: Nov 20, 2025", "paired in another year")
 
+// How far a handshake got (Reach, issue #572).
+do {
+    func flight(_ b: [UInt8]) -> TLSHello.Flight { var f = TLSHello.Flight(); f.add(b); return f }
+    let whole = flight([22, 3, 1, 0, 4, 2, 0, 0, 0])
+    eq(TLSHello.Flight().hello, .none, "no byte passed")
+    eq(flight([22, 3, 1]).hello, .some, "the first bytes of a record")
+    eq(flight([80, 79, 83, 84, 32]).hello, .some, "bytes that are no TLS")
+    eq(whole.hello, .some, "a message that is no hello")
+    eq(done(ch).hello, .whole, "a whole ClientHello")
+    eq(TLSHello.Reach(heard: done(ch), said: TLSHello.Flight()), .init(heard: .whole, said: .none), "heard whole, nothing said")
+    typealias R = TLSHello.Reach
+    let order: [R] = [R(), R(said: .some), R(said: .whole), R(heard: .some), R(heard: .some, said: .whole), R(heard: .whole), R(heard: .whole, said: .whole)]
+    check(order.indices.allSatisfy { i in order.indices.allSatisfy { j in order[i].isFurther(than: order[j]) == (i > j) } }, "what came back is further than anything said")
+}
+
 print(failures == 0 ? "tls-hello (pure): all passed" : "tls-hello (pure): \(failures) FAILED")
 exit(failures == 0 ? 0 : 1)

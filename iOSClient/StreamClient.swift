@@ -486,6 +486,11 @@ final class StreamClient: ObservableObject {
         guard sessionPinnedMacID != nil, !notesForMac.isEmpty else { return nil }
         return notesForMac.removeFirst()
     }
+    /// The dials at home that came to nothing since the last session (HomeDials, issue #572), when the one under way began
+    /// (uptime), and the connection whose TLS last came up. Main thread.
+    var homeDials = HomeDials()
+    var homeDialAt: TimeInterval = 0
+    weak var homeDialUp: NWConnection?
     /// The tour is on screen (StreamScreen): nothing this device does reaches the Mac as input
     /// meanwhile. The one input it makes on its own, the pointer's move to the middle of a new frame
     /// size (`pointerFrameChanged`), waits for the pause to end, and goes then only if this device
@@ -528,6 +533,7 @@ final class StreamClient: ObservableObject {
         // for the log of a Mac this device is paired with.
         if let route = session?.route { LastCloseKeeper.shared.connected(route) }
         if let note = LastCloseKeeper.shared.takeNote() { noteForMac(note) }
+        if let line = homeDials.line(macID: session?.macID, now: ProcessInfo.processInfo.systemUptime) { noteForMac(line) }
         watchedAtLoss = nil
         startTourSession(reconnected: reconnected)
         personSessionAt = DeviceIdlePolicy.sessionStart(previous: personSessionAt, reconnected: reconnected,
@@ -2996,6 +3002,9 @@ final class StreamClient: ObservableObject {
         // open two: both then read from whichever `connection` pointed at, interleaving headers
         // and payloads, while the other was never read and the host evicted it after 4 s.
         if let old = connection {
+            // A tap while a dial was still under way, or a wired dial giving way to the row as listed, which says
+            // something only if it had a connection.
+            noteHomeDial(old, tapped: false)
             connection = nil
             old.cancel()      // its .cancelled callback is ignored: connectionLost checks identity
         }
@@ -3119,6 +3128,7 @@ final class StreamClient: ObservableObject {
         }
         refused.connection = c
         followRoute(of: c)
+        homeDialAt = ProcessInfo.processInfo.systemUptime
         connection = c        // before start: .ready can be delivered before the next line runs
         c.start(queue: queue)
         if reconnect == nil {
@@ -3130,6 +3140,7 @@ final class StreamClient: ObservableObject {
                 #if DEBUG
                 print("session: \(name) not connected in \(DiscoveryPolicy.tapDialDeadline) s (\(c.state)); giving up")
                 #endif
+                self.noteHomeDial(c, tapped: true)
                 self.connection = nil
                 c.cancel()                                   // its .cancelled finds it replaced
                 self.tearDown(status: DiscoveryPolicy.HomeCopy.noAnswer(mac: name))
@@ -3161,6 +3172,7 @@ final class StreamClient: ObservableObject {
                 #if DEBUG
                 print("reconnect: \(name) not ready in \(Self.reconnectDialWait) s (\(c.state)); letting it go and looking again")
                 #endif
+                self.noteHomeDial(c, tapped: false)
                 self.connection = nil
                 c.cancel()                                                 // its .cancelled finds it replaced
                 self.tearDown(status: self.status, restartSearch: false)
@@ -4973,6 +4985,7 @@ final class StreamClient: ObservableObject {
     /// `followBestPath`). Main thread.
     private func endSession(error: NWError? = nil, end: RemoteDialPolicy.End? = nil) {
         if freshPictureWait != nil { finishDisconnect(); return }    // a Disconnect waiting for its keyframe stands
+        if let c = connection { noteHomeDial(c, error: error, tapped: reconnect == nil) }
         connection = nil
         #if DEBUG
         if connected { print("session: over; back to the connect screen") }

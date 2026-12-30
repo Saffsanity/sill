@@ -6,6 +6,16 @@ F = "iOSClient/DialReport.swift"
 TELLS = "case .refused, .vpnOff, .nameNotFound, .localNetwork, .notSill, .noAnswer: return true\n        case .wrongMac, .revoked, .remoteOff, .busy, .noAddress: return false"
 OVER = 'if way.cellular { over = "over cellular" } else if way.wifi { over = "over Wi\\u{2011}Fi" } else if way.wired { over = "over a wired network" } else { return nil }'
 M = [
+    ("#572: another Mac hears of it", F, "guard let macID, macID == self.macID, let last else { return nil }", "guard macID != nil, let last else { return nil }"),
+    ("#572: said again at every session", F, "        let n = count\n        self = HomeDials()\n", "        let n = count\n"),
+    ("#572: another Mac's dials counted with these", F, "        if macID != self.macID { self = HomeDials(); self.macID = macID }\n", "        self.macID = macID\n"),
+    ("#572: the reconnect's dials to nobody kept", F, "{ tapped || dial.ready || dial.reach != nil }", "{ true }"),
+    ("#572: only a person's kept", F, "{ tapped || dial.ready || dial.reach != nil }", "{ tapped }"),
+    ("#572: an answer read as silence", F, 'case (.whole, _): return "the Mac answered the hello, TLS not finished"', 'case (.whole, _): return "connected, hello sent, nothing back"'),
+    ("#572: a connection never made read as one", F, 'guard let r = d.reach else { return "no connection made" }', 'let r = d.reach ?? .init()'),
+    ("#572: TLS up not said", F, '        if d.ready { return "TLS up, no window list" }\n', ""),
+    ("#572: every interface named", F, ' (\\(way.names.prefix(2).joined', ' (\\(way.names.prefix(9).joined'),
+    ("#572: how it ended left out", F, '(last.end.map { "; \\(DialReport.words($0))" } ?? "")', '""'),
     ("a refusal says no way", F, TELLS, TELLS.replace("case .refused, .vpnOff", "case .vpnOff").replace("case .wrongMac,", "case .refused, .wrongMac,")),
     ("another key says a way", F, TELLS, TELLS.replace("case .refused,", "case .wrongMac, .refused,").replace("case .wrongMac, .revoked", "case .revoked")),
     ("the line of the first address", F, "attempts.first(where: { $0.candidate == candidate }) ?? attempts.last", "attempts.first"),
