@@ -17,8 +17,8 @@ typealias Rule = AutoBitrate
 let top = 15_000_000
 /// A second at 60: `kept` pictures kept back, the usual one `age` ms old, and the reading; `share` of the bits used.
 func second(_ rule: Rule, kept: Int = 0, age: Int? = 30, kbps: Int? = nil, sent: Int = 60, waiting: Int = 0, queued: Int = 0, share: Double = 0.9,
-            crossed: Bool = true) -> Rule.Second {
-    .init(link: .init(sent: sent - kept, withheld: kept, taken: Int(Double(rule.bits) / 8 * share), waiting: waiting, heard: true), ageMs: age,
+            crossed: Bool = true, heard: Bool = true) -> Rule.Second {
+    .init(link: .init(sent: sent - kept, withheld: kept, taken: Int(Double(rule.bits) / 8 * share), waiting: waiting, heard: heard), ageMs: age,
           carriedKbps: kbps, queued: queued, crossed: crossed)
 }
 extension AutoBitrate {
@@ -240,6 +240,7 @@ do {
     r = lowered(9000)
     for _ in 0..<100 { check(r.close(second(r, sent: 19), load: .init(fps: 60, running: r.bits)) == nil, "19 of 60 pictures: not in motion") }
     for _ in 0..<4 { check(r.close(second(r, kept: 30, kbps: 3000, crossed: false), load: .init(fps: 60, running: r.bits)) == nil, "nothing crossed: gone, not slow") }
+    for _ in 0..<4 { check(r.close(second(r, kept: 30, kbps: 3000, heard: false), load: .init(fps: 60, running: r.bits)) == nil, "nothing came from the device: the same") }
     eq(r.good(15).count, 1, "and all that changed nothing")
 }
 do {
