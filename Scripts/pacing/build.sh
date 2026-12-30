@@ -58,6 +58,8 @@ host_files+=(AnswerWithin)
 host_files+=(TestLink)
 # When a device's round trips jump (StreamServer, 2026-12-30) is RoundTripJumps', with what it reads of the Mac; a side before it lacks the files.
 host_files+=(RoundTripJumps RadioState+Read)
+# The Mac's Wi-Fi channel and whether AWDL is on (StreamServer.radio, 2026-12-30) are RadioAir's and RadioWatch's.
+host_files+=(RadioAir RadioWatch)
 
 # put DEST: stdin to DEST, only if it differs.
 put() {

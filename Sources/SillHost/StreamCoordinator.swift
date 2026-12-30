@@ -1362,6 +1362,9 @@ package final class StreamCoordinator {
             let id = ObjectIdentifier(connection)
             Task { @MainActor in self?.linkChanged(id, verdict) }
         }
+        server.onRadioLeaves = { [weak self] leaves in
+            Task { @MainActor in self?.status.update { $0.radioLeaves = leaves } }
+        }
         server.onKeyframeNeeded = { [weak self] in
             // Network queue → encoder lock: the next repaint carries the keyframe, or the last frame is
             // re-encoded once the window has been still for 50 ms (HEVCEncoder.requestKeyframe).
@@ -1913,9 +1916,9 @@ package final class StreamCoordinator {
     }
 
     /// This Mac's side: what the host knows, then what macOS says. A synthetic host asks the router and the Wi-Fi nothing.
-    private func testSide(link: (interface: String?, link: String?, speed: Int?, away: Bool)?) async -> ConnectionTest.Side {
+    private func testSide(link: (interface: String?, link: String?, speed: Int?, away: Bool, radioLeaves: Bool)?) async -> ConnectionTest.Side {
         await ConnectionTestMac.read(.init(interface: link?.interface, link: link?.link, speed: link?.speed, away: link?.away ?? false,
-                                           directWireless: config.directWireless, firewall: status.snapshot.firewall, app: ConnectionTestMac.app(hostVersion),
+                                           directWireless: config.directWireless, radioLeaves: link?.radioLeaves ?? false, firewall: status.snapshot.firewall, app: ConnectionTestMac.app(hostVersion),
                                            asks: !synthetic))
     }
 

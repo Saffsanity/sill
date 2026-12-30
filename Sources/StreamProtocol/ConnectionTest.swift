@@ -90,6 +90,10 @@ public enum ConnectionTest {
         public var directWireless: Bool?
         public var wifiOn: Bool?
         public var firewall: String?
+        /// The Mac's radio leaves this session's Wi-Fi channel for moments, as macOS says while the test runs: peer-to-peer Wi-Fi is on,
+        /// its channels are others, and the device's round trips jumped as the test began (RadioAir, RoundTripJumps). Nil: not so,
+        /// or not known.
+        public var radioLeaves: Bool?
         /// "iPhone19,4" or "Mac16,10", the system's version, Sill's version.
         public var model: String?
         public var system: String?
@@ -456,6 +460,13 @@ public enum ConnectionTest {
         guard r.mac?.directWireless == true, r.mac?.link == Link.wifi.rawValue else { return false }
         return (verdict(.mac, r) ?? .good) > .good && cause(.mac, r) != .heat && cause(.mac, r) != .firewall
             || tripsJudged(r).map { judge(trips: $0, away: r.away) > .good } == true || limit(r) == .way
+    }
+
+    /// The Mac's Wi-Fi leaves the network for moments to talk to Apple devices nearby, as the Mac read of itself, and this test's own
+    /// round trips or lost frames show it. Direct Wireless Connection, which does the same and can be turned off, comes first.
+    public static func radioLeavesCosts(_ r: Report) -> Bool {
+        guard !r.away, r.mac?.radioLeaves == true, r.mac?.link == Link.wifi.rawValue, !directWirelessCosts(r) else { return false }
+        return tripsJudged(r).map { judge(trips: $0, away: false) > .good } == true || limit(r) == .way
     }
 
     static func tenth(_ v: Double) -> Double { (v * 10).rounded() / 10 }

@@ -26,6 +26,7 @@ package final class Stats {
     private var times: [String: (count: Int, sum: Double, longest: Double)] = [:]
     private var clients = 0
     private var windows = 0
+    private var facts: [String: Int] = [:]
     /// Set by a quiet tick: the next bump (or client) must wake the 1 s timer. Keeps `bump` to one
     /// extra bool check on the hot path.
     private var armed = false
@@ -86,6 +87,10 @@ package final class Stats {
         set { lock.lock(); windows = newValue; lock.unlock() }
     }
 
+    /// What stays as it is from second to second (the Mac's Wi-Fi channel, RadioAir), beside the counters in every line that has any.
+    /// Set when it changes; empty for none.
+    func say(_ facts: [String: Int]) { lock.lock(); self.facts = facts; lock.unlock() }
+
     /// Call once, on the main queue.
     package func startPrinting() {
         dispatchPrecondition(condition: .onQueue(.main))
@@ -116,7 +121,7 @@ package final class Stats {
 
     private func tick() {
         lock.lock()
-        let snapshot = counts
+        let snapshot = counts.isEmpty ? counts : counts.merging(facts) { count, _ in count }
         counts = [:]
         let took = times
         times = [:]

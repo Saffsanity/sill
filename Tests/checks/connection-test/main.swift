@@ -136,6 +136,22 @@ let slow = with { $0.between.down = 61; $0.picture.arrived = 80; $0.picture.show
 check("the way between: what it needs and what gets through", W.answer(slow, phone) == "Pro at 120 fps needs 80 Mbps, and 61 get through."
       && W.advice(slow, phone) == ["Choose Balanced: Pro at 120 fps needs 80 Mbps, and 61 get through."], W.advice(slow, phone))
 check("Direct Wireless costs nothing on Ethernet", !T.directWirelessCosts(with { $0.mac?.directWireless = true; $0.between.trips = long }) && T.directWirelessCosts(weak))
+// The Mac's radio on other channels for peer-to-peer Wi-Fi (RadioAir, 2026-12-30): said only while the Mac reads it of itself and this
+// test's own figures cost something.
+let leaving = with { $0.mac?.link = "wifi"; $0.mac?.speed = nil; $0.mac?.band = "6"; $0.mac?.channel = 101; $0.mac?.signal = -50; $0.mac?.radioLeaves = true
+    $0.mac?.router = trips(3, 70, 96); $0.between.trips = trips(9, 70, 104, sent: 50); $0.between.busy = trips(9, 80, 104, sent: 40) }
+let leaves = "Mac mini’s Wi\u{2011}Fi keeps leaving your network for a moment to look for Apple devices nearby, like AirDrop does, so the picture can stutter. Plug the Mac into Ethernet or use the USB cable, and it won’t matter."
+check("the radio leaves: said, and nothing that would not help", W.advice(leaving, phone) == [leaves], W.advice(leaving, phone))
+check("in Sill for Mac, of this Mac", W.advice(leaving, macs) == ["This Mac" + leaves.dropFirst("Mac mini".count)] && W.copyText(leaving, when: "").contains("What to do:\nMac’s Wi\u{2011}Fi keeps"), W.advice(leaving, macs))
+check("a Mac whose router answers no ping: the same", W.advice(with { $0 = leaving; $0.mac?.router = nil }, phone) == [leaves], W.advice(with { $0 = leaving; $0.mac?.router = nil }, phone))
+check("not read of the Mac: not said", !W.advice(with { $0 = leaving; $0.mac?.radioLeaves = nil }, phone).isEmpty && !W.advice(with { $0 = leaving; $0.mac?.radioLeaves = nil }, phone).contains(leaves)
+      && !W.advice(with { $0 = leaving; $0.mac?.radioLeaves = false }, phone).contains(leaves))
+check("nothing in the test shows it: not said", W.advice(with { $0.mac?.link = "wifi"; $0.mac?.radioLeaves = true }, phone).isEmpty)
+check("on Ethernet or away: not said", !T.radioLeavesCosts(with { $0 = leaving; $0.mac?.link = "ethernet" }) && !T.radioLeavesCosts(with { $0 = leaving; $0.between.away = true; $0.between.trips = trips(9, 300, 400, sent: 50) }))
+check("Direct Wireless, which a person can turn off, comes first and alone", W.advice(with { $0 = leaving; $0.mac?.directWireless = true }, phone).allSatisfy { $0 != leaves })
+check("frames lost on the way are a cost too", T.radioLeavesCosts(with { $0 = leaving; $0.mac?.router = nil; $0.between.trips = trips(4, 5, 6, sent: 50); $0.between.busy = trips(4, 5, 6, sent: 40); $0.picture.arrived = 80; $0.picture.shown = 80 }))
+check("a weak signal beside it is still said", W.advice(with { $0 = leaving; $0.mac?.signal = -80; $0.mac?.router = nil }, phone).prefix(2) == [leaves, "Plug Mac mini into the router with a cable, or move it closer."], W.advice(with { $0 = leaving; $0.mac?.signal = -80; $0.mac?.router = nil }, phone))
+check("an older Sill skips it, and a report keeps it", Wire.decode(T.Side.self, from: Wire.encode(leaving.mac!))?.radioLeaves == true && !String(decoding: Wire.encode(good.mac!), as: UTF8.self).contains("radioLeaves"))
 check("nor is it named where all is well", W.advice(with { $0.mac?.link = "wifi"; $0.mac?.directWireless = true }, phone).isEmpty)
 let low = with { $0.picture.bitrate = 4_000_000; $0.picture.mbps = 4; $0.picture.fps = 60; $0.between.down = 5; $0.picture.arrived = 80; $0.picture.shown = 80 }
 check("nothing lower than Low", T.fits(low) == nil && W.advice(low, phone).first?.hasPrefix("Use the USB cable") == true, W.advice(low, phone))
@@ -278,6 +294,8 @@ check("the Mac by itself has its signal and its router judged", T.verdict(.mac, 
 check("a cost on the other's side is not this one's", T.verdict(.device, with { $0.device.quality = "moderate"; $0.between.trips = long; $0.mac?.router = trips(14, 30, 40) }) == .good)
 check("Direct Wireless: a measured cost, never the encoder's or the heat's", W.advice(lost(90, 90, 90) { $0.mac?.link = "wifi"; $0.mac?.directWireless = true; $0.mac?.heat = "critical" }, phone).allSatisfy { !$0.contains("Direct Wireless") }
       && W.advice(lost(120, 80, 80) { $0.mac?.link = "wifi"; $0.mac?.directWireless = true }, phone).first?.contains("Direct Wireless") == true)
+let radio: (inout T.Report) -> Void = { $0.mac?.link = "wifi"; $0.mac?.radioLeaves = true }
+check("the radio leaves: frames lost on the way, never the encoder's or the device's", T.radioLeavesCosts(lost(120, 80, 80, radio)) && !T.radioLeavesCosts(lost(90, 90, 90, radio)) && !T.radioLeavesCosts(lost(120, 119, 70, radio)))
 check("the same with frames lost on the way: a quality that fits", W.advice(lost(120, 80, 80) { $0.between.down = 140 }, phone) == ["Choose High: Pro at 120 fps needs 80 Mbps of the 140 that get through, and frames are lost on the way."], W.advice(lost(120, 80, 80) { $0.between.down = 140 }, phone))
 check("long trips: by the way they take", W.advice(with { $0.between.trips = long }, phone) == ["Restart the router. If that doesn’t help, use the USB cable."]
       && W.advice(with { $0.between.trips = long; $0.device.link = "cable" }, phone) == ["Unplug the USB cable and plug it in again."]

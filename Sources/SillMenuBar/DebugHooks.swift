@@ -526,7 +526,7 @@ enum DebugHooks {
         // figures, good and with a weak spot; every figure made up.
         for weak in [false, true] {
             let note = ConnectionTestNote.sample(weak: weak, at: previewNow), kind = weak ? "weak" : "good"
-            let section = Form { ConnectionTestSection(last: note, testThisMac: { nil }, now: previewNow) }
+            let section = Form { ConnectionTestSection(last: note, testThisMac: { nil }, radioLeaves: weak, now: previewNow) }
                 .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor))
             for (name, appearance) in appearances {
                 render(section, appearance: appearance, to: out.appendingPathComponent("connection-test-section-\(kind)-\(name).png"))

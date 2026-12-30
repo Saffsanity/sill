@@ -10,6 +10,8 @@ struct ConnectionTestSection: View {
     let last: ConnectionTestNote?
     /// Nil where the host does not run.
     let testThisMac: () async -> ConnectionTest.Report?
+    /// This Mac's radio leaves its Wi-Fi for moments now, and a device feels it (HostStatusSnapshot.radioLeaves).
+    var radioLeaves = false
     var now: Date?
 
     private struct Shown: Identifiable { let id = UUID(); let note: ConnectionTestNote }
@@ -35,6 +37,7 @@ struct ConnectionTestSection: View {
                 Text("This Mac")
                 Text("Its link, its way to the router and the internet")
             }
+            if radioLeaves { Warning(ConnectionTest.Words.radioLeaves(String(localized: "This Mac"))) }
             if let last {
                 LabeledContent {
                     HStack(spacing: 8) {

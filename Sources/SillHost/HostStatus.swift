@@ -239,6 +239,9 @@ package struct HostStatusSnapshot: Equatable {
     /// Direct Wireless Connection is on and rests, because a device is connected another way (DirectRest): the
     /// menu's subtitle under its item.
     package var directResting = false
+    /// This Mac's radio leaves its Wi-Fi network for moments now, for peer-to-peer Wi-Fi (RadioAir), and a device connected over that
+    /// Wi-Fi feels it: Settings › Devices says so (ConnectionTest.Words.radioLeaves), only while it is so.
+    package var radioLeaves = false
     /// Lock this Mac when the last device leaves (PrivacyLock; docs/privacy-mode-plan.md, part 1): Settings › Devices'
     /// warning under the switch, and whether a wait runs, for Sill.app's App Nap hold.
     package var privacyLock = PrivacyLockStatus()

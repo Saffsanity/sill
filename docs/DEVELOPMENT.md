@@ -3433,7 +3433,11 @@ log says so by itself since 2026-12-30: "Round trips to … jump: 60 ms or more 
 the last 30 stretches of 2 s …" as it begins, with this Mac's end of the link, whether
 awdl0 is up, Sill's own Direct Wireless and whether a Sill runs in another account of the
 Mac, and "… are steady again after … s" as it ends, with the packets that went through
-awdl0 meanwhile (`RoundTripJumps`). One known cause is AWDL taking
+awdl0 meanwhile (`RoundTripJumps`). In Sill.app the two lines say whether AWDL is on
+("up, on"; "up" alone means nothing, awdl0 is up on every Mac), the Mac's Wi-Fi channel
+and whether the radio has to leave it, and every `[1s]` line while a device is connected
+over the Mac's Wi-Fi has `wifi.ch 101  wifi.GHz 6  wifi.awdl 1` (`RadioAir`; 2 for 2.4 GHz,
+a word left out where it is not known). One known cause is AWDL taking
 the Mac's radio off the channel: Direct Wireless Connection should be off, and
 AirDrop, Sidecar and Universal Control can hold AWDL on too.
 

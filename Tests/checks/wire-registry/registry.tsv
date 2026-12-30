@@ -249,6 +249,7 @@ field	ConnectionTest.Side.model	String?	main	main	skipped
 field	ConnectionTest.Side.noise	Int?	main	main	skipped
 field	ConnectionTest.Side.online	Bool?	main	main	skipped
 field	ConnectionTest.Side.quality	String?	main	main	skipped
+field	ConnectionTest.Side.radioLeaves	Bool?	claimed	#861 wifi-says	skipped
 field	ConnectionTest.Side.rate	Int?	main	main	skipped
 field	ConnectionTest.Side.router	Trips?	main	main	skipped
 field	ConnectionTest.Side.routerSilent	Bool?	main	main	skipped

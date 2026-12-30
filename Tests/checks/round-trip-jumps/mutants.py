@@ -25,9 +25,14 @@ M = [
     ("J19 leaving not said", F, "return going.map { .left(", "return Optional<(since: Double, jumps: Int, windows: Int)>.none.map { .left("),
     ("J20 said twice as it leaves", F, "        defer { self = RoundTripJumps() }\n", ""),
     ("J21 the last window's worst, not the worst", F, "worst: last.map(\\.worst).max() ?? worst", "worst: last.map(\\.worst).min() ?? worst"),
+    ("J22 it goes on by a device that says nothing", F, "going != nil && now - heard <= Self.silence", "going != nil"),
+    ("J23 it goes on before it began", F, "going != nil && now - heard <= Self.silence", "now - heard <= Self.silence"),
+    ("W5 AWDL's state not said", F, "(air?.peersOn.map { $0 ? \", on\" : \", off\" } ?? \"\")", "\"\""),
+    ("W6 its end the other way round", F, "return on ? \" Peer-to-peer Wi-Fi is on.\"", "return !on ? \" Peer-to-peer Wi-Fi is on.\""),
+    ("W7 the channel left out", F, "(radio.air.map { $0.words + \" \" } ?? \"\")", "\"\""),
     ("W1 the packets since the Mac started", F, "\\(now - then) packets", "\\(now) packets"),
     ("W2 a counter that began again", F, "let then, now >= then else", "let then else"),
-    ("W3 up and down changed round", F, "$0 ? \"up\" : \"down\"", "$0 ? \"down\" : \"up\""),
+    ("W3 up and down changed round", F, "peerUp ? \"up\" : \"down\"", "peerUp ? \"down\" : \"up\""),
     ("W4 another Sill not said", F, "$0 ? \"running\" : \"no\"", "$0 ? \"no\" : \"no\""),
 ]
 sys.exit(0 if module.mutate("round-trip-jumps", M, sys.argv[1]) else 1)

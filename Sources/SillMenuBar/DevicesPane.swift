@@ -47,6 +47,7 @@ struct LiveDevicesPane: View {
                     privacyLock: model.coordinator?.status.snapshot.privacyLock ?? PrivacyLockStatus(),
                     accessibility: model.permissions.accessibility,
                     connectionTest: model.coordinator?.status.snapshot.connectionTest,
+                    radioLeaves: model.coordinator?.status.snapshot.radioLeaves ?? false,
                     connections: model.coordinator?.status.snapshot.connections(word: StatusText.routeWord) ?? [:],
                     actions: DevicesPane.Actions(pair: { model.pairDevice() },
                                                  remove: { model.removeDevice($0) },
@@ -130,6 +131,8 @@ struct DevicesPane: View {
     var accessibility = true
     /// The last Connection Test a device ran with this Mac.
     var connectionTest: ConnectionTestNote?
+    /// This Mac's radio leaves its Wi-Fi for moments now, and a device feels it.
+    var radioLeaves = false
     /// Of each paired device connected now, by its id: what its connection is (ConnectionFacts).
     var connections: [String: ConnectionFacts] = [:]
     /// This Mac's own major system version, for that line (fixed in the previews).
@@ -278,7 +281,7 @@ struct DevicesPane: View {
                 Footnote(shortcutsByDevices ? MacKeyWords.shortcutsOn : MacKeyWords.shortcutsOff)
             }
             pairedDevices
-            ConnectionTestSection(last: connectionTest, testThisMac: actions.testThisMac, now: now)
+            ConnectionTestSection(last: connectionTest, testThisMac: actions.testThisMac, radioLeaves: radioLeaves, now: now)
         }
     }
 

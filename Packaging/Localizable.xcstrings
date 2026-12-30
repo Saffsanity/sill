@@ -5193,6 +5193,59 @@
         }
       }
     },
+    "%@’s Wi‑Fi keeps leaving your network for a moment to look for Apple devices nearby, like AirDrop does, so the picture can stutter. Plug the Mac into Ethernet or use the USB cable, and it won’t matter." : {
+      "comment" : "Shown only while it is so. The name is the Mac’s, or “This Mac”.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ verlässt mit seinem WLAN immer wieder kurz dein Netzwerk, um wie AirDrop nach Apple-Geräten in der Nähe zu suchen. Daher kann das Bild ruckeln. Schließe den Mac per Ethernet an oder verwende das USB-Kabel, dann stört es nicht mehr."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ deja tu red Wi‑Fi por momentos, una y otra vez, para buscar dispositivos Apple cercanos, como hace AirDrop, así que la imagen puede ir a saltos. Conecta el Mac por Ethernet o usa el cable USB y dejará de afectar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ quitte votre réseau Wi‑Fi par moments pour chercher des appareils Apple à proximité, comme le fait AirDrop, et l’image peut donc saccader. Branchez le Mac en Ethernet ou utilisez le câble USB, et cela ne gênera plus."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@のWi‑Fiは、AirDropと同じように近くのAppleデバイスを探すため、ネットワークから一瞬離れることを繰り返しています。そのため、映像がカクつくことがあります。MacをEthernetで接続するか、USBケーブルを使えば、影響はなくなります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@의 Wi‑Fi가 AirDrop처럼 근처의 Apple 기기를 찾느라 네트워크에서 잠깐씩 계속 벗어나고 있어 화면이 끊길 수 있습니다. Mac을 이더넷으로 연결하거나 USB 케이블을 사용하면 영향을 받지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ sai da sua rede Wi‑Fi por instantes, várias vezes, para procurar dispositivos Apple por perto, como o AirDrop faz, então a imagem pode engasgar. Conecte o Mac por Ethernet ou use o cabo USB, e isso deixa de atrapalhar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ 的 Wi‑Fi 会像“隔空投送”那样，不断短暂离开你的网络去寻找附近的 Apple 设备，因此画面可能卡顿。用以太网连接 Mac，或使用 USB 线，就不会受影响。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ 的 Wi‑Fi 會像 AirDrop 那樣，不斷短暫離開你的網路去尋找附近的 Apple 裝置，因此畫面可能不順暢。用乙太網路連接 Mac，或使用 USB 連接線，就不會受影響。"
+          }
+        }
+      }
+    },
     "%@’s camera" : {
       "localizations" : {
         "de" : {

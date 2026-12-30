@@ -596,7 +596,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the oldest frame waiting 10 s at home and 30 s away, beside the drain
   backstop; pure, `Tests/checks/home-pacing`), `RoundTripJumps` (a device whose round trips jump again and again, as beside a radio
   that leaves its channel: one line in the log as it begins, one as it ends; pure, `Tests/checks/round-trip-jumps`) with
-  `RadioState` (what it reads of the Mac then, `RadioState+Read.swift`), `ClientLink`
+  `RadioState` (what it reads of the Mac then, `RadioState+Read.swift`), `RadioAir` (the channel of the Mac's Wi-Fi, whether
+  peer-to-peer Wi-Fi is on, `PeerWiFi`, and whether the radio has to leave the one for the other; pure, `Tests/checks/radio-air`) with
+  `RadioWatch` (what keeps it true: CoreWLAN, SCDynamicStore and awdl0's own count; no permission), `ClientLink`
   (which route a client came by, from its endpoint's scope or the interface that owns the address it
   came in at, and the menu card's
   word for it: Wired (the USB cable), Ethernet, Wi-Fi, Direct or none; pure, checked on its own with
