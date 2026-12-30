@@ -73,8 +73,8 @@ public struct MacStats: Codable, Equatable, Sendable {
     /// The frames a second the devices ask for, the highest of them (120 from an iPhone Duo).
     public var asked: Int?
     /// What holds the stream's rate under `asked`: "limit" (this Mac's Frame Rate setting), "display" (the refresh rate of
-    /// the display it shows) or "software" (the software encoder's 60); left out when nothing does. A device says nothing
-    /// of a later word it does not know.
+    /// the display it shows), "software" (the software encoder's 60) or "link" (Automatic Frame Rate, for a device whose
+    /// connection can't carry more: 2026-12-28); left out when nothing does. A device says nothing of a later word it does not know.
     public var heldBy: String?
     /// The refresh rate of the display the stream shows, in Hz; left out where the Mac knows none.
     public var displayHz: Int?
@@ -124,6 +124,7 @@ public struct MacStats: Codable, Equatable, Sendable {
     /// `heldBy`'s words, with `software`.
     public static let limit = "limit"
     public static let display = "display"
+    public static let connection = "link"
 
     /// To a tenth of a millisecond, never negative; nil for a value that is not a number.
     static func tenth(_ ms: Double) -> Double? {

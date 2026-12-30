@@ -8,6 +8,7 @@ usage: sillclient.py PORT [seconds] [desktop|none|window:ID] [flags...]
                      does (docs/remote-bundle-plan.md, H8: the flip waits for its viewport)
   --fps=N            send a viewport asking for N fps right after the select
   --fps-after=N@T    send a second viewport asking for N fps after T seconds
+  --auto-rate        every viewport this client sends says Automatic Frame Rate (Viewport.autoFrameRate); --raw9= sends one that does not
   --set=K=V[,K=V]@T  send a settings change (kind 17) T seconds in, with integer tokens 1, 2, 3...
                      in send order. Keys: maxFPS, bitrate, captureScale, prioritizeSpeed,
                      virtualDisplay, directWireless, sendAudio, virtualDesktop, virtualDesktopApps (Open
@@ -879,7 +880,7 @@ try:
         elif name in VALUED:
             if not body: raise ValueError(f"--{name} needs a value")
             if name in ("big-payload", "flood") and number(body, f"--{name}") < 1: raise ValueError(f"--{name} must be at least 1")
-        elif a not in ("--junk", "--stats", "--tls", "--pads", "--expect-tls-fail", "--menus", "--pointer", "--audio", "--no-select", "--pair-ask",
+        elif a not in ("--junk", "--stats", "--tls", "--pads", "--expect-tls-fail", "--menus", "--pointer", "--audio", "--no-select", "--auto-rate", "--pair-ask",
                        "--off-console-view", "--camera-pace", "--wall", "--decline-files", "--ignore-files", "--desktop-pick", "--start-virtual", "--start-outright", "--hdr", "--sync-until-still", "--sync-flat",
                        "--nerd-stats", "--nerd-stats-ask", "--text-focus",
                        "--clipboard", "--clipboard-images", "--pair-ask=cable", "--pair-cancel", "--pair-plugged") and not a.startswith(("--fps=", "--expect=")):
@@ -1207,6 +1208,7 @@ def viewport(fps, room_wh=None):
     r = room_wh or room
     if r is not None: v["room"] = {"width": r[0], "height": r[1]}
     if screen is not None: v["screen"] = screen
+    if "--auto-rate" in flags: v["autoFrameRate"] = True
     return msg(9, json.dumps(v).encode())
 if fps_now is not None:
     s.sendall(viewport(fps_now)); print(f"  sent viewport fps={fps_now}")
@@ -2269,7 +2271,7 @@ while time.time() - t0 < dur:
         print(line + (f" aud={aud_sec}" if plays_audio else ""))
         per = {}; kb_sec = 0; aud_sec = 0; last = now
 print(f"TOTAL {frames} frames ({keys} key) {kb:.0f} kB in {dur:.0f}s = {frames/dur:.1f} fps; kinds={tot}")
-print(f"settings messages: {settings_msgs}")
+print(f"settings messages: {settings_msgs}" + (f"; auto frame rate {last_state['autoFrameRate']}" if last_state and "autoFrameRate" in last_state else ""))
 def runs(ks):
     out = []
     for k in ks:

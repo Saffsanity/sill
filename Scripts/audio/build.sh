@@ -36,6 +36,8 @@ host_files+=(LostInput)
 host_files+=(DevicePace)
 # A test host's made-up weak link (StreamServer.weakLink, 2026-12-28) is TestLink's.
 host_files+=(TestLink)
+# What a device's second says of its connection (StreamServer.onClientSecond) is AutoFrameRate's.
+host_files+=(AutoFrameRate)
 
 put() {   # put DEST: stdin to DEST, only if it differs
     local dest="$1" tmp

@@ -37,6 +37,8 @@ M = [
     ("O10 an iPad mini's row at 120", D, "min(own ?? limit, limit, screen ?? limit)", "min(own ?? limit, limit)"),
     ("O11 a rate over its own", D, "offered?.filter { $0 <= fps }.max()", "offered?.max()"),
     ("O8 nothing stored taken for a rate", D, "guard let stored, stored > 0 else", "guard let stored else"),
+    ("O12 Automatic asked of an older Mac", D, "chosen && hostTakes == true ? true : nil", "chosen ? true : nil"),
+    ("O13 Automatic asked unchosen", D, "chosen && hostTakes == true ? true : nil", "hostTakes == true ? true : nil"),
     ("O9 another stored name", D, 'static let ownKey = "Sill.frameRate"', 'static let ownKey = "SillFrameRate"'),
     # What the Mac makes of it.
     ("B1 the Mac's Frame Rate does not hold it", P, "        min(limit, max(least, asked.max() ?? unsaid))\n", "        max(least, asked.max() ?? unsaid)\n"),

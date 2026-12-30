@@ -35,12 +35,17 @@ public struct Viewport: Codable, Hashable {
     /// (the 800-point floor). An older host skips the key; a host never refuses a viewport for it (`ViewportBounds.screen`
     /// takes one within its bounds, else none), and a device holds it (`held`).
     public var screen: ViewportScreen?
+    /// True while this device's Frame Rate is Automatic (2026-12-28): `fps` stays the most it takes, and the Mac holds it to fewer while its
+    /// connection can't carry that (AutoFrameRate). Only to a Mac whose kind 16 says `autoFrameRate`; nil from every other device, which
+    /// gets the rate it asks for as ever. An older host skips the key.
+    public var autoFrameRate: Bool?
 
     public init(width: Double, height: Double, scale: Double?, localCursor: Bool? = nil, fps: Int? = nil,
-                room: ViewportRoom? = nil, screen: ViewportScreen? = nil) {
+                room: ViewportRoom? = nil, screen: ViewportScreen? = nil, autoFrameRate: Bool? = nil) {
         self.width = width; self.height = height; self.scale = scale; self.localCursor = localCursor; self.fps = fps
         self.room = room
         self.screen = screen
+        self.autoFrameRate = autoFrameRate
     }
 }
 

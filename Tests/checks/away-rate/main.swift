@@ -125,6 +125,10 @@ eq(reason(.internet, true, 120, nil), nil, "nothing streams")
 eq(reason(nil, true, 120, 120), nil, "at home: the switch counts for nothing")
 eq(reason(.address, true, 120, 120), nil, "by address: as at home")
 
+// Automatic Frame Rate: asked for only where it is chosen, and only of a Mac that says it runs it; nothing is said otherwise.
+eq([F.automatic(chosen: true, hostTakes: true), F.automatic(chosen: true, hostTakes: false), F.automatic(chosen: true, hostTakes: nil), F.automatic(chosen: false, hostTakes: true)],
+   [true, nil, nil, nil], "Automatic: said to a Mac that can, never to an older one, never unchosen")
+
 // MARK: The words
 
 eq(F.awayTitle, "High Frame Rate Away", "the title")

@@ -147,6 +147,15 @@ final class StreamServer {
         var withheldThisSecond = 0
         var takenThisSecond = 0
         var judge = LinkJudge()
+        /// Its Frame Rate is Automatic (`watchSeconds`): each second goes to `onClientSecond` too, with how old its usual picture was by its
+        /// last report (and when that came), what a keyframe that crossed since the second before showed, and the keyframes sent of late.
+        var secondsWatched = false
+        var usualAge: (ms: Int, at: TimeInterval)?
+        var usualAges: [Int] = []
+        var linkReading: Double?
+        var keyframesSent: [(at: TimeInterval, bytes: Int)] = []
+        var lastKeyframeBytes = 0
+        var reportedAt: TimeInterval = 0
         /// The same two of the second the sweep closed last, for Stats for Nerds (`sendMacStats`).
         var lastSecond = (sent: 0, withheld: 0)
         /// The speed of the Mac's end of its link, in Mb/s, where macOS says it (`linkSpeed`).
@@ -345,6 +354,9 @@ final class StreamServer {
     /// carried rate is first measured. Called on the network queue, from the once-a-second sweep and
     /// `resetLinks`.
     var onClientLinkChanged: ((NWConnection, LinkJudge.Verdict) -> Void)?
+    /// A second of a device whose Frame Rate is Automatic (`watchSeconds`), and its last keyframe's bytes. Called on the network queue, from the
+    /// once-a-second sweep; never for any other device.
+    var onClientSecond: ((NWConnection, AutoFrameRate.Second, _ keyframe: Int) -> Void)?
     /// Network queue: a device's picture is looked at by nobody from now on (its person left Sill: DeviceTakes), or is again (`takes`).
     var onPictureTaken: ((NWConnection, _ takes: Bool) -> Void)?
     /// The Mac's pointer (PointerWatch): who moves it, sampled at each tick and, while it moves over
@@ -1869,6 +1881,12 @@ final class StreamServer {
             client.takenThisSecond = 0
             if let verdict = client.judge.close(second) { onClientLinkChanged?(client.connection, verdict) }
             guard !client.evicted else { continue }
+            if client.secondsWatched, test.owner == nil {      // a Connection Test measures this very stream: no second of it counts
+                // Its report comes once a second too, a little before or after this: the last one, unless it is an old one.
+                let age = client.usualAge.flatMap { now - $0.at < 1.6 ? $0.ms : nil }
+                onClientSecond?(client.connection, AutoFrameRate.Second(link: second, ageMs: age, reading: client.linkReading), client.lastKeyframeBytes)
+                client.linkReading = nil
+            }
             // A part of the Mac's file that waits: the frames' quiet (FileFlow.keyframeWait) is only seen here.
             if client.fileSlot != nil { pumpFileSlot(client) }
             let silent = now - client.lastHeardAt
@@ -2035,6 +2053,26 @@ final class StreamServer {
                 if let verdict = client.judge.reset() { onClientLinkChanged?(client.connection, verdict) }
             }
         }
+    }
+
+    /// The devices whose Frame Rate is Automatic: their seconds go to `onClientSecond` from now on, and no other's. Thread-safe.
+    func watchSeconds(of ids: Set<ObjectIdentifier>) {
+        queue.async { [self] in for (id, client) in clients { client.secondsWatched = ids.contains(id) } }
+    }
+
+    /// On `queue`: a report of a device whose seconds are watched. A keyframe sent `worst` before it came in the second reported tells the
+    /// connection's speed (AutoFrameRate.reading); two of them, or one that cannot be placed there, tell nothing.
+    private func watched(_ stats: ClientStats, from client: Client) {
+        let now = Date().timeIntervalSince1970
+        client.usualAge = AutoFrameRate.usual(ageMs: stats.frameAgeMs, rttMs: stats.rttMs).map { ($0, now) }
+        if stats.frameAgeMs >= 0 { client.usualAges = (client.usualAges + [stats.frameAgeMs]).suffix(10) }
+        // Beside the youngest usual picture of the last ten seconds: in the keyframe's own second the usual one still waits behind it.
+        if let worst = stats.frameAgeMaxMs, worst >= 0, let usual = client.usualAges.min() {
+            let came = client.keyframesSent.filter { client.reportedAt - 0.05 ... now + 0.05 ~= $0.at + Double(worst) / 1000 }
+            if came.count == 1, let r = AutoFrameRate.reading(keyframe: came[0].bytes, usualMs: usual, worstMs: worst) { client.linkReading = r }
+        }
+        client.keyframesSent.removeAll { now - $0.at > 10 }
+        client.reportedAt = now
     }
 
     /// Each connection its own message (the devices' settings states, kind 16, one per connection):
@@ -2519,6 +2557,7 @@ final class StreamServer {
                             client.worstFrameAgeSincePrint = -1
                             client.worstRttSincePrint = -1
                         }
+                        if client.secondsWatched { self.watched(stats, from: client) }
                         if client.route.isRemote {
                             client.catalog.reported(rttMs: stats.rttMs, now: ProcessInfo.processInfo.systemUptime)
                         }
@@ -3403,6 +3442,10 @@ final class StreamServer {
         client.handed += Self.wireBytes(data.count)
         client.pendingBytes += data.count
         var keyframeSeq: Int?
+        if isKeyframe {
+            client.lastKeyframeBytes = data.count
+            if client.secondsWatched { client.keyframesSent.append((now, data.count)) }
+        }
         if remote {
             if isKeyframe {
                 client.keyframeSeq += 1

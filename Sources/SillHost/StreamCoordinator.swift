@@ -34,10 +34,18 @@ package final class StreamCoordinator {
     /// The highest rate asked: by the devices, and on the Virtual Desktop by one that left a moment ago (`screensLeft`), as its display keeps the rate
     /// for that long, so that a short absence restarts nothing. Each device is sent its own rate from that (`paceDevices`, DevicePace).
     private var streamAsked: Int? {
-        let left = active == .desktop && virtualDesktopShown ? screensLeft.counting(at: CFAbsoluteTimeGetCurrent(), hold: desktopLife.graceSeconds).map(\.asks) : []
-        let now = clientFPS.filter { asks($0.key) }.map(\.value)
+        // Not while Automatic holds a device to fewer: the one that left can be that device, back on the same slow connection.
+        let left = active == .desktop && virtualDesktopShown && !autoRates.holds
+            ? screensLeft.counting(at: CFAbsoluteTimeGetCurrent(), hold: desktopLife.graceSeconds).map(\.asks) : []
+        let now = askedNow.filter { asks($0.key) }.map(\.value)
         return now.isEmpty ? nil : (now + left).max()
     }
+    /// The devices whose Frame Rate is Automatic (AutoFrameRates). Empty: nothing below is any different from `clientFPS`.
+    private var autoRates = AutoFrameRates<ObjectIdentifier>()
+    /// Each device's rate as it counts now: what it asks for, or fewer while its connection can't carry that and its Frame Rate is Automatic.
+    private var askedNow: [ObjectIdentifier: Int] { Dictionary(uniqueKeysWithValues: clientFPS.map { ($0.key, autoRates.asks($0.key, $0.value)) }) }
+    /// A step of Automatic Frame Rate restarts the stream now (`autoSecond`): its rule counts the seconds after that itself.
+    private var autoSteps = false
     private var wantedFPS: Int { ruling(software: nil).rate }
     /// What the next pipeline will run at: the software encoder is not asked for more than 60.
     private var effectiveFPS: Int { ruling(software: useSoftwareEncoder ? softwareMost : nil).rate }
@@ -1357,6 +1365,10 @@ package final class StreamCoordinator {
         // The same devices, marked as the Mac decides (RemoteAccess, on the main actor): before any of
         // their messages already waiting here, which the server's mark above would only follow.
         remote?.onCutOff = { [weak self] matching in self?.cutOff(matching) }
+        server.onClientSecond = { [weak self] connection, second, keyframe in
+            let id = ObjectIdentifier(connection)
+            Task { @MainActor in await self?.autoSecond(id, second, keyframe: keyframe) }
+        }
         // Each device's link (LinkJudge): the report its kind 16 carries, the card's row, one line.
         server.onClientLinkChanged = { [weak self] connection, verdict in
             let id = ObjectIdentifier(connection)
@@ -1388,9 +1400,10 @@ package final class StreamCoordinator {
                 self.viewportRefusedLineAt[id] = nil
                 self.deviceIcons[id] = nil
                 if let v = self.viewports[id], !rested {         // it counts a moment longer against lowering the display
-                    self.screensLeft.left(Self.screenHz(v), asks: v.fps ?? 60, at: CFAbsoluteTimeGetCurrent(), hold: self.desktopLife.graceSeconds)
+                    self.screensLeft.left(Self.screenHz(v), asks: self.autoRates.asks(id, v.fps ?? 60), at: CFAbsoluteTimeGetCurrent(), hold: self.desktopLife.graceSeconds)
                 }
                 self.viewports[id] = nil
+                self.autoRates.left(id)
                 if self.newestViewport == id { self.newestViewport = nil }
                 if self.desktopAsker == id { self.desktopAsker = nil }
                 // The Virtual Desktop's matched device left: its size stays, until the device the make's rule names next
@@ -1469,7 +1482,7 @@ package final class StreamCoordinator {
                 if takes {
                     self.unwatched.remove(id)
                 } else {
-                    self.screensLeft.left(Self.screenHz(v), asks: v.fps ?? 60, at: CFAbsoluteTimeGetCurrent(), hold: self.desktopLife.graceSeconds)
+                    self.screensLeft.left(Self.screenHz(v), asks: self.autoRates.asks(id, v.fps ?? 60), at: CFAbsoluteTimeGetCurrent(), hold: self.desktopLife.graceSeconds)
                     self.unwatched.insert(id)
                 }
                 self.lookAtVirtualDesktop()
@@ -1491,7 +1504,7 @@ package final class StreamCoordinator {
                 // The fallback display stays between devices while no real screen works, and goes once one has
                 // worked two seconds (HeadlessDesktopPolicy.Watch), devices or not; when the last leaves, after
                 // `select(.none)` has stopped the capture.
-                if count == 0 { self.viewport = nil; self.clientFPS = [:]; self.unwatched = []; self.fitScales = [:] }   // the next device starts from scratch
+                if count == 0 { self.viewport = nil; self.clientFPS = [:]; self.autoRates.allLeft(); self.unwatched = []; self.fitScales = [:] }   // the next device starts from scratch
                 if count == 0 { self.viewports = [:]; self.newestViewport = nil; self.desktopAsker = nil; self.headlessRefusedHz = nil }
                 if count == 0 { self.gestureChords.forget() }                 // and did not open a view it could close
                 // On the software encoder, the hardware is checked only while someone watches.
@@ -1826,12 +1839,15 @@ package final class StreamCoordinator {
         // about to restart at another says nothing).
         let r = ruling(software: useSoftwareEncoder ? softwareMost : nil, displayHz: streamDisplayHz)
         let held = encoder != nil && r.rate == fps
+        // Automatic Frame Rate holds it: under what it would be with every device's own rate.
+        let most = autoRates.holds ? StreamRate.ruling(asked: clientFPS.values.max(), limit: maxFPS, software: useSoftwareEncoder ? softwareMost : nil, displayHz: streamDisplayHz) : r
+        let byLink = held && most.rate > r.rate
         let stats = MacStats(macOS: Self.macOSVersion, model: Self.macModel,
                              encoder: encoder.map { $0.software ? MacStats.software : MacStats.hardware },
                              captured: synthetic ? nil : counts["cap.complete"] ?? 0,
                              encoded: counts["enc.out"] ?? 0, skipped: counts["enc.mailboxDrop"] ?? 0,
                              encodeMs: times?.averageMs, encodeMaxMs: times?.longestMs,
-                             asked: clientFPS.isEmpty ? nil : r.asked, heldBy: held ? r.heldBy?.rawValue : nil,
+                             asked: clientFPS.isEmpty ? nil : most.asked, heldBy: byLink ? MacStats.connection : held ? r.heldBy?.rawValue : nil,
                              displayHz: encoder == nil ? nil : streamDisplayHz.map { Int($0.rounded()) },
                              ageMs: times?.ageMs, ageMaxMs: times?.oldestMs)
         server.sendMacStats(stats)
@@ -2218,6 +2234,7 @@ package final class StreamCoordinator {
         guard new != target else { return false }
         let filesWere = target.shareFiles
         let syncWas = target.syncFolder
+        if new.maxFPS != target.maxFPS { autoRates.limitChanged() }
         let unlockWas = target.unlockByDevices
         let shortcutsWere = target.shortcutsByDevices
         let padsWere = target.deviceControllers
@@ -2966,6 +2983,56 @@ package final class StreamCoordinator {
         }
     }
 
+    // MARK: Automatic Frame Rate (docs/auto-frame-rate-plan.md)
+
+    /// The most device `id` could have now: the rate it asks for under this Mac's Frame Rate, the software encoder's most and the display that
+    /// shows, whatever any connection carries.
+    private func mostRate(asked ask: Int?) -> Int {
+        streamRate(for: active, wanted: StreamRate.ruling(asked: ask, limit: maxFPS, software: useSoftwareEncoder ? softwareMost : nil, displayHz: nil).rate)
+    }
+
+    /// The rate Sill's own display for a window is made at: the stream's, but the devices' whole one while Automatic holds that lower. A step
+    /// never makes the display again (the window would go home and come back); the capture takes every second refresh of it, or third or fourth.
+    private func stageRate(for source: StreamSource) -> Int {
+        guard autoRates.holds else { return fps }
+        return streamRate(for: source, wanted: StreamRate.ruling(asked: clientFPS.filter { asks($0.key) }.values.max(), limit: maxFPS,
+                                                                 software: useSoftwareEncoder ? softwareMost : nil, displayHz: nil).rate)
+    }
+
+    /// What goes on now that keeps Automatic from counting a second or taking a step (AutoFrameRates.Now).
+    private func autoNow(_ id: ObjectIdentifier) -> AutoFrameRates<ObjectIdentifier>.Now {
+        .init(streams: active != .none && encoder != nil && !placeholderStreams && !shuttingDown,
+              changing: switching || virtualDesktopChanging || virtualDesktopResizing || releasingHeadless || pendingConfig != nil || flipWait != nil
+                  || encoder?.isDead == true || (virtualDesktopShown && followDue(now: CFAbsoluteTimeGetCurrent()) != nil),
+              recording: status.snapshot.devices.contains { $0.recording },
+              watched: asks(id))
+    }
+
+    /// A second of a device whose Frame Rate is Automatic: its rule may take a step, which starts the stream again at the new rate, as a change of
+    /// Frame Rate does. Nothing is awaited between the look at what goes on and the restart, so no other one can begin in between; a pick or a
+    /// setting that comes during the restart waits for it, as for any (`handlePick`, `applyPending`). Beside a faster device the stream stays as it
+    /// is and this one is sent fewer of its frames (DevicePace).
+    private func autoSecond(_ id: ObjectIdentifier, _ second: AutoFrameRate.Second, keyframe: Int) async {
+        guard let ask = clientFPS[id] else { return }
+        let screens = [viewports[id].flatMap(Self.screenHz), streamDisplayHz.map { Int($0.rounded()) }].compactMap { $0 }
+        let now = autoNow(id), steps = now.counts ? AutoFrameRate.steps(top: mostRate(asked: ask), screens: screens) : []
+        let before = sentRate(id)
+        guard let move = autoRates.close(id, second, load: .init(bitrate: bitrate, keyframe: keyframe), steps: steps, now: now) else { return }
+        Stats.shared.bump(move.to < move.from ? "rate.down" : "rate.up")
+        let rate = streamRate(for: active)
+        // One that changes nothing for the device (beside a faster one, on an encoder whose frames all build on each other) says nothing.
+        if rate != fps || sentRate(id) != before { print(AutoFrameRate.line(move, device: deviceName(id: id))) }
+        guard rate != fps else { paceDevices(); return }
+        autoSteps = true
+        await select(active)
+        autoSteps = false
+    }
+
+    /// What device `id` is sent of the stream that runs.
+    private func sentRate(_ id: ObjectIdentifier) -> Int {
+        DevicePace.sent(asks: askedNow[id] ?? fps, stream: fps, layers: encoder?.leavesFrames == true)
+    }
+
     // MARK: Client messages
 
     /// `arrived`: the lock's reading as the network queue read the message (StreamServer.onMessage).
@@ -3228,6 +3295,8 @@ package final class StreamCoordinator {
             viewports[id] = v; newestViewport = id      // Sill's own display is sized to a device's (VirtualDesktopSize)
             virtualDesktopViewport(v, before: before, from: id)   // the Virtual Desktop follows its matched device's space (rule A)
             clientFPS[id] = v.fps ?? 60
+            autoRates.says(id, automatic: v.autoFrameRate == true, asks: v.fps ?? 60)
+            server.watchSeconds(of: autoRates.ids)
             // The flip its connection made waited for this, its rate (`flipAwaits`): the restart the
             // rate needs takes the flip too, and the flip alone restarts once when the rate needs none.
             let flipWaited = flipWait == id
@@ -4543,6 +4612,7 @@ package final class StreamCoordinator {
             // Settings, or a flip between the home and the away quality, that came in meanwhile; a
             // no-op when the pick's select commits them first.
             if pendingConfig != nil || (awayWanted != awayRunning && flipWait == nil) { Task { @MainActor in await self.applyPending() } }
+            if !autoSteps { autoRates.restarted() }
             // A stream that did not start (its window gone, capture refused): nothing streams, so
             // the links have nothing to be judged at, and a window sized for it goes back.
             if active == .none { judgeLinks(nil); restoreFits(keeping: nil) }
@@ -4770,7 +4840,7 @@ package final class StreamCoordinator {
                     // Sill's own display is 2x: the knob, as before (CaptureScale.virtualDisplay).
                     let stageScale = CaptureScale.effective(knob: captureScale, displayScale: CaptureScale.virtualDisplay)
                     let prepared = try await stage.prepare(window: w, wanted: want.size, envelope: want.envelope, captureScale: stageScale,
-                                                           refreshHz: fps, home: home, explicitPick: bringForward,
+                                                           refreshHz: stageRate(for: source), home: home, explicitPick: bringForward,
                                                            fills: config.fillPicture)
                     _ = fits.take(id)     // the stage puts it back from now on; a staging that failed keeps the record
                     guard !shuttingDown else { stage.release(); active = .none; broadcastList(); return }
@@ -5397,7 +5467,7 @@ package final class StreamCoordinator {
         let shown = hdrShown(source) ?? HDRPolicy.Shown.none
         let enc = try HEVCEncoder(width: width, height: height, fps: fps, bitrate: streamBitrate, prioritizeSpeed: prioritizeSpeed,
                                   software: useSoftwareEncoder, hdr: hdr, room: shown.said,
-                                  layers: DevicePace.wantsLayers(asks: Array(clientFPS.values), stream: fps))
+                                  layers: DevicePace.wantsLayers(asks: Array(askedNow.values), stream: fps))
         enc.onLayersRefused = { [weak self] in Task { @MainActor in self?.publishSettings() } }
         enc.onHung = { [weak self, weak enc] in
             Task { @MainActor in
@@ -5478,8 +5548,9 @@ package final class StreamCoordinator {
     /// encoder makes frames that can be. As a device comes, goes, asks for another rate or as a stream starts.
     private func paceDevices() {
         guard active != .none, let encoder else { return }
-        server.setPaces(clientFPS, stream: fps)
-        encoder.setLayers(DevicePace.wantsLayers(asks: Array(clientFPS.values), stream: fps))
+        let asked = askedNow
+        server.setPaces(asked, stream: fps)
+        encoder.setLayers(DevicePace.wantsLayers(asks: Array(asked.values), stream: fps))
         publishSettings()        // each device's own rate (`settingsState`)
     }
 
@@ -10379,9 +10450,10 @@ package final class StreamCoordinator {
             state.settings.hdr = nil
         }
         // Its own rate of the stream, which its screen, its sound and Stats for Nerds go by (DevicePace).
-        if let stream = state.stream, let asks = clientFPS[id], encoder?.leavesFrames == true {
+        if let stream = state.stream, let asks = askedNow[id], encoder?.leavesFrames == true {
             state.stream?.fps = DevicePace.sent(asks: asks, stream: stream.fps, layers: true)
         }
+        state.autoFrameRate = true
         state.frameRates = SettingsChoices.maxFPS     // 30 (#489), 40 and 80 too: a device offers them only to a Mac that says so
         // The microphone's word for this connection (MicrophoneReceiver), while the list says `microphone`.
         if micAdvertised != nil { state.microphone = micStates[id] }
