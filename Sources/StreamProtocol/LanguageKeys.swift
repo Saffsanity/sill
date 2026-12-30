@@ -13,6 +13,10 @@ import Foundation
 // iPad's own keyboards with them if one of them is Japanese or Korean (ForwardedKeys.goesAsKey,
 // iOSClient/KeyChords.swift). With ⌘, ⌃ or ⌥ held they are keys to every Mac, as every key's chord is.
 //
+// iPadOS keeps both to itself while something that takes text holds the keyboard: pressed with none of ⌘, ⌃ and ⌥
+// they never come to `pressesBegan`, whether or not it has a keyboard to switch to. The device hears them from
+// GameController instead (ForwardedKeys.languageKey).
+//
 // Pure: Foundation only. Checked with the device's rule and the Mac's keys (Tests/checks/key-strokes) and the
 // host's window lists (Tests/checks/key-repeat).
 public enum LanguageKeys {

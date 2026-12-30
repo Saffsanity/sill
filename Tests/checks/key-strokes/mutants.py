@@ -10,6 +10,8 @@ ISO = "Sources/StreamProtocol/ISOKeys.swift"
 LANG = "Sources/StreamProtocol/LanguageKeys.swift"
 UP = "        } else {\n            down[usage] = nil\n            flags = heldFlags\n        }\n"
 MOD = "            down[usage] = isDown ? device : nil\n            flags = heldFlags\n"
+# The line of `commanded` before the two it shares with its neighbours in KeyChords.swift: its own, so what follows it is too.
+COMMANDED = "let press = began(usage, modifiers: modifiers, typing: .text) else { return [] }\n"
 MUTANTS = [
     # A key's up
     ("a key's up carries the device's modifiers (the Spotlight key's stuck command)", STROKES, UP, UP.replace("flags = heldFlags", "flags = said")),
@@ -222,8 +224,10 @@ MUTANTS = [
     ("the command sends while the press holds the key down", CHORDS,
      "guard !down.contains(usage), let press = began(usage, modifiers: modifiers, typing: .text) else { return [] }",
      "guard let press = began(usage, modifiers: modifiers, typing: .text) else { return [] }"),
-    ("the command's key goes down without its up", CHORDS, "return [press] + (ended(usage).map { [$0] } ?? [])", "return [press]"),
-    ("the command's time forgotten", CHORDS, "        commandedAt[usage] = time\n", ""),
+    ("the command's key goes down without its up", CHORDS,
+     COMMANDED + "        commandedAt[usage] = time\n        return [press] + (ended(usage).map { [$0] } ?? [])",
+     COMMANDED + "        commandedAt[usage] = time\n        return [press]"),
+    ("the command's time forgotten", CHORDS, COMMANDED + "        commandedAt[usage] = time\n", COMMANDED),
     ("a swallowed press not remembered", CHORDS, "            swallowed.insert(usage)\n            return .swallow", "            return .swallow"),
     ("a swallowed press's up to the text system", CHORDS, "        if swallowed.remove(usage) != nil { return .swallow }\n", ""),
     ("a swallowed press's up swallowed for ever", CHORDS, "if swallowed.remove(usage) != nil { return .swallow }",
@@ -415,6 +419,15 @@ MUTANTS = [
      "macHasLanguageKeys: macHasLanguageKeys).map { .send($0) } ?? .text", "macHasLanguageKeys: false).map { .send($0) } ?? .text"),
     ("a key's down ignores whether the Mac has Kana and Eisu", CHORDS,
      "macHasLanguageKeys: macHasLanguageKeys) else { return nil }", "macHasLanguageKeys: false) else { return nil }"),
+    # How they come: GameController's word, iPadOS keeping their press (#480)
+    ("Kana and Eisu only by their press (as before: they never reach the Mac)", CHORDS, "        guard LanguageKeys.usages.contains(usage), !down.contains(usage),\n", "        guard false, LanguageKeys.usages.contains(usage), !down.contains(usage),\n"),
+    ("Kana under the iPad's own Japanese keyboard", CHORDS, "usage != LanguageKeys.kana || macTypesAll || !keyboards.contains(where: { $0.hasPrefix(\"ja\") }),\n", "true,\n"),
+    ("Kana kept back while the Mac types all of it", CHORDS, "usage != LanguageKeys.kana || macTypesAll || ", "usage != LanguageKeys.kana || "),
+    ("Eisu kept back with a Japanese keyboard on the iPad", CHORDS, "usage != LanguageKeys.kana || macTypesAll", "macTypesAll"),
+    ("a chord of Kana or Eisu taken from its press (a modifier latched on the key row lost)", CHORDS, "              held & KeyModifiers.shortcutMakers.rawValue == 0,\n", ""),
+    ("Kana's press and GameController's word both sent, the press first", CHORDS, "guard LanguageKeys.usages.contains(usage), !down.contains(usage),", "guard LanguageKeys.usages.contains(usage),"),
+    ("Kana's press and GameController's word both sent, the word first", CHORDS,
+     "macHasLanguageKeys: macHasLanguageKeys) else { return [] }\n        commandedAt[usage] = time\n", "macHasLanguageKeys: macHasLanguageKeys) else { return [] }\n"),
     # Which Mac has them, and which usages they are
     ("a Mac with the ISO keys alone has Kana and Eisu (keyRepeat 2: the keys it drops sent to it)", LANG,
      "    public static let generation = 3", "    public static let generation = 2"),

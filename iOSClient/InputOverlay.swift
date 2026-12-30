@@ -1884,6 +1884,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             follow.took(textInputMode?.primaryLanguage, at: ProcessInfo.processInfo.systemUptime)
             keyboardProxy?.became(self, automatic: askedAutomatic)
             KeyboardFrameMonitor.shared.holds(self, true)
+            HardwareKeyboardMonitor.shared.holds(self, true)
             #if DEBUG
             if KeyboardShowPath.lateModeRead, !automatic {
                 print("keyboard: -SillKeyboardModeRead late: the input mode read 0.6 s after the ask")
@@ -1919,6 +1920,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             sendTurn()
             keyboardProxy?.resigned(self)
             KeyboardFrameMonitor.shared.holds(self, false)
+            HardwareKeyboardMonitor.shared.holds(self, false)
             if isFocused { setNeedsFocusUpdate() }      // the focus goes with the keyboard (PictureFocus)
         }
         return resigned
@@ -2097,6 +2099,24 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         forgetTyped()
         events.forEach(send)
         consumeLatch()
+    }
+
+    /// When a hardware key last came to this view: with two Sill windows on screen, the one the keyboard types in
+    /// (`HardwareKeyboardMonitor.languageKey`).
+    private(set) var lastPressAt = 0.0
+
+    /// Kana or Eisu pressed on the hardware keyboard, which iPadOS keeps from `pressesBegan` (`ForwardedKeys.languageKey`, #480).
+    fileprivate func languageKey(_ usage: UInt16) {
+        guard takesEscape else { return }
+        let typing = keyTyping
+        let events = forwarded.languageKey(usage, typing: typing, macHasLanguageKeys: macHasLanguageKeys(), macTypesAll: macTypesAll,
+                                           keyboards: UITextInputMode.activeInputModes.compactMap(\.primaryLanguage),
+                                           at: ProcessInfo.processInfo.systemUptime)
+        Self.hwkey(usage, down: true, via: "GameController", to: events.isEmpty ? "iPadOS's" : "to the Mac", note: typingNote(typing))
+        guard !events.isEmpty else { return }
+        setOwnPointer(nil, .none)
+        forgetTyped()
+        events.forEach(send)
     }
 
     /// DEBUG: every hardware key this view sees, and which way it went ("hwkey: usage 41 down via
@@ -2308,7 +2328,10 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         // A hardware key hides this device's pointer, as typing does (`setOwnPointer`).
-        if presses.contains(where: { $0.key != nil }) { setOwnPointer(nil, .none) }
+        if presses.contains(where: { $0.key != nil }) {
+            setOwnPointer(nil, .none)
+            lastPressAt = ProcessInfo.processInfo.systemUptime
+        }
         // Capitals turned since the key before Caps Lock: that press switched no keyboard, and none is waited for.
         for press in presses {
             guard let key = press.key else { continue }
@@ -2804,17 +2827,15 @@ final class HardwareKeyboardMonitor: ObservableObject {
         let center = NotificationCenter.default
         center.addObserver(forName: .GCKeyboardDidConnect, object: nil, queue: .main) { [weak self] _ in self?.connected(true) }
         center.addObserver(forName: .GCKeyboardDidDisconnect, object: nil, queue: .main) { [weak self] _ in self?.connected(false) }
-        #if DEBUG
-        installProbe()
-        #endif
+        listen()
     }
 
     private func connected(_ now: Bool) {
         #if DEBUG
         print("keyboard: GameController says a keyboard is \(now ? "attached" : "gone")"
               + (Self.override.map { " (-SillHardwareKeyboard \($0 ? 1 : 0) keeps it \($0 ? "attached" : "gone"))" } ?? ""))
-        if now { installProbe() }
         #endif
+        if now { listen() }
         let effective = HardwareKeyboardPolicy.isAttached(coalesced: now,
                                                           isiOSAppOnMac: ProcessInfo.processInfo.isiOSAppOnMac,
                                                           override: Self.override)
@@ -2836,13 +2857,35 @@ final class HardwareKeyboardMonitor: ObservableObject {
         attached = now
     }
 
-    private func installProbe() {
-        guard UserDefaults.standard.bool(forKey: "SillKeyProbe") else { return }
-        GCKeyboard.coalesced?.keyboardInput?.keyChangedHandler = { _, _, code, pressed in
-            InputOverlayView.hwkey(UInt16(truncatingIfNeeded: code.rawValue), down: pressed, via: "GameController")
+    private static let probe = UserDefaults.standard.bool(forKey: "SillKeyProbe")
+    #endif
+
+    /// The input views that are first responder, one to each Sill window at most.
+    private let holders = NSHashTable<InputOverlayView>.weakObjects()
+
+    func holds(_ view: InputOverlayView, _ now: Bool) {
+        if now { holders.add(view) } else { holders.remove(view) }
+    }
+
+    /// GameController's word of each key, for the two iPadOS keeps from the app (`LanguageKeys`): on an iPad and an iPhone. On a
+    /// Mac running the iPad app macOS itself switches with them.
+    private func listen() {
+        guard !ProcessInfo.processInfo.isiOSAppOnMac else { return }
+        GCKeyboard.coalesced?.keyboardInput?.keyChangedHandler = { [weak self] _, _, code, pressed in
+            let usage = UInt16(truncatingIfNeeded: code.rawValue)
+            #if DEBUG
+            if Self.probe { InputOverlayView.hwkey(usage, down: pressed, via: "GameController") }
+            #endif
+            guard pressed, LanguageKeys.usages.contains(usage) else { return }
+            self?.languageKey(usage)
         }
     }
-    #endif
+
+    /// To the window the keyboard types in: the one in front, and of two side by side the one that had the last key.
+    private func languageKey(_ usage: UInt16) {
+        holders.allObjects.filter { $0.window?.isKeyWindow == true && $0.window?.windowScene?.activationState == .foregroundActive }
+            .max { $0.lastPressAt < $1.lastPressAt }?.languageKey(usage)
+    }
 }
 
 /// Where the software keyboard is: as UIKit reports it (`frame`, the end frame of its notifications, in
