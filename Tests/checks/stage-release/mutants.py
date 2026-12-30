@@ -109,7 +109,7 @@ MUTANTS = [
      "            } else if"),
     (SIZER, "W10 the frame as it was read, wherever the displays are", "            case .at(let frame): return frame\n", "            case .at: return readFrame\n"),
     (SIZER, "W11 the displays not read with the window's frame", ",\n                         displays: Self.displaysNow())", ")"),
-    (SIZER, "W12 another home without its displays", ",\n                      displays: displays.isEmpty ? [] : StageRelease.others(WindowSizer.displaysNow(), than: gone ?? kCGNullDirectDisplay))", ")"),
+    (SIZER, "W12 another home without its displays", ",\n                                  displays: displays.isEmpty ? [] : StageRelease.others(WindowSizer.displaysNow(), than: gone ?? kCGNullDirectDisplay))", ")"),
     (STAGE, "W13 a picked window found on Sill's display goes back to it", "            p = p.homed(at: home)\n", ""),
     (STAGE, "W14 where it came to rest kept as bare points", "settled = listed.map { w.placement.homed(at: $0, off: d.displayID) }", "settled = w.placement"),
     (STAGE, "W17 where it came to rest noted with Sill's display", "w.placement.homed(at: $0, off: d.displayID)", "w.placement.homed(at: $0)"),
