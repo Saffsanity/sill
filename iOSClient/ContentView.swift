@@ -33,8 +33,10 @@ struct ContentView: View {
             HDRCompareView(right: right)    // -SillHDRCompare 2: one picture in two halves that say another brightness, with no Mac
         } else if let gallery = QuickWidgetGallery.asked {
             gallery                         // -SillWidgetGallery light|dark|tinted|clear: Sill's widgets on one page, with no Mac
+                .onAppear { ScreenReport.start(screen: .zero) }
         } else if let gallery = LiveActivityGallery.asked {
             gallery                         // -SillLiveGallery light|dark: Sill's Live Activity in every state on one page, with no Mac
+                .onAppear { ScreenReport.start(screen: .zero) }
         } else if let spec = LayoutHarness.Spec.fromLaunchArguments {
             // The harness gets the app's own client so `-SillLive 1` can put a real session inside
             // the fake screen; without that argument it never touches it.
@@ -490,6 +492,10 @@ struct ContentView: View {
 ///   it, then what the clipboard holds ("ax: performed “Copy” on “Sill version 0.6.2, build 1400”:
 ///   true; the clipboard holds “Sill 0.6.2 (1400)”"): a private simulator only (it writes that
 ///   simulator's clipboard, and Simulator.app, while it runs, can share it with the Mac's).
+/// * `-SillScreenReport <word>` — once the mock's screen has come to rest, what is on it (each accessibility element's
+///   words, kind and place, the scroll views, the safe area) in tmp/screen-report.json, for the sweep's photos
+///   (ScreenReport; the same `defaults write` as above first, else it has no elements); `-SillScreenReportAfter S` not
+///   before S seconds.
 /// * `-SillAppVersion <v>` and `-SillAppBuild <b>` — the version label at the bottom of the connect
 ///   screen and of the Settings panel (VersionLabel.shown) shows these instead of the bundle's
 ///   CFBundleShortVersionString and CFBundleVersion (an empty one: as if the bundle had none), so a
@@ -1057,7 +1063,10 @@ struct LayoutHarness: View {
     }
 
     var body: some View {
-        if spec.device { onDevice } else { fakeScreen }
+        Group {
+            if spec.device { onDevice } else { fakeScreen }
+        }
+        .onAppear { ScreenReport.start(screen: spec.size) }     // -SillScreenReport
     }
 
     /// `-SillLayout device`: the mock's screen as the app shows its own (ContentView's `app`), the hinge and the safe
@@ -1090,6 +1099,7 @@ struct LayoutHarness: View {
                     .modifier(MockHardware.Clip())
                     .padding(1)
                     .background(Color(hex: 0x333333))
+                    .modifier(NoScrollEdge(on: fit.turned))
                     .rotationEffect(.degrees(fit.turned ? 90 : 0))
                     // Only the drawing shrinks: the stream screen still lays out at the fake size.
                     .scaleEffect(fit.scale)
@@ -1114,6 +1124,15 @@ struct LayoutHarness: View {
                 live.startRemote()
                 live.connectFromLaunchArgument()
             }
+        }
+    }
+
+    /// iOS 26's scroll edge effect goes by the window, not by the turned drawing, and there blurs most of a list as no device
+    /// does (docs/steps/2026-11-18-settings-pane.md): left out where the fake screen is turned.
+    private struct NoScrollEdge: ViewModifier {
+        let on: Bool
+        @ViewBuilder func body(content: Content) -> some View {
+            if #available(iOS 26.0, *), on { content.scrollEdgeEffectHidden(true, for: .all) } else { content }
         }
     }
 

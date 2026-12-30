@@ -8,6 +8,8 @@ instead of a new one per agent, one build per commit, one simulator booted at a 
                                                   left shut down
     Scripts/agent-simulators.sh list              them, their state and their size on disk
     Scripts/harness-photos.sh CASES [options]     photograph each case of the CASES file
+    Scripts/harness-photos.sh --sweep [NAME]      the app's screens on every device, what changed and what looks
+                                                  wrong, from one list in the repository (sweep.py; --sweep --help)
 
 Options of harness-photos.sh:
     --commit REV      the commit to photograph (default HEAD). Its committed tree is built, never the
@@ -253,7 +255,22 @@ def simulators(argv):
             print(f"builds: {len(os.listdir(builds))} in {builds}, {size_of(builds) / 1e9:.2f} GB; "
                   f"DerivedData {size_of(os.path.join(CACHE, 'DerivedData')) / 1e9:.2f} GB")
         return 0
-    die("usage: Scripts/agent-simulators.sh create|list", 2)
+    if cmd == "create-sweep":
+        # The sweep's devices that have no simulator of their own yet (sweep.devices' own=). About 2.4 GB each once booted:
+        # on Noah's word alone, as every simulator on this Mac is.
+        if "--noah-said-yes" not in argv:
+            die("refused: a new simulator is Noah's to allow. With his yes: Scripts/agent-simulators.sh create-sweep --noah-said-yes", 2)
+        sys.path.insert(0, HERE)
+        import sweep_plan
+        wanted = [d for d in sweep_plan.read_devices(open(os.path.join(HERE, "sweep.devices")).read(), list(DEVICES)).values() if d["own"]]
+        missing = [d for d in wanted if not [s for s in devices() if s["name"] == d["own"]]]
+        need_disk(f"{len(missing)} simulators", FIRST_BOOT_GB * len(missing))
+        for d in missing:
+            udid = run(["xcrun", "simctl", "create", d["own"], f"com.apple.CoreSimulator.SimDeviceType.{d['type']}",
+                        f"com.apple.CoreSimulator.SimRuntime.{d['runtime']}"]).stdout.strip()
+            say(f"{d['own']}: created, {udid}, {d['runtime']}, shut down")
+        return 0
+    die("usage: Scripts/agent-simulators.sh create|list|create-sweep", 2)
 
 
 def others_booted(mine):
@@ -729,4 +746,8 @@ def photos(argv):
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "simulators":
         sys.exit(simulators(sys.argv[2:]))
+    if "--sweep" in sys.argv[1:]:
+        sys.path.insert(0, HERE)
+        import sweep
+        sys.exit(sweep.sweep([a for a in sys.argv[1:] if a != "--sweep"]))
     sys.exit(photos(sys.argv[1:]))

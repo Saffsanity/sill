@@ -1,0 +1,111 @@
+# What a sweep photographs (harness-photos.sh --sweep; sweep.py reads it, docs/BUILD-AND-RUN.md says how). A new screen of
+# Sill's gets its line here, once, and every device has it from then on.
+#
+# screen NAME [@TAG…] [on=DEVICE.POSE,…] [wait=S] [needs=WORD] [moves] ARGUMENTS
+#     The mock's arguments (docs/BUILD-AND-RUN.md). {look} becomes light or dark, for the few screens that have a light look:
+#     every other screen of Sill is dark whatever the device says, so it is photographed once. wait= the least seconds before
+#     the photo, for a screen that opens something by itself. A screen whose -Sill… arguments, or needs=, the commit does
+#     not have is left out, and the report says so: a line can be here before its branch is merged.
+#     moves: a clock runs on it, so it is photographed as it is and never compared.
+# set NAME ARGUMENTS          settings changed together
+# text NAME CATEGORY          a text size
+# language CODE LOCALE        left out while the commit has no words in it
+# sweep NAME screens=… on=… [set=…] [text=…] [language=…]
+#     Every combination, one line or several; a photo that two lines ask for is taken once. screens= takes names, @tags and *.
+# known 'RULE' 'PHOTO' 'WORDS' : why     what a rule finds and is meant so (both as file patterns, * for anything)
+
+# The connect screen.
+screen connect           @quick @words    -SillConnectCase methods
+screen connect-add       @first @words    -SillConnectCase addmac
+screen connect-update                     -SillConnectCase update -SillAppStoreURL https://apps.apple.com/app/id000000000
+screen connect-list                       -SillConnectCase methods -Sill.connectionStyle list
+# The picture with the bar.
+screen stream            @quick @words    -SillPictureFill 1
+screen desktop           @first           -SillMockVirtualDesktop 1 -SillPictureFill desktop wait=3
+screen lights                             -SillWindowMenu 2
+screen menus             @first           -SillMenusOpen 1 wait=3
+screen full-screen       @first           -SillFullScreen 1 -SillPictureFill 1
+screen stats                              -SillStats full -SillPictureFill 1
+# Apps.
+screen apps              @quick @words    -SillDrawer 1 -SillAppsMore 1 -Sill.favoriteApps '{"name:Mac mini"=("com.apple.mail","com.apple.iCal","com.apple.Music");}'
+# The key row, its editor, Laptop Keyboard, the software keyboard.
+screen keys              @quick           -SillMicCase inuse -SillCameraCase inuse -Sill.shareCamera 1 -Sill.arrowKeys 1 -Sill.functionKeys 1
+screen keys-end                           -SillMicCase inuse -SillCameraCase inuse -Sill.shareCamera 1 -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillKeyScroll end
+screen key-row-editor    @first @words    needs=SillKeyRowEditor -SillSettings 1 -SillSettingsPage bar -Sill.keyRowTapped 1 -SillKeyRowEditor own,mac,more wait=2
+screen laptop-keyboard   @quick on=duo.laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 needs=LaptopKeyboard
+screen keyboard          @first on=*.up,duo.closed,duo.open,duo.laptop -SillHardwareKeyboard 0 -SillKeyboardToggle 1.5 wait=4
+# The Touch Controller.
+screen controller        @quick           -SillTouchPad 1 -SillPictureFill 1
+screen controller-full                    -SillFullScreen 1 -SillTouchPad 1 -SillPictureFill 1
+# Settings: the first screen, its end, every menu's page.
+screen settings          @quick @words @large -SillSettings 1
+screen settings-end      @first @words    -SillSettings 1 -SillSettingsEnd 1
+screen settings-picture  @quick @words @large -SillSettings 1 -SillSettingsPage picture -SillSettingsCase vdeskon
+screen settings-sound    @first @words    -SillSettings 1 -SillSettingsPage sound -SillMicCase inuse -SillCameraCase inuse -Sill.shareCamera 1
+screen settings-touch    @first @words @large -SillSettings 1 -SillSettingsPage touch
+screen settings-bar      @first @words    -SillSettings 1 -SillSettingsPage bar needs=SillKeyRowEditor
+screen settings-keyboard @first @words    -SillSettings 1 -SillSettingsPage keyboard
+screen settings-controllers @first @words -SillSettings 1 -SillSettingsPage controllers -Sill.gameController 1 -Sill.touchController 1
+screen settings-pencil   @first @words on=ipad-* -SillSettings 1 -SillSettingsPage pencil -Sill.pencilPressure 1
+screen settings-files    @first @words    -SillSettings 1 -SillSettingsPage files -SillFilesHost gives -SillSyncHost on -Sill.syncFolder 1
+screen settings-recording @first @words   -SillSettings 1 -SillSettingsPage recording
+screen settings-connection @first @words  -SillSettings 1 -SillSettingsPage connection
+screen settings-look     @first @words    -SillSettings 1 -SillSettingsPage look
+screen settings-about    @first @words    -SillSettings 1 -SillSettingsPage about
+screen connection-test                    -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest weak
+screen connection-figures                 -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep figures -SillConnectionTest good
+# The tours.
+screen tour-bar          @quick @words    -SillTourState fresh -SillTour bar wait=3
+screen setup-welcome     @first @words    -SillSetup welcome -SillSetupLook {look}
+screen setup-touch       @quick @words @large -SillSetup touch -SillSetupLook {look}
+screen setup-keyboard                     -SillSetup keyboard -SillSetupLook {look}
+screen setup-sound                        -SillSetup sound -SillSetupLook {look}
+screen setup-desktop     @first           -SillSetup desktop -SillSetupLook {look}
+screen setup-icon                         -SillSetup icon -SillSetupLook {look}
+screen setup-find        @first @words    -SillSetup find -SillSetupLook {look}
+# Sheets and notices.
+screen pair-overlay                       -SillScanOverlay 1
+screen link-behind       @first @words    -SillLinkLine behind -SillPictureFill 1
+screen settings-behind                    -SillSettings 1 -SillSettingsCase linkbehind
+screen sync-notice                        -SillSyncNotice both -SillPictureFill 1
+screen recording-note                     -SillRecordingNote saved -SillPictureFill 1
+screen mac-locked        @first @words    -SillMacLocked 1
+# Sill's widgets and its Live Activity, on one page each.
+screen widgets           on=iphone-17.up,ipad-mini.side  -SillWidgetGallery {look}
+screen widgets-square    on=iphone-17.up,ipad-mini.side  -SillWidgetGallery {look},square
+screen live-activity     on=iphone-17.up  moves -SillLiveGallery {look}
+
+set everything -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillMicCase inuse -SillCameraCase inuse -Sill.shareCamera 1 -SillSound on -SillStats compact -Sill.largerPicture 1
+
+text largest UICTContentSizeCategoryAccessibilityXL
+
+language de de_DE
+language es es_ES
+language fr fr_FR
+language ja ja_JP
+language ko ko_KR
+language pt-BR pt_BR
+language zh-Hans zh_CN
+language zh-Hant zh_TW
+
+known 'under the camera' '*' 'Around the camera' : it is the ring drawn round the camera
+known overlap 'apps.*' '*Sort and Favorites*' : the Apps list is open over the key row
+known overlap 'lights.*' '*window actions*' : the window's lights are open over the key row
+known 'off the edge' 'settings-*.largest*' '*' : the first list lies a third to the side under the page that is open
+known cut 'connect*' '*of “Noah Saffer’s *' : the harness's Macs have names too long for any device, to show how they are cut
+
+# quick: what a change most often breaks, English, on each kind of device the way it is mostly held.
+sweep quick screens=@quick on=iphone-17.up,iphone-se.up,ipad-mini.side,duo.closed,duo.laptop,duo.open-side
+sweep quick screens=stream,settings on=iphone-17.side,ipad-mini.up,duo.closed-side,duo.book,duo.open
+
+# full: every screen on the devices people have most, the ones most likely to break where the room is less or other, the
+# quick ones everywhere else, and the settings and the text size changed.
+sweep full  screens=* on=iphone-17.up,ipad-mini.side,duo.closed,duo.laptop,duo.open-side
+sweep full  screens=@quick,@first on=iphone-17.side,iphone-se.up,duo.closed-side,duo.book
+sweep full  screens=@quick on=*
+sweep full  screens=stream,apps,settings set=everything on=iphone-17.up,iphone-se.up,ipad-mini.side,duo.closed,duo.laptop
+sweep full  screens=@large,connect,apps text=largest on=iphone-17.up,iphone-se.up,ipad-mini.side,duo.closed,duo.book
+sweep full  screens=@quick language=de on=iphone-se.up,duo.closed
+
+# languages: every screen with sentences on a narrow and a wider screen, in every language.
+sweep languages screens=@words language=* on=iphone-se.up,duo.closed

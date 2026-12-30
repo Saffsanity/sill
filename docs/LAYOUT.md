@@ -2674,7 +2674,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   or flat on its side, an iPad on its side; `Turned`, the slide; `OpenRow`, the row whose page is open beside it; read by
   `Tests/checks/settings-look`; pbxproj A7C1/F7C1), `SettingsLook` (the four looks of the first screen,
   `standard` the one Sill has, three offered to Noah on 2026-12-22: its footnotes, its menus' cards and the words under
-  their names; pure, `Tests/checks/settings-look`; pbxproj A6B2/F6B2), `SettingsHarness` (DEBUG `-SillSettingsGo`: Settings' moves at
+  their names; pure, `Tests/checks/settings-look`; pbxproj A6B2/F6B2), `ScreenReport` (DEBUG `-SillScreenReport`: what is on the harness's screen once at rest, for the sweep; pbxproj 5EEA/5EEF), `SettingsHarness` (DEBUG `-SillSettingsGo`: Settings' moves at
   set times for photos; pbxproj A6B0/F6B0), `SettingsMenus` (Settings' first screen and its menus: every group of rows, `Row`, on
   exactly one page or the first screen, each page's order, which menus show here, `Here`, their summaries, the two
   parts of a screen and how they go around the fold, the pages side by side, `Leaf` and `leaves`, where each `-SillSettingsScroll` key and `-SillSettingsPage`
@@ -3241,3 +3241,6 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   sheets of twelve (`contactsheet.swift`). `main-ipad-mini.cases`, `main-ipad-pro.cases` and `main-iphone.cases`: the
   screens a person sees most, upright, on their side and in Split View and Slide Over, 71, 71 and 67 photos
   (docs/steps/2026-12-24-sim-273.md: what would be a fault in each). Its rules are checked by `Tests/checks/harness-photos`.
+  `--sweep` (docs/BUILD-AND-RUN.md, "The sweep"): `sweep.py` runs it, `sweep_plan.py` is its pure half (the plan, the geometry,
+  the rules of what looks wrong), `sweep_report.py` the page, `sweeppic.swift` the pictures (turned, cut, made small, compared,
+  read), `sweep.devices` the devices and poses, `sweep.matrix` Sill's screens; checked by `Tests/checks/harness-sweep`.
