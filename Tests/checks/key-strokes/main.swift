@@ -2676,6 +2676,14 @@ do {
         for m in [uLCmd, uLCtrl, uLOpt] {
             let flag = KeyModifiers.flag(forKey: m)!.rawValue
             check(strike(u, held: [m]) == [key(u, true, flag), key(u, false, flag)], "usage \(u) with a chord's modifier: once, by its press: \(strike(u, held: [m]))")
+            // By its press and not by GameController's word, which knows the keyboard's own modifiers alone: the press takes along
+            // what is latched on the key row (RowTyping.carrying) and spends it, and a press swallowed for the word would do neither.
+            var f = ForwardedKeys()
+            _ = f.pressed(m, modifiers: flag, at: 1, typing: .keys)
+            let word = f.languageKey(u, typing: .keys, macHasLanguageKeys: true, macTypesAll: false, keyboards: ["en-US"], at: 1.3)
+            let press = f.pressed(u, modifiers: flag, at: 1.2, typing: .keys, macHasISOKeys: true, macHasLanguageKeys: true)
+            check(word.isEmpty && press == .send(key(u, true, flag)) && f.released(u) == .send(key(u, false, flag)),
+                  "usage \(u) with a chord's modifier: GameController's word sends nothing, the press all of it: \(word), \(press)")
         }
         check(strike(u, all: true, keyboards: ["ja-JP", "en-US"]) == [key(u, true), key(u, false)], "usage \(u) while the Mac types all of it: to the Mac, whatever the iPad has")
     }
