@@ -830,6 +830,44 @@ do {
     check(!r.box.all.dropFirst(before).contains { $0.1 == ObjectIdentifier(other) && $0.0.steps != nil }, "a device unpaired while its listing waits: no plan")
 }
 
+// MARK: - A file of the Sill Folder's that does not fit on the device (2026-12-30)
+
+do {
+    let r = Rig("no-room")
+    let c = connection()
+    let syncDir = scratch.appendingPathComponent("no-room-sync", isDirectory: true)
+    try! fm.createDirectory(at: syncDir, withIntermediateDirectories: true)
+    let archive = Data(count: 300_000), budget = Data("budget".utf8)
+    try! archive.write(to: syncDir.appendingPathComponent("Archive.zip"))
+    try! budget.write(to: syncDir.appendingPathComponent("Budget.txt"))
+    var ctx = FileHub.Context()
+    ctx.folder = r.folder; ctx.sync = true; ctx.syncPlaces = FolderSync.Places.test(syncDir)
+    ctx.peers[ObjectIdentifier(c)] = FileHub.Peer(name: "Test iPhone", paired: true, takesSync: true, key: "no-room-key")
+    r.hub.update(ctx); r.flush()
+    var offers: [FileTransfer] { r.sent.filter { $0.knownOp == .offer } }
+    func list(_ entries: [SyncEntry]) { r.offer(.syncList(folder: "0123456789abcdef", entries: entries, skipped: 0), from: c); usleep(1_050_000) }
+    list([])
+    check(offers.last?.files?.map(\.name) == ["Archive.zip", "Budget.txt"], "both offered, in their order")
+    // The device, as 0.8.0 does it: takes the offer, fills up, stops it, and lists again by itself.
+    r.offer(.accepted(transfer: offers.last!.transfer!), from: c)
+    r.offer(.cancel(transfer: offers.last!.transfer!, reason: .noRoom), from: c)
+    let asks = r.sent.filter { $0.knownOp == .syncAsk }.count
+    list([])
+    check(asks == 1 && offers.count == 2 && offers.last?.files?.map(\.name) == ["Budget.txt"], "the one that did not fit waits, the other goes: \(offers.map { $0.files?.map(\.name) ?? [] })")
+    check(r.last(.syncPlan)?.skipped == 1, "and the device is told one is left out: \(String(describing: r.last(.syncPlan)?.skipped))")
+    r.offer(.refused(transfer: offers.last!.transfer!, reason: .busy), from: c)       // it came all the same
+    let there = [SyncEntry(name: "Budget.txt", size: UInt64(budget.count), sha256: sha(budget))]
+    for _ in 0..<3 { list(there) }
+    check(offers.count == 2 && r.last(.syncPlan)?.steps?.isEmpty != false, "listed again and again: not sent again (\(offers.count) offers)")
+    // Another connection, once there may be room: tried at once.
+    r.hub.stop(connection: ObjectIdentifier(c), .lost, tellPeer: false)
+    ctx.peers[ObjectIdentifier(c)] = nil; r.hub.update(ctx); r.flush()
+    let again = connection()
+    ctx.peers[ObjectIdentifier(again)] = FileHub.Peer(name: "Test iPhone", paired: true, takesSync: true, key: "no-room-key"); r.hub.update(ctx); r.flush()
+    r.offer(.syncList(folder: "0123456789abcdef", entries: there, skipped: 0), from: again)
+    check(offers.count == 3 && offers.last?.files?.map(\.name) == ["Archive.zip"], "connected again: tried again")
+}
+
 // MARK: - The Sill Folder's transfers have a switch of their own, and leave nothing behind (the review of 2026-12-21)
 
 do {

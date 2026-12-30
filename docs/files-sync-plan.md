@@ -81,6 +81,13 @@ few optional fields. **No new message kind**, so nothing is taken from `next/KIN
   (`syncAsk`: its folder changed, or a round's transfers ended), when its own folder changed (looked at every 5 s
   while connected), and once a minute. One round at a time for each device; a round whose plan is the same as the
   last two in a row asks for no next round (a file that cannot be read never loops).
+- **A file the device cannot take waits, and the others go** (2026-12-30, `SyncUnfit`). A round's files are one transfer,
+  which ends at the first that fails, and the device lists again by itself after each: so one that did not fit was sent
+  again for as long as the device was connected, and no file after it ever arrived. Now the device's next listing says
+  which one failed. After `noRoom`, no file at least as large goes for 10 minutes (an hour, once one has waited and still
+  did not fit); after `cantSave`, not that file's same content for 10 minutes; a file that ended a transfer, one that changes while it is
+  read too, goes after the others from then on. Kept for the connection alone: a new one tries at once. The files that
+  wait are counted in the plan's `skipped`, so the device's line never says all is in sync without them.
 - **New files are read first, a second at a time** (2026-12-25). The Mac's folder is read on the queue that carries every
   file transfer. When it holds files not hashed yet, they are read in slices of about a second (one file at least), the
   queue's other work between them; the listing that asked is answered `busy` meanwhile, and its device is asked to list
