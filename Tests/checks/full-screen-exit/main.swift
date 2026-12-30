@@ -322,7 +322,7 @@ check("what is kept is kept once the look is applied, the watched window listed 
       within("appliedSeq = seq\n", "private func lookAtWindows(", catalog, ["let hidden = exit.hidden\n        visible.removeAll { hidden.contains($0.windowID) }", "exit.follow(watched: watched",
       "visible.append(leaver)\n            away.insert(leaver.windowID)", "fullScreenExit = exit\n", "lastTabs = visible.map(Self.tab)"]))
 check("it is found among every window", catalog.contains("if staged != nil || asksForAll || asksForLeaving || asksForMinimized {"))
-check("the catalog looks sooner meanwhile", catalog.contains("Task.sleep(for: soon ? .seconds(FullScreenExit.look) : Self.pollInterval)"))
+check("the catalog looks sooner meanwhile", catalog.contains("await nap(soon ? .seconds(FullScreenExit.look) : Self.pollInterval, watching: !soon)"))
 check("one given up is not held by the looks of before", host.contains("if catalog.fullScreenExit.lost != id,\n                       WindowRestore.keepsStreaming("))
 check("the picture is made again once the window rests, and not in full screen again", within("private func restartForFullScreen()", "private func bringSpaceForward(", host,
       ["if asItIs != nil, catalog.fullScreen[id] == nil {", "await restsOutOfFullScreen(id)", "await catalog.refreshWindows()", "catalog.fullScreen[id] == nil else { return }", "await select(active)"]))

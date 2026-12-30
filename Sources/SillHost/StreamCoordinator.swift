@@ -1646,6 +1646,9 @@ package final class StreamCoordinator {
             self?.server.broadcast(StreamMessage(kind: .appIcon, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
                                                  payload: ImageBlob.encodeIcon(bundleID: id, png: png)))
         }
+        catalog.buttonHeld = { [weak self] in
+            [PointerAction.leftUp, .rightUp].contains { self?.injector.isUpOfSomethingDown(.pointer($0, x: 0, y: 0)) == true }
+        }
         capture.onStopped = { [weak self] error in
             print("Capture stopped: \(error.localizedDescription)")
             // A user switch takes this session's displays away before its notifications arrive (0.12 s on
@@ -3079,6 +3082,7 @@ package final class StreamCoordinator {
             await catalog.refreshWindows()      // show the result now, not at the next poll
         case .launchApp:
             guard let req = Wire.decode(LaunchApp.self, from: message.payload) else { LostInputs.count(.undecodable, from: sender); return }
+            catalog.expectsNews(for: WindowNews.afterLaunch)
             if await refusesItself(req.bundleID, brings: false, asker: ObjectIdentifier(connection)) { return }
             // Open Apps on the Virtual Desktop: there, and nothing picked (VirtualDesktopApps.route), for a device without
             // Bring Windows to the Desktop alone (DesktopBring.launchRoute); else as before.
@@ -3092,6 +3096,7 @@ package final class StreamCoordinator {
         case .input:
             // It does not decode, or a release held back.
             guard let event = passed?.event else { LostInputs.count(input == nil ? .undecodable : .heldRelease, from: sender); return }
+            if Self.changesWindows(event) { catalog.expectsNews() }     // before it lands: what it changes comes after
             cursorShapes.used()
             let device = ObjectIdentifier(connection)
             guard let rect = currentSourceRect() else {
@@ -9859,6 +9864,15 @@ package final class StreamCoordinator {
             return
         }
         injector.chord(keyCode: keyCode, flags: flags)
+    }
+
+    /// Whether this may open, close, move or resize a window, or show another tab (WindowNews): a button either way, a key;
+    /// never typed text, a move or a scroll.
+    private static func changesWindows(_ event: InputEvent) -> Bool {
+        switch gestureInput(event) {
+        case .buttonDown, .buttonUp, .keyDown: return true
+        case .text, .pointerMove, .scroll, .keyUp: return false
+        }
     }
 
     /// Whether someone at the device would miss this input if it went nowhere (LostInputs' line): a press, a key, text; never a

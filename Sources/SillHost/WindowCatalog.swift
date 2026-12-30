@@ -573,6 +573,7 @@ final class WindowCatalog {
     private func pollLoop() async {
         while !Task.isCancelled {
             passOwed = false
+            news.looks(await Self.onScreenNow())
             await refreshWindows()
             if Task.isCancelled { break }
             onPolled?()
@@ -581,12 +582,57 @@ final class WindowCatalog {
             if passOwed { continue }
             // The watched window is on its way out of the Mac's full screen: looked for sooner (FullScreenExit).
             let soon = fullScreenExit.looksSoon(now: ProcessInfo.processInfo.systemUptime)
-            let nap = Task { _ = try? await Task.sleep(for: soon ? .seconds(FullScreenExit.look) : Self.pollInterval) }
+            await nap(soon ? .seconds(FullScreenExit.look) : Self.pollInterval, watching: !soon)
+        }
+    }
+
+    /// The wait between two passes. It ends early with `lookNow`, or when a device did something and a window changed since
+    /// (WindowNews).
+    private func nap(_ length: Duration, watching: Bool) async {
+        let end = ContinuousClock.now + length
+        while !Task.isCancelled, !passOwed {
+            let left = end - .now, watches = watching && news.watches(now: ProcessInfo.processInfo.systemUptime)
+            guard left > .zero else { return }
+            let nap = Task { _ = try? await Task.sleep(for: watches ? min(left, .seconds(WindowNews.every)) : left) }
             sleeper = nap
             await nap.value
             if sleeper == nap { sleeper = nil }
+            if watches, !Task.isCancelled, !passOwed, news.reads(await Self.onScreenNow(), watched: activeWindowID, held: buttonHeld()) {
+                Stats.shared.bump("win.news")
+                return
+            }
         }
     }
+
+    private var news = WindowNews()
+    /// Whether a device holds a mouse button down (the coordinator's to say).
+    var buttonHeld: () -> Bool = { false }
+
+    /// A device clicked, pressed a key or opened an app: its windows are watched for `seconds`.
+    func expectsNews(for seconds: Double = WindowNews.afterUse) {
+        // Asleep for the whole 2 s: up, to watch for the rest of them.
+        if news.expects(for: seconds, now: ProcessInfo.processInfo.systemUptime) { sleeper?.cancel() }
+    }
+
+    /// The apps' windows on the screens now, by the window server, off the main thread: no title, no picture. Nil where it does
+    /// not say, and on a test host that asks nothing of the screen.
+    private nonisolated static func onScreenNow() async -> Set<WindowNews.Seen>? {
+        if screenless { return nil }
+        return await withCheckedContinuation { done in
+            newsQueue.async {
+                let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+                done.resume(returning: list.map { list in
+                    Set(list.compactMap { w -> WindowNews.Seen? in
+                        guard (w[kCGWindowLayer as String] as? Int) == 0, (w[kCGWindowOwnerPID as String] as? pid_t) != ownPID,
+                              let id = w[kCGWindowNumber as String] as? CGWindowID, let bounds = w[kCGWindowBounds as String] as? NSDictionary,
+                              let frame = CGRect(dictionaryRepresentation: bounds as CFDictionary) else { return nil }
+                        return .init(id: id, frame: frame)
+                    })
+                })
+            }
+        }
+    }
+    private nonisolated static let newsQueue = DispatchQueue(label: "sill.catalog.news", qos: .userInitiated)
 
     /// Forget which thumbnails were sent and run a pass now (or right after the current one).
     private func resendAllThumbnails() {
