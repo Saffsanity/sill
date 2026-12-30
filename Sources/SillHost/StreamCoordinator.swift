@@ -535,10 +535,10 @@ package final class StreamCoordinator {
     /// the encoder fallback, a lost display): the source being restarted. Nil during a switch to
     /// another source.
     private var restartOf: StreamSource?
-    /// A device's pick of a different source that came in during that restart (`handlePick`);
-    /// taken by select's defer. Never set during a switch to another source: the device's automatic
-    /// Desktop request can land then (StreamClient's window list handling) and must not override
-    /// the user's pick.
+    /// A device's pick of a different source that came in during that restart, or during a switch to another
+    /// source (`handlePick`); taken by select's defer. Never the Desktop during a switch, unless a person asked for
+    /// certain: the device's automatic Desktop request can land then (StreamClient's window list handling) and must
+    /// not override the user's pick (PickMeanwhile).
     private var pickArrivedWhileSwitching: StreamSource?
     /// The window whose start is tried again (`startWindowAgain`): a pick of something else meanwhile is kept, and ends it.
     private var startingAgain: StreamSource?
@@ -4433,8 +4433,8 @@ package final class StreamCoordinator {
     /// While the active source restarts (a settings change, a resize, a rate change, the encoder
     /// fallback, a lost display), the pick waits for it and runs once it is done: the newest
     /// wins, and a pick of the source being restarted needs nothing. During a switch to another
-    /// source it is dropped, as before this rule existed: the device's automatic Desktop request
-    /// can land then and must not override the user's pick.
+    /// source a window waits the same way, and the Desktop is dropped: the device's automatic Desktop
+    /// request can land then and must not override the user's pick (PickMeanwhile).
     ///
     /// The host cannot tell that request from a Desktop tap. The device holds it back when the
     /// user has picked since the watched window closed (StreamClient's window list); an older
@@ -4445,6 +4445,7 @@ package final class StreamCoordinator {
     private func handlePick(_ source: StreamSource, why: SourceChange.Why?, caller: String = #function) async {
         captureRestartPicked(source)        // a pick of something else ends the host's own tries (CaptureRestart)
         if switching {
+            if keptMeanwhile(source, why: why) { return }
             if let r = restartOf ?? startingAgain, source != r || stageHold?.blocksStaging == true {
                 pickArrivedWhileSwitching = source; pickArrivedWhy = why
             }
@@ -4466,6 +4467,29 @@ package final class StreamCoordinator {
         if case .window(let id) = source, catalog.window(id: id) != nil { catalog.tabSwaps[id] = nil }
         screenRefused = nil
         await select(source, bringForward: true, why: why, caller: caller)
+    }
+
+    /// A pick while the Mac changes to another source (PickMeanwhile): true when that rule has dealt with it, false while what
+    /// streams only starts again (`handlePick`'s own). Each counts as a pick, so a minimized window picked before it, still on
+    /// its way out of the Dock, gives way. `asked`: a person asked for certain, the Desktop too.
+    private func keptMeanwhile(_ source: StreamSource, why: SourceChange.Why?, asked: Bool = false) -> Bool {
+        guard switching else { return false }
+        guard restartOf == nil, startingAgain == nil, let going = selecting?.target else {
+            if source != .desktop { picks += 1 }
+            return false
+        }
+        switch PickMeanwhile.does(desktop: source == .desktop, asked: asked, going: source == going) {
+        case .waits:
+            picks += 1
+            pickArrivedWhileSwitching = source; pickArrivedWhy = why
+            Stats.shared.bump("pick.waited")
+        case .clears:
+            picks += 1
+            pickArrivedWhileSwitching = nil; pickArrivedWhy = nil
+        case .dropped:
+            break
+        }
+        return true
     }
 
     /// Streams `source` in place of whatever streams now. Also how the host restarts the current
@@ -9113,7 +9137,17 @@ package final class StreamCoordinator {
             await handlePick(.window(id), why: .picked(device: device, fromNothing: active == .none))
             return
         }
-        if active != .desktop { await handlePick(.desktop, why: .picked(device: device, fromNothing: active == .none)) }
+        let toDesktop = SourceChange.Why.picked(device: device, fromNothing: active == .none)
+        if !keptMeanwhile(.desktop, why: toDesktop, asked: true) {
+            if active != .desktop { await handlePick(.desktop, why: toDesktop) }
+        } else if pickArrivedWhileSwitching == .desktop {
+            // Another window is opening: the Desktop comes after it, and this one is brought there then, or that one would come
+            // forward over it. Not at all if the Desktop is not what came: something else was picked meanwhile.
+            let end = CFAbsoluteTimeGetCurrent() + DesktopDisplays.askWaits
+            while pickArrivedWhileSwitching == .desktop || switching || active != .desktop, connections[asker] != nil, !shuttingDown,
+                  CFAbsoluteTimeGetCurrent() < end { try? await Task.sleep(for: .milliseconds(20)) }
+            guard (selecting?.target ?? active) == .desktop else { return }
+        }
         // On the desktop an app in full screen covers: that desktop first, for Accessibility moves nothing on it till then.
         if let id = listed, isAway(id), let w = catalog.window(id: id), await bringSpaceForward(w) { await catalog.refreshWindows() }
         // A thumbnail's window in the Dock: out of it, then brought as any.

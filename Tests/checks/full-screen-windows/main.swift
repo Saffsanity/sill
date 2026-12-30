@@ -637,7 +637,7 @@ check("a viewport sizes nothing there", host.contains("if asItIs != nil { return
 check("the menu bar is in the picture while macOS shows it", host.contains("if #available(macOS 14.2, *) { filter.includeMenuBar = true }"))
 check("the lights reach a window by its ID, listed or not", host.contains("if found == nil { found = await catalog.resolveWindow(id: cmd.id) }"))
 check("a thumbnail tapped with Bring Windows to the Desktop on: by itself at once, the Desktop not shown first",
-      host.range(of: "if let id = listed, catalog.fullScreen[id] != nil {").map { a in host.range(of: "if active != .desktop { await handlePick(.desktop, why: .picked(device: device, fromNothing: active == .none)) }").map { a.lowerBound < $0.lowerBound } ?? false } ?? false)
+      host.range(of: "if let id = listed, catalog.fullScreen[id] != nil {").map { a in host.range(of: "if !keptMeanwhile(.desktop, why: toDesktop, asked: true) {").map { a.lowerBound < $0.lowerBound } ?? false } ?? false)
 check("the list leaves the toolbar's window out and marks what is in full screen", catalog.contains("filter { $1.listable && !strips.contains($1.id) }")
       && catalog.contains("if look.fullScreen[w.windowID] != nil { info.fullScreen = true }"))
 check("the list has the windows in the Dock marked, and nothing that streams or launches one goes by them",
