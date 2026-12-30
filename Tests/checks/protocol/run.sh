@@ -9,6 +9,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../common.sh"
 if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py" "$root"; exit; fi
 swiftc -O -wmo Sources/StreamProtocol/*.swift "$here/main.swift" -o "$out/check"
+alone   # handshakes over loopback, three seconds each at most
 rm -rf "$out/data"
 mkdir -p "$out/data"
 "$out/check" "$out/data"

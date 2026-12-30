@@ -139,7 +139,7 @@ jobs:
     name: Pure checks (${{ matrix.shard }} of ${{ strategy.job-total }})
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: xcode-27
-    # 24 to 41 minutes each, by the checks' own times in 0.8's five waves. As it nears this, add a shard.
+    # 24 to 45 minutes each until 2026-12-30, one check after another; since then three at a time. As it nears this, add a shard.
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -156,10 +156,12 @@ jobs:
         with:
           version: '27'
 
-      - name: This shard's checks (Tests/checks/run-all.sh --shard)
+      # Three at once: the machine has three cores, and most checks are one compile, which is one core's work. Those that
+      # wait on real time or answer on loopback still run by themselves (run-all.sh, --jobs).
+      - name: This shard's checks (Tests/checks/run-all.sh --jobs 3 --shard)
         env:
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        run: Tests/checks/run-all.sh --shard "$SHARD"
+        run: Tests/checks/run-all.sh --jobs 3 --shard "$SHARD"
 
   ios:
     name: Sill for iPhone and iPad

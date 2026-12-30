@@ -13,4 +13,5 @@ if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py" "$roo
 rm -f "$out/check"
 "$here/build.sh" "$root" "$out/check"
 [ -x "$out/check" ] || { echo "$name: did not compile" >&2; exit 1; }
+alone   # a main thread held for a time, and what is said of it when
 "$out/check" "$root"

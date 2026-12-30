@@ -10,4 +10,5 @@ S=Sources/SillMenuBar
 swiftc -O "$S/LocalSocket.swift" "$S/AgentTools.swift" "$S/MCPFront.swift" "$S/AgentPolicy.swift" "$S/AgentWire.swift" \
     "$S/AgentLink.swift" "$S/AgentStandIn.swift" "$here/main.swift" -o "$out/check"
 [ -x "$out/check" ] || { echo "$name: did not compile" >&2; exit 1; }
+alone   # a second is the most a stop may take, and ten steps a second are counted
 "$out/check"

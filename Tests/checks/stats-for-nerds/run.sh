@@ -10,4 +10,5 @@ here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../common.sh"
 if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py"; exit; fi
 swiftc -O iOSClient/StatsForNerds.swift iOSClient/MicrophoneLevel.swift iOSClient/MicrophoneMeter.swift iOSClient/FramePace.swift iOSClient/FrameCushion.swift "$here/main.swift" -o "$out/check"
+alone   # a run loop's turns of 0.05 s
 "$out/check"

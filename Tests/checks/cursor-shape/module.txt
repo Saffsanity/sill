@@ -3,3 +3,4 @@ Sources/StreamProtocol/*.swift
 Sources/SillHost/CursorClass.swift
 Sources/SillHost/CursorShapeWatcher.swift
 Sources/SillHost/Stats.swift
+alone: polls twenty times a second, counted over 0.4 s

@@ -2763,14 +2763,14 @@ Direct Wireless Connection and remote access.
 the views: discovery and the session's path, the wire format, pairing and the
 doors, what a host takes of a device's input, the encoder's bookkeeping, where
 the layouts put things, and so on) on their own with a check each, and runs
-them: over an hour for all of them, no device, permission or encoder, so name
+them: over an hour for all of them one by one (`--jobs 4` runs four at a time), no device, permission or encoder, so name
 the ones your change touches. `--mutants` also checks that each check fails when
 its file is changed in one place (many hours). Each check says what it checks in its own folder's `README.md`, and
 `Tests/checks/list.sh` prints them all: no list of them is kept by hand, here or
 anywhere (`Tests/checks/README.md` says how to add one). CI
 (`.github/workflows/ci.yml`) runs them on every push to a pull request that is not a draft, on a
 draft only when asked (docs/release-checklist.md, "A draft is checked only when asked"), and on
-`main`, a third of them on each of three Macs (`run-all.sh --shard`), beside `swift build -c release`
+`main`, a third of them on each of three Macs, three at a time (`run-all.sh --jobs 3 --shard`), beside `swift build -c release`
 and the iOS app's build for the simulator; "Build and check" is green when all of it passed;
 its mutants run, by hand, reads the checks with mutants from the folders.
 

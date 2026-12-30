@@ -6,3 +6,4 @@ Sources/StreamProtocol/MacBattery.swift
 Sources/StreamProtocol/StreamMessage.swift
 Sources/StreamProtocol/Switcher.swift
 Sources/SillHost/AppDatesReader.swift
+alone: it sleeps past a file's whole second

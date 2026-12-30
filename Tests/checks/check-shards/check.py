@@ -1,4 +1,4 @@
-"""See README.md. usage: check.py ROOT [--shards FILE] [--run-all FILE] [--ci FILE] (a mutant's copy in its place)"""
+"""See README.md. usage: check.py ROOT [--shards FILE] [--run-all FILE] [--ci FILE] [--common FILE] [--module FILE] (a mutant's copy in its place)"""
 import importlib.util, itertools, os, re, shutil, subprocess, sys, tempfile
 sys.dont_write_bytecode = True
 ROOT = os.path.abspath(sys.argv[1])
@@ -6,6 +6,8 @@ HERE = os.path.join(ROOT, "Tests/checks")
 given = dict(zip(sys.argv[2::2], sys.argv[3::2]))
 SHARDS = given.get("--shards", os.path.join(HERE, "shards.py"))
 RUN_ALL = given.get("--run-all", os.path.join(HERE, "run-all.sh"))
+COMMON = given.get("--common", os.path.join(HERE, "common.sh"))
+MODULE = given.get("--module", os.path.join(HERE, "module.py"))
 CI = open(given.get("--ci", os.path.join(ROOT, ".github/workflows/ci.yml")), encoding="utf-8").read()
 passed = failed = 0
 
@@ -105,7 +107,7 @@ try:
     # 4. ci.yml: the shards, and the one result.
     check(N >= 2 and numbers == list(range(1, N + 1)), "ci.yml's shards are 1 to %d" % N, numbers)
     checks = job("checks")
-    check("          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}\n" in checks and re.search(r'^        run: Tests/checks/run-all\.sh --shard "\$SHARD"$', checks, re.M), "each runs its own of as many as there are")
+    check("          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}\n" in checks and re.search(r'^        run: Tests/checks/run-all\.sh --jobs 3 --shard "\$SHARD"$', checks, re.M), "each runs its own of as many as there are, three at a time")
     check("\n      fail-fast: false\n" in checks, "a shard that fails stops no other")
     names = re.findall(r"^  ([\w-]+):\n    name: ", CI, re.M)
     parts = [n for n in names if n not in ("build", "mutant-checks", "mutants", "asked", "answered")]
@@ -139,6 +141,82 @@ try:
                                        ("cancelled", ok, "pending", "NOT CHECKED"), ("skipped", ("skipped",) * len(parts), "pending", "NOT CHECKED")):
         _, out, err = run("/bin/bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", body, env=dict(fill(env, dict(zip(parts, combo), build=build)), PATH=tools + ":" + os.environ["PATH"]))
         check("\nstate=%s\n" % state in out and "\ndescription=%s" % words in out, "\"Check asked for\" says %s for %s (Build and check %s)" % (words, ", ".join(combo), build), out + err)
+
+    # 5. Side by side (run-all.sh --jobs), on stand-in checks that write down what they do and when.
+    side = os.path.join(T, "side/Tests/checks"); os.makedirs(side)
+    many = scripts(side)
+    shutil.copy(COMMON, os.path.join(side, "common.sh")); shutil.copy(MODULE, os.path.join(side, "module.py"))
+    log, sill, bin_ = os.path.join(T, "side/order"), os.path.join(T, "side/Sill.log"), os.path.join(T, "side/bin"); os.makedirs(bin_)
+    def stand_in(name, body):
+        os.makedirs(os.path.join(side, name)); f = os.path.join(side, name, "run.sh")
+        open(f, "w").write('#!/bin/bash\nhere="$(cd "$(dirname "$0")" && pwd)"\nsource "$here/../common.sh"\nsay() { echo "$*" >> "%s"; }\n'
+                           '# Goes on once N of them have begun, or after ten seconds alone.\n'
+                           'meet() { local n; for n in $(seq 200); do if [ "$(grep -c "^begins" "%s")" -ge "$1" ]; then return; fi; sleep 0.05; done; say "never met"; }\n%s\n' % (log, log, body))
+        os.chmod(f, 0o755)
+    for n in "abc": stand_in(n, "say begins %s; meet ${MEET:-1}; sleep 0.3; say ends %s; echo ok %s" % (n, n, n))
+    stand_in("fails", "say begins fails; meet ${MEET:-1}; say ends fails; echo FAIL: it does; exit 3")
+    # Two that must run alone: one says so in its script, one is compiled by module.py and says so in its module.txt.
+    stand_in("lone", "say begins lone; meet ${MEET:-1}; say ends lone; alone; say alone lone; sleep 0.4; say done lone; echo ok lone")
+    stand_in("module", 'python3 "$here/../module.py" "$name" "$root" "$out/check"')
+    open(os.path.join(side, "module/module.txt"), "w").write("flags: -one\nalone: it waits\n"); open(os.path.join(side, "module/main.swift"), "w").write("\n")
+    open(os.path.join(bin_, "swiftc"), "w").write('#!/bin/bash\necho begins module >> "%s"; sleep 1.2; echo ends module >> "%s"\nfor last; do :; done\n'
+        'if [ "${BAD:-}" ]; then echo "error: no such name" >&2; exit 4; fi\n'
+        'printf \'#!/bin/bash\\necho alone module >> "%s"; sleep 0.4; echo done module >> "%s"; echo ok module\\n\' > "$last"; chmod +x "$last"\n' % (log, log, log, log))
+    os.chmod(os.path.join(bin_, "swiftc"), 0o755)
+    def beside(*args, sills="x \u00b7 1 client\nx \u00b7 0 clients\n", age=0, **env):
+        """(exit status, what it printed, its errors, the summary with the seconds out, what the checks wrote down)."""
+        open(log, "w").close(); open(sill, "w", encoding="utf-8").write(sills); os.utime(sill, (os.stat(sill).st_mtime - age,) * 2)
+        status, out, err = run("/bin/bash", many, *args, env=dict(env, SILL_CHECKS_LOG=sill, PATH=bin_ + ":" + os.environ["PATH"]))
+        summary = [re.sub(r"\d+s", "s", l) for l in out.split("\nPure checks")[-1].split("\n")[1:]]
+        return status, out, err, summary, open(log).read().split("\n")[:-1]
+    def most(wrote):
+        """How many were at work at once, at most."""
+        now = top = 0
+        for l in wrote: now += {"begins": 1, "ends": -1}.get(l.split()[0], 0); top = max(top, now)
+        return top
+    everything = ["a", "b", "c", "fails", "lone", "module"]
+    one, three = beside(*everything), beside("--jobs", "3", *everything, MEET="3")
+    check(one[0] == 1 and most(one[4]) == 1 and [l.split()[1] for l in one[4] if l.startswith("begins")] == everything, "one after another unless asked, in the order asked", one)
+    check(three[0] == one[0] and three[3] == one[3] and len(one[3]) >= 8 and "FAILED: fails" in one[3], "--jobs 3 ends with the same words in the same order, and the same exit status", (one[3], three[3]))
+    check(most(three[4]) == 3 and "never met" not in three[4], "three at once, and never a fourth", three[4])
+    turns = [l for l in three[4] if l.split()[0] in ("alone", "done")]
+    check(three[4][-4:] == turns and sorted(turns) == ["alone lone", "alone module", "done lone", "done module"] and turns[0].split()[1] == turns[1].split()[1],
+          "those that must run alone compile beside the others, and run after all of them, one at a time", three[4])
+    check("---- fails failed (exit status 3); its FAIL lines:\nFAIL: it does\n" in three[1], "a failure is told as before", three[1])
+    said = dict(re.findall(r"^==> (\S+)\n    (\d+) s compiling, \d+ s the rest$", three[1], re.M))
+    check(sorted(said) == everything and int(said["module"]) in (1, 2, 3) and said["a"] == "0", "each check says how long it compiled", said)
+    rows = [l.split("\t") for l in open(os.path.join(T, "side/.build/checks/times.tsv")) if not l.startswith("#")]
+    check(sorted(r[0] for r in rows) == everything and all(len(r) == 4 for r in rows) and all(1.1 < float(r[1]) <= float(r[2]) for r in rows if r[0] == "module"), "and times.tsv has them all", rows)
+    wrong = beside("module", BAD="1")
+    check(wrong[0] == 1 and "error: no such name" in wrong[1], "what the compiler says and how it ends come through the clock", wrong)
+    check(most(beside("--jobs", "3", "a", "b", "c", sills="x \u00b7 0 clients\nx \u00b7 1 client\n")[4]) == 1, "one at a time while a device is connected to this Mac's Sill")
+    check(most(beside("--jobs", "3", "a", "b", "c", MEET="3", sills="x \u00b7 1 client\n", age=600)[4]) == 3, "a log nobody has written to for ten minutes counts for nothing")
+    stand_in("killed", 'say begins killed; kill -9 $PPID')
+    gone = beside("--jobs", "2", "killed", "a", "lone")
+    check(gone[0] == 1 and [l.split() for l in gone[3][:3]] == ["FAILED s killed exit status 137".split(), "passed s a ok a".split(), "passed s lone ok lone".split()], "a check that is killed has failed, and the others go on", gone)
+    for bad in (("--jobs", "0"), ("--jobs", "x"), ("--jobs",), ("--jobs", "2", "--mutants"), ("--jobs", "2", "-v")):
+        status, out, err, _, wrote = beside(*bad, "a") if bad != ("--jobs",) else beside(*bad)
+        check(status == 2 and not wrote and "error:" in err, "refused, with nothing run: run-all.sh %s" % " ".join(bad), (status, out, err))
+
+    # 6. Every check of the repository that sleeps, reads a clock or listens says that it runs alone, or why it need not.
+    swift = re.compile(r"\bNWListener\(|\busleep\(|\b(?:Thread|Task)\.sleep|\.asyncAfter\(|\bRunLoop\.\w+\.run\(|\bDispatchTime\.now|\bsystemUptime\b|\bCACurrentMediaTime\b|\bCFAbsoluteTimeGetCurrent\b|\bTimer\.scheduled")
+    python = re.compile(r"\btime\.(?:sleep|time|monotonic|perf_counter)\(|\bsocket\.\w+\(|\bHTTPServer\b")
+    shell = re.compile(r"(?:^|[;&|(\s])sleep [\d.$]", re.M)
+    def timed(path):
+        text = re.sub(r'"""(?:.|\n)*?"""', "", open(path, encoding="utf-8").read())
+        if path.endswith(".swift"): return swift.search(re.sub(r"//.*", "", re.sub(r'"(?:[^"\\\n]|\\.)*"', "", text)))
+        if path.endswith(".py"): return python.search(re.sub(r"#.*", "", re.sub(r"""(["'])(?:(?!\1)[^\\\n]|\\.)*\1""", "", text)))
+        return shell.search(re.sub(r"(?m)^\s*#.*", "", text))
+    def says(folder):
+        text = open(os.path.join(folder, "run.sh"), encoding="utf-8").read(); listed = os.path.join(folder, "module.txt")
+        return bool(re.search(r"^alone(?:   # .+)$", text, re.M) or re.search(r"^# Beside others: .+", text, re.M)
+                    or "module.py" in text and os.path.isfile(listed) and re.search(r"^alone: .+", open(listed, encoding="utf-8").read(), re.M))
+    clocks = {}
+    for d in folders:
+        for f in sorted(os.listdir(os.path.join(HERE, d))):
+            if f.endswith((".swift", ".py", ".sh")) and f != "mutants.py" and d != "check-shards" and (m := timed(os.path.join(HERE, d, f))): clocks.setdefault(d, f + ": " + m.group().strip())
+    silent = {d: why for d, why in clocks.items() if not says(os.path.join(HERE, d))}
+    check(len(clocks) > 20 and not silent, "each of the %d checks that sleep, read a clock or listen says `alone` (common.sh), or `# Beside others: WHY` in its run.sh" % len(clocks), silent)
 finally:
     shutil.rmtree(T)
 print("check-shards: %d of %d hold" % (passed, passed + failed))

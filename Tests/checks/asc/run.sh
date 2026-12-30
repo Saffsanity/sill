@@ -20,6 +20,7 @@ else
     rm -f "$asc"
     swiftc -O Scripts/asc.swift -o "$asc"
 fi
+alone   # a stand-in App Store Connect on loopback, with waits of its own
 set +e
 
 work="$out/work"

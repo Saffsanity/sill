@@ -1402,7 +1402,7 @@ Two workflows run on GitHub's own Macs. `.github/workflows/ci.yml` checks every 
 every push to `main` (not a change to documents, the site or the design files alone), on five Macs side by side: it builds
 the Mac side with `swift build -c release`, makes the app bundle with Sill Camera inside for both
 architectures and checks it (`Scripts/camera-check/package.sh --universal`: signed for nobody, nothing
-installed or kept), runs the pure checks, a third on each of three (`Tests/checks/run-all.sh --shard`),
+installed or kept), runs the pure checks, a third on each of three, three at a time (`Tests/checks/run-all.sh --jobs 3 --shard`),
 builds the iOS app for the simulator without signing, and runs the CLI where it needs no capture or
 encoder. "Build and check", at the end, is green only when all of that passed; it is the one to look at, and
 appears in a run's list once the five have ended. `.github/workflows/release.yml` runs when a tag `v<version>` is pushed, or by hand (Actions

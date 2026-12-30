@@ -12,6 +12,7 @@ rm -f "$out/pure" "$out/live"
 "$here/build.sh" live "$root" "$out/live"
 status=0
 "$out/pure" "$here" || status=1
+alone   # handshakes over loopback, timed
 rm -rf "$out/data"; mkdir -p "$out/data"
 "$out/live" "$out/data" || status=1
 exit $status

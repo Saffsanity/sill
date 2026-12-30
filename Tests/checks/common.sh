@@ -2,13 +2,27 @@
 #
 # Sets `root` (the repository: every path in a check's compile line starts there), `name` (the
 # check's folder name) and `out` (.build/checks/<name>: its binary, data and logs; .build is
-# git-ignored), makes `out`, and changes to `root`. Gives `run_mutants`.
+# git-ignored), makes `out`, and changes to `root`. Gives `run_mutants` and `alone`.
 set -euo pipefail
 root="$(cd "$here/../../.." && pwd)"
 name="$(basename "$here")"
 out="$root/.build/checks/$name"
 mkdir -p "$out"
 cd "$root"
+
+# alone: a check that waits on real time or answers on loopback calls it once it has compiled, just before what must not run
+# beside anything else. Under run-all.sh --jobs it waits there for its turn, when nothing else compiles or runs, and gives up
+# its place meanwhile; anywhere else it does nothing. A check through module.py says it with a line `alone: WHY` in its
+# module.txt instead. Tests/checks/check-shards fails a check that sleeps, reads a clock or listens and says neither.
+alone() {
+    local turn="${SILL_CHECK_TURN:-}" word
+    unset SILL_CHECK_TURN
+    if [ -z "$turn" ]; then return 0; fi
+    exec 7<> "$turn"                    # held open from before the question, so the answer is never lost
+    echo "waits $(basename "$turn")" >> "$(dirname "$turn")/events"
+    read -r word <&7
+    exec 7>&-
+}
 
 # run_mutants COMMAND [ARG...]: runs a check's mutants script. Each mutant changes the checked source
 # in one place, is compiled with the check (most of them in one build) and must make the check fail. The script's last word is

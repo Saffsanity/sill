@@ -16,3 +16,4 @@ iOSClient/MessageReader.swift
 iOSClient/DeviceFiles.swift
 iOSClient/FilesCopy+Device.swift
 iOSClient/SillDocuments.swift
+alone: files over loopback, against the clock
