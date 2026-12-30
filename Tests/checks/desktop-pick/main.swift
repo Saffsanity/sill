@@ -119,6 +119,7 @@ do {
     check(DB.own([s(""), s("")], among: [s("")]) == [0, 0], "a layer laid over a window without a title: both are that window, as before")
     check(DB.own([s(""), s("News")], among: [s("News - App")]) == [0, 0], "...or over one Accessibility names otherwise")
     check(DB.own([s(""), s("News"), s("Mail")], among: [s("News"), s("Mail")]) == [nil, 0, 1], "...over one of two: neither window loses its own to it")
+    check(DB.own([s(""), s("News"), s("Mail")], among: [s("News - App"), s("Mail")]) == [nil, 0, 1], "...and where Accessibility names that one otherwise: the window with a title still chooses before the layer")
     check(DB.own([s("News")], among: [s("News", small)]) == [nil], "none at its frame: none")
     check(DB.own([s("News"), s("Mail")], among: []) == [nil, nil], "Accessibility has none: none")
     // Tapped in turn over a stand-in app: the front one is listed first by both the window server and Accessibility.
