@@ -27,5 +27,7 @@ keeps `Sill.setup` and is not told apart (Sill is not offered there).
 - **Words**: What's New (docs/app-store-metadata.md) and the support page say who has it on. No sentence in the apps changed: the footnote
   under the switch says what each way does and was right for both, and neither the tour nor What's New in the app names the switch.
 - **Checked**: `Tests/checks/setup` plays every row of the table through the launch, the start and a Mac's settings; `desktop-pick` has the two
-  rules' truth tables; rules.py holds the order in `SetupMemory.init` and the two keys it writes. Results: the pull request.
+  rules' truth tables; rules.py holds the order in `SetupMemory.init` and the two keys it writes. `setup` 1,080 cases, 248 of 249
+  mutants (the one missed, "nothing chosen is always Direct Touch", was so before and changes nothing: nothing chosen already is Direct Touch);
+  `desktop-pick` 194, 118 of 118; the app builds in Debug for the simulator.
 - **Not verified**: an update from the App Store's 0.7.0 on a real device.
