@@ -49,7 +49,7 @@ host = code(open(os.path.join(root, "Sources", "SillHost", "StreamCoordinator.sw
 ask = host[host.index("private func sharpIconsAsked("):]; ask = ask[:ask.index("\n    }\n")]
 rule("appsAndIconsSent.contains(id), !catalog.locked," in ask and "let key = routes[id]?.fingerprint, remote?.isPaired(key) == true else { return }" in ask,
      "larger icons go to a paired device alone, and not while the Mac is locked")
-rule("sharpIconsSent[id] = nil" in host and "if SharpIcons.replaces(had, with:" in code(read("StreamClient.swift")), "forgotten with the connection; the device keeps the larger")
+rule("sharpIconsSent[id] = nil" in host and "guard SharpIcons.replaces(had, with:" in code(read("StreamClient.swift")), "forgotten with the connection; the device keeps the larger")
 # The button.
 intent = shared["OpenMacIntent.swift"]
 rule("static let isDiscoverable = false" in intent and "if let request = QuickWidget.request(word: target.id) { QuickOpenDoor.open(request) }" in intent

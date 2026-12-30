@@ -25,3 +25,11 @@ Battery: less work, never more; at rest there was none of it and there is none.
 How the gain is known: counted, by SwiftUI in a window that is never shown (`Tests/checks/screen-news`): 40 steps of a file made the
 screen 40 times before and never now, the chip each time. What one pass costs on a device was not measured (the hunt's guess is 2 to
 8 ms): so 2 to 8 % of the main thread's time during a file, less than 1 % during a recording, and one refresh at 120 Hz now and then in every session.
+
+## The quick-widget check read the old line (2026-12-30, evening)
+
+`Tests/checks/quick-widget` reads StreamClient.swift as text for the line that keeps a larger app icon, and this branch turned
+that `if` into a `guard` (the icon waits with the others that come in the same moment). So one of its rules failed here (35 of
+36). Nobody had run it on this branch; a run of every check over the night's drafts merged together found it. The rule reads the
+line as it is now. What it protects is unchanged, and wider: a larger icon still waiting counts too. After: quick-widget 100
+passed, its rules 36 of 36.
