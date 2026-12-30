@@ -390,6 +390,68 @@ if !onlyE7 {
     }
 }
 
+// E9: Automatic Quality's `setAverage`: the running session is told its average once, before the next frame, and nothing else; no keyframe, no new
+// session; never more than it was made with; a session that replaces it is told too; a hold encodes nothing and then the last picture.
+if !onlyE7 {
+    FakeVT.reset()
+    let enc = makeEncoder(), session = FakeVT.lastSession
+    let capture = DispatchQueue(label: "capture.e9", qos: .userInteractive)
+    /// What `s` was told after its first encode call.
+    func later(_ s: Int) -> [(key: String, value: Int?, calls: Int)] {
+        FakeVT.lock.run { FakeVT.told.filter { $0.session == s && $0.calls > 0 }.map { ($0.key, $0.value, $0.calls) } }
+    }
+    feed(enc, count: 10, from: 0, capture: capture)
+    Thread.sleep(forTimeInterval: 0.05)
+    expect(later(session).isEmpty, "told \(later(session)) with nothing asked")
+    enc.setAverage(400_000); enc.setAverage(400_000)
+    Thread.sleep(forTimeInterval: 0.02)
+    expect(later(session).isEmpty, "told before a frame came")
+    feed(enc, count: 10, from: 10, capture: capture)
+    enc.setAverage(5_000_000)
+    feed(enc, count: 5, from: 20, capture: capture)
+    enc.setAverage(400_000)
+    feed(enc, count: 5, from: 25, capture: capture)
+    Thread.sleep(forTimeInterval: 0.05)
+    print("told while it ran: \(later(session).map { "\($0.key) \($0.value ?? -1) after \($0.calls)" }.joined(separator: ", "))")
+    expect(later(session).map(\.key).allSatisfy { $0 == "AverageBitRate" }, "told something else than the average")
+    expect(later(session).map { $0.value ?? -1 } == [400_000, 1_000_000, 400_000], "averages \(later(session).map { $0.value ?? -1 })")
+    expect(later(session).map(\.calls) == [10, 20, 25], "told after \(later(session).map(\.calls)) frames, not 10, 20 and 25")
+    expect(FakeVT.callsOf(session).dropFirst().allSatisfy { !$0.forced }, "a keyframe was asked for")
+
+    // Held for 0.2 s of motion that goes on: a gap of that long, then on, no keyframe.
+    let before = FakeVT.callsOf(session).count, held = CACurrentMediaTime()
+    enc.setAverage(300_000, holdOff: 0.2)
+    feed(enc, count: 30, from: 30, capture: capture)
+    Thread.sleep(forTimeInterval: 0.05)
+    let after = FakeVT.callsOf(session).dropFirst(before)
+    let first = after.first.map { $0.at - held } ?? -1
+    print(String(format: "held 0.2 s in motion: the next frame after %.3f s, %d of 30 encoded", first, after.count))
+    expect(first >= 0.199 && first < 0.24, "the first frame after a hold of 0.2 s came at \(first) s")
+    expect(after.count >= 15 && after.count <= 20, "\(after.count) of 30 frames encoded, 12 of them held")
+    expect(after.allSatisfy { !$0.forced }, "a keyframe after a hold")
+
+    // Motion that ends inside a hold: the last picture goes when the hold is over, once.
+    let n = FakeVT.callsOf(session).count, t = CACurrentMediaTime()
+    enc.setAverage(300_000, holdOff: 0.2)
+    feed(enc, count: 6, from: 100, capture: capture)
+    Thread.sleep(forTimeInterval: 0.4)
+    let last = FakeVT.callsOf(session).dropFirst(n)
+    print("motion that ended inside a hold: \(last.map { "\($0.seq)" }.joined(separator: " ")) of 100 to 105")
+    expect(last.map(\.seq) == [105], "frames \(last.map(\.seq)) went in, not the last alone")
+    expect(last.allSatisfy { $0.at - t >= 0.199 && $0.at - t < 0.25 }, "the last picture went in at the wrong time")
+
+    // Another session takes over (here for the layers): made with the whole bit rate, told the average before its first frame.
+    enc.setLayers(true)
+    Thread.sleep(forTimeInterval: 0.1)
+    feed(enc, count: 10, from: 200, capture: capture)
+    Thread.sleep(forTimeInterval: 0.05)
+    let next = FakeVT.lastSession
+    let averages = FakeVT.lock.run { FakeVT.told.filter { $0.session == next && $0.key == "AverageBitRate" } }
+    expect(next == session + 1, "no new session")
+    expect(averages.map { $0.value ?? -1 } == [1_000_000, 300_000] && averages.allSatisfy { $0.calls == 0 }, "the new session was told \(averages)")
+    withExtendedLifetime(enc) {}
+}
+
 // E7: a stream whose session settles in the slow state gets a new session in place
 // (EncoderSlowState; `HEVCEncoder.replacesSlowSessions`, or SILL_TEST_ENCODER_RECYCLE): made while
 // the old one goes on, taken at the next hand-over with a forced keyframe, the old one invalidated
@@ -612,68 +674,6 @@ do {
             expect(lines(printed, "returned nothing").isEmpty, "held \(Int(hold * 1000)) ms: a hang line")
         }
     }
-}
-
-// E8: Automatic Quality's `setAverage`: the running session is told its average once, before the next frame, and nothing else; no keyframe, no new
-// session; never more than it was made with; a session that replaces it is told too; a hold encodes nothing and then the last picture.
-if !onlyE7 {
-    FakeVT.reset()
-    let enc = makeEncoder(), session = FakeVT.lastSession
-    let capture = DispatchQueue(label: "capture.e8", qos: .userInteractive)
-    /// What `s` was told after its first encode call.
-    func later(_ s: Int) -> [(key: String, value: Int?, calls: Int)] {
-        FakeVT.lock.run { FakeVT.told.filter { $0.session == s && $0.calls > 0 }.map { ($0.key, $0.value, $0.calls) } }
-    }
-    feed(enc, count: 10, from: 0, capture: capture)
-    Thread.sleep(forTimeInterval: 0.05)
-    expect(later(session).isEmpty, "told \(later(session)) with nothing asked")
-    enc.setAverage(400_000); enc.setAverage(400_000)
-    Thread.sleep(forTimeInterval: 0.02)
-    expect(later(session).isEmpty, "told before a frame came")
-    feed(enc, count: 10, from: 10, capture: capture)
-    enc.setAverage(5_000_000)
-    feed(enc, count: 5, from: 20, capture: capture)
-    enc.setAverage(400_000)
-    feed(enc, count: 5, from: 25, capture: capture)
-    Thread.sleep(forTimeInterval: 0.05)
-    print("told while it ran: \(later(session).map { "\($0.key) \($0.value ?? -1) after \($0.calls)" }.joined(separator: ", "))")
-    expect(later(session).map(\.key).allSatisfy { $0 == "AverageBitRate" }, "told something else than the average")
-    expect(later(session).map { $0.value ?? -1 } == [400_000, 1_000_000, 400_000], "averages \(later(session).map { $0.value ?? -1 })")
-    expect(later(session).map(\.calls) == [10, 20, 25], "told after \(later(session).map(\.calls)) frames, not 10, 20 and 25")
-    expect(FakeVT.callsOf(session).dropFirst().allSatisfy { !$0.forced }, "a keyframe was asked for")
-
-    // Held for 0.2 s of motion that goes on: a gap of that long, then on, no keyframe.
-    let before = FakeVT.callsOf(session).count, held = CACurrentMediaTime()
-    enc.setAverage(300_000, holdOff: 0.2)
-    feed(enc, count: 30, from: 30, capture: capture)
-    Thread.sleep(forTimeInterval: 0.05)
-    let after = FakeVT.callsOf(session).dropFirst(before)
-    let first = after.first.map { $0.at - held } ?? -1
-    print(String(format: "held 0.2 s in motion: the next frame after %.3f s, %d of 30 encoded", first, after.count))
-    expect(first >= 0.199 && first < 0.24, "the first frame after a hold of 0.2 s came at \(first) s")
-    expect(after.count >= 15 && after.count <= 20, "\(after.count) of 30 frames encoded, 12 of them held")
-    expect(after.allSatisfy { !$0.forced }, "a keyframe after a hold")
-
-    // Motion that ends inside a hold: the last picture goes when the hold is over, once.
-    let n = FakeVT.callsOf(session).count, t = CACurrentMediaTime()
-    enc.setAverage(300_000, holdOff: 0.2)
-    feed(enc, count: 6, from: 100, capture: capture)
-    Thread.sleep(forTimeInterval: 0.4)
-    let last = FakeVT.callsOf(session).dropFirst(n)
-    print("motion that ended inside a hold: \(last.map { "\($0.seq)" }.joined(separator: " ")) of 100 to 105")
-    expect(last.map(\.seq) == [105], "frames \(last.map(\.seq)) went in, not the last alone")
-    expect(last.allSatisfy { $0.at - t >= 0.199 && $0.at - t < 0.25 }, "the last picture went in at the wrong time")
-
-    // Another session takes over (here for the layers): made with the whole bit rate, told the average before its first frame.
-    enc.setLayers(true)
-    Thread.sleep(forTimeInterval: 0.1)
-    feed(enc, count: 10, from: 200, capture: capture)
-    Thread.sleep(forTimeInterval: 0.05)
-    let next = FakeVT.lastSession
-    let averages = FakeVT.lock.run { FakeVT.told.filter { $0.session == next && $0.key == "AverageBitRate" } }
-    expect(next == session + 1, "no new session")
-    expect(averages.map { $0.value ?? -1 } == [1_000_000, 300_000] && averages.allSatisfy { $0.calls == 0 }, "the new session was told \(averages)")
-    withExtendedLifetime(enc) {}
 }
 
 print(failures == 0 ? "PASS: \(checks) checks" : "FAIL: \(failures) of \(checks) checks")
