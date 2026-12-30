@@ -70,6 +70,122 @@
         }
       }
     },
+    "%@ %@ or later on %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ %2$@ oder neuer auf %3$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@ or later on %3$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ %2$@ o posterior en %3$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ %2$@ ou version ultérieure sur %3$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%3$@の%1$@ %2$@以降"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%3$@의 %1$@ %2$@ 이상"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ %2$@ ou posterior em %3$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%3$@ 上的 %1$@ %2$@ 或更高版本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%3$@ 上的 %1$@ %2$@ 或以上版本"
+          }
+        }
+      }
+    },
+    "%@ %@ or later on this %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ %2$@ oder neuer auf diesem %3$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@ or later on this %3$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ %2$@ o posterior en este %3$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ %2$@ ou version ultérieure sur cet %3$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "この%3$@の%1$@ %2$@以降"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 %3$@의 %1$@ %2$@ 이상"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ %2$@ ou posterior neste %3$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 %3$@ 上的 %1$@ %2$@ 或更高版本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這台 %3$@ 上的 %1$@ %2$@ 或以上版本"
+          }
+        }
+      }
+    },
     "%@ Automatically update Sill is on: %@ %@, then installs it and restarts once no device has been connected for %lld minutes; it never disconnects anyone.%@ %@ Update Now checks it the same way, at once." : {
       "localizations" : {
         "de" : {
@@ -2000,6 +2116,58 @@
         }
       }
     },
+    "%@ didn’t show its newer key this time" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ hat diesmal seinen neueren Schlüssel nicht gezeigt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ no mostró esta vez su clave más reciente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ n’a pas présenté sa clé plus récente cette fois"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "今回、%@は新しい鍵を示しませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@이(가) 이번에는 새 키를 제시하지 않았습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ não mostrou a chave mais recente desta vez"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ 这次没有出示较新的密钥"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ 這次沒有出示較新的金鑰"
+          }
+        }
+      }
+    },
     "%@ didn’t start, so %@ is back." : {
       "localizations" : {
         "de" : {
@@ -2106,6 +2274,116 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%@ 現在不接收檔案。"
+          }
+        }
+      }
+    },
+    "%@ has a new key since this %@ paired. Pair it again from Sill’s Settings on the Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ hat einen neuen Schlüssel, seit dieses %2$@ gekoppelt wurde. Kopple es erneut über die Einstellungen von Sill auf dem Mac."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ has a new key since this %2$@ paired. Pair it again from Sill’s Settings on the Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ tiene una clave nueva desde que este %2$@ se enlazó. Enlázalo de nuevo desde los ajustes de Sill en el Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ a une nouvelle clé depuis le jumelage de cet %2$@. Jumelez-le de nouveau depuis les réglages de Sill sur le Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "この%2$@がペアリングしたあと、%1$@の鍵が変わりました。MacのSillの設定からもう一度ペアリングしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 %2$@이(가) 페어링한 이후 %1$@의 키가 바뀌었습니다. Mac의 Sill 설정에서 다시 페어링하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ tem uma chave nova desde que este %2$@ foi emparelhado. Emparelhe-o de novo pelos Ajustes do Sill no Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 %2$@ 配对之后，%1$@ 换了新的密钥。请在 Mac 上 Sill 的设置中重新配对。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ 的金鑰與這台 %2$@ 配對時不同。請在 Mac 上 Sill 的設定中重新配對。"
+          }
+        }
+      }
+    },
+    "%@ hasn’t proved its newer key on this connection yet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ hat seinen neueren Schlüssel bei dieser Verbindung noch nicht nachgewiesen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ aún no ha demostrado su clave más reciente en esta conexión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ n’a pas encore prouvé sa clé plus récente sur cette connexion."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@は、この接続ではまだ新しい鍵を証明していません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@은(는) 이 연결에서 아직 새 키를 증명하지 않았습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ ainda não comprovou a chave mais recente nesta conexão."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ 尚未在此连接上证明较新的密钥。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ 尚未在此連線上證明較新的金鑰。"
           }
         }
       }
@@ -3792,6 +4070,58 @@
         }
       }
     },
+    "%@ proved who it is with a key made for that too." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ hat sich auch mit einem dafür gemachten Schlüssel ausgewiesen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ demostró quién es con una clave hecha también para eso."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ a prouvé son identité avec une clé conçue pour cela aussi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@は、量子コンピュータにも備えた鍵で本人であることを証明しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@은(는) 이를 위해 만든 키로 신원도 증명했습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ provou quem é com uma chave feita para isso também."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ 也用为此而生成的密钥证明了自己的身份。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ 也用為此而產生的金鑰證明了自己的身分。"
+          }
+        }
+      }
+    },
     "%@ round trip" : {
       "localizations" : {
         "de" : {
@@ -3951,6 +4281,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%@ 秒"
+          }
+        }
+      }
+    },
+    "%@ showed the key from pairing, but not its newer one. An older Sill on it can be the reason." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ hat den Schlüssel aus der Kopplung gezeigt, aber nicht seinen neueren. Ein älteres Sill darauf kann der Grund sein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ mostró la clave del enlace, pero no la más reciente. Puede deberse a que tiene un Sill más antiguo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ a présenté la clé du jumelage, mais pas la plus récente. Un Sill plus ancien peut en être la raison."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@はペアリング時の鍵を示しましたが、新しい鍵は示しませんでした。古いSillが入っていることが原因かもしれません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@이(가) 페어링할 때의 키는 제시했지만 새 키는 제시하지 않았습니다. 이전 버전의 Sill이 설치되어 있기 때문일 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ mostrou a chave do emparelhamento, mas não a mais recente. Um Sill mais antigo nele pode ser o motivo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ 出示了配对时的密钥，但没有出示较新的密钥。原因可能是它上面的 Sill 版本较旧。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ 出示了配對時的金鑰，但沒有出示較新的金鑰。原因可能是它上面的 Sill 版本較舊。"
           }
         }
       }
@@ -4737,6 +5119,64 @@
         }
       }
     },
+    "%@, %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@, %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@, %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@, %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@、%2$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@, %2$@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@, %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@，%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@，%2$@"
+          }
+        }
+      }
+    },
     "%@, for %@, until its devices have been gone for %@" : {
       "localizations" : {
         "de" : {
@@ -5011,6 +5451,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%1$@，直到 %2$@內沒有裝置顯示它"
+          }
+        }
+      }
+    },
+    "%@. %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@. %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@. %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@. %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@. %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@。%2$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@. %2$@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@. %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@。%2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@。%2$@"
           }
         }
       }
@@ -7974,504 +8472,6 @@
         }
       }
     },
-    "%@ %@ or later on %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@ %2$@ oder neuer auf %3$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ %2$@ or later on %3$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@ %2$@ o posterior en %3$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@ %2$@ ou version ultérieure sur %3$@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%3$@の%1$@ %2$@以降"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%3$@의 %1$@ %2$@ 이상"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@ %2$@ ou posterior em %3$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%3$@ 上的 %1$@ %2$@ 或更高版本"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%3$@ 上的 %1$@ %2$@ 或以上版本"
-          }
-        }
-      }
-    },
-    "%@ %@ or later on this %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@ %2$@ oder neuer auf diesem %3$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ %2$@ or later on this %3$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@ %2$@ o posterior en este %3$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@ %2$@ ou version ultérieure sur cet %3$@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "この%3$@の%1$@ %2$@以降"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "이 %3$@의 %1$@ %2$@ 이상"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@ %2$@ ou posterior neste %3$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "这台 %3$@ 上的 %1$@ %2$@ 或更高版本"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "這台 %3$@ 上的 %1$@ %2$@ 或以上版本"
-          }
-        }
-      }
-    },
-    "%@ didn’t show its newer key this time" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ hat diesmal seinen neueren Schlüssel nicht gezeigt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ no mostró esta vez su clave más reciente"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ n’a pas présenté sa clé plus récente cette fois"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "今回、%@は新しい鍵を示しませんでした"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@이(가) 이번에는 새 키를 제시하지 않았습니다"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ não mostrou a chave mais recente desta vez"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ 这次没有出示较新的密钥"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ 這次沒有出示較新的金鑰"
-          }
-        }
-      }
-    },
-    "%@ proved who it is with a key made for that too." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ hat sich auch mit einem dafür gemachten Schlüssel ausgewiesen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ demostró quién es con una clave hecha también para eso."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ a prouvé son identité avec une clé conçue pour cela aussi."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@は、量子コンピュータにも備えた鍵で本人であることを証明しました。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@은(는) 이를 위해 만든 키로 신원도 증명했습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ provou quem é com uma chave feita para isso também."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ 也用为此而生成的密钥证明了自己的身份。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ 也用為此而產生的金鑰證明了自己的身分。"
-          }
-        }
-      }
-    },
-    "%@ hasn’t proved its newer key on this connection yet." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ hat seinen neueren Schlüssel bei dieser Verbindung noch nicht nachgewiesen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ aún no ha demostrado su clave más reciente en esta conexión."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ n’a pas encore prouvé sa clé plus récente sur cette connexion."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@は、この接続ではまだ新しい鍵を証明していません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@은(는) 이 연결에서 아직 새 키를 증명하지 않았습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ ainda não comprovou a chave mais recente nesta conexão."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ 尚未在此连接上证明较新的密钥。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ 尚未在此連線上證明較新的金鑰。"
-          }
-        }
-      }
-    },
-    "%@ showed the key from pairing, but not its newer one. An older Sill on it can be the reason." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ hat den Schlüssel aus der Kopplung gezeigt, aber nicht seinen neueren. Ein älteres Sill darauf kann der Grund sein."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ mostró la clave del enlace, pero no la más reciente. Puede deberse a que tiene un Sill más antiguo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ a présenté la clé du jumelage, mais pas la plus récente. Un Sill plus ancien peut en être la raison."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@はペアリング時の鍵を示しましたが、新しい鍵は示しませんでした。古いSillが入っていることが原因かもしれません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@이(가) 페어링할 때의 키는 제시했지만 새 키는 제시하지 않았습니다. 이전 버전의 Sill이 설치되어 있기 때문일 수 있습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ mostrou a chave do emparelhamento, mas não a mais recente. Um Sill mais antigo nele pode ser o motivo."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ 出示了配对时的密钥，但没有出示较新的密钥。原因可能是它上面的 Sill 版本较旧。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ 出示了配對時的金鑰，但沒有出示較新的金鑰。原因可能是它上面的 Sill 版本較舊。"
-          }
-        }
-      }
-    },
-    "%@, %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@, %2$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@, %2$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@, %2$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@, %2$@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@、%2$@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@, %2$@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@, %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@，%2$@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@，%2$@"
-          }
-        }
-      }
-    },
-    "%@. %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@. %2$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@. %2$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@. %2$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@. %2$@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@。%2$@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@. %2$@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@. %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@。%2$@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@。%2$@"
-          }
-        }
-      }
-    },
-    "%@ has a new key since this %@ paired. Pair it again from Sill’s Settings on the Mac." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@ hat einen neuen Schlüssel, seit dieses %2$@ gekoppelt wurde. Kopple es erneut über die Einstellungen von Sill auf dem Mac."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ has a new key since this %2$@ paired. Pair it again from Sill’s Settings on the Mac."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@ tiene una clave nueva desde que este %2$@ se enlazó. Enlázalo de nuevo desde los ajustes de Sill en el Mac."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@ a une nouvelle clé depuis le jumelage de cet %2$@. Jumelez-le de nouveau depuis les réglages de Sill sur le Mac."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "この%2$@がペアリングしたあと、%1$@の鍵が変わりました。MacのSillの設定からもう一度ペアリングしてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "이 %2$@이(가) 페어링한 이후 %1$@의 키가 바뀌었습니다. Mac의 Sill 설정에서 다시 페어링하십시오."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@ tem uma chave nova desde que este %2$@ foi emparelhado. Emparelhe-o de novo pelos Ajustes do Sill no Mac."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "这台 %2$@ 配对之后，%1$@ 换了新的密钥。请在 Mac 上 Sill 的设置中重新配对。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%1$@ 的金鑰與這台 %2$@ 配對時不同。請在 Mac 上 Sill 的設定中重新配對。"
-          }
-        }
-      }
-    },
     "A Mac with no screen" : {
       "localizations" : {
         "de" : {
@@ -9616,58 +9616,6 @@
         }
       }
     },
-    "A paired iPhone or iPad that keeps this Mac’s password types it on the lock screen after Face ID or Touch ID. The password stays on that device; this Mac never keeps it." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Ein gekoppeltes iPhone oder iPad, das das Passwort dieses Mac aufbewahrt, gibt es nach Face ID oder Touch ID auf dem Sperrbildschirm ein. Das Passwort bleibt auf diesem Gerät; dieser Mac bewahrt es nie auf."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Un iPhone o iPad enlazado que guarde la contraseña de este Mac la escribe en la pantalla de bloqueo tras Face ID o Touch ID. La contraseña se queda en ese dispositivo; este Mac nunca la guarda."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Un iPhone ou iPad jumelé qui conserve le mot de passe de ce Mac le saisit sur l’écran verrouillé après Face ID ou Touch ID. Le mot de passe reste sur cet appareil ; ce Mac ne le conserve jamais."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このMacのパスワードを保存しているペアリング済みのiPhoneやiPadが、Face IDまたはTouch IDのあとにロック画面でパスワードを入力します。パスワードはそのデバイスに残り、このMacが保存することはありません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "이 Mac의 암호를 보관하는 페어링된 iPhone 또는 iPad가 Face ID나 Touch ID 인증 후 잠금 화면에 암호를 입력합니다. 암호는 해당 기기에 남으며 이 Mac은 암호를 보관하지 않습니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Um iPhone ou iPad emparelhado que guarda a senha deste Mac a digita na tela bloqueada depois do Face ID ou do Touch ID. A senha fica naquele dispositivo; este Mac nunca a guarda."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "保存了这台 Mac 密码的已配对 iPhone 或 iPad 会在通过面容 ID 或触控 ID 验证后，在锁定屏幕上输入密码。密码保存在那台设备上；这台 Mac 从不保存它。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "儲存了這部 Mac 密碼的已配對 iPhone 或 iPad 會在透過 Face ID 或 Touch ID 驗證後，在鎖定畫面上輸入密碼。密碼儲存在那部裝置上；這部 Mac 從不儲存它。"
-          }
-        }
-      }
-    },
     "A recording of this connection should stay closed, even to a quantum computer." : {
       "localizations" : {
         "de" : {
@@ -9716,6 +9664,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "即使有人錄下此連線，用量子電腦也應無法解密。"
+          }
+        }
+      }
+    },
+    "A paired iPhone or iPad that keeps this Mac’s password types it on the lock screen after Face ID or Touch ID. The password stays on that device; this Mac never keeps it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ein gekoppeltes iPhone oder iPad, das das Passwort dieses Mac aufbewahrt, gibt es nach Face ID oder Touch ID auf dem Sperrbildschirm ein. Das Passwort bleibt auf diesem Gerät; dieser Mac bewahrt es nie auf."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Un iPhone o iPad enlazado que guarde la contraseña de este Mac la escribe en la pantalla de bloqueo tras Face ID o Touch ID. La contraseña se queda en ese dispositivo; este Mac nunca la guarda."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Un iPhone ou iPad jumelé qui conserve le mot de passe de ce Mac le saisit sur l’écran verrouillé après Face ID ou Touch ID. Le mot de passe reste sur cet appareil ; ce Mac ne le conserve jamais."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacのパスワードを保存しているペアリング済みのiPhoneやiPadが、Face IDまたはTouch IDのあとにロック画面でパスワードを入力します。パスワードはそのデバイスに残り、このMacが保存することはありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 Mac의 암호를 보관하는 페어링된 iPhone 또는 iPad가 Face ID나 Touch ID 인증 후 잠금 화면에 암호를 입력합니다. 암호는 해당 기기에 남으며 이 Mac은 암호를 보관하지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Um iPhone ou iPad emparelhado que guarda a senha deste Mac a digita na tela bloqueada depois do Face ID ou do Touch ID. A senha fica naquele dispositivo; este Mac nunca a guarda."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "保存了这台 Mac 密码的已配对 iPhone 或 iPad 会在通过面容 ID 或触控 ID 验证后，在锁定屏幕上输入密码。密码保存在那台设备上；这台 Mac 从不保存它。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "儲存了這部 Mac 密碼的已配對 iPhone 或 iPad 會在透過 Face ID 或 Touch ID 驗證後，在鎖定畫面上輸入密碼。密碼儲存在那部裝置上；這部 Mac 從不儲存它。"
           }
         }
       }
@@ -48004,58 +48004,6 @@
         }
       }
     },
-    "Sill’s maker first, then code that came from other people. Each name opens the person’s GitHub page." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Zuerst der Macher von Sill, dann Code, der von anderen kam. Jeder Name öffnet die GitHub-Seite der Person."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Primero el autor de Sill, luego el código que vino de otras personas. Cada nombre abre la página de GitHub de esa persona."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "D’abord l’auteur de Sill, puis le code venu d’autres personnes. Chaque nom ouvre la page GitHub de la personne."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最初にSillの作者、続いてコードを提供してくださった方々です。名前を選ぶと、その方のGitHubページが開きます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "먼저 Sill의 제작자, 그다음 다른 사람들이 기여한 코드 순입니다. 이름을 선택하면 해당 사람의 GitHub 페이지가 열립니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Primeiro o autor do Sill, depois o código que veio de outras pessoas. Cada nome abre a página da pessoa no GitHub."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "首先是 Sill 的作者，然后是其他人贡献的代码。点按名字可打开此人的 GitHub 页面。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "首先是 Sill 的作者，然後是其他人貢獻的程式碼。按一下名字可打開此人的 GitHub 頁面。"
-          }
-        }
-      }
-    },
     "since %@" : {
       "localizations" : {
         "de" : {
@@ -48104,6 +48052,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "自 %@ 起"
+          }
+        }
+      }
+    },
+    "Sill’s maker first, then code that came from other people. Each name opens the person’s GitHub page." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Zuerst der Macher von Sill, dann Code, der von anderen kam. Jeder Name öffnet die GitHub-Seite der Person."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Primero el autor de Sill, luego el código que vino de otras personas. Cada nombre abre la página de GitHub de esa persona."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "D’abord l’auteur de Sill, puis le code venu d’autres personnes. Chaque nom ouvre la page GitHub de la personne."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最初にSillの作者、続いてコードを提供してくださった方々です。名前を選ぶと、その方のGitHubページが開きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "먼저 Sill의 제작자, 그다음 다른 사람들이 기여한 코드 순입니다. 이름을 선택하면 해당 사람의 GitHub 페이지가 열립니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Primeiro o autor do Sill, depois o código que veio de outras pessoas. Cada nome abre a página da pessoa no GitHub."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "首先是 Sill 的作者，然后是其他人贡献的代码。点按名字可打开此人的 GitHub 页面。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "首先是 Sill 的作者，然後是其他人貢獻的程式碼。按一下名字可打開此人的 GitHub 頁面。"
           }
         }
       }
