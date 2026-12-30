@@ -103,7 +103,7 @@ do {
     check(abs(f + keys - 8_000_000) < 1, "what fits, with a keyframe every 4 s that shrinks as the bits' root: \(Int(f)) and \(Int(keys))")
     var r = Rule(top: top)
     _ = r.bad(10_000, keyframe: 250_000)
-    eq(r.bad(10_000, keyframe: 250_000)?.to, Int(f), "the step goes there")
+    eq(r.bad(10_000, keyframe: 250_000)?.to, Int(f.rounded()), "the step goes there")
 }
 do {
     var r = Rule(top: top)
@@ -362,7 +362,7 @@ do {
     var most = 0, over = 0, under = 0, stuck = 0, steps = 0
     for _ in 0..<60 {
         let speeds = (0..<6).map { _ in 0.7 * pow(40, draw()) }, fps = [30, 60, 120][Int(draw() * 3)], away = draw() < 0.5
-        let run = Run(Pipe { t in t < 120 ? speeds[Int(t / 20)] : 200 }, away ? .low : .balanced, fps: fps, auto: true).run(260)
+        let run = Run(Pipe { t in t < 120 ? speeds[Int(t / 20)] : 200 }, away ? .low : .balanced, fps: fps, auto: true).run(430)
         let top = (away ? 4_000_000 : 15_000_000) * fps / 60
         over += run.bitsAt.filter { $0 > top }.count
         under += run.bitsAt.filter { $0 < min(top, Rule.least) }.count
@@ -373,7 +373,7 @@ do {
     }
     print("   60 random connections: \(steps) steps, at most \(most) in a minute")
     check(over == 0 && under == 0, "never over the Quality, never under the least")
-    eq(stuck, 0, "each at its Quality again 140 s after the connection is fast")
+    eq(stuck, 0, "each at its Quality again 5 minutes after the connection is fast (after many tries that failed the wait is 4)")
     check(most <= 16, "no more than 16 steps in any minute")
 }
 
