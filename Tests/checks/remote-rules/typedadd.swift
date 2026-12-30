@@ -238,4 +238,41 @@ func typedAdd() {
                                   in: [typedTwo]) == [typedTwo]
               && SavedMacs.removingTyped(MacAddress(host: "elsewhere.example.net", kind: MacAddress.internet, via: ""),
                                          from: id, in: [typedTwo]) == [typedTwo])
+
+    // MARK: The same Mac paired again keeps them (2026-12-30)
+
+    /// The record a new pairing makes, before it is laid in the list: no typed address of its own unless it was typed.
+    func again(_ typed: [MacAddress]?, port: Int = 7455, listed: [MacAddress] = [wifi], key: UInt8 = 41) -> SavedMac {
+        let print = Data((0..<32).map { UInt8($0) &+ key })
+        return SavedMac(macID: MacID.make(fingerprint: print), fingerprint: Base64URL.encode(print), name: "Mac mini",
+                        recognitionKey: Base64URL.encode(Data(repeating: 9, count: 32)), remotePort: port, addresses: listed,
+                        typedAddresses: typed, infoIssuedAt: 0, bonjourName: nil, lastWorked: nil,
+                        pairedAt: Date(timeIntervalSince1970: t0 + day), method: "qr", lastConnectedAt: nil, lastRoute: nil)
+    }
+    let typedAt = MacAddress(host: "studio.example.net", port: 8443, kind: MacAddress.internet, via: "")
+    let before = record([forwarded, second])
+    let afterCode = SavedMacs.adding(again(nil), to: [before])
+    check("paired again by its code: every typed address stays, in its order",
+          afterCode.count == 1 && afterCode[0].typedAddresses == [forwarded, second])
+    check("paired again: the dial from away still tries them",
+          keys(dial(afterCode[0], at: t0 + day)).contains(key("mac.example.net", 7456)))
+    check("paired again at an address just typed: that one last, the others before it",
+          SavedMacs.adding(again([typedAt]), to: [before])[0].typedAddresses == [forwarded, second, typedAt])
+    check("paired again at one of them: once, the host's case folded",
+          SavedMacs.adding(again([MacAddress(host: "MAC.example.net", port: 7456, kind: MacAddress.internet, via: "")]), to: [before])[0]
+              .typedAddresses?.map(\.host) == ["100.101.102.103", "MAC.example.net"])
+    check("paired again: one the Mac's own list names now is kept too, and dialed once",
+          { let m = SavedMacs.adding(again(nil, listed: [wifi, second]), to: [before])[0]
+            return m.typedAddresses == [forwarded, second] && keys(dial(m, at: t0 + day)).filter { $0 == key("100.101.102.103") }.count == 1 }())
+    // A pairing typed at a forwarded port saves that port as the Mac's until its first kind 18: the same host without a port
+    // was the Mac's own port, another way in.
+    let atForward = MacAddress(host: "mac.example.net", port: 8443, kind: MacAddress.internet, via: "")
+    check("paired again at another port of one of them: both stay",
+          SavedMacs.adding(again([atForward], port: 8443), to: [record([portless])])[0].typedAddresses == [portless, atForward])
+    let full = (0..<8).map { MacAddress(host: "host\($0).example.net", kind: MacAddress.internet, via: "") }
+    check("paired again with eight and a ninth just typed: the first typed goes, the new one stays",
+          SavedMacs.adding(again([typedAt]), to: [record(full)])[0].typedAddresses == Array(full.dropFirst()) + [typedAt])
+    check("paired again: a Mac that never had one has no list at all", SavedMacs.adding(again(nil), to: [record(nil)])[0].typedAddresses == nil)
+    check("another Mac's pairing takes none of them, and leaves them",
+          { let l = SavedMacs.adding(again(nil, key: 77), to: [before]); return l.count == 2 && l[0] == before && l[1].typedAddresses == nil }())
 }

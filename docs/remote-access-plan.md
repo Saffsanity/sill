@@ -1385,7 +1385,8 @@ An `NSWindowController` hosting a SwiftUI `PairDeviceView`.
   wrong address or another machine there only fails to connect (never a wrong-Mac verdict: the pin
   decides). The address is appended to `typedAddresses` and dialed as a group of its own after the
   Mac's own list, for as long as the record lives (Forget, a pairing with another key in its place,
-  drop it; a kind 18's refresh keeps it). One destination (host at `address.port ?? remotePort`)
+  drop it; a kind 18's refresh keeps it, and so does pairing the same Mac again, `SavedMacs.keepingTyped`,
+  which lost them until 2026-12-30). One destination (host at `address.port ?? remotePort`)
   once: one the record already dials — its own list, another typed one, or a remembered address
   still within `rememberFor` — is refused, as is one `keepable` refuses (link-local, zone-scoped,
   loopback in Release). At most `typedCap` (8) typed addresses per Mac, so a list that can only grow
