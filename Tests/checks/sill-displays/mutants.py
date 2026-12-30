@@ -179,9 +179,9 @@ MUTANTS = [
      "d.applyModes([VirtualDisplay.ModeSize(width: s.heightPt, height: s.widthPt)], refreshHz: Double(rate))"),
     (COORD, "W31 a test host makes the Virtual Desktop", "            displays.say(.desktop)\n            desktopLife.made(.virtualDesktop, at: now)\n",
      "            displays.willMake(.desktop)\n            desktopLife.made(.virtualDesktop, at: now)\n"),
-    (COORD, "W32 its windows moved after it went",
-     "        let moved = !movesWindows ? (moved: 0, of: 0, to: \"\") : moveVirtualDesktopWindowsOut(waitsForFullScreen: true)\n        displays.remove(.desktop)\n",
-     "        displays.remove(.desktop)\n        let moved = !movesWindows ? (moved: 0, of: 0, to: \"\") : moveVirtualDesktopWindowsOut(waitsForFullScreen: true)\n"),
+    (COORD, "W32 it is never removed, only said to be",
+     "        displays.remove(.desktop)\n        desktopLife.removed(at: CFAbsoluteTimeGetCurrent())\n        virtualDesktopGone()\n        print(line(moved, made == nil))\n",
+     "        desktopLife.removed(at: CFAbsoluteTimeGetCurrent())\n        virtualDesktopGone()\n        print(line(moved, made == nil))\n"),
     # The Mac's own screen the main display beside it (#576, #535)
     (COORD, "W50 the main place not given back at the make", "        if desktopLife.handsBackAtMake(virtualDesktopSeen(shown: true)) {\n", "        if false {\n"),
     (COORD, "W51 the screens read once it is made", "        screensBefore = MainDisplay.before(now: placesNow(), kept: screensBefore)     // where the Mac's screens go back to\n", ""),

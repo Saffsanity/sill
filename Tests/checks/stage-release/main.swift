@@ -408,6 +408,85 @@ for mode in ["delayed", "fixed", "gone", "invalidated", "constrained", "exact"] 
     }
 }
 
+// MARK: Several windows at once: the Virtual Desktop as it goes, and Quit
+
+// The Virtual Desktop beside the Lenovo, three windows sent off it to the main display; each is listed where it went once its
+// app commits the move (`commit` ms, nil: never). The display's removal before that has macOS put the window elsewhere.
+let left3: [(id: CGWindowID, to: CGRect)] = [(11, CGRect(x: 40, y: 60, width: 1000, height: 700)), (12, CGRect(x: 300, y: 200, width: 900, height: 600)),
+                                             (13, CGRect(x: 1700, y: 700, width: 800, height: 600))]
+func listing(_ commits: [CGWindowID: Int?], at t: Double) -> (CGWindowID) -> CGRect? {
+    { id in
+        guard let to = left3.first(where: { $0.id == id })?.to else { return nil }
+        if let c = commits[id] ?? nil, t * 1000 >= Double(c) - 0.001 { return to }
+        return CGRect(x: stage.minX + 100, y: 80, width: to.width, height: to.height)      // where it was on the display
+    }
+}
+var clock = 0.0
+func tick() {
+    clock += StageRelease.pollInterval
+    if clock > 60 { print("FAIL a wait for windows that never ends"); exit(1) }
+}
+check(StageRelease.stillOn(left3, display: stage, listed: listing([11: 0, 12: 0, 13: 0], at: 0)) == 0, "all three committed: none still on it")
+check(StageRelease.stillOn(left3, display: stage, listed: listing([11: 0, 12: 40, 13: nil], at: 0.01)) == 2, "two not yet: two still on it")
+check(StageRelease.stillOn(left3, display: stage, listed: { _ in nil }) == 0, "closed meanwhile: not on it")
+var lostBefore = 0, lostNow = 0, waitedLongest = 0.0
+for a in stride(from: 0, through: 960, by: 60) {
+    for b in stride(from: 0, through: 960, by: 80) {
+        let commits: [CGWindowID: Int?] = [11: a, 12: b, 13: 30]
+        // Before 2026-12-30: the display went in the same turn as the writes.
+        if StageRelease.stillOn(left3, display: stage, listed: listing(commits, at: 0)) > 0 { lostBefore += 1 }
+        clock = 0
+        let l = await StageRelease.leave(left3, display: stage, listed: { listing(commits, at: clock)($0) }, now: { clock }, pause: { tick() })
+        lostNow += StageRelease.stillOn(left3, display: stage, listed: listing(commits, at: clock))
+        waitedLongest = max(waitedLongest, clock - Double(max(a, b, 30)) / 1000)
+        check(l.still == 0 && abs(l.seconds - clock) < 0.0001, "commits at \(a), \(b) and 30 ms: none on it as the display goes (\(l))")
+    }
+}
+check(lostBefore == 17 * 13 && lostNow == 0, "the display gone at once loses a window each time (\(lostBefore)), after the wait none (\(lostNow))")
+check(waitedLongest < 2 * StageRelease.pollInterval, "it goes as soon as the last one has left (\(waitedLongest) s after)")
+clock = 0
+let hung = await StageRelease.leave(left3, display: stage, listed: { listing([11: 0, 12: nil, 13: 20], at: clock)($0) }, now: { clock }, pause: { tick() })
+check(hung.still == 1 && hung.seconds >= StageRelease.commitDeadline && hung.seconds < StageRelease.commitDeadline + 0.02, "one that never commits holds it a second, no more (\(hung))")
+clock = 0
+let quitLeft = StageRelease.leaveForQuit(left3, display: stage, listed: { listing([11: 0, 12: 80, 13: 40], at: clock)($0) }, now: { clock }, pause: { tick() })
+check(quitLeft.still == 0 && quitLeft.seconds < 0.1, "Quit goes on as soon as they have left (\(quitLeft))")
+clock = 0
+let quitHung = StageRelease.leaveForQuit(left3, display: stage, listed: { listing([11: 0, 12: nil, 13: nil], at: clock)($0) }, now: { clock }, pause: { tick() })
+check(quitHung.still == 2 && quitHung.seconds >= 0.29 && quitHung.seconds < 0.33, "Quit waits 0.3 s at most (\(quitHung))")
+check(StageRelease.quitDeadline * 2 < 1, "twice in one Quit (the picked window's display, the Virtual Desktop) well inside HostShutdown's 3 s")
+check(StageRelease.leftLine(windows: 0, still: 0, seconds: 0) == nil, "no window, no line")
+check(StageRelease.leftLine(windows: 1, still: 0, seconds: 0.0341) == "Virtual Desktop: its window had left it after 34 ms.", "one window's line")
+check(StageRelease.leftLine(windows: 3, still: 0, seconds: 0.12) == "Virtual Desktop: its 3 windows had left it after 120 ms.", "three windows' line")
+check(StageRelease.leftLine(windows: 3, still: 1, seconds: 1.004)
+      == "Virtual Desktop: 1 of its 3 windows had not left it after 1004 ms; macOS puts that one somewhere as it goes.", "one that stayed")
+check(StageRelease.leftLine(windows: 3, still: 2, seconds: 1)?.hasSuffix("macOS puts those somewhere as it goes.") == true, "two that stayed")
+// The wiring: the Virtual Desktop's removal and Quit wait between the moves and the display's going; Quit for the picked window too.
+if let away = coordinator.range(of: "    private func takeVirtualDesktopAway(movesWindows: Bool") {
+    let rest = coordinator[away.upperBound...]
+    let body = String(rest[..<(rest.range(of: "\n    }\n")?.lowerBound ?? rest.endIndex)])
+    let moves = body.range(of: "moveVirtualDesktopWindowsOut(waitsForFullScreen: true)\n"), waits = body.range(of: "await StageRelease.leave(out.sent, display: out.display,")
+    let still = body.range(of: "            guard displays.exists(.desktop), !shuttingDown, headlessDisplay?.displayID == made else { return false }\n        }\n        displays.remove(.desktop)\n")
+    check(moves != nil && waits != nil && still != nil && moves!.upperBound <= waits!.lowerBound && waits!.upperBound <= still!.lowerBound,
+          "the Virtual Desktop goes once its windows have left it, if it is there still")
+} else { check(false, "takeVirtualDesktopAway not found") }
+if let quit = coordinator.range(of: "package func shutdownForExit() {") {
+    let rest = coordinator[quit.upperBound...]
+    let body = rest[..<(rest.range(of: "\n    }\n")?.lowerBound ?? rest.endIndex)]
+    let moves = body.range(of: "moveVirtualDesktopWindowsOut(waitsForFullScreen: false)"), all = body.range(of: "displays.removeAll()")
+    let waits = body.range(of: "if let out = leavingVirtualDesktop() { StageRelease.leaveForQuit(out.sent, display: out.display,")
+    check(moves != nil && waits != nil && all != nil && moves!.upperBound <= waits!.lowerBound && waits!.upperBound <= all!.lowerBound,
+          "Quit holds the Virtual Desktop until its windows have left it")
+}
+check(coordinator.contains("desktopBook.items.map { (id: $0.key, to: $0.value.entry.put) }, CGDisplayBounds(d.displayID))"), "each window's place is where the app took it")
+if let release = stageSource.range(of: "    func release() {\n") {
+    let rest = stageSource[release.upperBound...]
+    let body = rest[..<(rest.range(of: "\n    }\n")?.lowerBound ?? rest.endIndex)]
+    let home = body.range(of: "releaseWindow()"), waits = body.range(of: "StageRelease.leaveForQuit([(id: w.placement.windowID, to: w.placement.originalFrame)]")
+    let forgets = body.range(of: "homeward = nil"), goes = body.range(of: "destroyDisplay()")
+    check(home != nil && waits != nil && forgets != nil && goes != nil && home!.upperBound <= waits!.lowerBound
+          && waits!.upperBound <= forgets!.lowerBound && waits!.upperBound <= goes!.lowerBound, "Quit holds the picked window's display until it has left")
+} else { check(false, "VirtualStage.release not found") }
+
 // #426: where a window sent off the stage goes. On a Mac with no monitor Sill's display is the only one (macOS's stand-in
 // goes as it comes), so a window "moved off" it was centred on it again and moved again at each tap: nowhere, nothing moved.
 check(StageRelease.homeDisplay(stage: 9, main: 1, online: [1, 9]) == 1, "a monitor beside the stage: the main display")

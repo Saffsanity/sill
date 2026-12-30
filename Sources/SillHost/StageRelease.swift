@@ -101,10 +101,58 @@ enum StageRelease {
         return frame
     }
 
+    // MARK: Several windows at once (the Virtual Desktop as it goes), and Quit
+
+    /// The longest Quit holds a display of Sill's for its windows to leave it: an app commits a move within tens of
+    /// milliseconds, and nothing puts a window right once Sill has ended. Short, as Quit holds the main thread meanwhile.
+    static let quitDeadline: Double = 0.3
+
+    /// How many of the windows sent off `display` (`sent`: each one's number and where it went) the window server still
+    /// lists on it, each judged as the picked window is (`leftStage`).
+    static func stillOn(_ sent: [(id: CGWindowID, to: CGRect)], display: CGRect, listed: (CGWindowID) -> CGRect?) -> Int {
+        sent.filter { !leftStage(listed: listed($0.id), home: $0.to, stage: display) }.count
+    }
+
+    /// Waits until every window sent off `display` has left it, `commitDeadline` at most: how many were still on it then,
+    /// and how long it took. The caller removes the display after this.
+    @MainActor
+    static func leave(_ sent: [(id: CGWindowID, to: CGRect)], display: CGRect, listed: (CGWindowID) -> CGRect?,
+                      now: () -> Double = { ProcessInfo.processInfo.systemUptime },
+                      pause: () async -> Void = { try? await Task.sleep(for: .seconds(pollInterval)) }) async -> (still: Int, seconds: Double) {
+        let t0 = now()
+        while true {
+            let still = stillOn(sent, display: display, listed: listed), took = now() - t0
+            if still == 0 || took >= commitDeadline { return (still, took) }
+            await pause()
+        }
+    }
+
+    /// The same for Quit, which cannot await: it holds the caller's thread, `quitDeadline` at most.
+    @discardableResult
+    static func leaveForQuit(_ sent: [(id: CGWindowID, to: CGRect)], display: CGRect, listed: (CGWindowID) -> CGRect?,
+                             now: () -> Double = { ProcessInfo.processInfo.systemUptime },
+                             pause: () -> Void = { usleep(useconds_t(pollInterval * 1_000_000)) }) -> (still: Int, seconds: Double) {
+        let t0 = now()
+        while true {
+            let still = stillOn(sent, display: display, listed: listed), took = now() - t0
+            if still == 0 || took >= quitDeadline { return (still, took) }
+            pause()
+        }
+    }
+
+    /// The wait's line: "Virtual Desktop: its 3 windows had left it after 34 ms."; nil when it had none.
+    static func leftLine(windows: Int, still: Int, seconds: Double) -> String? {
+        guard windows > 0 else { return nil }
+        let ms = Int((seconds * 1000).rounded())
+        guard still > 0 else { return "Virtual Desktop: its \(windows == 1 ? "window" : "\(windows) windows") had left it after \(ms) ms." }
+        return "Virtual Desktop: \(still) of its \(windows) windows had not left it after \(ms) ms; macOS puts \(still == 1 ? "that one" : "those") somewhere as it goes."
+    }
+
     static func same(_ a: CGRect, _ b: CGRect) -> Bool {
         abs(a.minX - b.minX) <= tolerance && abs(a.minY - b.minY) <= tolerance
             && abs(a.width - b.width) <= tolerance && abs(a.height - b.height) <= tolerance
     }
+
     /// Where a window sent off Sill's display for a picked window goes (#426): the main display when it is not the
     /// stage's, else another display that is not; nil when the stage's display is the Mac's only one. On a Mac with no
     /// monitor macOS takes its stand-in away once Sill's display comes (a Mac mini, measured by the reporter), so Sill's
