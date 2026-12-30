@@ -5509,9 +5509,9 @@ package final class StreamCoordinator {
     // most, and Accessibility only when the app is not active or a cover is found. An app that
     // lets the activation run into its timeout (a beach ball) gets no further AX calls from
     // either: each would hold the main actor for another second.
-    /// Consecutive catalog polls the streamed window has been missing from the list while it may be
-    /// entering or leaving full screen: the staged full-screen window, or in regular mode one that was
-    /// full screen when last listed or that Sill fitted (`windowsChanged`).
+    /// Consecutive changes of the list the window streamed in regular mode has been missing from while it
+    /// may be entering or leaving full screen: one that was full screen when last listed or that Sill
+    /// fitted (`windowsChanged`). One on Sill's own display is the catalog's to wait for (FullScreenExit).
     private var missingPolls = 0
     private var lastRaiseCheck: CFAbsoluteTime = 0
     private var lastActivationAt: CFAbsoluteTime = 0
@@ -6250,6 +6250,11 @@ package final class StreamCoordinator {
             return
         }
         if virtualDisplay, stage.isStaged {
+            // Put away while a switch was in flight: the list told it once, and `select` refused then.
+            if !switching, !shuttingDown, case .window(let id) = active, catalog.fullScreenExit.lost == id || catalog.minimized[id] != nil {
+                Task { @MainActor in await self.windowsChanged(self.catalog.infos) }
+                return
+            }
             pendingStageCaptureRefresh = stage.captureGeneration
             Task { @MainActor in await self.refreshStageCaptureIfNeeded() }
             return
@@ -9720,15 +9725,12 @@ package final class StreamCoordinator {
                 // Minimized while it streamed: the Desktop in its place, as a device asked for it by itself while such a
                 // window left its list. It is listed still, so no device would ask now (DiscoveryPolicy.autoDesktop).
                 if catalog.minimized[id] != nil { missingPolls = 0; await select(.desktop, why: .minimized); return }
-                // Alive on the virtual display even if the on-screen list dropped it.
-                if virtualDisplay, stage.isStaged, Self.liveBounds(of: id) != nil { broadcastList(); return }
-                // Leaving full screen, a window is off every list for a second or two. Give it
-                // three polls before calling it closed, then restart so the stage re-places it.
-                if virtualDisplay, stage.isStaged, stage.fullScreen {
-                    missingPolls += 1
-                    if missingPolls <= 3 { broadcastList(); return }
-                    missingPolls = 0
-                } else if !(virtualDisplay && stage.isStaged) {
+                if virtualDisplay, stage.isStaged {
+                    // Alive on the virtual display even if the on-screen list dropped it: unless it was put away (closed with
+                    // its app keeping it, or hidden), or did not come back out of full screen. The catalog waits for it and
+                    // says so, by the clock: this runs only when the list changes, so nothing can be counted here.
+                    if catalog.fullScreenExit.lost != id, Self.liveBounds(of: id) != nil { broadcastList(); return }
+                } else {
                     // In regular mode too: one that was full screen when last listed, or that Sill fitted
                     // and Accessibility says is full screen now, keeps streaming through three looks, so a
                     // fitted window's way back is not decided mid-change (issue #57's review).
@@ -9755,9 +9757,10 @@ package final class StreamCoordinator {
             }
             if virtualDisplay, stage.isStaged {
                 // Full screen: the crop is a band of the display, not the window's frame. Stay put
-                // while the window still covers the display; restart once it has left full screen.
+                // while the window still covers the display; restart once it has left full screen. One the
+                // window server does not know at the moment is the catalog's to wait for (FullScreenExit.unknown).
                 if stage.fullScreen {
-                    if stage.windowStillFullScreen { broadcastList() } else { await select(active) }
+                    if stage.windowStillFullScreen || Self.liveBounds(of: id) == nil { broadcastList() } else { await select(active) }
                     return
                 }
                 // The crop differs from the window's frame, so the encoder-size check below would

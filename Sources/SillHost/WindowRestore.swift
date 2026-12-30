@@ -266,7 +266,7 @@ enum WindowRestore {
     // MARK: A window entering or leaving full screen
 
     /// How many of the catalog's looks a streamed window entering or leaving full screen may be off
-    /// the on-screen list and still stream: the virtual display's three polls for a staged window.
+    /// the on-screen list and still stream.
     static let fullScreenGrace = 3
 
     /// The window streaming in regular mode is missing from the catalog's on-screen list. A window
