@@ -15,6 +15,9 @@ enum RemoteDialPolicy {
     /// The winner (pinned, `.ready`) must deliver a window list within this, or the dial failed as
     /// "didn't answer": with TLS 1.3 the device is ready before the Mac has judged its certificate.
     static let firstListDeadline = 10.0
+    /// A pairing's connection must be ready within this, or the next of the code's addresses is tried: TCP's own limit
+    /// (RemoteTLS.dialTimeout) and two seconds for the handshake, as pairing at home waits (HomeDialer).
+    static let pairingAttempt = 12.0
     /// A pairing connection's kind 20 must follow its kind 19 within this.
     static let pairingReplyDeadline = 15.0
 

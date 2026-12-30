@@ -11,7 +11,10 @@ import StreamProtocol
 ///   fails; each connect gives up after RemoteTLS.dialTimeout; the whole dial after `wholeDial`.
 ///   Pinned to the saved Mac's key.
 /// - A pairing dial (`.pairing`): one address at a time (pairing is single-use: two attempts
-///   reaching the Mac would spend two of its tries), each with the connect timeout. The QR path is
+///   reaching the Mac would spend two of its tries), each let go when it is not ready within `pairingAttempt`:
+///   the connect timeout is over once TCP connects, so an address where something takes the connection and
+///   never answers TLS (a VPN's own end, a port forward to a silent machine) held the whole pairing, and the
+///   code's other addresses were never tried, until 2026-12-30. The QR path is
 ///   pinned to the link's key, so a relay is refused before a byte is sent; the typed path takes
 ///   any P-256 key and binds the one it saw into its proof.
 ///
@@ -63,6 +66,8 @@ final class RemoteConnector {
     /// at that address in the pin's place (RemoteDialPolicy.successors). The winner's `fingerprint`
     /// says which key it met.
     private let successors: [String: [Data]]
+    /// How long a pairing's attempt has to get ready (`RemoteDialPolicy.pairingAttempt`; shorter in the check).
+    private let pairingAttempt: Double
     // On `queue`.
     private var attempts: [Attempt] = []
     private var next = 0
@@ -77,9 +82,10 @@ final class RemoteConnector {
     var onFailed: ((Failed) -> Void)?
 
     init(candidates: [RemoteDialPolicy.Candidate], mode: Mode, identity: RemoteIdentity, queue: DispatchQueue,
-         successors: [String: [Data]] = [:]) {
+         successors: [String: [Data]] = [:], pairingAttempt: Double = RemoteDialPolicy.pairingAttempt) {
         self.candidates = candidates
         self.successors = successors
+        self.pairingAttempt = pairingAttempt
         self.mode = mode
         self.identity = identity
         self.queue = queue
@@ -145,6 +151,11 @@ final class RemoteConnector {
             let item = DispatchWorkItem { [weak self] in self?.startNext() }
             staggerItem = item
             queue.asyncAfter(deadline: .now() + RemoteDialPolicy.stagger, execute: item)
+        } else {
+            queue.asyncAfter(deadline: .now() + pairingAttempt) { [weak self, weak attempt] in
+                guard let self, let attempt, !self.finished, !attempt.ended else { return }
+                self.end(attempt, .timeout)
+            }
         }
     }
 

@@ -1,0 +1,9 @@
+# Compiled as one module by ../module.py, with main.swift (which stands in for DeviceTLS and StreamClient.ownAddresses).
+iOSClient/RemoteConnector.swift
+iOSClient/DialReport.swift
+iOSClient/RemoteDialPolicy.swift
+iOSClient/SavedMacs.swift
+iOSClient/StatsForNerds.swift
+iOSClient/FramePace.swift
+iOSClient/FrameCushion.swift
+Sources/StreamProtocol/*.swift
