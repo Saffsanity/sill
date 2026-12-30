@@ -59,7 +59,7 @@ public struct ConnectionDetails: Equatable, Sendable {
     /// One more under it: a newer key the other side has shown before and not this time.
     public let more: String?
     /// Both, for VoiceOver.
-    public var spoken: String { [line, more].compactMap { $0 }.joined(separator: ". ") }
+    public var spoken: String { more.map { String(localized: "\(line). \($0)") } ?? line }
     /// The card: the two sides under its picture, its title, its sentences, its rows.
     public let me: String
     public let other: String
@@ -73,10 +73,10 @@ public struct ConnectionDetails: Equatable, Sendable {
                 calendar: Calendar = .current, locale: Locale = .current) {
         let peer: String        // inside a sentence; `other` begins one
         switch side {
-        case .mac(let device, _): me = "This Mac"; other = device; peer = device
-        case .device(let mac, let device): me = "This \(device)"; other = mac == "the Mac" ? "The Mac" : mac; peer = mac
+        case .mac(let device, _): me = String(localized: "This Mac"); other = device; peer = device
+        case .device(let mac, let device): me = String(localized: "This \(device)"); other = mac == String(localized: "the Mac") ? String(localized: "The Mac") : mac; peer = mac
         }
-        let standing = facts.standing, missing = standing == .missing ? "\(other) didn\u{2019}t show its newer key this time" : nil
+        let standing = facts.standing, missing = standing == .missing ? String(localized: "\(other) didn\u{2019}t show its newer key this time") : nil
         var said: [String] = []
         if let exchange = facts.exchange {
             let safe = exchange.quantumSafe
@@ -87,50 +87,56 @@ public struct ConnectionDetails: Equatable, Sendable {
             said.append(safe ? Self.safeSentence : Self.classicalSentence)
         } else {
             guard let missing else { return nil }
-            (mark, line, title, more) = (.lock, missing, "Encrypted connection", nil)
+            (mark, line, title, more) = (.lock, missing, String(localized: "Encrypted connection"), nil)
         }
         // The other side's identity: a paired one's alone, and beside a classical connection only a key that is missing.
         switch standing {
-        case .proved where mark == .both: said.append("\(other) proved who it is with a key made for that too.")
-        case .waiting where mark == .safe: said.append("\(other) hasn\u{2019}t proved its newer key on this connection yet.")
-        case .none where mark == .safe && facts.pairedAt != nil: said.append("The Sill on \(peer) has no newer key of its own yet.")
-        case .missing: said.append("\(other) showed the key from pairing, but not its newer one. An older Sill on it can be the reason.")
+        case .proved where mark == .both: said.append(String(localized: "\(other) proved who it is with a key made for that too."))
+        case .waiting where mark == .safe: said.append(String(localized: "\(other) hasn\u{2019}t proved its newer key on this connection yet."))
+        case .none where mark == .safe && facts.pairedAt != nil: said.append(String(localized: "The Sill on \(peer) has no newer key of its own yet."))
+        case .missing: said.append(String(localized: "\(other) showed the key from pairing, but not its newer one. An older Sill on it can be the reason."))
         default: break
         }
-        if let needs = facts.exchange?.needs(side, ownSystem: ownSystem) { said.append("Needs \(needs).") }
+        if let needs = facts.exchange?.needs(side, ownSystem: ownSystem) { said.append(String(localized: "Needs \(needs).")) }
         sentences = said
         var rows: [Row] = []
-        if let exchange = facts.exchange { rows.append(Row("Key exchange", exchange.group)) }
+        let identity = String(localized: "Identity")
+        if let exchange = facts.exchange { rows.append(Row(String(localized: "Key exchange"), exchange.group)) }
         switch standing {
-        case .proved: rows.append(Row("Identity", "ML-DSA-65, proved"))
-        case .waiting: rows.append(Row("Identity", "Not proved yet"))
-        case .missing: rows.append(Row("Identity", "Newer key not shown"))
-        case .none: if facts.pairedAt != nil { rows.append(Row("Identity", "From pairing")) }
+        case .proved: rows.append(Row(identity, String(localized: "ML-DSA-65, proved")))
+        case .waiting: rows.append(Row(identity, String(localized: "Not proved yet")))
+        case .missing: rows.append(Row(identity, String(localized: "Newer key not shown")))
+        case .none: if facts.pairedAt != nil { rows.append(Row(identity, String(localized: "From pairing"))) }
         }
         if let connected = Self.connected(facts.route, since: facts.since, now: now, calendar: calendar, locale: locale) {
-            rows.append(Row("Connected", connected))
+            rows.append(Row(String(localized: "Connected"), connected))
         }
-        if let paired = facts.pairedAt { rows.append(Row("Paired", Self.day(paired, now: now, calendar: calendar, locale: locale))) }
+        if let paired = facts.pairedAt { rows.append(Row(String(localized: "Paired"), Self.day(paired, now: now, calendar: calendar, locale: locale))) }
         self.rows = rows
     }
 
-    public static let safeBoth = "Quantum-safe connection and identity"
-    static let safeSentence = "A recording of this connection should stay closed, even to a quantum computer."
-    static let classicalSentence = "Computers today can\u{2019}t open it. A recording might be opened one day, with a large enough quantum computer."
+    public static let safeBoth = String(localized: "Quantum-safe connection and identity")
+    static let safeSentence = String(localized: "A recording of this connection should stay closed, even to a quantum computer.")
+    static let classicalSentence = String(localized: "Computers today can\u{2019}t open it. A recording might be opened one day, with a large enough quantum computer.")
 
     /// "Wi‑Fi, since 10:42 AM", "Through Tailscale, just now"; another day's with its day. Said once, as the card opens: it
     /// counts nothing.
     static func connected(_ route: String?, since: Date?, now: Date, calendar: Calendar, locale: Locale) -> String? {
         var when: String?
         if let since {
-            if now.timeIntervalSince(since) < 60 { when = "just now" } else {
+            if now.timeIntervalSince(since) < 60 { when = String(localized: "just now") } else {
                 var time = Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, calendar: calendar)
                 time.timeZone = calendar.timeZone
                 let clock = since.formatted(time)
-                when = "since " + (calendar.isDate(since, inSameDayAs: now) ? clock : "\(day(since, now: now, calendar: calendar, locale: locale)), \(clock)")
+                let from = calendar.isDate(since, inSameDayAs: now) ? clock : String(localized: "\(day(since, now: now, calendar: calendar, locale: locale)), \(clock)")
+                when = String(localized: "since \(from)")
             }
         }
-        let said = [route, when].compactMap { $0 }.joined(separator: ", ")
+        let said: String
+        switch (route, when) {
+        case let (route?, when?): said = String(localized: "\(route), \(when)")
+        default: said = route ?? when ?? ""
+        }
         return said.isEmpty ? nil : said.prefix(1).uppercased() + said.dropFirst()
     }
 
@@ -143,7 +149,7 @@ public struct ConnectionDetails: Equatable, Sendable {
     }
 
     /// VoiceOver's hint on the line.
-    public static let hint = "Shows what protects this connection."
+    public static let hint = String(localized: "Shows what protects this connection.")
     /// The card's page beside the iPhone Duo's fold, and its name for VoiceOver.
-    public static let page = "This Connection"
+    public static let page = String(localized: "This Connection")
 }

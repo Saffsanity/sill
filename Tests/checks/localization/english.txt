@@ -13,8 +13,13 @@ Sources/StreamProtocol/VirtualDesktopWords.swift	"Not on a test host."
 Sources/StreamProtocol/VirtualDesktopWords.swift	"Not available on this version of macOS: ◦"
 Sources/StreamProtocol/VirtualDesktopWords.swift	"Needs Screen Recording."
 Sources/StreamProtocol/VirtualDesktopWords.swift	"Not while another user is on this Mac’s screen."
+Sources/StreamProtocol/QuantumIdentity.swift	"This device has a new key since it paired with ◦. "
+Sources/StreamProtocol/QuantumIdentity.swift	"Pair it again from Sill’s Settings on the Mac."
+Sources/StreamProtocol/QuantumIdentity.swift	"Tap it to pair again."
 
 # Sill.log: English, for support
+Sources/SillHost/Door.swift	"Remote door"
+Sources/SillHost/Door.swift	"Home door"
 Sources/SillHost/CatalogLook.swift	"◦ min"
 Sources/SillHost/CatalogLook.swift	"◦ days"
 Sources/SillHost/DarkenPolicy.swift	"while a device away from home is connected"
@@ -151,6 +156,8 @@ Sources/SillHost/FirewallRule.swift	"  --unblockapp ◦"
 Sources/SillHost/FirewallRule.swift	"sudo ◦"
 
 # All Figures, Stats for Nerds and what Copy Results copies: figures and their names, English so that a bug report reads the same in every language
+Sources/StreamProtocol/KeyExchange.swift	"Key exchange ◦ · ◦"
+Sources/StreamProtocol/KeyExchange.swift	"not quantum-safe"
 Sources/StreamProtocol/ConnectionTestWords.swift	"◦ ms"
 Sources/StreamProtocol/ConnectionTestWords.swift	"◦ Gb/s"
 Sources/StreamProtocol/ConnectionTestWords.swift	"◦ Mb/s"
