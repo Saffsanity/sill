@@ -183,6 +183,15 @@ M = [
     (R, "V6 no internet address at all counts", "return !internet.isEmpty && internet.allSatisfy { $0.host.contains(\":\") }", "return internet.allSatisfy { $0.host.contains(\":\") }"),
     (R, "V6 a VPN's address taken for a way in from the internet", "addresses.filter { $0.kind == MacAddress.internet && !RemoteDialPolicy.isVPNAddress($0.host) }", "addresses.filter { $0.kind == MacAddress.internet }"),
     (R, "V6 a home network's address taken for one", "addresses.filter { $0.kind == MacAddress.internet && !RemoteDialPolicy.isVPNAddress($0.host) }", "addresses.filter { !RemoteDialPolicy.isVPNAddress($0.host) }"),
+    # The same Mac paired again keeps the addresses typed for it (2026-12-30).
+    (S, "PA paired again, the typed addresses lost (0.8.0's)", "            mac.typedAddresses = keepingTyped(from: old, in: mac)\n", ""),
+    (S, "PA the address just typed lost", ".filter { !have.contains(destination($0, old)) } + new", ".filter { !have.contains(destination($0, old)) }"),
+    (S, "PA the same address twice", ".filter { !have.contains(destination($0, old)) } + new", " + new"),
+    (S, "PA the old record's port not its own", ".filter { !have.contains(destination($0, old)) } + new", ".filter { !have.contains(destination($0, mac)) } + new"),
+    (S, "PA no cap", "Array(all.suffix(typedCap))", "all"),
+    (S, "PA the one just typed gives way", "Array(all.suffix(typedCap))", "Array(all.prefix(typedCap))"),
+    (S, "PA an empty list kept", "return all.isEmpty ? nil : Array(all.suffix(typedCap))", "return Array(all.suffix(typedCap))"),
+    (S, "PA the host's case a new destination", 'func destination(_ a: MacAddress, _ m: SavedMac) -> String { "\\(a.host.lowercased())|', 'func destination(_ a: MacAddress, _ m: SavedMac) -> String { "\\(a.host)|'),
 ]
 caught = 0
 for f, name, old, new in M:

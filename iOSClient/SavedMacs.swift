@@ -204,13 +204,15 @@ enum SavedMacs {
     /// be dialed again. So do the VPN addresses the old record had that the new one's list lacks
     /// (`remembering`, as a kind 18 lacking them would leave them: a pairing made while the Mac's VPN
     /// is off), aged against the new pairing's time, and what kind of Mac it is, until its next kind 18 says it again. That it
-    /// answered the first-time setup stays too. `revoked` goes with the old record.
+    /// answered the first-time setup stays too, and so do the addresses typed on this device for that Mac
+    /// (`keepingTyped`). `revoked` goes with the old record.
     static func adding(_ mac: SavedMac, to list: [SavedMac]) -> [SavedMac] {
         var mac = mac
         if list.contains(where: { $0.macID == mac.macID && $0.homeTLS == true }) { mac.homeTLS = true }
         if list.contains(where: { $0.macID == mac.macID && $0.setupSettled == true }) { mac.setupSettled = true }
         if let old = list.first(where: { $0.macID == mac.macID }) {
             mac.kind = mac.kind ?? old.kind
+            mac.typedAddresses = keepingTyped(from: old, in: mac)
             let at = mac.pairedAt.timeIntervalSince1970
             let kept = remembering(outgoing: old.addresses, outgoingAt: listedAt(old),
                                    kept: (old.rememberedAddresses ?? []) + (mac.rememberedAddresses ?? []),
@@ -225,6 +227,21 @@ enum SavedMacs {
             next.remove(at: oldest)
         }
         return next
+    }
+
+    /// The typed addresses of `mac`, a new pairing's record, once it takes the place of `old`, the same Mac's (one key):
+    /// those of `old`, which last as long as the Mac stays saved (`addingTyped`), then the one this pairing was typed with.
+    /// Until 2026-12-30 the old ones went: a Mac paired again could no longer be reached at the one address that worked from
+    /// away, and nothing said so. An address without a port stays without one and is dialed at the Mac's port, as after a kind
+    /// 18 that changes the port (`refreshed`). One destination once: of two typed alike the new pairing's stays. One the Mac's
+    /// own list names too is kept all the same, since that list may lose it (the dial goes there once, RemoteDialPolicy.order).
+    /// At most `typedCap`: beyond it the one typed first goes, never the one just used. Nil when neither has any.
+    static func keepingTyped(from old: SavedMac, in mac: SavedMac) -> [MacAddress]? {
+        func destination(_ a: MacAddress, _ m: SavedMac) -> String { "\(a.host.lowercased())|\(a.port ?? m.remotePort)" }
+        let new = mac.typedAddresses ?? []
+        let have = Set(new.map { destination($0, mac) })
+        let all = (old.typedAddresses ?? []).filter { !have.contains(destination($0, old)) } + new
+        return all.isEmpty ? nil : Array(all.suffix(typedCap))
     }
 
     /// A verified kind 18 laid over `mac` at `now` (this device's clock, seconds since 1970): nil
