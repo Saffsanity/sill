@@ -11,7 +11,10 @@ struct RecordingLight: View {
     var linkLineShown = false
 
     var body: some View {
-        let r = client.recording
+        Follows(client.$recording) { light($0) }
+    }
+
+    @ViewBuilder private func light(_ r: RecordingStatus) -> some View {
         switch r.phase {
         case .counting(let n):
             Text(RecordingPolicy.Copy.count(n))

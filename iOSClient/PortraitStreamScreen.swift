@@ -366,10 +366,12 @@ struct PortraitStreamScreen: View {
         .overlayPreferenceValue(CreaseHeldKey.self) { anchor in
             if let crease, let anchor, !preview, let id = windowMenu, let window = client.windows.first(where: { $0.id == id }) {
                 GeometryReader { proxy in
-                    CreaseWindowCard(window: window, picture: client.thumbnails[id],
-                                     place: CreaseStrip.card(over: proxy[anchor].midX, width: size.width, pictureFoot: crease.touch.minY),
-                                     command: { action in client.command(action, window: id); windowMenu = nil },
-                                     dismiss: { windowMenu = nil })
+                    Follows(client.windowPictures) { pictures in
+                        CreaseWindowCard(window: window, picture: pictures[id],
+                                         place: CreaseStrip.card(over: proxy[anchor].midX, width: size.width, pictureFoot: crease.touch.minY),
+                                         command: { action in client.command(action, window: id); windowMenu = nil },
+                                         dismiss: { windowMenu = nil })
+                    }
                 }
                 .transition(.opacity.lettingGo)
             }

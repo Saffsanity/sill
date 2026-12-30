@@ -343,10 +343,18 @@ final class StreamClient: ObservableObject {
             }
         }
     }
-    @Published var thumbnails: [UInt32: UIImage] = [:] // by window ID
+    /// By window ID. Announced by `windowPictures` alone, to the strip and the held window's card: published here, each window's
+    /// new picture drew the whole stream screen again (`ScreenNews`).
+    var thumbnails: [UInt32: UIImage] {
+        get { windowPictures.value }
+        set { windowPictures.value = newValue }
+    }
+    let windowPictures = News<[UInt32: UIImage]>([:])
     /// What each was made from, as it came, to know the same one again. Main thread.
     private var thumbnailData: [UInt32: Data] = [:]
     @Published var icons: [String: UIImage] = [:]      // by bundle ID
+    /// Icons that came in the last moment, published together. Main thread.
+    private var iconBurst = Burst<String, UIImage>()
     @Published var apps: [AppInfo] = []                // installed apps, for "All apps"
 
     // The Mac's streaming settings (kinds 16 and 17; see the Host settings section below and
@@ -1418,10 +1426,10 @@ final class StreamClient: ObservableObject {
     #endif
     /// This device's transfer to the Mac as the chip and the Files rows show it (DeviceFiles), kept for
     /// `DeviceFilesCopy.resultLifetime` after it ends.
-    @Published var fileOut: OutgoingFiles?
+    @Told var fileOut: OutgoingFiles?
     /// A transfer from the Mac to this device (or this device's Get Files waiting for the Mac's panel), as the chip
     /// and the rows show it, kept for `DeviceFilesCopy.incomingResultLifetime` after it ends.
-    @Published var fileIn: IncomingFiles?
+    @Told var fileIn: IncomingFiles?
     /// What Save to Photos did with the last transfer from the Mac, on the chip until it goes.
     @Published var photosResult: DeviceFilesCopy.PhotosResult?
     var fileInExpiry: DispatchWorkItem?
@@ -1507,7 +1515,7 @@ final class StreamClient: ObservableObject {
     @Published var clipboardNote: ClipboardNote?
     /// The stream's recording on this device (#284, docs/recording-plan.md; StreamClient+Recording): its phase and
     /// the light's numbers, and the note after it (its own, never the clipboard's). Main thread.
-    @Published var recording = RecordingStatus() {
+    @Told var recording = RecordingStatus() {
         didSet { if recording.phase != oldValue.phase { updateTakes() } }
     }
     @Published var recordingNote: RecordingNote?
@@ -5141,6 +5149,7 @@ final class StreamClient: ObservableObject {
         thumbnailData = [:]
         waitingThumbnails = [:]
         icons = [:]
+        _ = iconBurst.taken()
         quickIcons = [:]
         sharpAsks = SharpIcons.Asks()
         apps = []
@@ -6362,8 +6371,13 @@ final class StreamClient: ObservableObject {
                   let image = UIImage(data: png) else { return }
             DispatchQueue.main.async {
                 // A larger one asked for stays (SharpIcons).
-                let had = self.icons[bundleID].map { Int($0.size.width * $0.scale) }
-                if SharpIcons.replaces(had, with: Int(image.size.width * image.scale)) { self.icons[bundleID] = image }
+                let had = (self.iconBurst.waiting[bundleID] ?? self.icons[bundleID]).map { Int($0.size.width * $0.scale) }
+                guard SharpIcons.replaces(had, with: Int(image.size.width * image.scale)), self.iconBurst.add(image, for: bundleID) else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + Burst<String, UIImage>.after) { [weak self] in
+                    guard let self else { return }
+                    let came = self.iconBurst.taken()
+                    if !came.isEmpty { self.icons.merge(came) { $1 } }
+                }
             }
         case .appList:
             guard let apps = Wire.decode([AppInfo].self, from: data) else { return }

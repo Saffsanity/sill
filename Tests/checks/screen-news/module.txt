@@ -1,0 +1,8 @@
+# Compiled as one module by ../module.py with main.swift, each file's `import StreamProtocol` dropped: the news kept off the
+# stream screen, what draws it, and the three values that say which part of them the screen goes by.
+flags: -package-name sill
+Sources/StreamProtocol/*.swift
+iOSClient/ScreenNews.swift
+iOSClient/Follows.swift
+iOSClient/RecordingPolicy.swift
+iOSClient/FilesCopy+Device.swift

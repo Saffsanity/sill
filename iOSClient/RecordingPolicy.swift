@@ -606,6 +606,18 @@ enum RecordingPolicy {
     }
 }
 
+/// A window's recording as its views read it: the phase, the light's numbers, space's word.
+struct RecordingStatus: Equatable {
+    var phase: RecordingPolicy.Phase = .idle
+    /// The movie's time so far; nil before the light and while "Starting…".
+    var seconds: Double?
+    var bytes: Int64 = 0
+    /// Space is low: about this many minutes are left (RecordingPolicy.space).
+    var minutesLeft: Int?
+    /// The light is in its corner of the picture (RecordingLight): from "Starting…" until the stop.
+    var lit: Bool { phase == .starting || phase == .recording }
+}
+
 /// Between two sentences joined into one footnote: a space in English, none in Japanese or Chinese (the same key as
 /// HostSettingsPanel's).
 private var sentenceGap: String {

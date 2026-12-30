@@ -303,9 +303,10 @@ struct StreamScreen: View {
     /// The Keyboard toggle on the Duo's inner display (#215), while it shows: the clipboard's chip keeps clear.
     @State private var keyboardToggleFrame: CGRect? = nil
     /// Stats for Nerds (docs/stats-plan.md): this device's switch, the overlay's figures (made once; they run only while
-    /// the switch is on) and what the overlay keeps off (`statsKeepOff()`: the notices, chips and lights on the picture).
+    /// the switch is on; held, not watched, as `zoom` is, or each second's figures would redraw this whole screen) and what
+    /// the overlay keeps off (`statsKeepOff()`: the notices, chips and lights on the picture).
     @AppStorage(StatsForNerds.key) private var statsSwitch = StatsForNerds.defaultOn
-    @StateObject private var statsSampler = StatsSampler()
+    @State private var statsSampler = StatsSampler()
     @State private var statsKeepOff: [CGRect] = []
     /// This session's first picture (the Mac's name, a frame size, a source), systemUptime.
     @State private var pictureAt: Double? = nil
@@ -3781,19 +3782,22 @@ struct WindowStrip: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: spacing) {
                 ForEach(Array(windows.enumerated()), id: \.element.id) { index, window in
-                    WindowThumbnail(window: window,
-                                    image: client.thumbnails[window.id],
-                                    icon: client.icons[window.bundleID],
-                                    isActive: client.active == .window(window.id),
-                                    width: width, height: height, radius: radius, badge: badge,
-                                    menuOpen: menuFor == window.id,
-                                    lifted: lifted == window.id,
-                                    onSelect: { client.pick(window: window.id) },
-                                    onCommand: { client.command($0, window: window.id) },
-                                    onMove: { step in
-                                        client.moveWindow(window.id, to: index + step)
-                                        client.persistWindowOrder()
-                                    })
+                    // A window's new picture draws the thumbnails, not the screen they are on.
+                    Follows(client.windowPictures) { pictures in
+                        WindowThumbnail(window: window,
+                                        image: pictures[window.id],
+                                        icon: client.icons[window.bundleID],
+                                        isActive: client.active == .window(window.id),
+                                        width: width, height: height, radius: radius, badge: badge,
+                                        menuOpen: menuFor == window.id,
+                                        lifted: lifted == window.id,
+                                        onSelect: { client.pick(window: window.id) },
+                                        onCommand: { client.command($0, window: window.id) },
+                                        onMove: { step in
+                                            client.moveWindow(window.id, to: index + step)
+                                            client.persistWindowOrder()
+                                        })
+                    }
                         .overlay {
                             HoldDragOverlay(minimumHold: hold,
                                             onTap: { if menuFor != nil { closeMenu() } else { client.pick(window: window.id) } },
