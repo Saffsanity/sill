@@ -17,3 +17,10 @@ Decisions:
 
 Verified: the pull request (#888) says, with numbers; Scripts/auto-quality-check/live.py 7 of 7 on the real coordinator (Low on 1.2 Mbit/s: 14 pictures a second sent without it, 53 with it). Not: the hardware encoder with these steps in Sill itself, a device, a real network, HDR, sound beside it, two devices.
 Untested for Noah: the pull request's trial.
+
+Mended 2026-12-30 after GitHub's first run (its second part of the pure checks failed): the hidden setting
+`Sill.autoQuality` had no line in the wire's registry (`Tests/checks/wire-registry/registry.tsv`), and the audio
+test's list of the Mac's files (`Scripts/audio/build.sh`) lacked `AutoBitrate`, which `StreamServer.swift` now needs.
+Both added; `wire-registry` agrees and `harness-lists` holds (32 of 32). The audio list's line stands after DevicePace,
+not after TestLink where Automatic Frame Rate's branch adds its own, so that the two merge by themselves. The pacing
+test's list has both branches' lines at one place: whichever merges second resolves that by hand, keeping both.

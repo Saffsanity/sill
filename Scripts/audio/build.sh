@@ -34,6 +34,9 @@ host_files+=(FilterLog FilterSigns)
 # Why a device's input goes nowhere (#730) is LostInput's, which NativeTouchPolicy names.
 host_files+=(LostInput)
 host_files+=(DevicePace)
+# What a device's second says of its link (StreamServer's reading and its rule) is AutoBitrate's. Here, not after TestLink:
+# Automatic Frame Rate's line goes there (auto-rate-mac), and two lines added at one place would not merge by themselves.
+host_files+=(AutoBitrate)
 # A test host's made-up weak link (StreamServer.weakLink, 2026-12-28) is TestLink's.
 host_files+=(TestLink)
 
