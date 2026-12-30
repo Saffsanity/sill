@@ -14,5 +14,5 @@ Found by reading (the hunt of 2026-12-30), not reported.
   kept twice, and one deleted there still comes back: nothing lost, as before.
 - **The file on disk** has two more fields (`macNew`, `deviceNew`), left out by an older Sill, which reads the rest. Nothing on the wire.
 
-**Checked:** `folder-sync` by case and over 6,000 random stories of eight rounds with changes at any moment and files that fail to come: nothing taken
+**What checks it** (its first runs were still queued when this was written): `folder-sync` by case and over 6,000 random stories of eight rounds with changes at any moment and files that fail to come: nothing taken
 from a side that was never on the other; one side alone changed, never kept twice, that side never touched. `file-hub`: the two saves through the Mac's own hub.
