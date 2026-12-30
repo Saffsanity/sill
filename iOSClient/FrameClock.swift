@@ -33,6 +33,7 @@ final class FrameClock {
     private var grid: FramePace.Grid?
     private var cushion = FramePace.Cushion()
     private var pace = FramePace.Lead()
+    private var note = FramePace.DecodeNote()
     /// The screen is asked for a rate (`ask`): only then does Even Motion hold anything.
     private var asking = false
     /// The time between two frames of the stream, by the rate the Mac says.
@@ -238,7 +239,7 @@ final class FrameClock {
     #endif
 
     /// Another format: another size, so another time.
-    func sized() { lock.lock(); pace.afresh(sameSize: false); timedAt = nil; lock.unlock() }
+    func sized() { lock.lock(); pace.afresh(sameSize: false); timedAt = nil; note = .init(); lock.unlock() }
 
     /// A keyframe came for iOS's layer, which does not say how long it decodes: whether to time it now with a decoder beside
     /// it (DecodeTimer). Once a size, and again half a minute later at the soonest, while Even Motion acts.
@@ -250,17 +251,17 @@ final class FrameClock {
         return true
     }
 
-    /// DecodeTimer's answer, in seconds.
-    func decodes(in time: Double) {
+    /// DecodeTimer's answer, in seconds, and how long its decoder took to make. The line for the Mac's log, if there is one to say.
+    func decodes(in time: Double, made: Double) -> String? {
         lock.lock()
         pace.measured(time)
-        #if DEBUG
         let lead = grid.map { pace.value(interval: $0.interval) }
-        #endif
+        let line = note.line(decode: time, made: made, lead: lead)
         lock.unlock()
         #if DEBUG
         print("even motion: a frame decodes in \(FramePace.Spread.tenth(time * 1000)) ms" + (lead.map { ", so it comes \(FramePace.Spread.tenth($0 * 1000)) ms before its refresh" } ?? ""))
         #endif
+        return line
     }
 
     /// The refreshes, while they are known: a tick in the last quarter of a second. None at rest, where the link only watches: no

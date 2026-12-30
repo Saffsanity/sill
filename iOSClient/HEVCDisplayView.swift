@@ -62,6 +62,8 @@ final class HEVCDisplayView: UIView {
     /// flush and says so first, then `onNeedsKeyframe`: for the client the picture came back and was
     /// lost again at once, so it asks again, as for a repeat (KeyframeRecovery). On `renderQueue`.
     var onPictureBack: (() -> Void)?
+    /// How long this device decodes a frame, for the Mac's log (FramePace.DecodeNote). Set once, before the first frame; called on any queue.
+    var onDecodeTimed: ((String) -> Void)?
     /// The layer's notifications (`observeLayer`).
     private var layerObservers: [NSObjectProtocol] = []
     /// The screen's clock beside the picture (FrameClock, docs/frame-pace-plan.md): what Sill asks the screen for while the
@@ -665,7 +667,10 @@ final class HEVCDisplayView: UIView {
             }
         } else {
             if decodeTimer == nil, isKeyframe, clock.timesDecoding(at: arrived) {
-                decodeTimer = DecodeTimer(desc) { [weak clock] in clock?.decodes(in: $0) }
+                let began = CACurrentMediaTime(), told = onDecodeTimed
+                var made = 0.0
+                decodeTimer = DecodeTimer(desc) { [weak clock] in if let line = clock?.decodes(in: $0, made: made) { told?(line) } }
+                made = CACurrentMediaTime() - began
             }
             if let timer = decodeTimer, !timer.decode(sample, arrived: arrived) { decodeTimer = nil }
         }

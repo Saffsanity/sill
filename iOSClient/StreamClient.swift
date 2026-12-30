@@ -760,6 +760,7 @@ final class StreamClient: ObservableObject {
                 self.keyframeAskWork?.cancel(); self.keyframeAskWork = nil
             }
         }
+        view.onDecodeTimed = { [weak self] line in DispatchQueue.main.async { self?.noteForMac(line) } }
         onParameterSets = { ps in view.apply(ps) }
         onFrame = { data, isKey, stamp in view.enqueue(data, isKeyframe: isKey, stamp: stamp) }
         onBlank = { view.blank() }
