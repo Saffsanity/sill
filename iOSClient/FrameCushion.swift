@@ -235,6 +235,29 @@ extension FramePace {
     }
 }
 
+extension FramePace {
+    /// The line of the Mac's log about how long this device takes to decode a frame, which nothing there said: as it is first timed
+    /// at a size, and then only where it changed or making its decoder took long. That is done on the stream's own queue
+    /// (HEVCDisplayView), at a keyframe, so a long one holds the frames behind it, and how long it takes on a device nobody knows yet.
+    struct DecodeNote {
+        /// So much slower or quicker than what was said last, in seconds.
+        static let change = 0.001
+        /// Longer than a frame of 120.
+        static let long = 1.0 / 120
+        private var last: Double?
+
+        init() {}
+
+        /// `decode`: what DecodeTimer measured; `made`: how long its decoder took to make; `lead`: Even Motion's then.
+        mutating func line(decode: Double, made: Double, lead: Double?) -> String? {
+            guard last.map({ abs($0 - decode) >= Self.change }) ?? true || made >= Self.long else { return nil }
+            last = decode
+            func ms(_ s: Double) -> String { "\(Spread.tenth(s * 1000)) ms" }
+            return "a frame decodes in \(ms(decode))" + (lead.map { ", Even Motion gives it \(ms($0))" } ?? "") + "; the decoder that timed it took \(ms(made)) to make"
+        }
+    }
+}
+
 /// Even Motion's switch (Settings, Picture and Display, under Picture Smoothing): this device's own, never sent, on unless
 /// turned off. Noah, 2026-12-22: "Build it as a switch that is on by default", the words his
 /// (2026-12-23: they name no rate, as it works at 60 and 30 too).

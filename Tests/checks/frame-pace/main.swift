@@ -732,6 +732,14 @@ check(resized == Lead() && near(resized.value(interval: hz120), 2 * hz120), "ano
 check(Lead.typical([]) == nil && Lead.typical([1, 1, 1, 1]) == nil, "a decoder starting says nothing")
 check(Lead.typical([90, 90, 90, 90, 5, 1, 4, 2, 3, 8, 7, 6]) == 3, "the quicker quarter's slowest: \(String(describing: Lead.typical([90, 90, 90, 90, 5, 1, 4, 2, 3, 8, 7, 6])))")
 
+// What the Mac's log is told of it.
+var note = FramePace.DecodeNote()
+check(note.line(decode: 0.01143, made: 0.0012, lead: 2 * hz120) == "a frame decodes in 11.4 ms, Even Motion gives it 16.7 ms; the decoder that timed it took 1.2 ms to make", "the first of a size is told")
+check(note.line(decode: 0.0119, made: 0.0012, lead: 2 * hz120) == nil && note.line(decode: 0.0106, made: 0.008, lead: 2 * hz120) == nil, "the same again is not: one line, not one each half minute")
+check(note.line(decode: 0.0129, made: 0.001, lead: 2.5 * hz120)?.hasPrefix("a frame decodes in 12.9 ms, Even Motion gives it 20.8 ms") == true, "slower by a millisecond is")
+check(note.line(decode: 0.0118, made: 0.001, lead: nil) == "a frame decodes in 11.8 ms; the decoder that timed it took 1.0 ms to make", "and quicker; the lead left out where it is not known")
+check(note.line(decode: 0.0118, made: 0.066, lead: nil)?.hasSuffix("took 66.0 ms to make") == true, "and a decoder that took longer than a frame to make")
+
 // The frame test as Noah's Duo ran it (2026-12-22), in a model: the same uneven frames (FrameTest.Feeder's numbers), each ready
 // 11.5 to 14.5 ms after it came, which fits his five lines best. Frames never shown of the last 480, over 50 phases.
 struct Same: RandomNumberGenerator {

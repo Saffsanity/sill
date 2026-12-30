@@ -215,6 +215,12 @@ CUSHION = [
     ("D21 the warmth changes nothing", "{ self = sameSize ? Self(decode) : Self() }", "{ if !sameSize { self = Self() } }"),
     ("D22 the decoder's start counted", "static let starting = 4", "static let starting = 0"),
     ("D23 the middle, not the quicker quarter", "sorted[sorted.count / 4]", "sorted[sorted.count / 2]"),
+    ("O1 a line each half minute", "abs($0 - decode) >= Self.change", "$0 != decode"),
+    ("O2 only the first ever told", "abs($0 - decode) >= Self.change", "$0.isNaN"),
+    ("O3 a slow making never told", " || made >= Self.long else", " else"),
+    ("O4 any making told", "static let long = 1.0 / 120", "static let long = 0.0"),
+    ("O5 what was said not kept", "            last = decode\n            func ms", "            func ms"),
+    ("O6 only slower told", "abs($0 - decode) >= Self.change", "decode - $0 >= Self.change"),
     # The switch
     ("W1 off unless turned on", "static let defaultOn = true", "static let defaultOn = false"),
     ("W2 on a screen of 60 too", "screen > FramePace.unasked }", "screen >= FramePace.unasked }"),
