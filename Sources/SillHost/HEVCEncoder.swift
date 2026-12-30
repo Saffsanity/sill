@@ -97,11 +97,12 @@ final class HEVCEncoder {
     /// The serial of the newest encoder created so far.
     static var latestSerial: Int { serialLock.lock(); defer { serialLock.unlock() }; return lastSerial }
 
-    /// A picture on its way in: the capture's, stamped with the time it was captured at, or (`again`) the last one once
-    /// more for a keyframe, whose stamp is no time of its own.
+    /// A picture on its way in: the capture's, stamped with the refresh of the Mac's screen it is for and with when macOS handed
+    /// it over (`handed`, EncodeTimes), or (`again`) the last one once more for a keyframe, whose stamps are no times of its own.
     private struct Frame {
         let buffer: CVPixelBuffer
         let pts: CMTime
+        var handed: CFTimeInterval = 0
         var again = false
     }
 
@@ -121,10 +122,9 @@ final class HEVCEncoder {
     /// The watchdog gave up on this session (not `abandon`): its deinit says whether the frame came back.
     private var hungReported = false
     /// Stats for Nerds (docs/stats-plan.md): the time each frame that came back encoded spent inside VideoToolbox since
-    /// the last `takeEncodeTimes`, as a count, a sum and the longest: the turnaround `frameReturned` measures already
-    /// for the slow state, added up, nothing more per frame. And `age`, from its capture to its coming back: what the Mac's
-    /// side adds to a picture before it goes out, the wait in the mailbox included (a re-encode has none).
-    private var encodeTimes = (count: 0, sum: 0.0, longest: 0.0, ages: 0, age: 0.0, oldest: 0.0)
+    /// the last `takeEncodeTimes`, the turnaround `frameReturned` measures already for the slow state, added up, and the time from macOS
+    /// handing a picture over to its coming back, every wait included (EncodeTimes; a re-encode has none).
+    private var encodeTimes = EncodeTimes()
     /// Watches the stream's session for the slow state; nil when it is never replaced (a quiet probe,
     /// the software encoder, or `replacesSlowSessions` off). The launch probe has one, and its one
     /// frame never meets the rule.
@@ -387,8 +387,8 @@ final class HEVCEncoder {
     /// last one, for the keyframe the first device back asks for, and none is encoded. Set before the first frame.
     var rests: (() -> Bool)?
 
-    /// Capture queue. Returns at once.
-    func encode(_ pixelBuffer: CVPixelBuffer, pts: CMTime) {
+    /// Capture queue. Returns at once. `handed`: when macOS handed the picture over (CappedFrames); nil for now.
+    func encode(_ pixelBuffer: CVPixelBuffer, pts: CMTime, handed: CFTimeInterval? = nil) {
         let resting = rests?() == true
         lock.lock()
         let now = CACurrentMediaTime()
@@ -401,7 +401,7 @@ final class HEVCEncoder {
             return
         }
         if !mailbox.dead { slowState?.captured(at: now) }
-        let admission = admitLocked(Frame(buffer: pixelBuffer, pts: pts), now: now)
+        let admission = admitLocked(Frame(buffer: pixelBuffer, pts: pts, handed: handed ?? now), now: now)
         lock.unlock()
         count(admission)
     }
@@ -486,7 +486,7 @@ final class HEVCEncoder {
             print("TEST: holding frame \(id) of the hardware HEVC \(width)×\(height) session for \(Int(TestHang.hold)) s before it goes in (SILL_TEST_ENCODER_HANG)")
             Thread.sleep(forTimeInterval: TestHang.hold)
         }
-        let captured: CMTime? = frame.again ? nil : frame.pts
+        let captured = frame.again ? nil : (handed: frame.handed, refresh: frame.pts.seconds)
         let status = VTCompressionSessionEncodeFrame(session, imageBuffer: frame.buffer, presentationTimeStamp: pts,
                                                      duration: .invalid, frameProperties: props, infoFlagsOut: nil) { [weak self] status, _, sampleBuffer in
             guard let self else { return }
@@ -526,10 +526,10 @@ final class HEVCEncoder {
     /// VT callback thread (or `submit` on a refusal): the frame's place is free; the waiting frame,
     /// if there is one, takes it. Returns false when the session is dead, so late output is not
     /// forwarded. A duplicate notice for a frame already back (an error status *and* a handler
-    /// call) frees nothing. `bytes`: it came back encoded, this long (nil: refused or dropped). `captured`: when the
-    /// capture stamped it (nil: a re-encode, or none).
+    /// call) frees nothing. `bytes`: it came back encoded, this long (nil: refused or dropped). `captured`: when
+    /// macOS handed it over, and the refresh it is for (nil: a re-encode, or none).
     @discardableResult
-    private func frameReturned(_ id: Int, bytes: Int?, captured: CMTime?) -> Bool {
+    private func frameReturned(_ id: Int, bytes: Int?, captured: (handed: CFTimeInterval, refresh: CFTimeInterval)?) -> Bool {
         lock.lock()
         let now = CACurrentMediaTime()
         // The slow state is judged on frames that came back encoded, timed from their hand-over.
@@ -538,16 +538,12 @@ final class HEVCEncoder {
         if let bytes, !mailbox.dead, let inside = mailbox.inside(id), inside.handed {
             let turnaround = now - inside.since
             event = slowState?.returned(turnaround: turnaround, bytes: bytes, at: now)
-            encodeTimes.count += 1
-            encodeTimes.sum += turnaround
-            encodeTimes.longest = max(encodeTimes.longest, turnaround)
+            let parts = captured.map { EncodeTimes.parts(handed: $0.handed, refresh: $0.refresh, turn: turnaround, back: now) }
+            encodeTimes.add(turn: turnaround, parts)
             time("enc.ms", turnaround)
-            if let captured {
-                let age = max(0, CMTimeGetSeconds(CMTimeSubtract(CMClockGetTime(CMClockGetHostTimeClock()), captured)))
-                encodeTimes.ages += 1
-                encodeTimes.age += age
-                encodeTimes.oldest = max(encodeTimes.oldest, age)
-                time("enc.age", age)
+            if let parts {
+                time("enc.wait", parts.wait)
+                time("enc.age", parts.age)
             }
         }
         let outcome = mailbox.returned(id, now: now)
@@ -562,16 +558,12 @@ final class HEVCEncoder {
     }
 
     /// Stats for Nerds: the average and the longest time a frame spent inside VideoToolbox since the last call, and from
-    /// its capture to its coming back (nil when every one was a re-encode), in milliseconds, and starts counting again;
+    /// macOS handing it over to its coming back (nil when every one was a re-encode), in milliseconds, and starts counting again;
     /// nil when no frame came back encoded since. Any thread.
     func takeEncodeTimes() -> (averageMs: Double, longestMs: Double, ageMs: Double?, oldestMs: Double?)? {
         lock.lock()
-        let t = encodeTimes
-        encodeTimes = (0, 0, 0, 0, 0, 0)
-        lock.unlock()
-        guard t.count > 0 else { return nil }
-        return (t.sum / Double(t.count) * 1000, t.longest * 1000,
-                t.ages > 0 ? t.age / Double(t.ages) * 1000 : nil, t.ages > 0 ? t.oldest * 1000 : nil)
+        defer { lock.unlock() }
+        return encodeTimes.take()
     }
 
     /// watchdogQueue, every 0.5 s. `encodeQueue` may be blocked inside VideoToolbox for good at this

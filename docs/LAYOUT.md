@@ -529,7 +529,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   own interval while at most nine tenths of the captured frames come back; and whether the
   new session ran faster; pure, `Tests/checks/encoder-slowstate`),
   `EncoderSecondPlace` (which sessions may hold a second frame inside, and why; pure, compiled into
-  `Tests/checks/encoder-mailbox`), `EncoderMailbox` (the encoder's bookkeeping: the frames inside with their watchdog
+  `Tests/checks/encoder-mailbox`), `EncodeTimes` (how long a frame takes on the Mac in its parts, from macOS handing the picture
+  over: Stats for Nerds' "Captured to encoded" and the log's `enc.wait`, `enc.ms`, `enc.age`; pure, `Tests/checks/encode-times`),
+  `EncoderMailbox` (the encoder's bookkeeping: the frames inside with their watchdog
   clocks, the mailbox, the watchdog's test, timestamps and keyframe requests;
   pure, `Tests/checks/encoder-mailbox`), `EncoderProbe` (one small frame
   through a hardware session at launch; for the re-check a short quiet run at

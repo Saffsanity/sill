@@ -35,6 +35,8 @@ near = lambda a, b: abs(a - b) < 1e-6
 check("the first picture is the first frame, not the first message", near(f["first_ms"], 300), f)
 check("the encoder's time weighed by its frames, the first two seconds and a second without a device left out", near(f["encode_ms"], 40), f)
 check("a frame's age is the host's part and the way here", near(f["age_ms"], 50.5), f)
+below = record.figures(messages, link, "[1s] enc.age -2.0/1.0  enc.ms 3.0/4.0  enc.out 30 · 1 client\n" * 5)
+check("an age below 0 is read as it is", near(below["age_ms"], -1.5) and near(below["encode_ms"], 3), below)
 check("a frame's bytes without keyframes and the first seconds", near(f["frame_bytes"], 1004), f)
 check("the rate of the seconds after the first", near(f["fps"], 10), f)
 check("no picture", refusal(lambda: record.figures("0.1\t16\t0\t9\n", link, host)) == "no picture came")

@@ -111,7 +111,8 @@ enum LatencyMath {
         var pictures: [Picture] = []
         /// Every frame that came: when it left the Mac's encoder, and was here.
         var frames: [(stamp: Double, arrived: Double)] = []
-        /// The Mac's own figure for a frame's time from capture to encoded, each second, in milliseconds.
+        /// The Mac's own figure for a frame's time from macOS handing it over (some 4 ms before the refresh it is for) to
+        /// encoded, each second, in milliseconds.
         var macAge: [Double] = []
         /// iOS's own count of the time from a frame's arriving to its being on the screen, where it has one.
         var iosSays: Double?
@@ -135,7 +136,7 @@ enum LatencyMath {
         var toScreen: Spread?
         /// Arriving to on the screen: measured with Sill's renderer; with iOS's layer what is left of the whole.
         var afterArriving: Double?
-        /// Capture to encoded, by the Mac's own count (a mean).
+        /// Handed over to encoded, by the Mac's own count (a mean).
         var macAge: Double?
         var iosSays: Double?
         /// The whole's middle, second by second.
@@ -229,7 +230,7 @@ enum LatencyMath {
         if r.unread > 0 { first += ", \(r.unread) not read" }
         var parts: [String] = []
         if let t = r.toRefresh { parts.append("to the Mac's refresh \(t.typical)") }
-        if let m = r.mac { parts.append("captured and encoded \(m.typical)" + (r.macAge.map { " (\($0) of it from capture to encoded)" } ?? "")) }
+        if let m = r.mac { parts.append("captured and encoded \(m.typical)" + (r.macAge.map { " (\($0) from macOS handing it over, before that refresh)" } ?? "")) }
         if let w = r.way { parts.append("on its way \(w.typical) (worst \(w.worst))") }
         if let d = r.decode { parts.append("decoded \(d.typical)") }
         if let s = r.toScreen { parts.append("to the screen \(s.typical)") }

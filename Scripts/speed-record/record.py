@@ -49,7 +49,7 @@ def figures(messages, client, host, warm=2.0):
     seconds = []
     for line in host.splitlines():
         if not line.startswith("[1s] ") or not line.endswith("· 1 client"): continue
-        n, ms, age = (re.search(p, line) for p in (r" enc\.out (\d+)", r" enc\.ms ([\d.]+)/", r" enc\.age ([\d.]+)/"))
+        n, ms, age = (re.search(p, line) for p in (r" enc\.out (\d+)", r" enc\.ms ([\d.]+)/", r" enc\.age (-?[\d.]+)/"))
         if n and ms and age: seconds.append((int(n[1]), float(ms[1]), float(age[1])))
     seconds = seconds[int(warm):]
     count = sum(s[0] for s in seconds)

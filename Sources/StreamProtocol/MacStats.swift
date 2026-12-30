@@ -78,8 +78,9 @@ public struct MacStats: Codable, Equatable, Sendable {
     public var heldBy: String?
     /// The refresh rate of the display the stream shows, in Hz; left out where the Mac knows none.
     public var displayHz: Int?
-    /// The time from a frame's capture until it left the encoder, the wait for the encoder included: the average and the
-    /// longest over the last second, in milliseconds to a tenth.
+    /// The time from a frame's capture (macOS handing it over) until it left the encoder, the wait for the encoder included:
+    /// the average and the longest over the last second, in milliseconds to a tenth. A Mac before 2026-12-30 counted from the
+    /// refresh the picture is for, which is later: too short.
     public var ageMs: Double?
     public var ageMaxMs: Double?
     /// Of the frames that left the encoder in the last second, those sent to the device this goes to, and those kept back

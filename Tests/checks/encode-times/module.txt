@@ -1,0 +1,8 @@
+# A frame's time on the Mac in its parts, by ../module.py: the rule, the capture's way to the encoder and the counters.
+flags: -package-name sill
+Sources/StreamProtocol/*.swift
+Sources/SillHost/EncodeTimes.swift
+Sources/SillHost/CappedFrames.swift
+Sources/SillHost/EvenCap.swift
+Sources/SillHost/StreamRate.swift
+Sources/SillHost/Stats.swift
