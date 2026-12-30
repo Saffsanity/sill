@@ -33,3 +33,10 @@ frame, and 22 to 30 ms in the encoder instead of 9 to 16. Together about 20 to 5
 **Not verified:** the frame age on a device, before and after; the hardware encoder with a 30 s interval (the device's camera encoder runs with
 1,000,000 frames). What a kept picture of a Mac's tile loses: after a connection that drops (not Disconnect, which asks for a fresh
 one) the tile shows the last keyframe, up to 30 s of motion old, where it was 4.
+
+## A fault of direct-rest that could no longer be applied (2026-12-30, afternoon)
+
+This branch adds `updateKeyframeLean()` to a device's leaving, in the middle of the lines by which direct-rest's mutant "W6 its
+leaving unseen" was found, so it applied nowhere. The check itself held. The mutant now ends one line sooner (still one place in
+StreamServer.swift, on main too), so the next line added there does not lose it again. direct-rest: all passed, 35 of 35 mutants
+caught. Found by a scan of every draft's mutants for text that is gone from its branch.
