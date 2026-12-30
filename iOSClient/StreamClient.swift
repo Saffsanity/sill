@@ -2263,13 +2263,15 @@ final class StreamClient: ObservableObject {
 
     /// A session that ended while nobody could see it (`endSessionInBackground`: Picture in Picture ended with Sill in
     /// the background, #379, or its window stayed out of sight, #359): its reconnect starts now, as for a loss seen now, as
-    /// a session the Mac dropped while iOS had Sill suspended is seen on the return. Main thread.
+    /// a session the Mac dropped while iOS had Sill suspended is seen on the return. Its network stays the one the session
+    /// ended on (`pathAtLoss`): a return on another one, home left meanwhile, is what lets the remote dial go without the wait
+    /// for a Mac that only blinks (DiscoveryPolicy.remoteDialDue). Until 2026-12-30 the return's took its place, and whenever
+    /// iOS had told of the new network first, that dial waited ten seconds more. Main thread.
     func resumeHeldReconnect() {
         guard var r = reconnectAtReturn else { return }
         reconnectAtReturn = nil
         guard !connected, reconnect == nil else { return }
         r.lostAt = ProcessInfo.processInfo.systemUptime
-        r.pathAtLoss = pathSignature
         reconnect = r
         scheduleReconnectRetry()
         #if DEBUG
