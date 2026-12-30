@@ -415,6 +415,15 @@ MUTANTS = [
      "macHasLanguageKeys: macHasLanguageKeys).map { .send($0) } ?? .text", "macHasLanguageKeys: false).map { .send($0) } ?? .text"),
     ("a key's down ignores whether the Mac has Kana and Eisu", CHORDS,
      "macHasLanguageKeys: macHasLanguageKeys) else { return nil }", "macHasLanguageKeys: false) else { return nil }"),
+    # How they come: GameController's word, iPadOS keeping their press (#480)
+    ("Kana and Eisu only by their press (as before: they never reach the Mac)", CHORDS, "        guard LanguageKeys.usages.contains(usage), !down.contains(usage),\n", "        guard false, LanguageKeys.usages.contains(usage), !down.contains(usage),\n"),
+    ("Kana under the iPad's own Japanese keyboard", CHORDS, "usage != LanguageKeys.kana || macTypesAll || !keyboards.contains(where: { $0.hasPrefix(\"ja\") }),\n", "true,\n"),
+    ("Kana kept back while the Mac types all of it", CHORDS, "usage != LanguageKeys.kana || macTypesAll || ", "usage != LanguageKeys.kana || "),
+    ("Eisu kept back with a Japanese keyboard on the iPad", CHORDS, "usage != LanguageKeys.kana || macTypesAll", "macTypesAll"),
+    ("a chord of Kana or Eisu sent twice", CHORDS, "              held & KeyModifiers.shortcutMakers.rawValue == 0,\n", ""),
+    ("Kana's press and GameController's word both sent, the press first", CHORDS, "guard LanguageKeys.usages.contains(usage), !down.contains(usage),", "guard LanguageKeys.usages.contains(usage),"),
+    ("Kana's press and GameController's word both sent, the word first", CHORDS,
+     "macHasLanguageKeys: macHasLanguageKeys) else { return [] }\n        commandedAt[usage] = time\n", "macHasLanguageKeys: macHasLanguageKeys) else { return [] }\n"),
     # Which Mac has them, and which usages they are
     ("a Mac with the ISO keys alone has Kana and Eisu (keyRepeat 2: the keys it drops sent to it)", LANG,
      "    public static let generation = 3", "    public static let generation = 2"),

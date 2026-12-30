@@ -2650,6 +2650,44 @@ do {
     was.send([key(uKana, true), key(uKana, false)], from: b)
     check(was.dropped.count == 2, "a Mac before them drops Kana, as a device of this build never sends it there")
 }
+// How they come (#480: `in.key` stayed 0): while a text input holds the keyboard iPadOS keeps a plain Kana or Eisu from
+// pressesBegan (iOS 27.1, `_UIKeyboardStateManager handleKeyCommand:repeatOkay:options:`: both answered "done" whatever it
+// did), and only GameController tells of it (`languageKey`). With ⌘, ⌃ or ⌥ the press does come.
+do {
+    /// `u` struck on such an iPad with `held` down. `both`: a device that hands over the press as well.
+    func strike(_ u: UInt16, held: [UInt16] = [], typing: KeyTyping = .keys, mac: Bool = true, all: Bool = false,
+                keyboards: [String] = ["en-US"], both: Bool = false) -> [InputEvent] {
+        var kb = Keyboard(); kb.typing = typing; kb.macHasISOKeys = true; kb.macHasLanguageKeys = mac
+        _ = held.flatMap { kb.press($0) }
+        let kept = kb.flags & (command | control | option) == 0
+        var sent = kb.forwarded.languageKey(u, typing: typing, macHasLanguageKeys: mac, macTypesAll: all, keyboards: keyboards, at: kb.time + 0.3)
+        sent += kb.press(u, seen: !kept || both)
+        sent += kb.release(u)
+        return sent.filter { if case .key = $0 { return true } else { return false } }
+    }
+    for u in LanguageKeys.usages.sorted() {
+        for both in [false, true] {
+            check(strike(u, both: both) == [key(u, true), key(u, false)], "usage \(u), no Japanese keyboard on the iPad: to the Mac once (the press too \(both))")
+        }
+        check(strike(u, keyboards: ["en-US", "ko-KR", "zh-Hant"]) == [key(u, true), key(u, false)], "usage \(u) with other keyboards on the iPad: to the Mac")
+        check(strike(u, typing: .text).isEmpty && strike(u, typing: .composing).isEmpty, "usage \(u) while iPadOS types: its own, as before")
+        check(strike(u, mac: false).isEmpty, "usage \(u) to a Mac without them: nothing")
+        check(strike(u, held: [uLShift]) == [key(u, true, shift), key(u, false, shift)], "usage \(u) with ⇧: \(strike(u, held: [uLShift]))")
+        for m in [uLCmd, uLCtrl, uLOpt] {
+            let flag = KeyModifiers.flag(forKey: m)!.rawValue
+            check(strike(u, held: [m]) == [key(u, true, flag), key(u, false, flag)], "usage \(u) with a chord's modifier: once, by its press: \(strike(u, held: [m]))")
+        }
+        check(strike(u, all: true, keyboards: ["ja-JP", "en-US"]) == [key(u, true), key(u, false)], "usage \(u) while the Mac types all of it: to the Mac, whatever the iPad has")
+    }
+    check(strike(uKana, keyboards: ["en-US", "ja-JP"]).isEmpty, "Kana with a Japanese keyboard on the iPad: iPadOS goes to that one; nothing to the Mac")
+    check(strike(uEisu, keyboards: ["en-US", "ja-JP"]) == [key(uEisu, true), key(uEisu, false)], "Eisu then: to the Mac, back to English there too")
+    var f = ForwardedKeys()
+    check(f.languageKey(uA, typing: .keys, macHasLanguageKeys: true, macTypesAll: true, keyboards: [], at: 1).isEmpty, "no other key is sent this way")
+    // The press came first: nothing more, and its up follows it.
+    let down = f.pressed(uKana, modifiers: 0, at: 1, typing: .keys, macHasISOKeys: true, macHasLanguageKeys: true)
+    check(down == .send(key(uKana, true)) && f.languageKey(uKana, typing: .keys, macHasLanguageKeys: true, macTypesAll: false, keyboards: [], at: 1.1).isEmpty
+          && f.released(uKana) == .send(key(uKana, false)), "Kana down through pressesBegan: GameController's word sends nothing")
+}
 // Who has them: a Mac whose window list says `keyRepeat` 3 or more (LanguageKeys.generation); 2 (the ISO keys), 1 and nil
 // do not. A device from before reads 3 as 2: the Mac repeats keys and has the ISO keys.
 check(LanguageKeys.generation == 3 && !LanguageKeys.macHasThem(keyRepeat: nil) && !LanguageKeys.macHasThem(keyRepeat: 0)

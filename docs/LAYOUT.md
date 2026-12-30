@@ -195,7 +195,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   keyboard's Kana and Eisu (#480: LANG1 and LANG2, HID 0x90 and 0x91, a Korean
   keyboard's Hangul and Hanja): their usages, the window list's `keyRepeat` from which a
   Mac has them (`generation` 3, `macHasThem`), and why they are the Mac's keys 104 and
-  102 (kVK_JIS_Kana and kVK_JIS_Eisu, as macOS makes them); pure, checked by
+  102 (kVK_JIS_Kana and kVK_JIS_Eisu, as macOS makes them); the device hears them from GameController,
+  since iPadOS keeps their press (`HardwareKeyboardMonitor`, `ForwardedKeys.languageKey`); pure, checked by
   `Tests/checks/key-strokes` and `key-repeat`. `SpecialKey.swift` — an Apple keyboard's
   function row as its icons say (#297, `InputEvent.specialKey`): the twelve names of the wire,
   brightness to volume, and the window list's `specialKeys` from which a Mac takes them

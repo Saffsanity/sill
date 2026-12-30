@@ -607,6 +607,25 @@ struct ForwardedKeys {
                      macHasLanguageKeys: macHasLanguageKeys).map { .send($0) } ?? .text
     }
 
+    /// Kana or Eisu going down as GameController tells it, at `time` (systemUptime): its down and up, by the rule its press
+    /// would go by (`goesAsKey`). iPadOS never hands that press over while the stream's input view holds the keyboard: its
+    /// own keyboard takes both keys first, and calls them done even with nothing to switch to (iOS 27.1's
+    /// `_UIKeyboardStateManager`; #480: `in.key` stayed 0 on the Mac). With ⌘, ⌃ or ⌥ held it does hand it over, so nothing
+    /// is sent here, nor when the press came after all, and one that comes later is swallowed.
+    ///
+    /// Not Kana where the iPad has a Japanese keyboard of its own set up (`keyboards`): iPadOS goes to that one with the
+    /// same press and composes there, and the Mac must not begin to compose under it. But while the Mac types all the
+    /// keyboard does (`macTypesAll`: Caps Lock is Language on the Mac), the iPad's own keyboards are out of it.
+    mutating func languageKey(_ usage: UInt16, typing: KeyTyping, macHasLanguageKeys: Bool, macTypesAll: Bool,
+                              keyboards: [String], at time: Double) -> [InputEvent] {
+        guard LanguageKeys.usages.contains(usage), !down.contains(usage),
+              held & KeyModifiers.shortcutMakers.rawValue == 0,
+              usage != LanguageKeys.kana || macTypesAll || !keyboards.contains(where: { $0.hasPrefix("ja") }),
+              let press = began(usage, modifiers: held, typing: typing, macHasLanguageKeys: macHasLanguageKeys) else { return [] }
+        commandedAt[usage] = time
+        return [press] + (ended(usage).map { [$0] } ?? [])
+    }
+
     /// A key released or its press cancelled (pressesEnded, pressesCancelled): `ended`'s answer, or
     /// swallowed when its press was.
     mutating func released(_ usage: UInt16) -> Press {
