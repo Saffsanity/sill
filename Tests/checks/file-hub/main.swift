@@ -872,6 +872,34 @@ do {
     check(r.sent.contains { $0.knownOp == .cancel && $0.transfer == out?.transfer && $0.reason == FileReason.off.rawValue }, "the Sill Folder's own switch off: its transfer stopped, the device told")
 }
 do {
+    // Saved twice on the Mac before the listing that would have shown the first on both sides: the second goes across, and
+    // nothing is kept twice (2026-12-30).
+    let r = Rig("saved-twice")
+    let c = connection()
+    let syncDir = scratch.appendingPathComponent("saved-twice-sync", isDirectory: true)
+    try! fm.createDirectory(at: syncDir, withIntermediateDirectories: true)
+    var ctx = FileHub.Context()
+    ctx.folder = r.folder; ctx.sync = true; ctx.syncPlaces = FolderSync.Places.test(syncDir)
+    ctx.peers[ObjectIdentifier(c)] = FileHub.Peer(name: "Test iPhone", paired: true, takesSync: true, key: "saved-twice-key")
+    r.hub.update(ctx); r.flush()
+    func save(_ s: String) { try! Data(s.utf8).write(to: syncDir.appendingPathComponent("Notes.txt"), options: .atomic) }
+    func list(_ s: String) { r.offer(.syncList(folder: "0123456789abcdef", entries: [SyncEntry(name: "Notes.txt", size: UInt64(s.utf8.count), sha256: sha(Data(s.utf8)))], skipped: 0), from: c) }
+    save("zero"); list("zero")
+    check(r.last(.syncPlan)?.steps?.isEmpty != false, "both the same: \(String(describing: r.last(.syncPlan)))")
+    usleep(1_050_000)
+    save("one"); list("zero")
+    let first = r.last(.offer)
+    check(first?.files?.first?.sha256 == sha(Data("one".utf8)), "saved on the Mac: sent")
+    // It arrives, and the word of it does not: the session ends, and another begins.
+    r.hub.stop(connection: ObjectIdentifier(c), .lost, tellPeer: false); r.flush()
+    save("two")
+    usleep(1_050_000)
+    list("one")
+    let steps = r.last(.syncPlan)?.steps ?? [], second = r.last(.offer)?.files?.first
+    check(steps.isEmpty && second?.sha256 == sha(Data("two".utf8)) && second?.base == sha(Data("one".utf8)),
+          "saved again, the first on the device by then: the second in its place, nothing kept twice: \(steps) \(String(describing: second))")
+}
+do {
     // The other way round: Share files turned off stops a person's transfers both ways, beside the Sill Folder on.
     let r = Rig("own-switch-person")
     let c = connection()

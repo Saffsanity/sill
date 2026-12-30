@@ -177,7 +177,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/files`). `SyncPlanner.swift` — the Sill Folder (docs/files-sync-plan.md; kind 49's ops
   `syncList`, `syncPlan`, `syncAsk`): its wire's entries and steps, which names and paths it takes (SyncNames,
   SyncPaths: folders inside it, §11), what to do with each file and folder from the index and both listings
-  (SyncPlanner), the index (SyncIndex), who syncs when (SyncPolicy), the words (SyncCopy); pure. `SyncDisk.swift` — the
+  (SyncPlanner), the index (SyncIndex; what crossed and changed again before the next listing: `settle`), who syncs when (SyncPolicy), the words (SyncCopy); pure. `SyncDisk.swift` — the
   folder on disk, both ends: its listing, folders inside it too (with a hash cache on the Mac; none on the device, which
   uses no file dates for the privacy manifest), its token, a folder made, a rename, a removal, a prune and a move into
   place each only on an item still as a plan saw it (a folder by its digest), every step through real folders only

@@ -6,6 +6,7 @@ import module
 F = "Sources/SillHost/FileHub.swift"
 Y, K = "Sources/SillHost/FolderSync.swift", "Sources/StreamProtocol/SyncDisk.swift"
 M = [
+    ("what crossed before the last save never settled", Y, "        index.settle(mac: mine.entries, device: entries, depth: depth)\n", ""),
     # The folder read a slice at a time (2026-12-25).
     ("a large folder read in one go", Y, "        if disk.readAhead(&ahead, depth: depth, seconds: slice) { return true }", "        _ = disk.readAhead(&ahead, depth: depth, seconds: 1e9); return true"),
     ("a device that waits never asked again", Y, "            if let c = connections[id] { send(.syncAsk, c) }\n        }\n    }\n\n    /// The device's sync offer", "        }\n    }\n\n    /// The device's sync offer"),

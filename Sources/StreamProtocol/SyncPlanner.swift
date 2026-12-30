@@ -222,6 +222,10 @@ public struct SyncIndex: Codable, Equatable, Sendable {
     public var macFolder: String?
     public var deviceFolder: String?
     public var base: [String: String]
+    /// What was new on each side at the last round (key → SHA-256 or folder mark: listed there, not agreed on), and so on its
+    /// way to the other one: `settle`. Nil in an index saved before 2026-12-30.
+    public var macNew: [String: String]?
+    public var deviceNew: [String: String]?
 
     public init(macFolder: String? = nil, deviceFolder: String? = nil, base: [String: String] = [:]) {
         self.macFolder = macFolder; self.deviceFolder = deviceFolder; self.base = base
@@ -229,8 +233,39 @@ public struct SyncIndex: Codable, Equatable, Sendable {
 
     /// This round's tokens: either side's folder not the one the index knew (or no token) forgets what was agreed.
     public mutating func adopt(mac: String?, device: String?) {
-        if mac == nil || device == nil || mac != macFolder || device != deviceFolder { base = [:] }
+        if mac == nil || device == nil || mac != macFolder || device != deviceFolder { base = [:]; macNew = nil; deviceNew = nil }
         macFolder = mac; deviceFolder = device
+    }
+
+    /// What crossed since the last round and changed again before this one: an item that is on one side now as the other had
+    /// it at the last round was on both, so that is what they last agreed on, though no listing showed them alike. Until
+    /// 2026-12-30 a file saved twice on one side within a few seconds read as changed on both, and one saved and then deleted
+    /// or renamed came back. Only what a side is seen to hold says so, never that a transfer ended (a device says it kept a
+    /// file it left for the next round) and never that an item is missing: that one goes across again.
+    public mutating func settle(mac: [SyncEntry], device: [SyncEntry], depth: Int = 1) {
+        let fromMac = macNew ?? [:], fromDevice = deviceNew ?? [:]
+        guard !fromMac.isEmpty || !fromDevice.isEmpty else { return }
+        let m = Self.contents(mac, depth: depth), d = Self.contents(device, depth: depth)
+        for k in Set(fromMac.keys).union(fromDevice.keys) where m[k] != d[k] {
+            let crossedOver = d[k] != nil && d[k] == fromMac[k], crossedBack = m[k] != nil && m[k] == fromDevice[k]
+            // Both (each has what the other had): which came first is not known, so both are kept.
+            if crossedOver != crossedBack { base[k] = crossedOver ? d[k] : m[k] }
+        }
+    }
+
+    /// The round's end: what its plan agreed on, and what is new on each side, for the next one's `settle`.
+    public mutating func close(_ plan: SyncPlan, mac: [SyncEntry], device: [SyncEntry], depth: Int = 1) {
+        base = plan.base
+        macNew = Self.contents(mac, depth: depth).filter { plan.base[$0.key] != $0.value }
+        var new = Self.contents(device, depth: depth).filter { plan.base[$0.key] != $0.value }
+        // The device's copy of a file both changed comes under its new name.
+        for p in plan.pull { new[SyncPaths.key(p.target)] = p.sha256 }
+        deviceNew = new
+    }
+
+    /// A listing as the planner reads it: each item's SHA-256, or the folder mark, by key.
+    private static func contents(_ entries: [SyncEntry], depth: Int) -> [String: String] {
+        SyncPlanner.side(entries, depth: depth).byKey.mapValues { $0.isFolder ? SyncPaths.folderMark : $0.sha256 }
     }
 }
 

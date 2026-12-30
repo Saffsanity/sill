@@ -71,6 +71,11 @@ few optional fields. **No new message kind**, so nothing is taken from `next/KIN
   have now; a file changed in between is left for the next round.
 - **The index moves only on agreement.** After a round the index records a file only where both listings agree
   (same content), forgets one only where both lack it, and keeps the rest. A transfer that fails changes nothing.
+  Since 2026-12-30 it also keeps what was new on each side at that round. When the next listings show an item on one side
+  as the other had it then, that is what both last had (`SyncIndex.settle`): so a file saved again, renamed or deleted on
+  one side before the listing that would have shown both alike is a change on that side alone, not on both. What a
+  transfer's end says, or an item that is missing, proves nothing: a file edited where it has just arrived, before that
+  listing, still reads as changed on both and is kept twice.
 - **What cannot be read is not known, never empty and never deleted** (2026-12-25). A file or a folder that is there
   but cannot be read now (its permissions, a read error, also half way through a folder's names) is held back by name on
   its own side: nothing is done to it, or to the other side's copy of it and of all it holds, what was agreed on it is
