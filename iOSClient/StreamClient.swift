@@ -3093,9 +3093,11 @@ final class StreamClient: ObservableObject {
                 // A connection that never gets past waiting would block every reconnect path
                 // (they all require `connection == nil`): give it five seconds, then let it go. Its
                 // end is one dial that did not connect when it is the automatic reconnect's
-                // (StreamClient+Remote's `sessionEnded`).
+                // (StreamClient+Remote's `sessionEnded`). One that got through meanwhile, a moment before the
+                // five seconds are over, waits for the Mac's first window list, which has a limit of its own
+                // (`awaitFirstList`): until 2026-12-30 it was cut off here all the same.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
-                    guard let self, self.connection === c, !self.connected else { return }
+                    guard let self, self.connection === c, !self.connected, c.state != .ready else { return }
                     c.cancel()
                 }
             case .failed(let e):
