@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 // PenTablet (Sources/SillHost/PenTablet.swift) against docs/pencil-pressure-plan.md §4.1: an Apple
@@ -788,6 +789,42 @@ for _ in 0..<5_000 {
 }
 check(sessionProblems == 0, "\(sessionProblems) of \(sessions) random sessions broke an invariant")
 check(posted > 20_000, "the sessions posted enough to mean something: \(posted)")
+
+// PenEvents: the events themselves, as an app gets them (serialized, read back, through AppKit). Built
+// only: nothing is posted. What the pen is (issue #766): an app has the proximity event alone to go by.
+func delivered(_ event: CGEvent?) -> (cg: CGEvent, ns: NSEvent)? {
+    guard let data = event?.data, let copy = CGEvent(withDataAllocator: nil, data: data), let ns = NSEvent(cgEvent: copy) else { return nil }
+    return (copy, ns)
+}
+for entering in [true, false] {
+    let name = entering ? "enter" : "leave"
+    guard let (cg, ns) = delivered(PenEvents.proximity(entering: entering, source: nil)), ns.type == .tabletProximity else {
+        check(false, "the \(name) is no proximity event"); continue
+    }
+    check(ns.isEnteringProximity == entering, "the \(name) says entering \(ns.isEnteringProximity)")
+    check(ns.pointingDeviceType == .pen, "the \(name)'s pointer type \(ns.pointingDeviceType.rawValue), not a pen's")
+    // The rule apps' toolkits go by: a stylus's code has 2 in its low bits, and is not the airbrush's.
+    let code = ns.vendorPointingDeviceType
+    check(code & 0x0006 == 0x0002 && code & 0x0F06 != 0x0902, "the \(name)'s tool code 0x\(String(code, radix: 16)) is no stylus's")
+    check(code == 0x0802, "the \(name)'s tool code 0x\(String(code, radix: 16)), not a general stylus's")
+    check(ns.uniqueID >> 32 == 0x0802, "the \(name)'s unique ID 0x\(String(ns.uniqueID, radix: 16)) does not say the tool code above its number")
+    check(ns.uniqueID & 0xFFFF_FFFF == 0x5111 && ns.pointingDeviceSerialNumber == 0x5111, "the \(name)'s pen is number \(ns.pointingDeviceSerialNumber)")
+    check(ns.deviceID == 0x5111 && ns.pointingDeviceID == 1, "the \(name)'s device \(ns.deviceID), pointer \(ns.pointingDeviceID)")
+    check(ns.capabilityMask == 0x05C1, "the \(name)'s capabilities 0x\(String(ns.capabilityMask, radix: 16)), not what a point fills")
+    check(cg.getIntegerValueField(.tabletProximityEventVendorID) == 0, "the \(name) names a maker")
+}
+let pointKinds: [(CGEventType, Bool)] = [(.leftMouseDown, true), (.leftMouseDragged, true), (.leftMouseUp, false), (.mouseMoved, false)]
+for (type, tipDown) in pointKinds {
+    let pressure = tipDown ? 0.3 : 0
+    let mouse = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: 40, y: 30), mouseButton: .left)
+    if let mouse { PenEvents.stamp(mouse, with: PenPoint(pressure: pressure, tiltX: 0.5, tiltY: -0.25, tipDown: tipDown)) }
+    guard let (cg, ns) = delivered(mouse), ns.subtype == .tabletPoint else { check(false, "type \(type.rawValue): no tablet point"); continue }
+    check(ns.deviceID == 0x5111, "type \(type.rawValue): device \(ns.deviceID), not the proximity event's")
+    check(abs(Double(ns.pressure) - pressure) <= 1.0 / 65535, "type \(type.rawValue): AppKit reads pressure \(ns.pressure), not \(pressure) in 16 bits")
+    check(cg.getDoubleValueField(.mouseEventPressure) == 0, "type \(type.rawValue): the mouse event's own pressure is set, and AppKit then reads its 8 bits")
+    check(abs(Double(ns.tilt.x) - 0.5) < 0.001 && abs(Double(ns.tilt.y) + 0.25) < 0.001, "type \(type.rawValue): tilt \(ns.tilt)")
+    check(cg.getIntegerValueField(.tabletEventPointButtons) == (tipDown ? 1 : 0), "type \(type.rawValue): the tip's button")
+}
 
 print(failures == 0 ? "ok: \(checks) checks, \(sessions) random sessions" : "\(failures) of \(checks) checks failed")
 exit(failures == 0 ? 0 : 1)
