@@ -422,8 +422,20 @@ struct ForwardedKeys {
     /// Mac where ⇧⌘F, ⌘S and ⌘P went, on an iPad with a hardware keyboard, while Sill's own key row sent
     /// ⌘F): Edit › Find (Find ⌘F, Find and Replace ⌥⌘F, Find Next ⌘G, Find Previous ⇧⌘G, Use Selection
     /// for Find ⌘E), which nothing in Sill uses. Taken out on every device and on a Mac running the iPad
-    /// app, whose own key commands send ⌘F there (`shortcutCommandKeys`).
+    /// app, whose own key commands send ⌘F there (`shortcutCommandKeys`). Not what took them on an iPad: SwiftUI
+    /// leaves that menu out by itself there, and they were still lost in 0.8.0 (`findActions` is for what does).
     static let menusTakenOut: [String] = ["com.apple.menu.find"]
+
+    /// iPadOS's four Find actions (UIResponderStandardEditActions, by selector), and the key and modifiers a hardware
+    /// keyboard asks each with. While something that takes text holds the keyboard, iPadOS's own keyboard makes these
+    /// four presses into these actions before any `pressesBegan`, whenever something from the first responder up says
+    /// it can do one, and the press then comes nowhere else (iOS 27.1's `_UIKeyboardStateManager`, #503: ⌘F and ⌥⌘F
+    /// lost, ⇧⌘F, which is none of them, not). So the stream's input view, which is asked first, says it can and sends
+    /// the key (`found`).
+    static let findActions: [String: (usage: UInt16, modifiers: KeyModifiers)] = [
+        "find:": (0x09, .command), "findAndReplace:": (0x09, [.command, .option]),
+        "findNext:": (0x0A, .command), "findPrevious:": (0x0A, [.command, .shift]),
+    ]
 
     /// The `⌘` shortcuts InputOverlayView claims with key commands on a Mac running the iPad app (issue
     /// #129: `⌘W`, `⌘C`, `⌘V`, `⌘X`, `⌘Z`, `⌘A`, `⌘F`, `⌘G`, `⌘H`, `⌘M`, `⌘N`, `⌘O`, `⌘P`, `⌘R`, `⌘S`,
@@ -591,6 +603,16 @@ struct ForwardedKeys {
         guard !down.contains(usage), let press = began(usage, modifiers: modifiers, typing: .text) else { return [] }
         commandedAt[usage] = time
         return [press] + (ended(usage).map { [$0] } ?? [])
+    }
+
+    /// One of iPadOS's Find actions asked for at `time` (systemUptime), its press taken by iPadOS: the combination it
+    /// stands for, with `modifiers` (its own as this device maps them, and any latched), once. By its character, since
+    /// the action does not say which key was pressed and the Mac knows where its own layout has it (`KeyChord.combination`).
+    /// Nothing when the key's press came first; a press of it that comes after all is swallowed, as after a key command.
+    mutating func found(_ action: String, modifiers: KeyModifiers, at time: Double) -> [InputEvent] {
+        guard let usage = Self.findActions[action]?.usage, !down.contains(usage) else { return [] }
+        commandedAt[usage] = time
+        return KeyChord.combination(usage, with: modifiers)
     }
 
     /// A key pressed (pressesBegan), with UIKit's modifier flags, its press's timestamp, who types the

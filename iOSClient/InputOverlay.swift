@@ -2066,7 +2066,29 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         // A ⌘ shortcut's command only while the commands are claimed: Send ⌘ Shortcuts turned off acts at once,
         // even on a command UIKit still holds from before.
         if action == #selector(InputOverlayView.shortcutKeyCommand(_:)) { return takesEscape && Self.claimsShortcuts }
+        // iPadOS's Find actions, which ⌘F, ⌥⌘F, ⌘G and ⇧⌘G come as (`ForwardedKeys.findActions`, #503): this view's, so they
+        // reach the Mac, and nobody's above it. On a Mac running the iPad app as before: its key commands send them.
+        if ForwardedKeys.findActions[NSStringFromSelector(action)] != nil, !ProcessInfo.processInfo.isiOSAppOnMac { return takesEscape }
         return super.canPerformAction(action, withSender: sender)
+    }
+
+    override func find(_ sender: Any?) { sendFind(#selector(find(_:))) }
+    override func findAndReplace(_ sender: Any?) { sendFind(#selector(findAndReplace(_:))) }
+    override func findNext(_ sender: Any?) { sendFind(#selector(findNext(_:))) }
+    override func findPrevious(_ sender: Any?) { sendFind(#selector(findPrevious(_:))) }
+
+    /// A shortcut iPadOS made one of its Find actions of, to the Mac as the shortcut it was (`ForwardedKeys.found`).
+    private func sendFind(_ action: Selector) {
+        let name = NSStringFromSelector(action)
+        guard takesEscape, let key = ForwardedKeys.findActions[name] else { return }
+        let modifiers = keyMap.flags(key.modifiers.rawValue, option: Self.optionAsCommand, role: { capsLockRole(keyTyping) }) | latchedModifiers.rawValue
+        let events = forwarded.found(name, modifiers: KeyModifiers(rawValue: modifiers), at: ProcessInfo.processInfo.systemUptime)
+        Self.hwkey(key.usage, down: true, via: name, modifiers: modifiers, to: events.isEmpty ? "already down through pressesBegan" : "to the Mac")
+        guard !events.isEmpty else { return }
+        setOwnPointer(nil, .none)
+        forgetTyped()
+        events.forEach(send)
+        consumeLatch()
     }
 
     /// Esc to the Mac, down and up at once with the command's modifiers, through `ForwardedKeys` as a

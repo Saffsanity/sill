@@ -427,6 +427,15 @@ MUTANTS = [
      'static let menusTakenOut: [String] = ["com.apple.menu.find"]', 'static let menusTakenOut: [String] = []'),
     ("the wrong menu taken out (Edit, with Copy, Paste and Undo)", CHORDS,
      'static let menusTakenOut: [String] = ["com.apple.menu.find"]', 'static let menusTakenOut: [String] = ["com.apple.menu.edit"]'),
+    # iPadOS's Find actions, which its keyboard makes of ⌘F, ⌥⌘F, ⌘G and ⇧⌘G (#503)
+    ("⌘F left to whoever finds above the picture (as before)", CHORDS, '        "find:": (0x09, .command), "findAndReplace:"', '        "findAndReplace:"'),
+    ("⌥⌘F goes as ⌘F", CHORDS, '"findAndReplace:": (0x09, [.command, .option])', '"findAndReplace:": (0x09, .command)'),
+    ("⌘G left to whoever finds above the picture", CHORDS, '"findNext:": (0x0A, .command), ', ''),
+    ("⇧⌘G goes as ⌘G", CHORDS, '"findPrevious:": (0x0A, [.command, .shift])', '"findPrevious:": (0x0A, .command)'),
+    ("a Find action after its press sends the shortcut again", CHORDS,
+     "guard let usage = Self.findActions[action]?.usage, !down.contains(usage) else", "guard let usage = Self.findActions[action]?.usage else"),
+    ("a press handed over beside its Find action goes too", CHORDS,
+     "        commandedAt[usage] = time\n        return KeyChord.combination(usage, with: modifiers)", "        return KeyChord.combination(usage, with: modifiers)"),
 ]
 caught = 0
 for name, rel, old, new in MUTANTS:

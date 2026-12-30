@@ -7,7 +7,7 @@ import UIKit
 /// of scenes and of `sill://` links (ContentView's `onOpenURL`).
 ///
 /// On every device it first takes iPadOS's Find menu out (ForwardedKeys.menusTakenOut, #503), whose key
-/// commands took a hardware keyboard's ⌘F and ⌥⌘F before they reached the Mac.
+/// commands would take ⌘F and ⌥⌘F. That alone did not bring them to the Mac (ForwardedKeys.findActions).
 ///
 /// Nothing is inserted on an iPhone, before iPadOS 26 (there the main menu only feeds the ⌘ list of
 /// key commands, and the Mac's menus have none), while the app has more than one window (MacMenuHub:
@@ -29,8 +29,7 @@ final class SillAppDelegate: UIResponder, UIApplicationDelegate {
     override func buildMenu(with builder: UIMenuBuilder) {
         super.buildMenu(with: builder)
         guard builder.system == .main else { return }
-        // iPadOS's Find menu, whose ⌘F and ⌥⌘F a hardware keyboard's presses never got past to the Mac
-        // (#503, ForwardedKeys.menusTakenOut), on every device and before the menu bar's guard.
+        // iPadOS's Find menu (#503, ForwardedKeys.menusTakenOut), on every device and before the menu bar's guard.
         for raw in ForwardedKeys.menusTakenOut {
             let id = UIMenu.Identifier(raw)
             guard builder.menu(for: id) != nil else { continue }
