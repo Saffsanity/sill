@@ -1055,14 +1055,15 @@ and dropped, jumps.
   engine runs; when it stops, the engine first, then `setActive(false, options:
   .notifyOthersOnDeactivation)` (deactivating with the engine running fails as busy). Activation can
   fail, as during a phone call: no sound, one console line, and the interruption's end or the next
-  `didBecomeActive` tries again.
+  `didBecomeActive` tries again. Since 2026-12-30 any start that failed is also tried again by itself
+  (`SoundTries`: 0.1 to 1.6 s apart five times, then every 15 s, only as packets come).
 - **When the engine runs:** the app in the foreground, the session carrying sound (a format has
   come), not muted, a packet within 10 s. It stops, after a 5 ms fade, on mute, on
   `didEnterBackground`, at the end of the session and after 10 s without a packet;
   `willEnterForeground` and the next packet start it again.
 - **Interruptions** (`AVAudioSession.interruptionNotification`): `.began` (a call, Siri, an alarm):
   the engine has stopped, and the model resets. `.ended` with `.shouldResume`: start again; without
-  it: at the next `didBecomeActive`.
+  it: at the next `didBecomeActive`. `SoundTries` never ends an interruption that stands.
 - **Route changes.** `.oldDeviceUnavailable` (headphones out, AirPods taken off): mute, as a video
   app pauses, and announce **"Sound muted: headphones disconnected."** Any other reason (AirPods in,
   a speaker, AirPlay): read `outputLatency` and `ioBufferDuration` again and reset the model (one

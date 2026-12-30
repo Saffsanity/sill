@@ -85,8 +85,12 @@ final class AudioOutput {
     }
     /// The session's connection is live (between `sessionStarted` and `sessionEnded`).
     private var sessionLive = false
-    /// A session activation failed (a call): no start until the interruption ends or the app comes back.
+    /// The engine would not start (a call, a route still settling), or an interruption stands: no start until the wait is over
+    /// (`soundAgain`), the interruption ends or the app comes back.
     private var activationBlocked = false
+    /// How soon a start that failed is tried again, and that moment while it is waited for.
+    private var soundTries = SoundTries()
+    private var soundNext: DispatchWorkItem?
     private var lastPacketAt: Double?
     /// The last packet, or the session's start before any: `idleAfter` later the engine's next start is a sound that ends
     /// a silence, when its packet starts a segment.
@@ -146,7 +150,7 @@ final class AudioOutput {
             self?.queue.async { self?.appForeground = true; self?.foregroundChanged() }
         })
         observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: nil) { [weak self] _ in
-            self?.queue.async { self?.activationBlocked = false; self?.updateSilence() }
+            self?.queue.async { self?.soundFree() }
         })
         observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) { [weak self] note in
             self?.queue.async { self?.interrupted(note) }
@@ -176,6 +180,7 @@ final class AudioOutput {
         deadlineTimer?.cancel()
         secondTimer?.cancel()
         micNext?.cancel()
+        soundNext?.cancel()
         letMicrophoneSession()
     }
 
@@ -192,6 +197,8 @@ final class AudioOutput {
             decoder = nil
             playing = nil
             sessionLive = true
+            // A start that failed in the last session is tried again in this one, though not over an interruption that stands.
+            if soundNext != nil { soundFree() }
             quietSince = CACurrentMediaTime()
             self.away = away
             model.away(away)
@@ -227,7 +234,7 @@ final class AudioOutput {
             guard muted != on else { return }
             muted = on
             // Unmuting is the person asking for sound: a session refused during a call is tried again.
-            if !on { activationBlocked = false; quietSince = CACurrentMediaTime() }
+            if !on { soundFree(); quietSince = CACurrentMediaTime() }
             updateSilence()
             if on {
                 // The microphone's voice engine runs on, silent: the Mac's sound is not decoded while muted.
@@ -533,6 +540,8 @@ final class AudioOutput {
         case .success:
             engine = made
             if made.voiceMode { voiceStarted(made) }
+            soundTries.afresh()
+            cancelSoundAgain()
             // The session is active, so whatever held it is over, though iOS may never have said so (the microphone tried
             // again after a call: DeviceMicrophone.Hold): the Mac's sound is heard again too.
             if activationBlocked { activationBlocked = false; updateSilence() }
@@ -569,12 +578,40 @@ final class AudioOutput {
                     microphoneAgain(reason, report: made.report)
                 }
             } else {
-                activationBlocked = true
-                updateSilence()
-                print("audio: no sound: \(reason)")
+                soundAgain(reason)
             }
         }
         engineBusyUntil = CACurrentMediaTime()
+    }
+
+    /// The sound's engine did not start: nothing starts one until SoundTries' wait is over; then the next packet does.
+    private func soundAgain(_ why: String) {
+        activationBlocked = true
+        updateSilence()
+        let wait = soundTries.failed()
+        if soundTries.says { print("audio: no sound: \(why); tried again in \(wait) s") }
+        let next = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.soundNext = nil
+            self.activationBlocked = false
+            self.updateSilence()
+        }
+        soundNext?.cancel()
+        soundNext = next
+        queue.asyncAfter(deadline: .now() + wait, execute: next)
+    }
+
+    private func cancelSoundAgain() {
+        soundNext?.cancel()
+        soundNext = nil
+    }
+
+    /// Something says the sound may be had again: the next packet starts it, and a failure then is a first one.
+    private func soundFree() {
+        soundTries.afresh()
+        cancelSoundAgain()
+        activationBlocked = false
+        updateSilence()
     }
 
     /// The microphone cannot record now: its tap goes at once, so the Mac's sound's next packet starts a plain engine,
@@ -752,6 +789,7 @@ final class AudioOutput {
         case .began:
             // The system has stopped the engine; nothing starts it again until the interruption ends.
             activationBlocked = true
+            cancelSoundAgain()
             cancelMicrophoneStart()
             updateSilence()
             stopEngine(reason: "interrupted")
@@ -763,8 +801,12 @@ final class AudioOutput {
             let options = (note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt).map { AVAudioSession.InterruptionOptions(rawValue: $0) } ?? []
             // With "should resume" the next packet starts it; without, once the app is active again or
             // the person unmutes.
-            activationBlocked = !options.contains(.shouldResume)
-            updateSilence()
+            if options.contains(.shouldResume) {
+                soundFree()
+            } else if soundNext == nil {
+                activationBlocked = true
+                updateSilence()
+            }
             #if DEBUG
             print(options.contains(.shouldResume) ? "audio: resumed" : "audio: interruption over; waiting for the app to be active")
             #endif
@@ -926,7 +968,7 @@ private final class SoundEngine {
             #endif
             do { try engine.start() } catch { return .failure("the engine: \(error.localizedDescription)") }
             renderBuffer = AVAudioPCMBuffer(pcmFormat: engine.manualRenderingFormat, frameCapacity: 4096)
-            player.play()
+            if let failed = PlayerStart.play(player, on: engine) { return .failure(failed) }
             t0 = CACurrentMediaTime() + Self.standInIO
             rendered = 0
             let t = DispatchSource.makeTimerSource(queue: queue)
@@ -967,14 +1009,14 @@ private final class SoundEngine {
             SharedSession.give(recording: voiceMode)
             return .failure(voiceMode ? "the engine, \(Self.code(error))" : "the engine: \(error.localizedDescription)")
         }
-        // Playing on an engine the hardware's change has stopped meanwhile would end Sill (AVAudioPlayerNode).
-        if voiceMode, !engine.isRunning {
-            engine.inputNode.removeTap(onBus: 0)
-            SharedSession.give(recording: true)
-            return .failure("the engine stopped as it started")
+        // Never `player.play()` itself: with the hardware's change under way it would end Sill (PlayerStart).
+        if let failed = PlayerStart.play(player, on: engine) {
+            if voiceMode { engine.inputNode.removeTap(onBus: 0) }
+            engine.stop()
+            SharedSession.give(recording: voiceMode)
+            return .failure(failed)
         }
         holdsSession = true
-        player.play()
         running = true
         return .success
     }
@@ -1020,11 +1062,11 @@ private final class SoundEngine {
             engine.inputNode.removeTap(onBus: 0)
             return .failure("the engine, \(Self.code(error))")
         }
-        guard engine.isRunning else {
+        if let failed = PlayerStart.play(player, on: engine) {
             engine.inputNode.removeTap(onBus: 0)
-            return .failure("the engine stopped as it started")
+            engine.stop()
+            return .failure(failed)
         }
-        player.play()
         running = true
         return .success
     }

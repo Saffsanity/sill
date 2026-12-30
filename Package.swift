@@ -21,7 +21,7 @@ let package = Package(
     ],
     targets: [
         .target(name: "StreamProtocol"),
-        // AudioToolbox and Foundation only, and nothing of the wire, so the checks and the sound's
+        // AudioToolbox and Foundation only (PlayerStart: AVFAudio), and nothing of the wire, so the checks and the sound's
         // harness compile its files as they are (Tests/checks/audio-*, Scripts/audio).
         .target(name: "SillAudio"),
         // The Mac host itself (capture, encode, network, input, virtual display), shared by the CLI
