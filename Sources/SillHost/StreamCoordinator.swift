@@ -1291,6 +1291,7 @@ package final class StreamCoordinator {
                 let id = ObjectIdentifier(connection)
                 LostInputs.forget(id)       // its number may have been an earlier connection's
                 self.routes[id] = route
+                self.injector.deviceCame(id, key: route.fingerprint)
                 if link == .direct { self.onDirectSession?() }
                 // Lock this Mac when the last device leaves, Only after a device away from home: this visit had one
                 // (after the count that took it, which the server reported first).
@@ -1432,11 +1433,11 @@ package final class StreamCoordinator {
                 self.micStates[id] = nil
                 self.displayWake.forget(id)
                 self.pressedAt[id] = nil
-                // Its keys go up, and its buttons when the Mac no longer served it (`revoked`, read before
-                // it is forgotten below). Its input still held for an activation is judged as a departed
+                // Its keys go up, and its buttons: at once when the Mac no longer served it (`revoked`, read before
+                // it is forgotten below), else unless its session moved (HeldButtons). Its input still held for an activation is judged as a departed
                 // device's from here on (`gone`: `leftWhileHeld`), and an identifier a later connection
                 // takes is never revoked.
-                self.releaseKeys(of: id)
+                self.releaseKeys(of: id, heardAt: InputInjector.clock() - departure.heardAgo)
                 self.revoked.remove(id)
                 // Its last recording line (RecordingNotice): that it left while recording, or a stop the
                 // log held back. Before it leaves the snapshot, which names it.
@@ -5530,9 +5531,9 @@ package final class StreamCoordinator {
     private var holdUntil: CFAbsoluteTime = 0
     /// How often held input was let go or dropped: a checked correction waiting meanwhile is void (`checkedCorrection`).
     private var heldReleases = 0
-    /// Devices that left while input was held: their keys go up after it (`releaseKeys`), and the
-    /// buttons of one the Mac no longer served (`revoked`).
-    private var leftWhileHeld: [(device: KeyStrokes.Device, revoked: Bool)] = []
+    /// Devices that left while input was held: their keys go up after it (`releaseKeys`), and their
+    /// buttons (`revoked`: the Mac no longer served it; `heardAt`: when it was last heard from).
+    private var leftWhileHeld: [(device: KeyStrokes.Device, revoked: Bool, heardAt: Double)] = []
     /// How long held input waits for the app to become frontmost before it is replayed anyway.
     private static let activationTimeout: TimeInterval = 0.6
 
@@ -5648,19 +5649,20 @@ package final class StreamCoordinator {
     }
 
     /// A device left: the keys it still holds down on the Mac go up (InputInjector.releaseKeys), and
-    /// the buttons of one the Mac no longer served (`revoked`: RevokedInput.buttonsLetGo), after
+    /// its buttons (at once when the Mac no longer served it, `revoked`: RevokedInput.buttonsLetGo; else
+    /// HeldButtons', by when it was last heard from), after
     /// whatever of its input is still held for an activation, so no up of its own is overtaken and no
     /// down of its own comes after.
-    private func releaseKeys(of device: KeyStrokes.Device) {
+    private func releaseKeys(of device: KeyStrokes.Device, heardAt: Double) {
         let wasRevoked = revoked.contains(device)
-        if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { leftWhileHeld.append((device, wasRevoked)); return }
-        injector.releaseKeys(of: device, revoked: wasRevoked)
+        if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { leftWhileHeld.append((device, wasRevoked, heardAt)); return }
+        injector.releaseKeys(of: device, revoked: wasRevoked, heardAt: heardAt)
     }
 
     private func releaseKeysOfDevicesThatLeft() {
         let left = leftWhileHeld
         leftWhileHeld = []
-        for (device, wasRevoked) in left { injector.releaseKeys(of: device, revoked: wasRevoked) }
+        for (device, wasRevoked, heardAt) in left { injector.releaseKeys(of: device, revoked: wasRevoked, heardAt: heardAt) }
     }
 
     /// Where a held key's repeat would land now (InputInjector.repeatLanding, KeyRepeat), as a

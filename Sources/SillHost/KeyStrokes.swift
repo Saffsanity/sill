@@ -369,11 +369,104 @@ package enum RevokedInput {
     /// go of a button whose down it made last (`leftOwner`, `rightOwner`, nil while the button is up):
     /// its up would still have gone (`stillGoes`), but its connection closed first (a drag the Mac's user
     /// cut off), and left down the button would make every later move, any device's, a drag. Any other
-    /// device's buttons stay as they are when it leaves, as before: its session may go on over another
-    /// connection (a move to the cable or to Wi-Fi), whose up lets go of it.
+    /// device's buttons are HeldButtons' to say: its session may go on over another connection.
     package static func buttonsLetGo(by device: KeyStrokes.Device, revoked: Bool,
                                      leftOwner: KeyStrokes.Device?, rightOwner: KeyStrokes.Device?) -> [PointerAction] {
         guard revoked else { return [] }
         return (leftOwner == device ? [.leftUp] : []) + (rightOwner == device ? [.rightUp] : [])
+    }
+}
+
+/// What a device holds down on the Mac when its connection goes quiet or ends with no up sent: a drag cut
+/// off by a lost Wi-Fi, Sill closed on the device, a session taken up again before the Mac noticed the old
+/// connection was gone. Its up never comes (it was sent into the dead connection), and until 2026-12-30 the
+/// button stayed down until somebody's next click: every move until then, any device's, dragged the window,
+/// the text or the file along. Its keys went up as it left, but only then: up to four seconds at home, eight
+/// away, after it had gone quiet.
+///
+/// A button outlives the last word of its connection by at most `quiet`, unless the drag goes on over
+/// another connection of the same device. A device moves its session (to the cable, to Wi-Fi, home) with the
+/// finger still down: the new connection is there before the old one closes, the moves and the up come on
+/// it, and nothing on the wire says so, so a move that comes on it in time is what says the drag goes on.
+/// Pure; InputInjector keeps one, says who came and left, and posts the ups.
+package struct HeldButtons {
+    package typealias Device = KeyStrokes.Device
+
+    /// A connected device pings four times a second, so one not heard from for this long is not holding
+    /// anything; and how long a button waits, from its connection's last word, for the drag to go on over
+    /// another.
+    package static let quiet = 2.0
+    /// A connection the session moved to came at most this long ago: the old one closes once its fence has
+    /// returned or its 3 s have run out (the device's SessionLink). An older connection of the same device is
+    /// another window of Sill's on it, which holds nothing of this one's.
+    package static let moveTakes = 10.0
+
+    private struct Session {
+        /// The key it showed; nil unpaired.
+        var key: Data?
+        var cameAt: Double
+        /// Set once its connection has ended while it held a button: when it was last heard from.
+        var endedHeardAt: Double?
+    }
+    private var sessions: [Device: Session] = [:]
+
+    package init() {}
+
+    /// A device's connection was registered.
+    package mutating func came(_ device: Device, key: Data?, at now: Double) {
+        sessions[device] = Session(key: key, cameAt: now)
+    }
+
+    /// Whether `device`'s connection has ended and a button of it waits.
+    package func waits(_ device: Device) -> Bool { sessions[device]?.endedHeardAt != nil }
+
+    /// Its buttons are up, or another's: nothing of an ended connection is kept.
+    package mutating func settled(_ device: Device) { if waits(device) { sessions[device] = nil } }
+
+    /// What becomes of a button as the connection that holds it ends.
+    package enum Leaving: Equatable {
+        case letGo
+        /// The session has moved to this connection, whose up lets go of it.
+        case goesOn(Device)
+        /// Let go in so many seconds, unless `step` said otherwise by then.
+        case waits(Double)
+    }
+
+    /// `device`'s connection ended, last heard from at `heardAt`. `holds`: a button of it is down.
+    package mutating func left(_ device: Device, holds: Bool, heardAt: Double, now: Double) -> Leaving {
+        let was = sessions.removeValue(forKey: device)
+        guard holds, let was, now - heardAt < Self.quiet else { return .letGo }
+        let next = sessions.filter { movedTo($0.value, from: was, now: now) }.max { $0.value.cameAt < $1.value.cameAt }
+        if let next { return .goesOn(next.key) }
+        sessions[device] = Session(key: was.key, cameAt: was.cameAt, endedHeardAt: heardAt)
+        return .waits(Self.quiet - max(now - heardAt, 0))
+    }
+
+    /// What becomes of what `holder` holds as another device's input comes, before that lands.
+    package enum Step: Equatable {
+        case stays
+        /// Its buttons are the other connection's from now on.
+        case goesOn
+        case letGo
+    }
+
+    /// `event` comes from `other`, not from `holder`, last heard from at `heardAt` (nil: not known, so taken as
+    /// heard now; an ended connection's is its own). A holder that has gone quiet lets go. An up goes as ever.
+    package func step(_ holder: Device, heardAt: Double?, _ event: InputEvent, from other: Device, now: Double) -> Step {
+        switch event {
+        case .pointer(.leftUp, _, _), .pointer(.rightUp, _, _), .key(_, false, _): return .stays
+        default: break
+        }
+        guard let was = sessions[holder] else { return .stays }
+        if now - (was.endedHeardAt ?? heardAt ?? now) >= Self.quiet { return .letGo }
+        guard case .pointer(let action, _, _) = event else { return .stays }
+        // The same device over its next connection: a move carries the drag on, a new press means the finger
+        // had lifted.
+        if let next = sessions[other], movedTo(next, from: was, now: now) { return action == .move ? .goesOn : .letGo }
+        return was.endedHeardAt != nil ? .letGo : .stays
+    }
+
+    private func movedTo(_ next: Session, from was: Session, now: Double) -> Bool {
+        next.endedHeardAt == nil && next.key == was.key && next.cameAt >= was.cameAt && now - next.cameAt <= Self.moveTakes
     }
 }

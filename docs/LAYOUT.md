@@ -657,8 +657,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `DroppedInput`, what of input with nowhere to land still goes;
   `RevokedInput`, what still goes of a device the Mac no longer serves, or of
   one that left while its input was held: the up of what it holds down, and
-  the buttons a cut-off device holds as it leaves (`buttonsLetGo`); pure,
-  `Tests/checks/key-strokes`),
+  the buttons a cut-off device holds as it leaves (`buttonsLetGo`);
+  `HeldButtons`, what becomes of a button (and a key) whose device went quiet
+  or left with no up sent: let go two seconds after its last word, or before
+  another device's input lands, unless its session moved and the drag goes on
+  over the new connection; pure, `Tests/checks/key-strokes`),
   `DeviceKeys` (a device's key never acts on Sill itself: which key events Sill.app turns away, by the tag
   InputInjector's carry, what is held back while a menu of Sill's own is open, and the lines; pure,
   `Tests/checks/device-keys`),
