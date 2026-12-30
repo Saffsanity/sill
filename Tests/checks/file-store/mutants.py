@@ -23,8 +23,13 @@ M = [
      "_ = st\n            return"),
     ("a full volume as cantSave", F, "code == ENOSPC || code == EDQUOT ? .noRoom", "code == EDQUOT ? .noRoom"),
     ("a staging folder anyone reads", F, "try makeFolder(staging, mode: 0o700)", "try makeFolder(staging, mode: 0o755)"),
+    ("no room on any disk but APFS", F, "        if let important, important > 0 { return", "        if let important, important >= 0 { return"),
+    ("what macOS would clear never counted", F, "        if let important, important > 0 { return UInt64(important) }\n", ""),
+    ("a disk that cannot keep what is there taken in Settings", F, "access(url.path, W_OK) == 0, keeps(url) else", "access(url.path, W_OK) == 0 else"),
+    ("a disk that cannot keep what is there tried all the same", F, "        guard keeps(destination) else { throw", "        guard true else { throw"),
+    ("a disk that does not say never tried", F, "?.volumeSupportsExclusiveRenaming != false", "?.volumeSupportsExclusiveRenaming == true"),
     ("a chosen link taken", F, '        if (st.st_mode & S_IFMT) == S_IFLNK { return String(localized: "Choose the folder itself, not an alias or a link to it.") }\n', ''),
-    ("a chosen folder Sill cannot write taken", F, '        guard access(url.path, W_OK) == 0 else { return String(localized: "Sill can’t save files in that folder.") }\n', ''),
+    ("a chosen folder Sill cannot write taken", F, '        guard access(url.path, W_OK) == 0, keeps(url) else { return String(localized: "Sill can’t save files in that folder.") }\n', ''),
     ("Where from not cleaned", F, 'let from = "\\(SafeText.label(device)), through Sill"', 'let from = "\\(device), through Sill"'),
 ]
 sys.exit(0 if module.mutate("file-store", M, sys.argv[1]) else 1)
