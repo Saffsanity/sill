@@ -126,7 +126,7 @@ struct HostSettingsPanel: View {
     /// key row's modifier caps (a hold locks), never sent; turned off, the stream screen lets every lock go.
     @AppStorage(ModifierLock.switchKey) private var holdToLock = ModifierLock.defaultOn
     /// Bring Windows to the Desktop and Fill the Desktop (DesktopPick; Noah, 2026-12-15): this device's own, both on unless
-    /// turned off; StreamClient reads them at each pick.
+    /// turned off, by the person or for one who used Sill before (DesktopPick.start); StreamClient reads them at each pick.
     @AppStorage(DesktopPick.switchKey) private var bringWindows = DesktopPick.defaultOn
     @AppStorage(DesktopPick.fillKey) private var bringFill = DesktopPick.fillDefaultOn
     /// Start on the Virtual Desktop (DesktopDisplays; Noah, 2026-12-22): this device's own, off unless turned on; its hello

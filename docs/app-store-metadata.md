@@ -649,7 +649,7 @@ On your Mac, Sill for Mac 0.7.0 can keep its screens dark while you use it from 
 The tour is shorter, and What’s New shows once after this update.
 ```
 
-0.8.0's (3,498 characters): what changed since 0.7.0 (2298) that a person notices on the device, in Noah's own voice
+0.8.0's (3,569 characters): what changed since 0.7.0 (2298) that a person notices on the device, in Noah's own voice
 (sill-handoff's `VOICE.md`; the shape is version A of `next/release-notes-080/APPSTORE.md`, 2026-12-26, with what came since). It says no
 version number, and one line says that most of it needs the newest Sill for Mac. Not in it: what only the Mac shows, and the Tip Jar,
 whose row isn't there for everybody (none in the EU, none while tips are off sale). The sentence on post-quantum cryptography
@@ -694,7 +694,7 @@ Hello! I am really excited to share this update. It’s a big one, so here’s w
 
 • Also new: F1 to F12, a keyboard that comes up by itself in text fields, a Trackpad Speed slider, favorites in Apps, names for your devices, and a Connection Test that tells you what’s slowing you down.
 
-One thing works differently: a window you pick now comes to the Desktop you’re looking at and fills it. If you liked it the old way, turn off Bring Windows to the Desktop in Settings › Picture and Display.
+One new thing starts off if you already use Sill: Bring Windows to the Desktop. Turn it on in Settings › Picture and Display, and a window you pick comes to the Desktop you’re looking at and fills it. Until then, the windows you pick show by themselves, like they always have.
 
 Most of this needs the newest Sill for Mac, free from getsill.app. Thank you so much to everyone who contributed code, tested it and told me what was broken!
 ```

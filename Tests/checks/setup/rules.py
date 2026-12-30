@@ -26,10 +26,23 @@ init = re.search(r"    init\(\) \{\n(.*?)\n    \}\n", app, re.S)
 first = [l.strip() for l in (init.group(1) if init else "").split("\n") if l.strip() and not l.strip().startswith("//")][:1]
 rule(first == ["_ = SetupMemory.shared"], "who sees it is decided before anything else of Sill's runs", "SillApp.init's first line")
 memory = screen[screen.find("final class SetupMemory"):screen.find("extension DuoEnvironment")]
-rule("defaults.persistentDomain(forName:)" in memory and "stored: own[SetupPolicy.key] as? Int, keys: Array(own.keys)" in memory
+rule("defaults.persistentDomain(forName:)" in memory and "let before = own[SetupPolicy.key] as? Int\n" in memory and "stored: before, keys: Array(own.keys)" in memory
      and "SavedMacs.decode(own[SavedMacs.defaultsKey] as? String)" in memory, "from Sill's own stored settings, not iOS's nor the launch arguments'", "SetupMemory.init")
 rule("onMac: ProcessInfo.processInfo.isiOSAppOnMac" in memory, "and not on a Mac", "SetupMemory.init")
-rule(memory.count(".set(") == 2 and memory.count("forKey: SetupPolicy.key)") == 2 and memory.count("close(") == 3, "it writes its own key alone: nothing of an existing person's changes", "SetupMemory")
+own = """        if let off = DesktopPick.start(usedBefore: SetupPolicy.usedBefore(stored: before, launch: launch), stored: own[DesktopPick.switchKey] as? Bool) {
+            defaults.set(off, forKey: DesktopPick.switchKey)
+            defaults.set(true, forKey: DesktopPick.seededKey)
+        }
+"""
+rule(own in memory and memory.find("let before =") < memory.find("defaults.set(write, forKey: SetupPolicy.key)") < memory.find(own),
+     "Bring Windows to the Desktop stored off for someone who used Sill before, by that one decision and what was stored before it", "SetupMemory.init")
+rule(memory.count(".set(") == 4 and memory.count("forKey: SetupPolicy.key)") == 2 and memory.count("close(") == 3,
+     "it writes its own key and that one: nothing else of an existing person's changes", "SetupMemory")
+seeding = client[client.find("        if !macUnproven,"):][:600]
+rule("""DesktopPick.seed(seeded: d.bool(forKey: DesktopPick.seededKey),
+                                          now: d.object(forKey: DesktopPick.switchKey) as? Bool ?? DesktopPick.defaultOn,
+                                          macApps: state.settings.virtualDesktopApps) {""" in seeding,
+     "a Mac's old setting is laid on the switch as it is, so it can only turn it off", "StreamClient")
 debug = memory[memory.find("#if DEBUG"):memory.find("#endif")]
 rule("argumentDomain" in debug and "writes = false" in debug and "SetupHarness.asked != nil && !harness" in debug and memory.count("argumentDomain") == 1,
      "no harness photo and no gate meets it unasked, in a Debug build alone", "SetupMemory.init's #if DEBUG")

@@ -135,9 +135,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Settings); pure, `Tests/checks/virtual-desktop` (Open Apps on it, `vd-apps`). `SetupCarry.swift` — what a new person picked in the
   first-time setup and is a setting of the Mac's (the Virtual Desktop alone), on its way there: when a device sends it, waits, or
   says that the Mac kept its own; what a Mac takes of it; pure, `Tests/checks/setup-carry`. `DesktopPick.swift` — Bring Windows to
-  the Desktop (Noah, 2026-12-15): the device's own switch and Fill the Desktop (both on by default, their keys), when a
+  the Desktop (Noah, 2026-12-15): the device's own switch and Fill the Desktop (both on by default, their keys; the first stored off at the first start of
+  someone who used Sill before the setup came, `start`, by SetupPolicy's `usedBefore`), when a
   pick sends kind 54 (`brings`, `offered`: the window list's `desktopPick`), when 0.7's Open Apps on the Virtual Desktop
-  still applies on the device (`legacyOpensThere`), the switch's first value from the Mac's old setting (`seed`), the
+  still applies on the device (`legacyOpensThere`), the Mac's old setting laid on the switch once, which can only turn it off (`seed`), the
   words of both apps, and `BringToDesktop` (kind 54's JSON, `checked`); pure, `Tests/checks/desktop-pick`.
   `AppLanguage.swift` — the Language row of both apps' Settings (Noah, 2026-12-25): shown while Sill has more than one language
   (`shown`, `ofThisApp`), the language it is in by its own name, Language & Region's link on the Mac; the rows are

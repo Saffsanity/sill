@@ -47,6 +47,11 @@ enum SetupPolicy {
         return keys.contains { $0.hasPrefix(prefix) } ? Launch(shows: false, write: version) : Launch(shows: true, write: owed)
     }
 
+    /// Someone who already used Sill, at their first launch of a build with a setup: `launch` passed them with nothing kept before
+    /// (`stored`). True at that one launch, which is when a setting that is on for new people alone is stored off for them
+    /// (DesktopPick.start). A device that holds any word of the setup's ran such a build already, and nothing changes under it.
+    static func usedBefore(stored: Int?, launch: Launch) -> Bool { stored == nil && launch.write == version }
+
     /// A new person's search for a Mac waits for the page that says why iOS asks; one put off let it go then, and iOS has asked.
     static func holdsSearch(stored: Int?) -> Bool { stored != later }
 

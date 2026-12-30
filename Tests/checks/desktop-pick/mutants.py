@@ -28,7 +28,12 @@ MUTANTS = [
     ("D7 the old way with a new Mac too", "pick", "        !offered(host: host) && opensAppsOnVirtualDesktop", "        opensAppsOnVirtualDesktop"),
     ("D8 the old way never", "pick", "        !offered(host: host) && opensAppsOnVirtualDesktop", "        false"),
     ("D9 seeded again", "pick", "        guard !seeded, let macApps else { return nil }", "        guard let macApps else { return nil }"),
-    ("D10 seeded on whatever the Mac said", "pick", "        return macApps\n", "        return true\n"),
+    ("D10 seeded on whatever the Mac said", "pick", "        return now && macApps\n", "        return now\n"),
+    ("D12 a Mac turns it on", "pick", "        return now && macApps\n", "        return macApps\n"),
+    ("D13 on for someone who used Sill", "pick", "        usedBefore && stored == nil ? false : nil", "        nil"),
+    ("D14 off for a new person too", "pick", "        usedBefore && stored == nil ? false : nil", "        stored == nil ? false : nil"),
+    ("D15 off over a value kept", "pick", "        usedBefore && stored == nil ? false : nil", "        usedBefore ? false : nil"),
+    ("D16 stored on", "pick", "        usedBefore && stored == nil ? false : nil", "        usedBefore && stored == nil ? true : nil"),
     ("D11 the keys shared", "pick", "    public static let fillKey = \"bringWindowsFill\"", "    public static let fillKey = \"bringWindowsToDesktop\""),
     # The words
     ("W1 the row's name", "pick", "    public static let row = String(localized: \"Bring Windows to the Desktop\")", "    public static let row = \"Bring Windows Here\""),

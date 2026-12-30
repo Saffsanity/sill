@@ -1,7 +1,7 @@
 import Foundation
 
-/// Bring Windows to the Desktop (Noah, 2026-12-15; the host's DesktopBring): a device's own switch, on by default, with
-/// a sub-switch, Fill the Desktop, on by default too. Noah, whole: "I want to add a PR that adds a toggle to the iOS
+/// Bring Windows to the Desktop (Noah, 2026-12-15; the host's DesktopBring): a device's own switch, on by default for
+/// a new person, with a sub-switch, Fill the Desktop, on by default too. Noah, whole: "I want to add a PR that adds a toggle to the iOS
 /// settings, where when toggled on, when you click on an app in the Sill switcher, it moves it to the current selected
 /// Desktop (if it isnt on the current desktop already) and focuses it (like how using the app button does for Sill
 /// virtual display). This toggle being on essentially replaces/removes the virtual window feature. Also add another sub
@@ -24,8 +24,11 @@ import Foundation
 ///   `virtualDesktopApps`) for every device that does not say it: Sill 0.7.0 and 0.7.1 keep what they do today. With a Mac
 ///   that does not say `desktopPick` (Sill for Mac 0.7.x and older) the two switches show dimmed with one line, and the
 ///   device does what it does today with that Mac (its Open Apps on the Virtual Desktop row included).
-/// - **Carried over**: the switch starts as the Mac's Open Apps on the Virtual Desktop was, the first time a Mac says it
-///   (`seed`): a person who had turned that off finds this off; else it is on, its default.
+/// - **Who starts with it on**: a new person alone (Noah, 2026-12-30: "on by default for new users but not for existing
+///   users"). A device that used Sill before the first-time setup came keeps what it had: the switch is stored off as the
+///   app first starts (`start`; SetupPolicy.usedBefore tells the two apart, once).
+/// - **Carried over**: the first time a Mac says its Open Apps on the Virtual Desktop (`seed`), a person who had turned
+///   that off finds this off. It never turns this on.
 ///
 /// Pure (Foundation). Checked by Tests/checks/desktop-pick with the host's rules.
 public enum DesktopPick {
@@ -39,9 +42,11 @@ public enum DesktopPick {
     /// UserDefaults keys on the device.
     public static let switchKey = "bringWindowsToDesktop"
     public static let fillKey = "bringWindowsFill"
-    /// Set once the switch has its first value: the person's, or the Mac's old setting carried over (`seed`).
+    /// Set once the switch has its first value: the person's, an existing person's (`start`), or the Mac's old setting
+    /// carried over (`seed`).
     public static let seededKey = "bringWindowsToDesktopSeeded"
-    /// Both on by default (Noah, 2026-12-15: "I want both toggles enabled by default").
+    /// Both on by default (Noah, 2026-12-15: "I want both toggles enabled by default"), which is a new person's start: an
+    /// existing one's switch is stored off (`start`).
     public static let defaultOn = true
     public static let fillDefaultOn = true
 
@@ -58,12 +63,19 @@ public enum DesktopPick {
         !offered(host: host) && opensAppsOnVirtualDesktop
     }
 
-    /// The switch's first value, from the Mac's Open Apps on the Virtual Desktop (kind 16's `virtualDesktopApps`) the first
-    /// time a Mac says it: that value (off where the person had turned it off). Nil: nothing to store (seeded already, by
-    /// the person or a Mac before, or this Mac does not say it).
-    public static func seed(seeded: Bool, macApps: Bool?) -> Bool? {
+    /// What the app's first start with a setup stores of the switch: off for someone who already used Sill (`usedBefore`,
+    /// SetupPolicy's), whose picks stream by themselves as they did. Nil: nothing to store, for a new person, and for
+    /// anyone whose switch holds a value (`stored`), which stays.
+    public static func start(usedBefore: Bool, stored: Bool?) -> Bool? {
+        usedBefore && stored == nil ? false : nil
+    }
+
+    /// The switch after a Mac says its Open Apps on the Virtual Desktop (kind 16's `virtualDesktopApps`) for the first
+    /// time: off where the person had turned that off, else as it is (`now`), never turned on. Nil: nothing to store
+    /// (seeded already, by the person, `start` or a Mac before, or this Mac does not say it).
+    public static func seed(seeded: Bool, now: Bool, macApps: Bool?) -> Bool? {
         guard !seeded, let macApps else { return nil }
-        return macApps
+        return now && macApps
     }
 
     // MARK: The words (the device's Settings panel; Sill for Mac's Settings › Displays)

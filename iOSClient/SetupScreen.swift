@@ -46,11 +46,17 @@ final class SetupMemory: ObservableObject {
         writes = true
         // The app's own stored settings alone: `standard` also answers for iOS's and the launch arguments'.
         let own = Bundle.main.bundleIdentifier.flatMap(defaults.persistentDomain(forName:)) ?? [:]
-        let launch = SetupPolicy.launch(stored: own[SetupPolicy.key] as? Int, keys: Array(own.keys),
+        let before = own[SetupPolicy.key] as? Int
+        let launch = SetupPolicy.launch(stored: before, keys: Array(own.keys),
                                         savedMac: !SavedMacs.decode(own[SavedMacs.defaultsKey] as? String).isEmpty,
                                         onMac: ProcessInfo.processInfo.isiOSAppOnMac)
         if let write = launch.write { defaults.set(write, forKey: SetupPolicy.key) }
-        let kept = launch.write ?? own[SetupPolicy.key] as? Int
+        // Bring Windows to the Desktop is on for new people alone: off, once, for someone who already used Sill.
+        if let off = DesktopPick.start(usedBefore: SetupPolicy.usedBefore(stored: before, launch: launch), stored: own[DesktopPick.switchKey] as? Bool) {
+            defaults.set(off, forKey: DesktopPick.switchKey)
+            defaults.set(true, forKey: DesktopPick.seededKey)
+        }
+        let kept = launch.write ?? before
         stored = kept
         shows = launch.shows
         holdsSearch = launch.shows && SetupPolicy.holdsSearch(stored: kept)

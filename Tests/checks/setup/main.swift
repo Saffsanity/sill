@@ -41,6 +41,38 @@ check("a glance at another app is no opening", !P.opens(stored: P.later, away: 5
 check("nor iOS's own question or Control Center over Sill, which never left", !P.opens(stored: P.later, away: nil, busy: false))
 check("never over a session, a connection being made or a pairing", !P.opens(stored: P.later, away: 86_400, busy: true))
 check("only one that was put off comes so: not one done, not one owed since this launch, nobody who used Sill before", [nil, P.owed, P.version, 9].allSatisfy { !P.opens(stored: $0, away: 86_400, busy: false) })
+
+// Bring Windows to the Desktop: on for new people alone (Noah, 2026-12-30). A device as it is before the first launch of this build,
+// that launch (SetupMemory.init's order), then a Mac that says its old Open Apps on the Virtual Desktop.
+typealias DP = DesktopPick
+func brings(_ setup: Int?, _ keys: [String] = [], mac: Bool = false, onMac: Bool = false, bring: Bool? = nil, seeded: Bool = false, macApps: [Bool?] = []) -> (on: Bool, stored: Bool?) {
+    let l = launch(setup, keys, mac: mac, onMac: onMac)
+    var bring = bring, seeded = seeded
+    if let off = DP.start(usedBefore: P.usedBefore(stored: setup, launch: l), stored: bring) { bring = off; seeded = true }
+    for m in macApps { if let v = DP.seed(seeded: seeded, now: bring ?? DP.defaultOn, macApps: m) { bring = v; seeded = true } }
+    return (bring ?? DP.defaultOn, bring)
+}
+let old = ["Sill.savedMacs", "Sill.touchMode"]
+check("a new person: on, and nothing of it stored", brings(nil) == (true, nil) && brings(nil, ["AppleLanguages"]) == (true, nil))
+check("a new person whose Mac had Open Apps on the Virtual Desktop on: on; off: off", brings(nil, macApps: [true]).on && !brings(nil, macApps: [false]).on)
+check("someone who used Sill before the setup, a Mac saved: off, stored", brings(nil, old, mac: true) == (false, false))
+check("someone who used it and has no Mac saved: off", brings(nil, ["Sill.touchMode"]) == (false, false))
+check("off whatever that Mac's old setting was", [nil, false, true].allSatisfy { !brings(nil, old, mac: true, macApps: [$0]).on } && !brings(nil, old, mac: true, macApps: [false, true]).on)
+check("a test build from before the setup that holds a value keeps it", brings(nil, old, mac: true, bring: true, seeded: true) == (true, true) && brings(nil, old, mac: true, bring: false, seeded: true) == (false, false))
+for setup in [P.version, P.owed, P.later, 9] {
+    for mac in [false, true] {
+        check("ran a build with the setup (\(setup)\(mac ? ", a Mac saved" : "")): on stays on, off stays off, nothing chosen stays on",
+              brings(setup, used, mac: mac, bring: true, seeded: true) == (true, true) && brings(setup, used, mac: mac, bring: false, seeded: true) == (false, false)
+              && brings(setup, used, mac: mac) == (true, nil))
+    }
+}
+check("the launch after the first changes nothing more: turned on by the person, it stays on", brings(P.version, used, mac: true, bring: true, seeded: true, macApps: [false]) == (true, true))
+check("off by the person is never turned on by a Mac", !brings(P.version, used, mac: true, bring: false, seeded: false, macApps: [true]).on)
+check("the iPad app on a Mac keeps no word of the setup's and is not told apart", brings(nil, old, mac: true, onMac: true) == (true, nil))
+check("used before: at the launch that passes them, never for one new, owed, put off or done", P.usedBefore(stored: nil, launch: launch(nil, old, mac: true))
+      && !P.usedBefore(stored: nil, launch: launch(nil)) && !P.usedBefore(stored: P.owed, launch: launch(P.owed, used, mac: true))
+      && !P.usedBefore(stored: P.version, launch: launch(P.version, used)) && !P.usedBefore(stored: P.later, launch: launch(P.later, used, mac: true)))
+
 /// A person's whole story, from a phone without Sill: each step's opening, and what ends it.
 func story(_ steps: [(link: Bool, page: SetupPage)]) -> (shown: [Bool], kept: Int?) {
     var kept: Int?, mac = false, keys: [String] = [], shown: [Bool] = []

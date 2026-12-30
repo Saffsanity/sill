@@ -12,6 +12,11 @@ RULES = [
     ("decided after the camera's switch is reset", "SillApp.swift", "        _ = SetupMemory.shared\n", "        StreamClient.resetShareCameraAtLaunch()\n        _ = SetupMemory.shared\n"),
     ("every default counts, iOS's and the arguments'", S, "defaults.persistentDomain(forName:)", "{ _ in defaults.dictionaryRepresentation() }"),
     ("shown on a Mac", S, "onMac: ProcessInfo.processInfo.isiOSAppOnMac", "onMac: false"),
+    ("Bring Windows to the Desktop on for everybody again", S, "            defaults.set(off, forKey: DesktopPick.switchKey)\n", "            _ = off\n"),
+    ("a Mac may set it after all", S, "            defaults.set(true, forKey: DesktopPick.seededKey)\n", ""),
+    ("told from what this launch wrote", S, "usedBefore(stored: before, launch: launch)", "usedBefore(stored: defaults.object(forKey: SetupPolicy.key) as? Int, launch: launch)"),
+    ("a value kept is not looked at", S, "stored: own[DesktopPick.switchKey] as? Bool)", "stored: nil)"),
+    ("a Mac's old setting turns it on", "StreamClient.swift", "now: d.object(forKey: DesktopPick.switchKey) as? Bool ?? DesktopPick.defaultOn,", "now: true,"),
     ("a setting of an existing person's written", S, "        shows = launch.shows\n", "        shows = launch.shows\n        defaults.set(\"direct\", forKey: TouchMode.defaultsKey)\n"),
     ("over every harness photo", S, "SetupHarness.asked != nil && !harness", "true"),
     ("iOS asks at the launch as before", "StreamClient.swift", "guard !browsing, !SetupMemory.shared.holdsSearch else", "guard !browsing else"),
@@ -87,6 +92,11 @@ CODE = [
     ("passed is not kept", P, "? Launch(shows: false, write: version) :", "? Launch(shows: false, write: nil) :"),
     ("shown again when done", P, "if let stored, stored > owed {", "if let stored, stored > version {"),
     ("shown on a Mac", P, "        if onMac { return Launch(shows: false, write: nil) }\n", ""),
+    # Bring Windows to the Desktop's start.
+    ("everybody used Sill before", P, "{ stored == nil && launch.write == version }", "{ true }"),
+    ("nobody used it before", P, "{ stored == nil && launch.write == version }", "{ false }"),
+    ("a new person used it before", P, "{ stored == nil && launch.write == version }", "{ stored == nil }"),
+    ("someone owed the setup with a Mac used it before", P, "{ stored == nil && launch.write == version }", "{ launch.write == version }"),
     # Put off.
     ("put off and gone", P, "        if stored == later { return Launch(shows: true, write: nil) }\n", ""),
     ("a code first counts as done", P, "{ asked ? version : later }", "{ version }"),

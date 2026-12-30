@@ -6724,11 +6724,13 @@ extension StreamClient {
         rememberDirectWireless(state)
         carrySetup(state)
         updateFilesContext()
-        // Bring Windows to the Desktop starts as the Mac's Open Apps on the Virtual Desktop was, the first time a Mac says it
-        // (DesktopPick.seed): off where the person had turned that off.
+        // Bring Windows to the Desktop goes off where the person had turned the Mac's Open Apps on the Virtual Desktop off, the
+        // first time a Mac says it (DesktopPick.seed); it is never turned on by it.
         let d = UserDefaults.standard
         if !macUnproven,      // kept for good, so only on the word of a Mac this device paired with
-           let first = DesktopPick.seed(seeded: d.bool(forKey: DesktopPick.seededKey), macApps: state.settings.virtualDesktopApps) {
+           let first = DesktopPick.seed(seeded: d.bool(forKey: DesktopPick.seededKey),
+                                          now: d.object(forKey: DesktopPick.switchKey) as? Bool ?? DesktopPick.defaultOn,
+                                          macApps: state.settings.virtualDesktopApps) {
             d.set(first, forKey: DesktopPick.switchKey)
             d.set(true, forKey: DesktopPick.seededKey)
         }

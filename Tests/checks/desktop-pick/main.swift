@@ -22,7 +22,7 @@ typealias VA = VirtualDesktopApps
 // MARK: The device: when a pick brings, the old way, the first value
 
 check(DP.generation == 1, "the generation: 1")
-check(DP.defaultOn && DP.fillDefaultOn, "both switches on by default (Noah, 2026-12-15)")
+check(DP.defaultOn && DP.fillDefaultOn, "both switches on by default (Noah, 2026-12-15), which is a new person's start")
 check(Set([DP.switchKey, DP.fillKey, DP.seededKey]).count == 3 && DP.switchKey == "bringWindowsToDesktop" && DP.fillKey == "bringWindowsFill"
       && DP.seededKey == "bringWindowsToDesktopSeeded", "three keys of their own")
 for host in [nil, 0, 1, 2] as [Int?] {
@@ -38,9 +38,18 @@ for host in [nil, 0, 1, 2] as [Int?] {
 }
 for seeded in [false, true] {
     for mac in [nil, false, true] as [Bool?] {
-        let want: Bool? = seeded ? nil : mac
-        check(DP.seed(seeded: seeded, macApps: mac) == want,
-              "the first value: \(seeded ? "seeded" : "not seeded"), the Mac's old setting \(mac.map { $0 ? "on" : "off" } ?? "not said"): \(want.map { $0 ? "on" : "off" } ?? "nothing stored")")
+      for now in [false, true] {
+        let want: Bool? = seeded ? nil : mac.map { $0 && now }
+        check(DP.seed(seeded: seeded, now: now, macApps: mac) == want,
+              "a Mac's old setting on the switch \(now ? "on" : "off"): \(seeded ? "seeded" : "not seeded"), the Mac's \(mac.map { $0 ? "on" : "off" } ?? "not said"): \(want.map { $0 ? "on" : "off" } ?? "nothing stored")")
+      }
+    }
+}
+for used in [false, true] {
+    for stored in [nil, false, true] as [Bool?] {
+        let want: Bool? = used && stored == nil ? false : nil
+        check(DP.start(usedBefore: used, stored: stored) == want,
+              "the start: \(used ? "someone who used Sill" : "a new person"), the switch \(stored.map { $0 ? "on" : "off" } ?? "not stored"): \(want == nil ? "nothing stored" : "off")")
     }
 }
 
