@@ -36,7 +36,6 @@ struct AutoBitrates<ID: Hashable> {
     mutating func close(_ id: ID, _ second: AutoBitrate.Second, fps: Int, keyframe: Int, top: Int, looks: (ID) -> Bool) -> AutoBitrate.Move? {
         guard let known = rules[id], looks(id) else { return nil }         // it left
         var rule = known ?? AutoBitrate(top: top)
-        rule.follow(top: top)
         rules[id] = rule
         let running = bits(top: top, looks: looks)
         var move = rule.close(second, load: .init(fps: fps, keyframe: keyframe, running: running))
