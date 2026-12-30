@@ -20,10 +20,10 @@ import StreamProtocol
 // connections on every interface, is never started.
 //
 // usage: Harness [--port P] [--kf BYTES] [--delta BYTES] [--fps N] [--gop S] [--icons N]
+//                [--bits KBPS [--keys KBPS:BYTES,…] [--auto-quality]]
 //                [--icon-bytes B] [--thumbs N] [--thumb-bytes B] [--seconds S] [--log PATH]
 //                [--plain | --home] [--sizes-at T:KF:DELTA,…] [--still-at T:D,…]
 //                [--restart-at T:D,…] [--bitrate B] [--audio] [--pick-after S] [--link WORDS]
-//                [--bits KBPS [--keys KBPS:BYTES,…] [--auto-quality]]
 // --plain: the remote door without TLS; --home: plain TCP served as a home client (run.py's
 // DOOR=Home).
 // --bitrate: the running quality the link's reports speak of (default Pro, 40000000): each change of
@@ -190,19 +190,6 @@ server.onClientLinkChanged = { _, v in
     print("Link: \(v.state)\(v.reset ? " (reset)" : "") (\(parts.joined(separator: "; ")))")
 }
 #endif
-#if AUTO_QUALITY
-var qualityRules = AutoBitrates<ObjectIdentifier>()        // server queue
-if autoQuality {
-    guard qualityBits > 0 else { print("--auto-quality needs --bits."); exit(2) }
-    server.onLinkSecond = { connection, second, keyframe in
-        guard let move = qualityRules.close(ObjectIdentifier(connection), second, fps: fps, keyframe: keyframe, top: qualityTop, looks: { _ in true }) else { return }
-        if move.from != move.to { print(AutoBitrate.line(move, device: "harness")) }
-        quality.set(Double(move.to), holdOff: move.pause)
-    }
-}
-#else
-if autoQuality { print("--auto-quality needs a StreamServer with onLinkSecond."); exit(2) }
-#endif
 server.onClientCountChanged = { n in Stats.shared.activeClients = n }
 #if SILL_AUDIO
 // The sound, as the coordinator follows it: the test tone while Send Audio is on and a device plays it.
@@ -219,15 +206,20 @@ server.onAudioListenersChanged = { n in
 #else
 if withAudio { print("--audio needs a build with the sound (Scripts/pacing/build.sh defines SILL_AUDIO)."); exit(2) }
 #endif
-server.onClientConnected = { connection, route, _ in
-    #if AUTO_QUALITY
-    if autoQuality {
-        for id in qualityRules.ids { qualityRules.left(id) }           // one device at a time here
-        qualityRules.joined(ObjectIdentifier(connection))
-        quality.set(Double(qualityTop), holdOff: 0)
-        server.readLinks(of: qualityRules.ids)
+#if AUTO_QUALITY
+var qualityRules = AutoBitrates<ObjectIdentifier>()        // server queue
+if autoQuality {
+    guard qualityBits > 0 else { print("--auto-quality needs --bits."); exit(2) }
+    server.onLinkSecond = { connection, second, keyframe in
+        guard let move = qualityRules.close(ObjectIdentifier(connection), second, fps: fps, keyframe: keyframe, top: qualityTop, looks: { _ in true }) else { return }
+        if move.from != move.to { print(AutoBitrate.line(move, device: "harness")) }
+        quality.set(Double(move.to), holdOff: move.pause)
     }
-    #endif
+}
+#else
+if autoQuality { print("--auto-quality needs a StreamServer with onLinkSecond."); exit(2) }
+#endif
+server.onClientConnected = { connection, route, _ in
     // The coordinator hops to the main actor first; so does this.
     DispatchQueue.main.async {
         let now = Date().timeIntervalSince1970
@@ -247,6 +239,14 @@ server.onClientConnected = { connection, route, _ in
         sendThumbnails()
         encoder.requestKeyframe()
     }
+    #if AUTO_QUALITY
+    if autoQuality {
+        for id in qualityRules.ids { qualityRules.left(id) }           // one device at a time here
+        qualityRules.joined(ObjectIdentifier(connection))
+        quality.set(Double(qualityTop), holdOff: 0)
+        server.readLinks(of: qualityRules.ids)
+    }
+    #endif
 }
 
 func sendThumbnails() {

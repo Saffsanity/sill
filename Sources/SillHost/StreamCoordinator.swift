@@ -1362,14 +1362,14 @@ package final class StreamCoordinator {
         // The same devices, marked as the Mac decides (RemoteAccess, on the main actor): before any of
         // their messages already waiting here, which the server's mark above would only follow.
         remote?.onCutOff = { [weak self] matching in self?.cutOff(matching) }
-        server.onLinkSecond = { [weak self] connection, second, keyframe in
-            let id = ObjectIdentifier(connection)
-            Task { @MainActor in self?.qualitySecond(id, second, keyframe: keyframe) }
-        }
         // Each device's link (LinkJudge): the report its kind 16 carries, the card's row, one line.
         server.onClientLinkChanged = { [weak self] connection, verdict in
             let id = ObjectIdentifier(connection)
             Task { @MainActor in self?.linkChanged(id, verdict) }
+        }
+        server.onLinkSecond = { [weak self] connection, second, keyframe in
+            let id = ObjectIdentifier(connection)
+            Task { @MainActor in self?.qualitySecond(id, second, keyframe: keyframe) }
         }
         server.onKeyframeNeeded = { [weak self] in
             // Network queue → encoder lock: the next repaint carries the keyframe, or the last frame is
@@ -5430,8 +5430,8 @@ package final class StreamCoordinator {
         let enc = try HEVCEncoder(width: width, height: height, fps: fps, bitrate: streamBitrate, prioritizeSpeed: prioritizeSpeed,
                                   software: useSoftwareEncoder, hdr: hdr, room: shown.said,
                                   layers: DevicePace.wantsLayers(asks: Array(clientFPS.values), stream: fps))
-        if !autoBits.ids.isEmpty { enc.setAverage(autoBits.bits(top: streamBitrate) { asks($0) }) }
         enc.onLayersRefused = { [weak self] in Task { @MainActor in self?.publishSettings() } }
+        if !autoBits.ids.isEmpty { enc.setAverage(autoBits.bits(top: streamBitrate) { asks($0) }) }
         enc.onHung = { [weak self, weak enc] in
             Task { @MainActor in
                 guard let enc else { return }

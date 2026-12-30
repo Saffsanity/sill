@@ -352,11 +352,11 @@ final class StreamServer {
     /// carried rate is first measured. Called on the network queue, from the once-a-second sweep and
     /// `resetLinks`.
     var onClientLinkChanged: ((NWConnection, LinkJudge.Verdict) -> Void)?
+    /// Network queue: a device's picture is looked at by nobody from now on (its person left Sill: DeviceTakes), or is again (`takes`).
+    var onPictureTaken: ((NWConnection, _ takes: Bool) -> Void)?
     /// A second of a device whose connection is read (`readLinks`), and its last keyframe's bytes. Called on the network queue, from the
     /// once-a-second sweep; never for any other device.
     var onLinkSecond: ((NWConnection, AutoBitrate.Second, _ keyframe: Int) -> Void)?
-    /// Network queue: a device's picture is looked at by nobody from now on (its person left Sill: DeviceTakes), or is again (`takes`).
-    var onPictureTaken: ((NWConnection, _ takes: Bool) -> Void)?
     /// The Mac's pointer (PointerWatch): who moves it, sampled at each tick and, while it moves over
     /// the source and a device is sent it, at the stream's frame rate; every device that is not
     /// moving it is sent where it is (kind 26). Set before `start()`.
@@ -1879,9 +1879,9 @@ final class StreamServer {
             client.takenThisSecond = 0
             if let verdict = client.judge.close(second) { onClientLinkChanged?(client.connection, verdict) }
             guard !client.evicted else { continue }
-            if client.linkRead != nil { linkSecond(client, second, now: now, uptime: uptime) }
             // A part of the Mac's file that waits: the frames' quiet (FileFlow.keyframeWait) is only seen here.
             if client.fileSlot != nil { pumpFileSlot(client) }
+            if client.linkRead != nil { linkSecond(client, second, now: now, uptime: uptime) }
             let silent = now - client.lastHeardAt
             if client.pendingImage != nil { pumpImage(client) }      // a backstop: each message taken also looks
             // An image that neither starts nor crosses (a device that pings and takes nothing): dropped as not
@@ -2557,13 +2557,13 @@ final class StreamServer {
                             client.worstFrameAgeSincePrint = -1
                             client.worstRttSincePrint = -1
                         }
+                        if client.route.isRemote {
+                            client.catalog.reported(rttMs: stats.rttMs, now: ProcessInfo.processInfo.systemUptime)
+                        }
                         if client.linkRead != nil {
                             let usual = AutoBitrate.usual(ageMs: stats.frameAgeMs, rttMs: stats.rttMs)
                             client.usualAge = usual.map { ($0, now) }
                             client.linkReading.reported(pictures: stats.fps, usualMs: usual)
-                        }
-                        if client.route.isRemote {
-                            client.catalog.reported(rttMs: stats.rttMs, now: ProcessInfo.processInfo.systemUptime)
                         }
                         self.onClientStats?(c, stats)
                     }

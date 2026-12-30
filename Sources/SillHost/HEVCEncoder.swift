@@ -503,6 +503,7 @@ final class HEVCEncoder {
         guard var session else { return }
         lock.lock()
         let now = CACurrentMediaTime()
+        let bits = average
         let handOver = mailbox.handOver(id, pts: frame.pts, now: now)
         // A new session is waiting (the slow state): this frame goes into it. The old one holds no
         // frame now, since this one was let in only once the last came back.
@@ -512,10 +513,9 @@ final class HEVCEncoder {
             retired = session
             session = next
             self.session = next
-            slowState?.swapped(at: now)
             averageTold = bitrate
+            slowState?.swapped(at: now)
         }
-        let bits = average
         lock.unlock()
         guard let handOver else { return }   // a frame queued just before the watchdog gave up
         if let retired {
@@ -531,8 +531,8 @@ final class HEVCEncoder {
             VTCompressionSessionCompleteFrames(retired, untilPresentationTimeStamp: .invalid)
             Self.retire(retired)
         }
-        if handOver.ptsFixed { bump("enc.ptsFixed") }
         tellAverage(session, bits)
+        if handOver.ptsFixed { bump("enc.ptsFixed") }
         // A new session starts with a keyframe anyway; forcing it keeps the retry below for it.
         let forced = handOver.keyframe || retired != nil
         let props: CFDictionary? = forced ? [kVTEncodeFrameOptionKey_ForceKeyFrame: true] as CFDictionary : nil
