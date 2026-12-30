@@ -347,6 +347,164 @@ for _ in 0..<20_000 {
 }
 print("ok   \(cases) random three-way states: each in sync after one round, \(rounds2Empty) second rounds empty")
 
+// MARK: - Changed again before the next listing (SyncIndex.settle, 2026-12-30)
+
+/// A round as the Mac runs it (FolderSync.listed), the index kept.
+func round(_ i: inout SyncIndex, _ mac: [SyncEntry], _ dev: [SyncEntry], depth: Int = 1) -> SyncPlan {
+    i.settle(mac: mac, device: dev, depth: depth)
+    let p = Plan.plan(base: i.base, mac: mac, device: dev, device: "iPhone", depth: depth)
+    i.close(p, mac: mac, device: dev, depth: depth)
+    return p
+}
+/// The index after a round of `mac` and `dev`, with `base` agreed before it, written and read as on the disk.
+func after(_ base: [String: String], _ mac: [SyncEntry], _ dev: [SyncEntry], depth: Int = 1) -> SyncIndex {
+    var i = SyncIndex(macFolder: "M", deviceFolder: "D", base: base)
+    _ = round(&i, mac, dev, depth: depth)
+    return Wire.decode(SyncIndex.self, from: Wire.encode(i))!
+}
+do {
+    let was = [k("n.txt"): h("0")]
+    var i = after(was, [e("n.txt", "1")], [e("n.txt", "0")])
+    var p = round(&i, [e("n.txt", "2")], [e("n.txt", "1")])
+    check(p.conflicts == 0 && p.device.isEmpty && p.push == [SyncMove(name: "n.txt", target: "n.txt", size: 1, sha256: h("2"), base: h("1"))],
+          "saved twice on the Mac, the first on the device by then: the second goes across: \(p)")
+    i = after(was, [e("n.txt", "0")], [e("n.txt", "1")])
+    p = round(&i, [e("n.txt", "1")], [e("n.txt", "2")])
+    check(p.conflicts == 0 && p.push.isEmpty && p.pull == [SyncMove(name: "n.txt", target: "n.txt", size: 1, sha256: h("2"), base: h("1"))],
+          "saved twice on the device, the first on the Mac by then: the second comes: \(p)")
+    i = after([:], [e("n.txt", "1")], [])
+    p = round(&i, [e("n.txt", "2")], [e("n.txt", "1")])
+    check(p.conflicts == 0 && p.push.first?.base == h("1"), "a new file saved again: \(p)")
+    i = after([:], [e("n.txt", "1")], [])
+    p = round(&i, [], [e("n.txt", "1")])
+    check(p.pull.isEmpty && p.device == [SyncStep(.remove, "n.txt", sha256: h("1"))], "a new file deleted once it had crossed: deleted there too: \(p)")
+    i = after([:], [e("n.txt", "1")], [])
+    p = round(&i, [e("m.txt", "1")], [e("n.txt", "1")])
+    check(p.pull.isEmpty && p.push.isEmpty && p.device == [SyncStep(.rename, "n.txt", to: "m.txt", sha256: h("1"))], "renamed once it had crossed: renamed there: \(p)")
+    i = after([k("a.txt"): h("1")], [e("b.txt", "1")], [e("a.txt", "1")])
+    p = round(&i, [e("b.txt", "2")], [e("b.txt", "1")])
+    check(p.conflicts == 0 && p.push.first?.base == h("1"), "renamed on the Mac, then saved: \(p)")
+    i = after([k("a.txt"): h("1")], [e("a.txt", "1")], [e("b.txt", "1")])
+    p = round(&i, [e("b.txt", "1")], [e("b.txt", "2")])
+    check(p.conflicts == 0 && p.pull.first?.base == h("1"), "renamed on the device, then saved: \(p)")
+    // Undone on the Mac once the change had crossed: the undo goes across, not the change back.
+    i = after(was, [e("n.txt", "1")], [e("n.txt", "0")])
+    p = round(&i, [e("n.txt", "0")], [e("n.txt", "1")])
+    check(p.pull.isEmpty && p.push.first?.base == h("1"), "undone on the Mac once it had crossed: the undo goes across: \(p)")
+    // The copy a conflict made, saved again on the device.
+    i = after(was, [e("n.txt", "M")], [e("n.txt", "D")])
+    let copy = SyncNames.conflict("n.txt", device: "iPhone", taken: { $0 == k("n.txt") })!
+    p = round(&i, [e("n.txt", "M"), e(copy, "D")], [e("n.txt", "M"), e(copy, "D2")])
+    check(p.conflicts == 0 && p.pull.first?.base == h("D") && p.push.isEmpty, "a conflict's copy saved again on the device: \(p)")
+    // What must stay as it was: both changed, though something was on its way.
+    i = after(was, [e("n.txt", "1")], [e("n.txt", "0")])
+    p = round(&i, [e("n.txt", "1")], [e("n.txt", "X")])
+    check(p.conflicts == 1, "the device changed its own before the Mac's came: both kept: \(p)")
+    i = after(was, [e("n.txt", "1")], [e("n.txt", "0")])
+    p = round(&i, [e("n.txt", "2")], [e("n.txt", "X")])
+    check(p.conflicts == 1, "changed on both, neither as the other had it: both kept: \(p)")
+    i = after(was, [e("n.txt", "A")], [e("n.txt", "B")])
+    p = round(&i, [e("n.txt", "B")], [e("n.txt", "A")])
+    check(p.conflicts == 1, "each has what the other had: both kept: \(p)")
+    // An item that is missing says nothing: it may never have come.
+    i = after([:], [e("n.txt", "1")], [])
+    p = round(&i, [e("n.txt", "1")], [])
+    check(p.mac.isEmpty && p.push.count == 1, "sent and not there: sent again, never deleted here: \(p)")
+    i = after([:], [], [e("n.txt", "1")])
+    p = round(&i, [], [e("n.txt", "1")])
+    check(p.device.map(\.op) == ["send"], "asked for and not come: asked for again, never deleted there: \(p)")
+    // Once agreed, what was on its way is forgotten: an old version put back on one side is a change there.
+    i = after(was, [e("n.txt", "1")], [e("n.txt", "0")])
+    _ = round(&i, [e("n.txt", "1")], [e("n.txt", "1")])
+    eq(i.macNew, [:], "agreed: nothing on its way"); eq(i.base, [k("n.txt"): h("1")], "and that is what was agreed")
+    // Another folder on either side: nothing is taken from before.
+    for (m, d) in [("M2", "D"), ("M", "D2")] {
+        i = after([:], [e("n.txt", "1")], [])
+        i.adopt(mac: m, device: d)
+        p = round(&i, [], [e("n.txt", "1")])
+        check(p.device.map(\.op) == ["send"], "a folder made anew deletes nothing on the other side: \(p)")
+    }
+    // Renamed, and renamed back once that had crossed (found by the stories below, 2026-12-30): the old name was agreed on, its
+    // side listed it no more, and has it again. That is new there; until then it read as deleted on the other side.
+    i = after([k("d.txt"): h("2")], [e("d.txt", "2")], [e("e.txt", "2")])
+    p = round(&i, [e("e.txt", "2")], [e("d.txt", "2")])
+    check(p.device.isEmpty && p.push.isEmpty && p.pull.isEmpty && p.mac == [SyncStep(.rename, "e.txt", to: "d.txt", sha256: h("2"))],
+          "renamed on the device, and back once that had crossed: renamed back on the Mac, deleted nowhere: \(p)")
+    i = after([k("b.txt"): h("1")], [e("e.txt", "1")], [e("b.txt", "1")])
+    p = round(&i, [e("b.txt", "1"), e("e.txt", "4")], [e("e.txt", "1")])
+    check(p.mac.isEmpty && p.device.isEmpty && p.pull.isEmpty && Set(p.push.map(\.name)) == ["b.txt", "e.txt"],
+          "renamed on the Mac, back once that had crossed, and a new file under the name between: both go across, nothing is deleted: \(p)")
+    // Gone from one side and still on the other: the removal has not crossed. It is asked for again, and nothing comes back.
+    i = after([k("x.txt"): h("1")], [], [e("x.txt", "1")])
+    p = round(&i, [], [e("x.txt", "1")])
+    check(p.pull.isEmpty && p.device == [SyncStep(.remove, "x.txt", sha256: h("1"))], "deleted on the Mac and still on the device: asked for again: \(p)")
+    i = after([k("x.txt"): h("1")], [e("x.txt", "1")], [])
+    p = round(&i, [e("x.txt", "1")], [])
+    check(p.push.isEmpty && p.mac == [SyncStep(.remove, "x.txt", sha256: h("1"))], "deleted on the device and still on the Mac: asked for again: \(p)")
+    check(Wire.decode(SyncIndex.self, from: Data(#"{"macFolder":"M","deviceFolder":"D","base":{"k":"v"}}"#.utf8)) == SyncIndex(macFolder: "M", deviceFolder: "D", base: ["k": "v"]),
+          "an index saved before reads as it was")
+    // Folders: made here and there, then deleted or renamed here before the next listing.
+    let d = SyncPaths.maxDepth
+    i = after([:], [f("Trip"), e("Trip/a.txt", "1")], [], depth: d)
+    p = round(&i, [], [f("Trip"), e("Trip/a.txt", "1")], depth: d)
+    check(p.mac.isEmpty && p.pull.isEmpty && p.device.map(\.op) == ["remove"] && p.device.first?.isFolder == true, "a new folder deleted once it had crossed: \(p)")
+    i = after([:], [f("Trip"), e("Trip/a.txt", "1")], [], depth: d)
+    p = round(&i, [f("Tour"), e("Tour/a.txt", "1")], [f("Trip"), e("Trip/a.txt", "1")], depth: d)
+    check(p.mac.isEmpty && p.pull.isEmpty && p.push.isEmpty && p.device.map(\.op) == ["rename"], "a new folder renamed once it had crossed: \(p)")
+}
+/// The property, over 6,000 random stories of eight rounds: the person saves, adds, deletes and renames at any moment, on
+/// one side or on both, and any file of a round may fail to come. Nothing the sync takes from a side was never on the
+/// other; and with one side alone changed, nothing is ever kept twice, that side is never touched, and the other ends the same.
+do {
+    var stories = 0, crossed = 0
+    for _ in 0..<6_000 {
+        stories += 1
+        let who = rng.int(3)        // 0: the Mac's person alone, 1: the device's alone, 2: both
+        var mac: Side = [:], dev: Side = [:], next = 0
+        func fresh() -> String { next += 1; return "v\(next)" }
+        for n in ["a", "b", "c", "d"] where rng.chance(0.6) { let v = fresh(); mac[n] = (n, v); dev[n] = (n, v) }
+        var onMac = Set(mac.values.map(\.content)), onDev = onMac
+        var index = SyncIndex(macFolder: "M", deviceFolder: "D", base: mac.mapValues { h($0.content) })
+        func act(_ s: inout Side) {
+            let names = ["a", "b", "c", "d", "e", "f"]
+            let n = names[rng.int(names.count)]
+            guard let old = s[n] else { s[n] = (n, fresh()); return }
+            switch rng.int(4) {
+            case 0: s[n] = nil
+            case 1: let to = names[rng.int(names.count)]; if s[to] == nil { s[n] = nil; s[to] = (to, old.content) }
+            default: s[n] = (n, fresh())
+            }
+        }
+        func edits() {
+            if who != 1, rng.chance(0.5) { act(&mac) }
+            if who != 0, rng.chance(0.5) { act(&dev) }
+            onMac.formUnion(mac.values.map(\.content)); onDev.formUnion(dev.values.map(\.content))
+        }
+        func one(_ whole: Bool) {
+            let had = index.base
+            index.settle(mac: entries(mac), device: entries(dev))
+            if index.base != had { crossed += 1 }
+            var p = Plan.plan(base: index.base, mac: entries(mac), device: entries(dev), device: "iPhone")
+            index.close(p, mac: entries(mac), device: entries(dev))
+            if who != 2 { check(p.conflicts == 0, "one side alone changed: never kept twice: \(p) mac \(mac) dev \(dev)") }
+            if !whole { edits(); p.push.removeAll { _ in rng.chance(0.3) }; p.pull.removeAll { _ in rng.chance(0.3) } }
+            let macWas = mac, devWas = dev
+            var bins: [String] = [], bins2: [String] = []
+            apply(p, mac: &mac, dev: &dev, macBin: &bins, devBin: &bins2)
+            for gone in Set(macWas.values.map(\.content)).subtracting(mac.values.map(\.content)) { check(onDev.contains(gone), "taken from the Mac, never on the device: \(gone) \(p)") }
+            for gone in Set(devWas.values.map(\.content)).subtracting(dev.values.map(\.content)) { check(onMac.contains(gone), "taken from the device, never on the Mac: \(gone) \(p)") }
+            if who == 0 { check(agreed(mac, macWas), "the Mac's person alone changed anything: the Mac's folder as they left it: \(macWas) \(mac) \(p)") }
+            if who == 1 { check(agreed(dev, devWas), "the device's person alone changed anything: its folder as they left it: \(devWas) \(dev) \(p)") }
+            onMac.formUnion(mac.values.map(\.content)); onDev.formUnion(dev.values.map(\.content))
+        }
+        for _ in 0..<8 { edits(); one(false) }
+        for _ in 0..<3 { one(true) }
+        check(agreed(mac, dev), "left alone, both sides end the same: \(mac) \(dev)")
+    }
+    check(crossed > 1_000, "the stories reach what crossed and changed again (\(crossed))")
+    print("ok   \(stories) random stories of eight rounds, changed at any moment: \(crossed) times something had crossed and changed again")
+}
+
 // MARK: - Folders inside it (docs/files-sync-plan.md §11): paths, the wire's generation 2, the plan over trees
 
 let D = SyncPaths.maxDepth

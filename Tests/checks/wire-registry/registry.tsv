@@ -547,7 +547,9 @@ field	SyncEntry.sha256	String	main	main	skipped
 field	SyncEntry.size	UInt64	main	main	skipped
 field	SyncIndex.base	[String: String]	main	main	skipped
 field	SyncIndex.deviceFolder	String?	main	main	skipped
+field	SyncIndex.deviceNew	[String: String]?	claimed	#871 fix-folder-false-conflicts	skipped
 field	SyncIndex.macFolder	String?	main	main	skipped
+field	SyncIndex.macNew	[String: String]?	claimed	#871 fix-folder-false-conflicts	skipped
 field	SyncStep.folder	Bool?	main	main	skipped
 field	SyncStep.name	String	main	main	skipped
 field	SyncStep.op	String	main	main	skipped

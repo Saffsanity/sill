@@ -174,13 +174,14 @@ package final class FolderSync {
         }
         var index = loadIndex(key)
         index.adopt(mac: disk.token(), device: t.folder.flatMap { SyncNames.validToken($0) ? $0 : nil })
+        index.settle(mac: mine.entries, device: entries, depth: depth)
         let plan = SyncPlanner.plan(base: index.base, mac: mine.entries, device: entries, device: peer.name,
                                     macHeld: mine.held, deviceHeld: t.held ?? [], depth: depth)
         // The Mac's own steps first, in order (folders made, renames, removals): each only if its item is still what the
         // plan saw.
         var done: [SyncStep] = []
         for s in plan.mac where disk.apply(s, away: removeAway) { done.append(s) }
-        index.base = plan.base
+        index.close(plan, mac: mine.entries, device: entries, depth: depth)
         saveIndex(index, key)
         // A name that is a file on one side and a folder on the other is left out on both: counted with the Mac's. What the
         // Mac did itself goes with it: the device's own changes, there (SyncNotices.macSteps).

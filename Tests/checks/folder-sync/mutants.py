@@ -38,6 +38,23 @@ M = [
     ("a folder's entry without its mark", S, "        e.folder = true\n", ""),
     ("a folder's left-out never kept", S, "        e.leftOut = leftOut ? true : nil", "        e.leftOut = nil"),
     ("a step's folder never kept", S, "        self.folder = folder ? true : nil", "        self.folder = nil"),
+    # What crossed and changed again before the next listing (2026-12-30).
+    ("a file saved twice reads as changed on both", S, "            if crossedOver != crossedBack { base[k] = crossedOver ? d[k] : m[k] }\n", ""),
+    ("the device's second save reads as changed on both", S, ", crossedBack = m[k] != nil && m[k] == fromDevice[k]", ", crossedBack = false"),
+    ("the Mac's second save reads as changed on both", S, "let crossedOver = d[k] != nil && d[k] == fromMac[k]", "let crossedOver = false"),
+    ("a side that still has what it sent read as unchanged on both", S, "d[k] != nil && d[k] == fromMac[k]", "d[k] != nil && (d[k] == fromMac[k] || m[k] == fromMac[k])"),
+    ("sent and not there read as deleted there", S, ["let crossedOver = d[k] != nil && d[k] == fromMac[k]", "crossedOver ? d[k] : m[k] }"],
+     ["let crossedOver = d[k] == fromMac[k] || d[k] == nil && m[k] == fromMac[k]", "crossedOver ? d[k] ?? m[k] : m[k] }"]),
+    ("each has what the other had: one of them replaced", S, "            if crossedOver != crossedBack { base[k]", "            if crossedOver || crossedBack { base[k]"),
+    ("what was on its way kept through a new folder", S, "{ base = [:]; macNew = nil; deviceNew = nil }", "{ base = [:] }"),
+    ("what was agreed kept as on its way", S, "        var fromMac = onMac.filter { plan.base[$0.key] != $0.value }", "        var fromMac = onMac"),
+    # What a side lists no more, and the other has none of now (renamed and renamed back, 2026-12-30).
+    ("what the Mac lists no more not noted", S, "            if onMac[k] == nil { fromMac[k] = Self.gone }\n", ""),
+    ("what the device lists no more not noted", S, "            if onDevice[k] == nil, fromDevice[k] == nil { fromDevice[k] = Self.gone }\n", ""),
+    ("gone on both and still agreed on", S, "m[k] == nil { base[k] = nil; continue }", "m[k] == nil { continue }"),
+    ("gone on the Mac, still on the device, and forgotten", S, "if fromMac[k] == Self.gone && d[k] == nil || fromDevice[k]", "if fromMac[k] == Self.gone || fromDevice[k]"),
+    ("gone on the device, still on the Mac, and forgotten", S, "|| fromDevice[k] == Self.gone && m[k] == nil { base[k] = nil; continue }", "|| fromDevice[k] == Self.gone { base[k] = nil; continue }"),
+    ("a conflict's copy saved again reads as changed on both", S, "        for p in plan.pull { fromDevice[SyncPaths.key(p.target)] = p.sha256 }\n", ""),
     # Names and paths.
     ("a name not cleaned as it is", S, "        return FileNames.clean(n) == n          //", "        return !n.contains(\"/\")          //"),
     ("case twins two keys", S, "public static func key(_ name: String) -> String { name.precomposedStringWithCanonicalMapping.lowercased() }",
@@ -63,9 +80,9 @@ M = [
     ("a digest in the order given", S, "        for i in items.sorted(by: { $0.path.utf8.lexicographicallyPrecedes($1.path.utf8) }) {", "        for i in items {"),
     ("a digest without the bytes", S, "\"f\\u{0}\\(i.path)\\u{0}\\($0)\\n\"", "\"f\\u{0}\\(i.path)\\u{0}\\($0.prefix(0))\\n\""),
     # The index.
-    ("a new device folder keeps what was agreed", S, "if mac == nil || device == nil || mac != macFolder || device != deviceFolder { base = [:] }",
+    ("a new device folder keeps what was agreed", S, "if mac == nil || device == nil || mac != macFolder || device != deviceFolder { base = [:]; macNew = nil; deviceNew = nil }",
      "if mac == nil || device == nil || mac != macFolder { base = [:] }"),
-    ("a new Mac folder keeps what was agreed", S, "if mac == nil || device == nil || mac != macFolder || device != deviceFolder { base = [:] }",
+    ("a new Mac folder keeps what was agreed", S, "if mac == nil || device == nil || mac != macFolder || device != deviceFolder { base = [:]; macNew = nil; deviceNew = nil }",
      "if mac == nil || device == nil || device != deviceFolder { base = [:] }"),
     # The listing as the planner reads it.
     ("an invalid path planned", S, "SyncPaths.valid(e.name, depth: depth) && SyncNames.validHash(e.sha256)", "SyncNames.validHash(e.sha256)"),
