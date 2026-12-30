@@ -40,3 +40,9 @@ This branch adds `updateKeyframeLean()` to a device's leaving, in the middle of 
 leaving unseen" was found, so it applied nowhere. The check itself held. The mutant now ends one line sooner (still one place in
 StreamServer.swift, on main too), so the next line added there does not lose it again. direct-rest: all passed, 35 of 35 mutants
 caught. Found by a scan of every draft's mutants for text that is gone from its branch.
+
+## The sound and pacing harnesses' lists (2026-12-30, afternoon)
+
+A sweep of the cross-cutting checks over this branch found `harness-lists` red: StreamServer.swift now names KeyframeRhythm, and
+the two harnesses that compile StreamServer from their own lists (Scripts/audio/build.sh, Scripts/pacing/build.sh) lacked the
+file. Added to both, at a place no other draft of the night adds a line. After: harness-lists 32 of 32 hold.

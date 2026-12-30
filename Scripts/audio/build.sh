@@ -31,6 +31,8 @@ host_files+=(AudioIdle)
 host_files+=(NativeTouchPolicy TouchscreenReports CaptureScale)
 # What macOS's network filter says as devices can't connect (#704: Door) is FilterLog's, by FilterSigns.
 host_files+=(FilterLog FilterSigns)
+# How often a whole picture goes out unasked (StreamServer, #849) is KeyframeRhythm's.
+host_files+=(KeyframeRhythm)
 # Why a device's input goes nowhere (#730) is LostInput's, which NativeTouchPolicy names.
 host_files+=(LostInput)
 host_files+=(DevicePace)
