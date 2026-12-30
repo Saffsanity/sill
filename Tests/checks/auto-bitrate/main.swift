@@ -135,10 +135,14 @@ do {
         eq(n, 2 + 6 + 1, "\(waiting) bytes waiting, \(age) ms old: seconds before the next step")
     }
     r = Rule(top: top)
-    _ = r.bad(9000); _ = r.bad(9000)
+    _ = r.good(3)
     r.restarted()
-    eq([r.bad(5000), r.bad(5000), r.bad(5000)], [nil, nil, nil], "a stream that started again: 2 seconds do not count, and none more")
+    eq([r.bad(5000), r.bad(5000), r.bad(5000)], [nil, nil, nil], "a stream that started again: 2 seconds do not count")
     check(r.bad(5000) != nil, "then they do")
+    r.restarted()
+    let old = { r.close(second(r, kept: 30, age: 900, kbps: 2000, waiting: 100_000), load: .init(fps: 60, running: r.bits)) }
+    eq([old(), old(), old()], [nil, nil, nil], "just after a step too")
+    check(old() != nil, "and what waited before it is not waited for")
 }
 do {
     // At the least: only what waits goes first.
@@ -221,6 +225,8 @@ do {
     _ = untilUp(&r)                             // 9.6, a try: past 9
     _ = r.good(8)                               // held: 11.5 at once; what it carried is behind, and 0.85 of the 15 that failed is 12.75
     eq(r.bits, 11_520_000, "11.5")
+    var near = r
+    eq(untilUp(&near), Rule.firstWait, "13.8 is near the 15 that failed: after 15, a try")
     _ = r.bad(11_000); let back = r.bad(11_000)
     eq(back?.to, 8_800_000, "which it does not carry")
     _ = r.good(2)
