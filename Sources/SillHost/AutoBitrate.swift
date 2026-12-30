@@ -8,7 +8,7 @@ import Foundation
 /// - A second is bad when it was short (`LinkJudge.isShort`), or the usual picture came more than `lateBy` ms later than in the best second of the
 ///   last minute.
 /// - Down after 2 bad seconds of 3, to what the connection carried (`LinkReading`) less a reserve and its keyframes. Never when it carried far more
-///   than is asked: then it was gone for a moment, and fewer bits would not have helped.
+///   than is asked: then it was gone for a moment, and fewer bits would not have helped. A second in which nothing at all crossed counts for nothing.
 /// - What waits already goes first: the step says how long nothing should be encoded (`Move.pause`). A picture that was never made needs no
 ///   keyframe after it.
 /// - Up by a fifth after 4 good seconds that used the bits; near what the connection carried, or what failed last, only after 15, as a try. One
@@ -31,6 +31,8 @@ struct AutoBitrate: Equatable {
         var carriedKbps: Int?
         /// Bytes on their way: handed to the connection, not acknowledged.
         var queued = 0
+        /// Whether the device acknowledged anything in it.
+        var crossed = true
     }
 
     /// How old the usual picture was, from the device's report. That age is by two clocks, and one of them may be wrong by a second. The round trip
@@ -131,7 +133,7 @@ struct AutoBitrate: Equatable {
         }
         // A picture that hardly changes says nothing.
         let offered = s.link.sent + s.link.withheld
-        guard offered > 0, 3 * offered >= load.fps else { return nil }
+        guard offered > 0, 3 * offered >= load.fps, s.crossed else { return nil }
         let bad = late || LinkJudge.isShort(s.link)
         recent = (recent + [bad]).suffix(Self.down.of)
         let ran = min(bits, load.running)
@@ -141,10 +143,11 @@ struct AutoBitrate: Equatable {
             good += 1
         }
         if recent.filter({ $0 }).count >= Self.down.bad { return isLate(s, load, ran: ran) }
-        if before != nil, good >= Self.triedFor {
+        if good >= Self.triedFor {
+            // It holds: what is under it is known to cross.
             before = nil
-            good = 0
-            if Double(bits) >= min(failed, carried) { failed = .infinity; carried = .infinity; wait = Self.firstWait }
+            if Double(bits) >= carried { carried = .infinity }
+            if Double(bits) >= failed { failed = .infinity; wait = Self.firstWait }
         }
         guard holds, before == nil else { return nil }
         let next = min(top, Int(Double(bits) * Self.up))
@@ -168,7 +171,7 @@ struct AutoBitrate: Equatable {
             return pause > 0 ? Move(from: bits, to: bits, why: .least, pause: pause) : nil
         }
         if let read { carried = Self.fits(carried: read, fill: Self.nearCarried, keyframe: load.keyframe, at: Double(ran)) }
-        failed = min(failed, Double(ran))
+        failed = Double(ran)
         var move: Move
         if let was = before {
             wait = min(Self.mostWait, wait * 2)
@@ -211,9 +214,9 @@ struct AutoBitrate: Equatable {
         case .back(let wait): why = "that did not hold; the next try after \(wait) good seconds"
         case .room: why = "there is room again"
         case .trying: why = "steady, trying"
-        case .least: why = "late, and no less to give"
+        case .least: why = "late, with no less to give"
         }
-        return (m.from == m.to ? "Quality: still \(n(m.to))" : "Quality: \(n(m.from)) → \(n(m.to))") + " Mbps for \(device) (\(why))."
+        return "Quality: \(n(m.from)) → \(n(m.to)) Mbps for \(device) (\(why))."
     }
 }
 
@@ -226,12 +229,13 @@ struct AutoBitrate: Equatable {
 struct LinkReading: Equatable {
     /// Seconds a reading looks back, and the least time something must have waited in them.
     static let over = 5.0, needed = 0.05
-    /// A wait that goes on is counted once a second from here on, else as it ends.
+    /// A wait that goes on is counted once a second from here on, else as it ends. One this long in which nothing crossed is not counted: the
+    /// connection was gone, not slow.
     static let whole = 0.3
     /// Reports kept of how many pictures came, and pictures whose usual size counts.
     static let reports = 3, pictures = 120
 
-    private struct Spell: Equatable { var ended: Double; var seconds: Double; var bytes: Int }
+    private struct Spell: Equatable { var ended: Double; var seconds: Double; var bytes: Int; var gone: Bool { bytes <= 0 && seconds > whole } }
     private var spells: [Spell] = []
     private var open: (at: Double, from: Int)?
     private var sizes: [Int] = []
@@ -271,7 +275,7 @@ struct LinkReading: Equatable {
             spells.append(Spell(ended: now, seconds: now - o.at, bytes: reached - o.from))
             open = (now, reached)
         }
-        spells.removeAll { now - $0.ended > Self.over }
+        spells.removeAll { now - $0.ended > Self.over || $0.gone }
         let seconds = spells.reduce(0) { $0 + $1.seconds }
         let full = seconds >= Self.needed ? Double(max(0, spells.reduce(0) { $0 + $1.bytes })) / seconds : nil
         let readings = [full, came.compactMap { $0 }.max()].compactMap { $0 }

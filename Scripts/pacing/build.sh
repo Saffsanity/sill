@@ -50,6 +50,8 @@ host_files+=(FilterLog FilterSigns)
 # Why a device's input goes nowhere (#730) is LostInput's, which NativeTouchPolicy names.
 host_files+=(LostInput)
 host_files+=(DevicePace)
+# Automatic Quality's rule (StreamServer.onLinkSecond; --auto-quality runs it), 2026-12-30; a side before it lacks the files.
+host_files+=(AutoBitrate AutoBitrates)
 # When silence rests (AudioPipeline and StreamServer, 2026-12-23) is AudioQuiet's; a side before it lacks the file.
 host_files+=(AudioQuiet)
 # How long a sound start is waited for (AudioPipeline's AudioStart, #706) is AnswerWithin's.
@@ -125,6 +127,9 @@ side() {
     fi
     if grep -q 'var weakLink: TestLinkShape' "$pkg/Sources/Harness/StreamServer.swift"; then
         defines="${defines:+$defines, }.define(\"TEST_LINK\")"
+    fi
+    if grep -q 'var onLinkSecond' "$pkg/Sources/Harness/StreamServer.swift"; then
+        defines="${defines:+$defines, }.define(\"AUTO_QUALITY\")"
     fi
     if [ "$sound" = 1 ]; then defines="${defines:+$defines, }.define(\"SILL_AUDIO\")"; fi
     if [ -n "$defines" ]; then settings=", swiftSettings: [$defines]"; fi

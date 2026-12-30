@@ -23,6 +23,7 @@ import StreamProtocol
 //                [--icon-bytes B] [--thumbs N] [--thumb-bytes B] [--seconds S] [--log PATH]
 //                [--plain | --home] [--sizes-at T:KF:DELTA,…] [--still-at T:D,…]
 //                [--restart-at T:D,…] [--bitrate B] [--audio] [--pick-after S] [--link WORDS]
+//                [--bits KBPS [--keys KBPS:BYTES,…] [--auto-quality]]
 // --plain: the remote door without TLS; --home: plain TCP served as a home client (run.py's
 // DOOR=Home).
 // --bitrate: the running quality the link's reports speak of (default Pro, 40000000): each change of
@@ -46,6 +47,11 @@ import StreamProtocol
 //   told so (setStreaming); then the stream starts (resetForNewStream, a keyframe). It prints "Pick: …".
 // --link: the server's own made-up weak link for every device (TestLink; what SILL_TEST_LINK says to a test host:
 //   "down=1,delay=40,loss=2"), for a run without a relay. A side whose StreamServer has none refuses it.
+// --bits: the pictures are as large as a Quality of KBPS at 60 fps makes them (15000 is Balanced), and a keyframe as --keys says for
+//   those bits (between two, by their logarithm; default the hardware encoder's shape at Retina, scaled to 250 KB at 15000).
+// --auto-quality: Automatic Quality on (docs/auto-bitrate-plan.md): the real rule (AutoBitrate) on the real server's readings of the
+//   connection moves those bits, as HEVCEncoder.setAverage does: no restart, no keyframe, over half a second, nothing encoded while
+//   it lets what waits cross. It prints the Mac's own line ("Quality: 15 → 6.9 Mbps for harness (…)").
 // --log: the host's lines with Sill.log's timestamps (HostLog), which summarize.py reads.
 // --audio: Send Audio on (docs/audio-plan.md H6): while a device plays the sound (device.py --audio), the
 //   test tone goes through the real AudioPipeline and StreamServer's send path, as SillHost --synthetic
@@ -92,6 +98,11 @@ let restarts = pairs("--restart-at")
 let linkBitrate = Int(value("--bitrate", "40000000"))!
 let pickAfter = Double(value("--pick-after", "0"))!
 let withAudio = args.contains("--audio")
+let qualityBits = Double(value("--bits", "0"))!
+let qualityKeys = value("--keys", "1000:28930,4000:88974,15000:250000").split(separator: ",").map { p -> (Double, Double) in
+    let x = p.split(separator: ":"); return (Double(x[0])!, Double(x[1])!)
+}.sorted { $0.0 < $1.0 }
+let autoQuality = args.contains("--auto-quality")
 
 if !logPath.isEmpty { HostLog.shared.configure(keepLines: 0, fileURL: URL(fileURLWithPath: logPath)) }
 
@@ -122,6 +133,32 @@ final class FakeEncoder {
 }
 
 let encoder = FakeEncoder(kf: keyBytes, delta: deltaBytes)
+/// The bits the fake encoder gives now (--bits), in bits a second in all: on their way to `to` in a straight line over half a second.
+final class QualityBits {
+    private let lock = NSLock()
+    private var from: Double, to: Double, since = 0.0, quietUntil = 0.0
+    init(_ bits: Double) { from = bits; to = bits }
+    private func at(_ t: Double) -> Double { from + (to - from) * min(1, (t - since) / 0.5) }
+    func set(_ bits: Double, holdOff: Double) {
+        let t = ProcessInfo.processInfo.systemUptime
+        lock.lock(); from = at(t); to = bits; since = t; quietUntil = t + holdOff; lock.unlock()
+    }
+    /// Capture queue: the next picture's sizes; false while nothing is encoded.
+    func apply(_ encoder: FakeEncoder) -> Bool {
+        let t = ProcessInfo.processInfo.systemUptime
+        lock.lock(); let bits = at(t), quiet = t < quietUntil; lock.unlock()
+        encoder.delta = Int(bits / 8 / Double(fps))
+        let q = bits * 60 / Double(fps) / 1000
+        if let hi = qualityKeys.first(where: { $0.0 >= q }), let lo = qualityKeys.last(where: { $0.0 < q }) {
+            encoder.kf = Int(lo.1 + (hi.1 - lo.1) * (log(q) - log(lo.0)) / (log(hi.0) - log(lo.0)))
+        } else {
+            encoder.kf = Int((q < qualityKeys[0].0 ? qualityKeys.first! : qualityKeys.last!).1)
+        }
+        return !quiet
+    }
+}
+let qualityTop = Int(qualityBits * 1000) * fps / 60
+let quality = QualityBits(Double(qualityTop))
 /// The windows the catalog lists, one a thumbnail, each of an app of its own.
 let windowList = WindowList(macName: "Harness", windows: (0..<thumbs).map { i in
     WindowInfo(id: UInt32(i + 1), title: "A window of the harness, number \(i + 1), with a title of its own", appName: "Harness App \(i)",
@@ -153,6 +190,19 @@ server.onClientLinkChanged = { _, v in
     print("Link: \(v.state)\(v.reset ? " (reset)" : "") (\(parts.joined(separator: "; ")))")
 }
 #endif
+#if AUTO_QUALITY
+var qualityRules = AutoBitrates<ObjectIdentifier>()        // server queue
+if autoQuality {
+    guard qualityBits > 0 else { print("--auto-quality needs --bits."); exit(2) }
+    server.onLinkSecond = { connection, second, keyframe in
+        guard let move = qualityRules.close(ObjectIdentifier(connection), second, fps: fps, keyframe: keyframe, top: qualityTop, looks: { _ in true }) else { return }
+        if move.from != move.to { print(AutoBitrate.line(move, device: "harness")) }
+        quality.set(Double(move.to), holdOff: move.pause)
+    }
+}
+#else
+if autoQuality { print("--auto-quality needs a StreamServer with onLinkSecond."); exit(2) }
+#endif
 server.onClientCountChanged = { n in Stats.shared.activeClients = n }
 #if SILL_AUDIO
 // The sound, as the coordinator follows it: the test tone while Send Audio is on and a device plays it.
@@ -170,6 +220,14 @@ server.onAudioListenersChanged = { n in
 if withAudio { print("--audio needs a build with the sound (Scripts/pacing/build.sh defines SILL_AUDIO)."); exit(2) }
 #endif
 server.onClientConnected = { connection, route, _ in
+    #if AUTO_QUALITY
+    if autoQuality {
+        for id in qualityRules.ids { qualityRules.left(id) }           // one device at a time here
+        qualityRules.joined(ObjectIdentifier(connection))
+        quality.set(Double(qualityTop), holdOff: 0)
+        server.readLinks(of: qualityRules.ids)
+    }
+    #endif
     // The coordinator hops to the main actor first; so does this.
     DispatchQueue.main.async {
         let now = Date().timeIntervalSince1970
@@ -316,6 +374,7 @@ frameTimer.setEventHandler {
         return
     }
     if stillSince != nil { stillSince = nil; print("Moving again") }
+    if qualityBits > 0, !quality.apply(encoder) { return }
     let (key, size) = encoder.next()
     if key { Stats.shared.bump("hx.key") }
     Stats.shared.bump("cap.complete")

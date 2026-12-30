@@ -131,7 +131,7 @@ final class StreamServer {
         /// one; two when a keyframe comes while another is still being taken: a restarted stream's
         /// first (a pick, a rotation, a settings change), or the next one on a link that takes a
         /// keyframe longer than the time between two.
-        var pendingBytes = 0
+        var pendingBytes = 0 { didSet { linkRead?(self) } }
         var keyframesInFlight: [(seq: Int, bytes: Int)] = []
         var keyframeBytesInFlight = 0
         var keyframeSeq = 0
@@ -218,6 +218,13 @@ final class StreamServer {
         /// Everything its connection was handed, in bytes as TLS puts them on the wire (`wireBytes`): how far into
         /// it the device has acknowledged is TCP's to say (`reached`).
         var handed = 0
+        /// Automatic Quality (`readLinks`; nil: off): what its connection carries is read as `pendingBytes` changes, and each second goes to
+        /// `onLinkSecond` with how old its usual picture was by its last report (and when that came) and its last keyframe's bytes.
+        var linkRead: ((Client) -> Void)?
+        var linkReading = LinkReading()
+        var linkReached = 0
+        var usualAge: (ms: Int, at: TimeInterval)?
+        var lastKeyframe = 0
         /// One part of a file of the Mac's on its way to it (kind 34, from FileHub): it waits here, never more
         /// than one, until the connection holds little and the picture needs nothing (`pumpFileSlot`).
         var fileSlot: Data?
@@ -345,6 +352,9 @@ final class StreamServer {
     /// carried rate is first measured. Called on the network queue, from the once-a-second sweep and
     /// `resetLinks`.
     var onClientLinkChanged: ((NWConnection, LinkJudge.Verdict) -> Void)?
+    /// A second of a device whose connection is read (`readLinks`), and its last keyframe's bytes. Called on the network queue, from the
+    /// once-a-second sweep; never for any other device.
+    var onLinkSecond: ((NWConnection, AutoBitrate.Second, _ keyframe: Int) -> Void)?
     /// Network queue: a device's picture is looked at by nobody from now on (its person left Sill: DeviceTakes), or is again (`takes`).
     var onPictureTaken: ((NWConnection, _ takes: Bool) -> Void)?
     /// The Mac's pointer (PointerWatch): who moves it, sampled at each tick and, while it moves over
@@ -1869,6 +1879,7 @@ final class StreamServer {
             client.takenThisSecond = 0
             if let verdict = client.judge.close(second) { onClientLinkChanged?(client.connection, verdict) }
             guard !client.evicted else { continue }
+            if client.linkRead != nil { linkSecond(client, second, now: now, uptime: uptime) }
             // A part of the Mac's file that waits: the frames' quiet (FileFlow.keyframeWait) is only seen here.
             if client.fileSlot != nil { pumpFileSlot(client) }
             let silent = now - client.lastHeardAt
@@ -1952,6 +1963,33 @@ final class StreamServer {
             ask = true
         }
         if ask { onKeyframeNeeded?() }
+    }
+
+    /// The devices whose connections Automatic Quality reads from now on, and no other's. Thread-safe.
+    func readLinks(of ids: Set<ObjectIdentifier>) {
+        queue.async { [self] in
+            for (id, client) in clients where (client.linkRead != nil) != ids.contains(id) {
+                client.linkReading = LinkReading()
+                client.linkReached = reached(client) ?? 0
+                client.usualAge = nil
+                client.linkRead = client.linkRead != nil ? nil : { [weak self] client in
+                    guard let reached = self?.reached(client) else { return }
+                    client.linkReading.note(waiting: client.pendingBytes, reached: reached, now: ProcessInfo.processInfo.systemUptime)
+                }
+            }
+        }
+    }
+
+    /// On `queue`: a second of a device whose connection is read. A Connection Test measures this very stream: no second of it counts.
+    private func linkSecond(_ client: Client, _ second: LinkJudge.Second, now: TimeInterval, uptime: TimeInterval) {
+        guard let reached = reached(client) else { return }        // TCP does not say: nothing to go by
+        let kbps = client.linkReading.close(reached: reached, now: uptime), crossed = reached > client.linkReached
+        client.linkReached = reached
+        guard test.owner == nil else { return }
+        // Its report comes once a second too, a little before or after this: the last one, unless it is an old one.
+        let age = client.usualAge.flatMap { now - $0.at < 1.6 ? $0.ms : nil }
+        onLinkSecond?(client.connection, AutoBitrate.Second(link: second, ageMs: age, carriedKbps: kbps, queued: client.handed - reached, crossed: crossed),
+                      client.lastKeyframe)
     }
 
     /// When each registered client was last heard from (the header of any message, a ping included),
@@ -2518,6 +2556,11 @@ final class StreamServer {
                             print("client \(client.device ?? "\(c.endpoint)"): \(stats.fps) fps, frame age \(age), rtt \(rtt)\(sound)\(Self.cameraPart(stats))")
                             client.worstFrameAgeSincePrint = -1
                             client.worstRttSincePrint = -1
+                        }
+                        if client.linkRead != nil {
+                            let usual = AutoBitrate.usual(ageMs: stats.frameAgeMs, rttMs: stats.rttMs)
+                            client.usualAge = usual.map { ($0, now) }
+                            client.linkReading.reported(pictures: stats.fps, usualMs: usual)
                         }
                         if client.route.isRemote {
                             client.catalog.reported(rttMs: stats.rttMs, now: ProcessInfo.processInfo.systemUptime)
@@ -3414,6 +3457,8 @@ final class StreamServer {
             client.homePacing.keyframeSent(bytes: data.count)
         }
         if isFrame {
+            if isKeyframe { client.lastKeyframe = data.count }
+            if client.linkRead != nil { client.linkReading.sent(picture: data.count) }
             client.inflightFrames += 1
             if client.oldestUnackedFrameAt == nil { client.oldestUnackedFrameAt = now }
             lastFrameAt = ProcessInfo.processInfo.systemUptime

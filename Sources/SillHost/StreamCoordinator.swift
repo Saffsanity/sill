@@ -1326,6 +1326,11 @@ package final class StreamCoordinator {
                 // The post-quantum identity of a paired device's session: this Mac's proof goes with its hello, the device's is
                 // awaited (QuantumDesk).
                 if !cut, let fp = route.fingerprint, let name = route.pairedName { self.quantum?.joined(connection, key: fp, name: name, away: route.isRemote) }
+                if AutoBitrates<ObjectIdentifier>.isOn(stored: UserDefaults.standard.bool(forKey: AutoBitrates<ObjectIdentifier>.key), app: self.isSillApp,
+                                                       testHost: self.server.isTestHost, environment: ProcessInfo.processInfo.environment) {
+                    self.autoBits.joined(id)
+                    self.server.readLinks(of: self.autoBits.ids)
+                }
                 // Home or away before its catalog: its settings state says which quality it sets.
                 self.routesChanged(joined: id, endpoint: "\(connection.endpoint)")
                 // Darken this Mac's screen (rule 5): a session that darkens has the black up now, in this turn, before
@@ -1357,6 +1362,10 @@ package final class StreamCoordinator {
         // The same devices, marked as the Mac decides (RemoteAccess, on the main actor): before any of
         // their messages already waiting here, which the server's mark above would only follow.
         remote?.onCutOff = { [weak self] matching in self?.cutOff(matching) }
+        server.onLinkSecond = { [weak self] connection, second, keyframe in
+            let id = ObjectIdentifier(connection)
+            Task { @MainActor in self?.qualitySecond(id, second, keyframe: keyframe) }
+        }
         // Each device's link (LinkJudge): the report its kind 16 carries, the card's row, one line.
         server.onClientLinkChanged = { [weak self] connection, verdict in
             let id = ObjectIdentifier(connection)
@@ -1412,6 +1421,7 @@ package final class StreamCoordinator {
                 self.appsAndIconsSent.remove(id)
                 self.lastPublished[id] = nil
                 self.linkReports[id] = nil
+                if self.autoBits.ids.contains(id) { self.autoBits.left(id); self.holdBits() }
                 if self.flipWait == id { self.flipWait = nil }
                 self.menus.clientLeft(connection)
                 self.clipboard.clientLeft(connection)
@@ -1472,6 +1482,7 @@ package final class StreamCoordinator {
                     self.screensLeft.left(Self.screenHz(v), asks: v.fps ?? 60, at: CFAbsoluteTimeGetCurrent(), hold: self.desktopLife.graceSeconds)
                     self.unwatched.insert(id)
                 }
+                self.holdBits()
                 self.lookAtVirtualDesktop()
                 if self.active != .none, !self.switching, self.streamRate(for: self.active) != self.fps { await self.select(self.active) }
                 self.paceDevices()
@@ -2917,6 +2928,27 @@ package final class StreamCoordinator {
     private func judgeLinks(_ quality: LinkJudge.Quality?) {
         if LinkJudge.judgedAfresh(from: judgedQuality, to: quality) { server.resetLinks() }
         judgedQuality = quality
+        autoBits.streams(quality, top: streamBitrate)
+    }
+
+    // MARK: Automatic Quality (docs/auto-bitrate-plan.md; off: AutoBitrates.isOn)
+
+    /// The devices whose connections decide the stream's bits. Empty unless this Mac was told to: nothing below is ever reached then.
+    private var autoBits = AutoBitrates<ObjectIdentifier>()
+
+    /// A second of a device's connection: its rule may take a step, which the running encoder takes with no restart and no keyframe.
+    private func qualitySecond(_ id: ObjectIdentifier, _ second: AutoBitrate.Second, keyframe: Int) {
+        guard active != .none, let encoder, !encoder.isDead, !placeholderStreams, !switching, !shuttingDown, asks(id) else { return }
+        let sent = DevicePace.sent(asks: clientFPS[id] ?? fps, stream: fps, layers: encoder.leavesFrames)
+        guard let move = autoBits.close(id, second, fps: sent, keyframe: keyframe, top: streamBitrate, looks: { asks($0) }) else { return }
+        if move.from != move.to { print(AutoBitrate.line(move, device: deviceName(id: id))) }
+        holdBits(pause: move.pause)
+    }
+
+    /// The running encoder gets the bits a second the devices' connections carry; `pause`: it encodes nothing for that long first.
+    private func holdBits(pause: Double = 0) {
+        guard !autoBits.ids.isEmpty, let encoder else { return }
+        encoder.setAverage(autoBits.bits(top: streamBitrate) { asks($0) }, holdOff: pause)
     }
 
     /// A device's link changed: behind or stalled becomes its report (the running quality, what was
@@ -5398,6 +5430,7 @@ package final class StreamCoordinator {
         let enc = try HEVCEncoder(width: width, height: height, fps: fps, bitrate: streamBitrate, prioritizeSpeed: prioritizeSpeed,
                                   software: useSoftwareEncoder, hdr: hdr, room: shown.said,
                                   layers: DevicePace.wantsLayers(asks: Array(clientFPS.values), stream: fps))
+        if !autoBits.ids.isEmpty { enc.setAverage(autoBits.bits(top: streamBitrate) { asks($0) }) }
         enc.onLayersRefused = { [weak self] in Task { @MainActor in self?.publishSettings() } }
         enc.onHung = { [weak self, weak enc] in
             Task { @MainActor in
