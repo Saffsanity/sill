@@ -35,6 +35,7 @@ enum LostInput: String, CaseIterable, Sendable {
     case forwardSoon = "win.forwardSoon"
     case forwardCovered = "win.forwardCovered"
     case forwardLate = "win.forwardLate"
+    case finderLate = "win.finderLate"
     // Native Touch
     case touchSkipped = "touch.skipped"
     case touchRefused = "touch.refused"
@@ -67,6 +68,7 @@ enum LostInput: String, CaseIterable, Sendable {
         case .forwardSoon: return "Clicks: the window that streams is not in front, and Sill tried to bring it forward less than 2 s ago, so a click or a key may go to what is in front."
         case .forwardCovered: return "Clicks: the window that streams could not be brought in front of the one that covers it, so a click there lands on that one."
         case .forwardLate: return "Clicks: the app that streams did not come to the front in time, so a click or a key sent meanwhile may only bring it forward."
+        case .finderLate: return "Keys: Finder did not come to the front in time, so a key of the key row that is Finder’s was not pressed."
         case .touchSkipped: return "Native Touch: a device’s touches could not be read, so they do nothing."
         case .touchRefused: return "Native Touch: a device’s touches are refused: Native Touch is off on this Mac, or the device is not paired with it."
         case .touchNotReady: return "Native Touch: touches are held back: the touchscreen for this display is not ready yet."

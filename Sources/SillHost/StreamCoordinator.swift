@@ -299,6 +299,8 @@ package final class StreamCoordinator {
     private var rectCache: (id: CGWindowID, rect: CGRect, at: CFAbsoluteTime)?
     private var pendingLaunch: String?
     private var switching = false
+    /// AirDrop and Hidden Files on a device's key row: Finder opened, then its shortcut (FinderKeys).
+    private var finderKeys = FinderKeys<ObjectIdentifier>()
     /// The stage generation whose latest catalog look still needs judging. Kept across a switch,
     /// but discarded when that stage is released or replaced.
     private var pendingStageCaptureRefresh: Int?
@@ -3080,6 +3082,7 @@ package final class StreamCoordinator {
         case .launchApp:
             guard let req = Wire.decode(LaunchApp.self, from: message.payload) else { LostInputs.count(.undecodable, from: sender); return }
             if await refusesItself(req.bundleID, brings: false, asker: ObjectIdentifier(connection)) { return }
+            finderKeys.opened(req.bundleID, by: ObjectIdentifier(connection), at: CFAbsoluteTimeGetCurrent())
             // Open Apps on the Virtual Desktop: there, and nothing picked (VirtualDesktopApps.route), for a device without
             // Bring Windows to the Desktop alone (DesktopBring.launchRoute); else as before.
             if await launchOnVirtualDesktop(req.bundleID, asker: ObjectIdentifier(connection)) { return }
@@ -3094,6 +3097,13 @@ package final class StreamCoordinator {
             guard let event = passed?.event else { LostInputs.count(input == nil ? .undecodable : .heldRelease, from: sender); return }
             cursorShapes.used()
             let device = ObjectIdentifier(connection)
+            // Finder's own shortcut, from the device whose key row has just opened Finder for it: pressed there, whatever streams.
+            if !synthetic, lockAllowed.actsOnWindows, case .combination(let character, let modifiers) = event,
+               finderKeys.takes(character, modifiers, from: device, at: CFAbsoluteTimeGetCurrent()) {
+                gestureChords.input(Self.gestureInput(event))
+                await pressInFinder(event, from: device)
+                return
+            }
             guard let rect = currentSourceRect() else {
                 // Nothing streams (between sources, or the stream stopped: the window closed under a
                 // drag): input has nowhere to land. The up of a key or a button the Mac has down still
@@ -5671,6 +5681,27 @@ package final class StreamCoordinator {
         guard currentSourceRect() != nil, !landsElsewhere() else { return .nowhere }
         if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { return .held }
         return .lands
+    }
+
+    /// A shortcut that only Finder has (FinderKeys): Finder comes forward, then it is pressed. Nowhere, when Finder did not come:
+    /// in another app it means something else. Finder is asked away from this thread, for a disk that is slow holds it up.
+    private func pressInFinder(_ event: InputEvent, from device: ObjectIdentifier) async {
+        let end = CFAbsoluteTimeGetCurrent() + FinderKeys<ObjectIdentifier>.waits
+        var came = false
+        if let finder = MacPanelCalls.finder() {
+            came = Self.activePID(trustAppKit: appKitLoop) == finder
+            if !came { _ = await MacKeyAway.run { Self.bringForward(pid: finder) } }
+            while !came, CFAbsoluteTimeGetCurrent() < end {
+                try? await Task.sleep(for: .milliseconds(20))
+                came = Self.activePID(trustAppKit: appKitLoop) == finder
+            }
+        }
+        // The Mac locked, or the device left, meanwhile.
+        let left = connections[device] == nil || revoked.contains(device)
+        guard lockAllowed.actsOnWindows, !left else { Stats.shared.bump(left ? "in.revoked" : "in.locked"); return }
+        guard came else { LostInputs.count(.finderLate, from: device); return }
+        injector.apply(event, in: .null, from: device)
+        desktopInputMayActivate(event)
     }
 
     private func raiseIfInteracting(_ event: InputEvent, from device: ObjectIdentifier) {

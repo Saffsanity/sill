@@ -625,7 +625,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   characters left out; typed text takes its plain and Shift keys only; keys or the string by the Mac's input
   source, keys at the lock screen; pure, `Tests/checks/typed-keys`), `LayoutReader` (the table of the Mac's layout
   now and whether an input method is selected, with Text Input Sources on the main actor, the table made again when
-  the layout's ID changes), `CombinationKeys` (the key a combination named by its character is on in that layout, with ⌘ down, the
+  the layout's ID changes), `FinderKeys` (2026-12-30: the key row's AirDrop and Hidden Files, which come as Finder opened and then its
+  shortcut: pressed once Finder is in front; pure, `Tests/checks/finder-keys`), `CombinationKeys` (the key a combination named by its character is on in that layout, with ⌘ down, the
   Shift or Option it needs there, macOS's own next window and Look Up; pure, `Tests/checks/combination-keys`),
   `KeyStrokes` (a device's key as the
   device's keys let go when it leaves and every key and button at the host's
