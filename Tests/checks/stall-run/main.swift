@@ -126,7 +126,8 @@ func ordered(_ text: String, _ parts: String...) -> Bool {
 }
 let ended = body(door, "    private func endedBeforeAdmission(")
 check(ordered(ended, "case .refused(let word)?:", "gotIn(p)", "case .olderSill?:", "gotIn(p)"), "door: a handshake it judged ends a run: something came through")
-check(ordered(ended, "if !refused, !older, !p.dropped", "!w.ready", "failedHere: error.map(Self.failedHere) ?? false", "stalls.count(DoorPolicy.stallCount(end, from: from(p)))", "stalled(p)"),
+check(ordered(ended, "if !refused, !older, !p.dropped", "!w.ready", "failedHere: error.map(Self.failedHere) ?? false",
+              "let reached = DoorPolicy.reached(TLSGroupObserver.reach(of: p.connection, dialed: false))", "stalls.count(DoorPolicy.stallCount(end, reached: reached, from: from(p)))", "stalled(p)"),
       "door: each that never finished is counted with where it came from, and in the run")
 check(ordered(body(door, "    private func stateChanged("), "case .ready:", "gotIn(p)", "readyArrived(id, c)"), "door: a finished handshake ends a run, whatever its key was good for")
 let one = body(door, "    private func stalled(_ p: Pending) {")

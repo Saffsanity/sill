@@ -37,3 +37,13 @@ listener is back, as the case before it always did. The host's replacement (`Str
 
 **Known.** The status menu's "Devices Can’t Finish Connecting" still names the firewall or a filter, whichever story it is: it says "may", and its words were not touched. A note is lost with the app: a device force quit
 after its failed dials says nothing of them.
+
+## The stall-run check read the old line (2026-12-30, afternoon)
+
+`Tests/checks/stall-run` reads Door.swift as text, and one of its cases looked for the stalls' count as it was before this branch
+gave it how far the handshake came (`reached:`). So that check failed here (1 of 52), and its mutant "W5 the summary without its
+sources" applied nowhere. Nobody had run it on this branch: it is not this fix's own check, and GitHub's run was held. Found by a
+scan of every draft's mutants for text that is gone from its branch.
+
+The case reads the two lines as they are now (how far it came, then the count), and the mutant the count's. After: stall-run
+52 pass, 46 of 46 mutants caught.
