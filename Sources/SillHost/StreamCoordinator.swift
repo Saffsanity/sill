@@ -1503,8 +1503,7 @@ package final class StreamCoordinator {
                 } else if self.switching {
                     self.deselectWhenSettled = true     // `select` would refuse it now; its tail applies it
                 } else {
-                    if self.active != .none { await self.select(.none, why: .lastDeviceLeft) }
-                    if self.catalog.clientCount == 0 { self.releaseHeadlessDisplayIfDone() }
+                    await self.stopForNobody()
                 }
                 // The Virtual Desktop: held no more once the last device that showed it left (its grace starts), or shown to a
                 // device that came.
@@ -4468,6 +4467,22 @@ package final class StreamCoordinator {
         await select(source, bringForward: true, why: why, caller: caller)
     }
 
+    /// The last device left: nothing streams any more, and Sill's display goes where nothing else holds it. A window takes a
+    /// moment to stop (its capture, its way home from Sill's display or out of full screen), and a device that connects
+    /// meanwhile reads in its first list that the window streams, so it asks for nothing, not even when the next says that
+    /// nothing does. So the window streams again for it (SourceChange.streamsAgain). One that came before this began is
+    /// served by what streams still.
+    private func stopForNobody() async {
+        guard catalog.clientCount == 0 else { return }
+        let was = active
+        if was != .none { await select(.none, why: .lastDeviceLeft) }
+        guard catalog.clientCount > 0 else { releaseHeadlessDisplayIfDone(); return }
+        guard SourceChange.streamsAgain(window: Self.isWindow(was), nothingStreams: active == .none, devices: catalog.clientCount) else { return }
+        await catalog.refreshWindows()          // its own frame again, not the one Sill gave it
+        guard active == .none, catalog.clientCount > 0 else { return }      // something was picked meanwhile, or it left again
+        await select(was, why: .deviceBack)
+    }
+
     /// Streams `source` in place of whatever streams now. Also how the host restarts the current
     /// source (a resize, a rate change, the encoder fallback, a lost virtual display).
     /// `bringForward` marks a pick instead: the device's switcher, the command line, an app
@@ -4521,10 +4536,7 @@ package final class StreamCoordinator {
                 deselectWhenSettled = false
                 if catalog.clientCount == 0 {
                     viewportArrivedWhileSwitching = false
-                    Task { @MainActor in
-                        if self.active != .none { await self.select(.none, why: .lastDeviceLeft) }
-                        if self.catalog.clientCount == 0 { self.releaseHeadlessDisplayIfDone() }
-                    }
+                    Task { @MainActor in await self.stopForNobody() }
                 }
             }
             if catalog.clientCount == 0 { pick = nil }

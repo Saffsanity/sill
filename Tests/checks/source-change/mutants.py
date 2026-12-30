@@ -1,4 +1,4 @@
-"""Mutants of SourceChange.swift (Sources/SillHost): each changes it in one place and must make the check (main.swift)
+"""Mutants of SourceChange.swift (Sources/SillHost), and of where StreamCoordinator.swift stops for want of a device: each changes it in one place and must make the check (main.swift)
 fail. usage: mutants.py"""
 import os, subprocess, sys
 SP = os.path.dirname(os.path.abspath(__file__))
@@ -7,6 +7,7 @@ OUT = os.path.join(ROOT, ".build", "checks", "source-change")
 os.makedirs(OUT, exist_ok=True)
 SRC = os.path.join(ROOT, "Sources/SillHost/SourceChange.swift")
 orig = open(SRC).read()
+COORD = open(os.path.join(ROOT, "Sources/SillHost/StreamCoordinator.swift")).read()      # read by the check, not compiled
 MUTANTS = [
     ("N1 a window's title left out", 'return title.isEmpty ? "\\"\\(a)\\"" : "\\"\\(a) — \\(title)\\""', 'return "\\"\\(a)\\""'),
     ("N2 a window without an app named by nothing", 'let a = app.isEmpty ? "a window" : app', "let a = app"),
@@ -25,19 +26,31 @@ MUTANTS = [
     ("Y2 a failed start logged with the caller's reason", "return now == selecting.target ? selecting.why : .couldNotStart(target: name(selecting.target))", "return selecting.why"),
     ("Y3 a failed start not named", ".couldNotStart(target: name(selecting.target))", ".couldNotStart(target: \"\")"),
     ("Y4 outside a switch said as a failed start", 'guard let selecting else { return .other(caller: "outside a switch") }', 'guard let selecting else { return .couldNotStart(target: "") }'),
+    ("B1 the Desktop started again too", "window && nothingStreams && devices > 0", "nothingStreams && devices > 0"),
+    ("B2 over what streams already", "window && nothingStreams && devices > 0", "window && devices > 0"),
+    ("B3 for nobody", "window && nothingStreams && devices > 0", "window && nothingStreams"),
+    ("B4 never", "window && nothingStreams && devices > 0", "false"),
+    ("B5 its words another's", 'case .deviceBack: "a device connected as it was being stopped"', 'case .deviceBack: "the last device left"'),
+    ("C1 the coordinator does not look again", "        await select(was, why: .deviceBack)\n", ""),
+    ("C2 a switch's end stops for whoever is there", "        guard catalog.clientCount == 0 else { return }\n        let was = active\n", "        let was = active\n"),
+    ("C3 a device that left again counts", "guard active == .none, catalog.clientCount > 0 else { return }      // something", "guard active == .none else { return }      // something"),
+    ("C4 the last device's leaving as it was", "                    await self.stopForNobody()\n                }", "                    if self.active != .none { await self.select(.none, why: .lastDeviceLeft) }\n                }"),
 ]
 caught = 0
 for name, old, new in MUTANTS:
-    if orig.count(old) != 1:
-        print(f"{name}: NOT APPLIED (pattern found {orig.count(old)} times)"); continue
+    text, whole = (COORD, "coordinator") if name[0] == "C" else (orig, "words")
+    if text.count(old) != 1:
+        print(f"{name}: NOT APPLIED (pattern found {text.count(old)} times)"); continue
     src = os.path.join(OUT, "SourceChange.swift")
-    open(src, "w").write(orig.replace(old, new, 1))
+    open(src, "w").write(orig.replace(old, new, 1) if whole == "words" else orig)
+    coord = os.path.join(OUT, "StreamCoordinator.swift")
+    open(coord, "w").write(COORD.replace(old, new, 1) if whole == "coordinator" else COORD)
     exe = os.path.join(OUT, "mutant")
     if os.path.exists(exe): os.remove(exe)
     c = subprocess.run(["swiftc", "-O", src, os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
     if c.returncode != 0:
         print(f"{name}: did not compile: {c.stderr.strip().splitlines()[0] if c.stderr.strip() else ''}"); continue
-    r = subprocess.run([exe], capture_output=True, text=True, timeout=120)
+    r = subprocess.run([exe, coord], capture_output=True, text=True, timeout=120)
     failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
     if r.returncode != 0:
         caught += 1

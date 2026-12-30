@@ -40,6 +40,8 @@ enum SourceChange {
         case encoderStopped
         /// The last device left.
         case lastDeviceLeft
+        /// A device came while the window the last one watched was being stopped: it streams again (`streamsAgain`).
+        case deviceBack
         /// The Mac locked, or a pick came while it was: the Desktop's placeholder in a window's place.
         case locked
         /// The Mac unlocked: what streamed before the lock comes back.
@@ -82,6 +84,7 @@ enum SourceChange {
         case .captureBack: "the capture came back"
         case .encoderStopped: "the encoder stopped answering"
         case .lastDeviceLeft: "the last device left"
+        case .deviceBack: "a device connected as it was being stopped"
         case .locked: "the Mac is locked"
         case .unlocked: "the Mac unlocked"
         case .couldNotStart(let target): "\(target) could not start"
@@ -106,6 +109,13 @@ enum SourceChange {
     /// A streamed window no longer on the window list: closed when the window server no longer has it, else only
     /// off the list (`stillOpen`).
     static func gone(stillOpen: Bool) -> Why { stillOpen ? .leftList : .windowClosed }
+
+    /// What streamed was stopped as the last device left, and `devices` are connected now that it has: whether it streams
+    /// again for them. A window does, unless something streams already. The Desktop does not: a device asks for that by
+    /// itself once nothing streams (DiscoveryPolicy.autoDesktop), and for a window that is still listed it asks for nothing.
+    static func streamsAgain(window: Bool, nothingStreams: Bool, devices: Int) -> Bool {
+        window && nothingStreams && devices > 0
+    }
 
     /// The line: `Source: "Chrome — Meet" → the Desktop: iPhone asked for it, …`.
     static func line(from: String, to: String, why: Why) -> String {

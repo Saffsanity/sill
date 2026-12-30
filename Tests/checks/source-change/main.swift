@@ -38,7 +38,7 @@ check("a path with no reason is named", SourceChange.line(from: SourceChange.des
 // MARK: - Every reason's words: each its own, none empty
 
 let all: [SourceChange.Why] = [.picked(device: "D", fromNothing: false), .picked(device: "D", fromNothing: true), .commandLine, .launched,
-                               .windowClosed, .leftList, .minimized, .tabMoved, .broughtForward(by: "A", device: "D"), .captureStopped, .captureBack, .encoderStopped, .lastDeviceLeft,
+                               .windowClosed, .leftList, .minimized, .tabMoved, .broughtForward(by: "A", device: "D"), .captureStopped, .captureBack, .encoderStopped, .lastDeviceLeft, .deviceBack,
                                .locked, .unlocked, .couldNotStart(target: "T"), .quitting, .other(caller: "f()")]
 let words = all.map(SourceChange.words)
 check("every reason has words", words.allSatisfy { !$0.isEmpty })
@@ -58,6 +58,7 @@ check("the expected words, reason by reason", words == [
     "the capture came back",
     "the encoder stopped answering",
     "the last device left",
+    "a device connected as it was being stopped",
     "the Mac is locked",
     "the Mac unlocked",
     "T could not start",
@@ -83,6 +84,28 @@ check("a start that failed: what it went to could not start, named",
       SourceChange.why(set: nil, selecting: ("w", .commandLine), now: "none", name: name) == .couldNotStart(target: "<w>"))
 check("outside a switch with no reason: says so",
       SourceChange.why(set: nil, selecting: nil as (target: String, why: SourceChange.Why)?, now: "none", name: name) == .other(caller: "outside a switch"))
+
+// MARK: - A device that connects while the last one's window is being stopped
+
+check("a window streams again for it", SourceChange.streamsAgain(window: true, nothingStreams: true, devices: 1))
+check("for more than one too", SourceChange.streamsAgain(window: true, nothingStreams: true, devices: 2))
+check("nobody connected: it stays stopped", !SourceChange.streamsAgain(window: true, nothingStreams: true, devices: 0))
+check("the Desktop, which a device asks for by itself, is left to it", !SourceChange.streamsAgain(window: false, nothingStreams: true, devices: 1))
+check("something streams already: left alone", !SourceChange.streamsAgain(window: true, nothingStreams: false, devices: 1))
+
+let coordinator = (try? String(contentsOfFile: CommandLine.arguments.dropFirst().first ?? "", encoding: .utf8)) ?? ""
+let stop = coordinator.components(separatedBy: "    private func stopForNobody() async {\n").last?.components(separatedBy: "\n    }\n").first ?? ""
+var place = stop.startIndex, inOrder = true
+for step in ["guard catalog.clientCount == 0 else { return }", "let was = active", "await select(.none, why: .lastDeviceLeft)",
+             "guard catalog.clientCount > 0 else { releaseHeadlessDisplayIfDone(); return }",
+             "guard SourceChange.streamsAgain(window: Self.isWindow(was), nothingStreams: active == .none, devices: catalog.clientCount) else { return }",
+             "guard active == .none, catalog.clientCount > 0 else { return }", "await select(was, why: .deviceBack)"] {
+    if let found = stop.range(of: step, range: place..<stop.endIndex) { place = found.upperBound } else { inOrder = false; print("FAIL the coordinator's stop: \(step)") }
+}
+check("the coordinator counts the devices before the stop and again after it", inOrder)
+check("nothing else stops the stream for want of a device", coordinator.components(separatedBy: "why: .lastDeviceLeft").count == 2)
+check("both ways in go through it: the last device's leaving, and one that left during a switch",
+      coordinator.contains("                } else {\n                    await self.stopForNobody()\n") && coordinator.contains("Task { @MainActor in await self.stopForNobody() }"))
 
 print(fails == 0 ? "source-change: all \(passes) checks passed" : "source-change: \(fails) of \(passes + fails) checks FAILED")
 exit(fails == 0 ? 0 : 1)
