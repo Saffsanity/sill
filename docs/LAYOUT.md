@@ -2373,7 +2373,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   shake through `UIWindow.motionEnded`, the hint, the swipe in's preview cut, `RevealCutMask`, the hidden
   picture's element, DEBUG `FullScreenDebug`; A27A/F27A), `KeyChords`
   (`KeyModifiers`; a
-  shortcut with its modifiers' own keys pressed around it, the Spotlight key's
+  shortcut with its modifiers' own keys pressed around it, `ShiftClick`, a hardware keyboard's Shift around a click while iPadOS types
+  (`Tests/checks/shift-click`), the Spotlight key's
   ⌘Space, the trackpad's modifier keys around a click; `ForwardedKeys`, a
   hardware key's up after its down, its way (a key, or the text system's)
   decided at the down by `KeyTyping` (`characterUsages`; a letter with Caps Lock

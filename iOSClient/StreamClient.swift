@@ -444,6 +444,9 @@ final class StreamClient: ObservableObject {
     /// it, a Return or a Tab among it neither: the input view keeps what was typed, and what came before
     /// the Return final (TextComposition.fence). Set by StreamScreen. Main thread.
     var onCaretMayMove: (() -> Void)?
+    /// Whether a hardware keyboard's Shift is down (the stream's input view), and the click that takes it with it (ShiftClick).
+    var shiftHeld: () -> Bool = { false }
+    private var shiftClick = ShiftClick()
     /// Q1's flip only (`PointerPresence.trackpadLinger`): the one timer that re-renders when the
     /// trackpad's pointer is due to go. Idle while the linger is nil, as it is by default.
     private var lingerRender: DispatchWorkItem?
@@ -5070,6 +5073,7 @@ final class StreamClient: ObservableObject {
         hostSpecialKeys = nil
         hostKeyLegends = nil
         hostCombinations = nil
+        shiftClick = ShiftClick()
         hostCapsLockSwitches = false
         hostPencil = nil
         hostGamepads = nil
@@ -5567,6 +5571,10 @@ final class StreamClient: ObservableObject {
         // A click or a key from any view: what the input view remembers of what was typed goes (#138).
         if TextInputRules.movesCaret(event) { onCaretMayMove?() }
         textFieldInput(event)       // Keyboard for Text Fields
+        // Shift's own key around a click, where a hardware keyboard holds it and the Mac was not told (ShiftClick).
+        let shift = shiftClick.around(event, held: shiftHeld)
+        shift.before.forEach { sendInput($0, byPerson: byPerson) }
+        defer { shift.after.forEach { sendInput($0, byPerson: byPerson) } }
         #if DEBUG
         // The tour takes every touch and the keyboard while it shows, and holds back the pointer's
         // move to a new frame's middle, so nothing should get here then; the one case expected is a
