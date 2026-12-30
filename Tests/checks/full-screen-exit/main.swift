@@ -16,9 +16,9 @@ func tab(_ w: Win) -> CatalogWindows.Tab {
 }
 
 /// One display with a desktop and a full-screen Space, which shows while it has a window.
-func spaces(showing full: Set<UInt32>, other: Set<UInt32> = []) -> MacSpaces {
+func spaces(showing full: Set<UInt32>, other: Set<UInt32> = [], open: Set<UInt32> = []) -> MacSpaces {
     MacSpaces(screens: [.init(key: "Main", shown: full.isEmpty ? 1 : 2, spaces: [
-        .init(id: 1, desktop: true, open: [9]), .init(id: 2, fullScreen: true, open: full), .init(id: 3, fullScreen: true, open: other)])])
+        .init(id: 1, desktop: true, open: open.union([9])), .init(id: 2, fullScreen: true, open: full), .init(id: 3, fullScreen: true, open: other)])])
 }
 
 /// The catalog's look, as WindowCatalog.refreshWindows takes its steps, around the real functions.
@@ -236,6 +236,112 @@ check("the lines", X.line(.left, app: "Claude", window: 93) == "Full screen: Cla
       && X.notATab(app: "Claude", window: 93, by: 7599, titled: false) == "Full screen: Claude's window 7599, untitled, is where window 93 was; not followed as its next tab unless it stays."
       && X.notATab(app: "Claude", window: 93, by: 7599, titled: true) == "Full screen: Claude's window 7599 is where window 93 was; not followed as its next tab unless it stays.")
 
+// MARK: A window on Sill's own display
+
+do {
+    let s = spaces(showing: [], open: [1])
+    check("put away: on no screen and open in no Space", X.putAway(staged: 2, watched: 2, onScreen: false, spaces: s))
+    check("one open in a Space is well, though ScreenCaptureKit's list dropped it", !X.putAway(staged: 1, watched: 1, onScreen: false, spaces: s))
+    check("so is one the window server has on a screen", !X.putAway(staged: 2, watched: 2, onScreen: true, spaces: s))
+    check("not judged where the Spaces cannot be read", !X.putAway(staged: 2, watched: 2, onScreen: false, spaces: nil))
+    check("nor one a pick still brings there, nor with none there", !X.putAway(staged: 2, watched: 3, onScreen: false, spaces: s) && !X.putAway(staged: 2, watched: nil, onScreen: false, spaces: s)
+          && !X.putAway(staged: nil, watched: 2, onScreen: false, spaces: s) && !X.putAway(staged: nil, watched: nil, onScreen: false, spaces: s))
+    let e = X()
+    check("every window is asked for, for one put away", e.asks(watched: 1, fullScreen: [], onScreen: [], putAway: true) && !e.asks(watched: 1, fullScreen: [], onScreen: [1], putAway: true)
+          && !e.asks(watched: nil, fullScreen: [], onScreen: [], putAway: true))
+}
+check("its lines", X.line(.left, app: "Notes", window: 5, onSills: true) == "Sill's display: Notes's window 5 is on no screen and in no Space; its picture stays 4 s at most."
+      && X.line(.back(0.75), app: "Notes", window: 5, onSills: true) == "Sill's display: Notes's window 5 is back after 750 ms."
+      && X.line(.hidden, app: "Notes", window: 5, onSills: true) == "Sill's display: Notes was hidden, and its window 5 with it."
+      && X.line(.gaveUp, app: "Notes", window: 5, onSills: true) == "Sill's display: Notes's window 5 did not come back in 4 s: closed, though Notes keeps it.")
+
+/// What becomes of a window that streams from Sill's display.
+enum Fate: CaseIterable { case closedKept, hidden, minimized, destroyed, dropped, slides }
+enum Ends: Equatable { case streams, desktop, nothing }
+
+/// The catalog's looks at it and the coordinator's word on them (`windowsChanged`), which it is asked only when the list
+/// differs. `before`: as both were until 2026-12-30. Returns what streams `during` seconds on, when that came, and how many
+/// looks asked ScreenCaptureKit for every window. `away`: how long one that only slides (out of full screen, or into it) is on no screen.
+func staged(_ fate: Fate, wasFull: Bool, before: Bool, away: Double = 0, unknown: Bool = false, readable: Bool = true, during: Double = 60) -> (ends: Ends, at: Double, asked: Int) {
+    var exit = X(), full: Set<UInt32> = wasFull ? [1] : [], list: [UInt32: String] = [1: wasFull ? "full" : "", 9: ""], missing = 0, now = 0.0, asked = 0
+    while now < during {
+        let back = fate == .slides && now >= away
+        let exists = fate != .destroyed && !(unknown && !back)      // unknown: the window server itself does not have it as it slides
+        let on: Set<UInt32> = back ? [1, 9] : [9], marked: Set<UInt32> = fate == .minimized ? [1] : []
+        let s = readable ? spaces(showing: [], open: fate == .dropped || back ? [1] : []) : nil
+        let was = full; full = []
+        var listed = on, minimized: Set<UInt32> = []
+        let there: UInt32? = on.contains(1) ? nil : 1
+        let putAway = !before && X.putAway(staged: there, watched: 1, onScreen: on.contains(1), spaces: s)
+        let asks = exit.asks(watched: 1, fullScreen: was, onScreen: on, putAway: putAway)
+        if there != nil || asks { asked += 1 }
+        if there != nil, !putAway, exists { listed.insert(1) }                                                     // pinned
+        let r = exit.follow(watched: 1, listed: s?.minimized.union(marked).contains(1) == true || listed.contains(1), wasFullScreen: was.contains(1), exists: exists,
+                            hidden: asks && fate == .hidden, followed: false, putAway: putAway, now: now)
+        if r.keeps { listed.insert(1) }
+        if readable, !listed.contains(1) { minimized = marked }
+        var next: [UInt32: String] = [:]
+        for id in listed { next[id] = "" }
+        for id in minimized { next[id] = "minimized" }
+        if next != list {
+            list = next
+            if !listed.contains(1) {
+                if minimized.contains(1) { return (.desktop, now, asked) }
+                if before {
+                    if !exists {
+                        if wasFull { missing += 1 }
+                        if !wasFull || missing > 3 { return (.nothing, now, asked) }
+                    }
+                } else if exit.lost == 1 || !exists { return (.nothing, now, asked) }
+            }
+        }
+        if back { break }
+        now += exit.looksSoon(now: now) ? X.look : 2
+    }
+    return (.streams, now, asked)
+}
+for full in [false, true] {
+    let what = full ? ", in full screen" : ""
+    for f in [Fate.closedKept, .hidden, .minimized] {
+        let was = staged(f, wasFull: full, before: true)
+        check("until 2026-12-30, \(f)\(what): an empty picture for good, every window asked for at every look", was.ends == .streams && was.asked == 30)
+    }
+    let kept = staged(.closedKept, wasFull: full, before: false)
+    check("closed, its app keeping it\(what): gone after four seconds", kept.ends == .nothing && kept.at == X.longest && kept.asked == 17)
+    let hidden = staged(.hidden, wasFull: full, before: false)
+    check("its app hidden\(what): gone at the first look", hidden.ends == .nothing && hidden.at == 0)
+    let minimized = staged(.minimized, wasFull: full, before: false)
+    check("minimized\(what): the Desktop at the first look", minimized.ends == .desktop && minimized.at == 0)
+    let dropped = staged(.dropped, wasFull: full, before: false)
+    check("open on Sill's display, only off ScreenCaptureKit's list\(what): it streams on", dropped.ends == .streams && dropped.at >= 60)
+    check("the Spaces unreadable\(what): as before", staged(.closedKept, wasFull: full, before: false, readable: false).ends == .streams)
+    for tenths in 0...38 {
+        let away = Double(tenths) / 10, slid = staged(.slides, wasFull: full, before: false, away: away)
+        check("on no screen for \(away) s\(what), a slide: it streams on, seen back within a look", slid.ends == .streams && slid.at >= away && slid.at < away + X.look + 0.001)
+    }
+}
+check("destroyed: at the first look, before and now", staged(.destroyed, wasFull: false, before: true).at == 0 && staged(.destroyed, wasFull: false, before: false) == (.nothing, 0, 1))
+check("until 2026-12-30, destroyed in full screen: the last picture, the list never differing again", staged(.destroyed, wasFull: true, before: true).ends == .streams)
+let destroyed = staged(.destroyed, wasFull: true, before: false)
+check("destroyed in full screen: gone in a second and a half", destroyed.ends == .nothing && destroyed.at == X.unknown)
+for tenths in 0...14 {
+    let slid = staged(.slides, wasFull: true, before: false, away: Double(tenths) / 10, unknown: true)
+    check("leaving full screen, unknown to the window server itself for \(tenths) tenths: it streams on", slid.ends == .streams)
+}
+check("as long as its staging waits for one", X.unknown == 1.5)
+do {
+    var e = X()
+    _ = e.follow(watched: 1, listed: false, wasFullScreen: false, exists: true, hidden: false, followed: false, putAway: true, now: 0)
+    let r = e.follow(watched: 1, listed: false, wasFullScreen: false, exists: true, hidden: false, followed: false, putAway: true, now: 4)
+    check("given up once, and said", r.keeps == false && r.said == .gaveUp && e.lost == 1)
+    let again = e.follow(watched: 1, listed: false, wasFullScreen: false, exists: true, hidden: false, followed: false, putAway: true, now: 6)
+    check("not waited for a second time while it is away", !again.keeps && again.said == nil && e.lost == 1 && !e.looksSoon(now: 6))
+    let gone = e.follow(watched: 1, listed: false, wasFullScreen: true, exists: false, hidden: false, followed: false, putAway: true, now: 8)
+    check("nor when its app lets go of it after all", !gone.keeps && e.lost == 1)
+    e = X()
+    check("its next tab followed: not waited for", !e.follow(watched: 1, listed: false, wasFullScreen: false, exists: true, hidden: false, followed: true, putAway: true, now: 0).keeps && e.lost == nil)
+}
+
 // MARK: Random exits
 
 struct Random: RandomNumberGenerator {
@@ -321,6 +427,18 @@ check("whether its app is hidden is asked for the watched window alone, off ever
 check("what is kept is kept once the look is applied, the watched window listed and marked as away before the tabs are remembered",
       within("appliedSeq = seq\n", "private func lookAtWindows(", catalog, ["let hidden = exit.hidden\n        visible.removeAll { hidden.contains($0.windowID) }", "exit.follow(watched: watched",
       "visible.append(leaver)\n            away.insert(leaver.windowID)", "fullScreenExit = exit\n", "lastTabs = visible.map(Self.tab)"]))
+check("one put away from Sill's display is told by the window server, asked for, and not pinned", within("var staged = stagedWindowID\n", "guard seq > appliedSeq", catalog,
+      ["let putAway = FullScreenExit.putAway(staged: staged, watched: activeWindowID, onScreen: staged.map(Self.isOnScreen) ?? false, spaces: spaces)",
+       "exit.asks(watched: activeWindowID, fullScreen: wasFullScreen, onScreen: shownIDs, putAway: putAway)", "if stagedWindowID == id, !putAway { pinned = all.windows"]))
+check("and handed on, if it is there still", within("exit.follow(watched: watched", "fullScreenExit = exit\n", catalog, ["putAway: putAway && stagedWindowID == watched, now: now)", "onSills: stagedWindowID == watched)"]))
+check("the coordinator lets go of one given up there, however long the window server knows it, and counts no looks", within("if catalog.minimized[id] != nil { missingPolls = 0;", "await select(.none, why: SourceChange.gone(", host,
+      ["if virtualDisplay, stage.isStaged {", "if catalog.fullScreenExit.lost != id, Self.liveBounds(of: id) != nil { broadcastList(); return }\n                } else {"])
+      && !host.contains("stage.isStaged, stage.fullScreen {"))
+check("one put away during a switch is let go at a later look", within("private func catalogPolled()", "pendingStageCaptureRefresh = stage.captureGeneration", host,
+      ["if virtualDisplay, stage.isStaged {", "if !switching, !shuttingDown, case .window(let id) = active, catalog.fullScreenExit.lost == id || catalog.minimized[id] != nil {",
+       "await self.windowsChanged(self.catalog.infos)"]))
+check("one the window server does not know as it leaves full screen is not staged again meanwhile",
+      host.contains("if stage.windowStillFullScreen || Self.liveBounds(of: id) == nil { broadcastList() } else { await select(active) }"))
 check("it is found among every window", catalog.contains("if staged != nil || asksForAll || asksForLeaving || asksForMinimized {"))
 check("the catalog looks sooner meanwhile", catalog.contains("Task.sleep(for: soon ? .seconds(FullScreenExit.look) : Self.pollInterval)"))
 check("one given up is not held by the looks of before", host.contains("if catalog.fullScreenExit.lost != id,\n                       WindowRestore.keepsStreaming("))

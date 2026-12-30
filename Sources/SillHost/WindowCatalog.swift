@@ -228,7 +228,7 @@ final class WindowCatalog {
     /// `--virtual-display`: the window the coordinator has moved onto the virtual display. Set right
     /// after a successful placement, cleared on release. If ScreenCaptureKit stops treating it as
     /// on-screen there (unverified), it is fetched from the full window list so its tile stays in
-    /// the client's bar and the coordinator can still find it.
+    /// the client's bar and the coordinator can still find it, while it is open in a Space (FullScreenExit.putAway).
     var stagedWindowID: CGWindowID?
 
     /// A window in the plain values CatalogWindows judges it by.
@@ -648,7 +648,9 @@ final class WindowCatalog {
         // is in full screen or the window a device watches is in a Space that does not show.
         let asksForAll = spaces.map { CatalogWindows.asksForAll(onScreen: shownIDs, spaces: $0, covered: covered, streaming: activeWindowID) }
             ?? CatalogWindows.asksForAll(onScreen: shownIDs, all: Self.everyWindow(), displays: displays)
-        let asksForLeaving = exit.asks(watched: activeWindowID, fullScreen: wasFullScreen, onScreen: shownIDs)
+        // Closed with its app keeping it, hidden or minimized: waited for, and not pinned for good (FullScreenExit.putAway).
+        let putAway = FullScreenExit.putAway(staged: staged, watched: activeWindowID, onScreen: staged.map(Self.isOnScreen) ?? false, spaces: spaces)
+        let asksForLeaving = exit.asks(watched: activeWindowID, fullScreen: wasFullScreen, onScreen: shownIDs, putAway: putAway)
         let asksForMinimized = CatalogWindows.asksForAll(minimized: marked, asked: minimizedAsked)
         var every: [SCWindow] = []
         var sawEvery = false
@@ -658,7 +660,7 @@ final class WindowCatalog {
                 sawEvery = true
                 if let id = staged {
                     captureContent = all
-                    if stagedWindowID == id { pinned = all.windows.first { $0.windowID == id && !Self.isOwn($0) } }
+                    if stagedWindowID == id, !putAway { pinned = all.windows.first { $0.windowID == id && !Self.isOwn($0) } }
                     if pinned != nil { print("Catalog: the staged window \(id) is not in the on-screen list; pinned it from the full list.") }
                 }
             } else {
@@ -712,12 +714,14 @@ final class WindowCatalog {
         let (keeps, said) = exit.follow(watched: watched, listed: watched.map { id in marked.contains(id) || visible.contains { $0.windowID == id } } ?? false,
                                         wasFullScreen: watched.map(wasFullScreen.contains) ?? false,
                                         exists: watched.map { PointerWatch.windowState(of: $0) != nil } ?? false, hidden: hiddenApp,
-                                        followed: watched.map { swaps[$0] != nil } ?? false, now: now)
+                                        followed: watched.map { swaps[$0] != nil } ?? false,
+                                        putAway: putAway && stagedWindowID == watched, now: now)
         if keeps, let leaver {
             visible.append(leaver)
             away.insert(leaver.windowID)
         }
-        if let said, let watched { print(FullScreenExit.line(said, app: leaver?.owningApplication?.applicationName ?? "an app", window: watched)) }
+        if let said, let watched { print(FullScreenExit.line(said, app: leaver?.owningApplication?.applicationName ?? "an app", window: watched,
+                                                                   onSills: stagedWindowID == watched)) }
         fullScreenExit = exit
         lastTabs = visible.map(Self.tab)
         // The system's order is not front-to-back and shuffles between polls. The brief wants a

@@ -435,7 +435,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/shown-app`), `FullScreenExit` (the watched
   window leaving the Mac's full screen, 2026-12-24: macOS's own window in its place
   is not its next tab unless it stays, `sift`, or is surely the app's own there,
-  `tabs`; it stays listed until a screen shows it again or its app is hidden, `follow`; its picture is made again once it rests, `Rest`; a start macOS
+  `tabs`; it stays listed until a screen shows it again or its app is hidden, `follow`, and since 2026-12-30 so does one on Sill's own
+  display that was closed, hidden or minimized, `putAway`, which was kept for good; its picture is made again once it rests, `Rest`; a start macOS
   refuses is tried again, `Again`; pure, `Tests/checks/full-screen-exit`),
   `WindowsReport`
   (`--print-windows`), `AppDatesReader` (kind 63: when each app of the Apps list was

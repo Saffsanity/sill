@@ -22,6 +22,10 @@ import Foundation
 /// - **Its picture is made again** once it rests (`Rest`): out of full screen by Accessibility, and where it was a moment
 ///   before.
 ///
+/// A window streaming from Sill's own display is given the same wait since 2026-12-30, whether it was in full screen or not
+/// (`putAway`): until then the catalog kept one no screen shows listed for as long as the window server knew its number,
+/// which is true of a closed window its app keeps, a hidden and a minimized one, and the device had an empty picture.
+///
 /// `Again` is the other half: a window whose capture does not start is tried again before anything is given up.
 ///
 /// Pure (Foundation, CoreGraphics), the clock the caller's (seconds): `Tests/checks/full-screen-exit`.
@@ -32,6 +36,9 @@ struct FullScreenExit: Equatable {
     static let untitledHolds = 3.0
     /// How long the watched window may be on no list before it counts as gone.
     static let longest = 4.0
+    /// How long one on Sill's display that leaves full screen may be unknown to the window server itself: as long as its
+    /// staging waits for one so (VirtualStage.prepare, 5c; seen for up to a second on 2026-09-23).
+    static let unknown = 1.5
     /// The catalog's looks meanwhile, and how long they go on after the window came back.
     static let look = 0.25
     static let after = 1.5
@@ -95,11 +102,21 @@ struct FullScreenExit: Equatable {
 
     // MARK: The watched window
 
+    /// Whether the watched window, on Sill's own display (`staged`: there and on no screen by this look, no other tab in its
+    /// place), was put away and not only left out of ScreenCaptureKit's list: the window server has it on no screen either
+    /// (`onScreen`) and open in no Space, as one closed, hidden or minimized is (MacSpaces.Space.open). One open somewhere is
+    /// well, and stays listed for as long as it is; so does any where the Spaces cannot be read, and one a pick is still
+    /// bringing there, which nothing streams yet.
+    static func putAway(staged: UInt32?, watched: UInt32?, onScreen: Bool, spaces: MacSpaces?) -> Bool {
+        guard let staged, staged == watched, !onScreen, let spaces else { return false }
+        return !spaces.open.contains(staged)
+    }
+
     /// Whether this look needs every window there is, to find the watched one: it is on no screen, and was in full screen
-    /// at the last look or is on its way out of it.
-    func asks(watched: UInt32?, fullScreen: Set<UInt32>, onScreen: Set<UInt32>) -> Bool {
+    /// at the last look, is on its way out of it, or was put away from Sill's display (`putAway`).
+    func asks(watched: UInt32?, fullScreen: Set<UInt32>, onScreen: Set<UInt32>, putAway: Bool = false) -> Bool {
         guard let watched, !onScreen.contains(watched) else { return false }
-        return fullScreen.contains(watched) || leaving?.window == watched
+        return fullScreen.contains(watched) || leaving?.window == watched || putAway
     }
 
     enum Said: Equatable {
@@ -112,9 +129,10 @@ struct FullScreenExit: Equatable {
     /// One look at the watched window. `listed`: the look has it by itself (on a screen, in a Space, in the Dock);
     /// `wasFullScreen`: in full screen at the last look; `exists`: the window server has it; `hidden`: its app is
     /// hidden (Command-H), which also ends its full screen. `keeps`: it is listed all the same, as one no screen shows.
-    /// `followed`: a tab that took its place is followed now.
+    /// `followed`: a tab that took its place is followed now. `putAway`: it was on Sill's display (`putAway` above), and is
+    /// waited for though it was in no full screen: macOS takes as long to put one into it.
     mutating func follow(watched: UInt32?, listed: Bool, wasFullScreen: Bool, exists: Bool, hidden: Bool, followed: Bool,
-                         now: Double) -> (keeps: Bool, said: Said?) {
+                         putAway: Bool = false, now: Double) -> (keeps: Bool, said: Said?) {
         guard let watched else { leaving = nil; lost = nil; backAt = nil; return (false, nil) }
         if let l = leaving, l.window != watched { leaving = nil }
         if lost != watched { lost = nil }
@@ -126,8 +144,9 @@ struct FullScreenExit: Equatable {
             return (false, .back(now - l.since))
         }
         if followed { leaving = nil; return (false, nil) }
-        if !exists || hidden {
-            let was = leaving != nil || wasFullScreen
+        let sliding = putAway && (wasFullScreen || leaving != nil) && lost == nil && now - (leaving?.since ?? now) < Self.unknown
+        if hidden || !exists && !sliding {
+            let was = leaving != nil || wasFullScreen || putAway
             if was { lost = watched }
             leaving = nil
             return (false, was && exists ? .hidden : nil)
@@ -138,7 +157,7 @@ struct FullScreenExit: Equatable {
             lost = watched
             return (false, .gaveUp)
         }
-        guard wasFullScreen, lost == nil else { return (false, nil) }
+        guard wasFullScreen || putAway, lost == nil else { return (false, nil) }
         leaving = (watched, now)
         return (true, .left)
     }
@@ -189,7 +208,15 @@ struct FullScreenExit: Equatable {
 
     // MARK: The lines (Sill.log: an app's name, never a window's title)
 
-    static func line(_ said: Said, app: String, window: UInt32) -> String {
+    static func line(_ said: Said, app: String, window: UInt32, onSills: Bool = false) -> String {
+        if onSills {
+            switch said {
+            case .left: return "Sill's display: \(app)'s window \(window) is on no screen and in no Space; its picture stays \(AnswerWithin.words(longest)) at most."
+            case .back(let s): return "Sill's display: \(app)'s window \(window) is back after \(Int((s * 1000).rounded())) ms."
+            case .hidden: return "Sill's display: \(app) was hidden, and its window \(window) with it."
+            case .gaveUp: return "Sill's display: \(app)'s window \(window) did not come back in \(AnswerWithin.words(longest)): closed, though \(app) keeps it."
+            }
+        }
         switch said {
         case .left: return "Full screen: \(app)'s window \(window) left every list as the Mac's full screen changed; its picture stays until a screen shows it again."
         case .back(let s): return "Full screen: \(app)'s window \(window) is back after \(Int((s * 1000).rounded())) ms."
