@@ -1,7 +1,7 @@
 **Files from devices can be saved on a Mac OS Extended disk, and an exFAT or FAT one is not taken as the folder (2026-12-30, branch `files-other-drives` from main at 68619031d).**
 Found by reading (the hunt of 2026-12-30), then measured on disk images; not reported.
 
-- **What happened.** With Settings › Files › Other Folder… on an external disk that is not APFS, every file from a device was refused: "There isn't enough room on ‹Mac›
+- **What happened.** With Settings › General › Files › Other Folder… on an external disk that is not APFS, every file from a device was refused: "There isn't enough room on ‹Mac›
   for these files.", however much was free.
 - **Why.** Sill asks macOS for the room there is for something a person asked for (`volumeAvailableCapacityForImportantUsage`). macOS answers 0 on every disk but APFS:
 
