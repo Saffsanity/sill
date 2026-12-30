@@ -7075,6 +7075,8 @@ package final class StreamCoordinator {
         virtualDesktopCheck?.cancel()
         // The Virtual Desktop's windows to the main display first, synchronously (a window in full screen left to macOS).
         if desktopLife.role == .virtualDesktop { _ = moveVirtualDesktopWindowsOut(waitsForFullScreen: false) }
+        // Nothing puts a window right after this: the display is held a moment for them to have left it.
+        if let out = leavingVirtualDesktop() { StageRelease.leaveForQuit(out.sent, display: out.display, listed: { WindowSizer.liveBounds(of: $0) }) }
         displays.removeAll()             // the Desktop's display (the stage's went with its window, above)
         showOpenedHidden()               // an app Sill opened hidden does not stay so
         displayGuard?.quitting()         // a clean quit while a display was being made is no stop (#380's guard)
@@ -8229,6 +8231,13 @@ package final class StreamCoordinator {
         }
         guard displays.exists(.desktop), !shuttingDown, headlessDisplay?.displayID == made else { return false }
         let moved = !movesWindows ? (moved: 0, of: 0, to: "") : moveVirtualDesktopWindowsOut(waitsForFullScreen: true)
+        // The window server shows a move only once its app commits it: a display that goes sooner has macOS move the
+        // window itself, and the window then does not come back with the Virtual Desktop (StageRelease).
+        if movesWindows, let out = leavingVirtualDesktop() {
+            let left = await StageRelease.leave(out.sent, display: out.display, listed: { WindowSizer.liveBounds(of: $0) })
+            if let line = StageRelease.leftLine(windows: out.sent.count, still: left.still, seconds: left.seconds) { print(line) }
+            guard displays.exists(.desktop), !shuttingDown, headlessDisplay?.displayID == made else { return false }
+        }
         displays.remove(.desktop)
         desktopLife.removed(at: CFAbsoluteTimeGetCurrent())
         virtualDesktopGone()
@@ -8236,6 +8245,13 @@ package final class StreamCoordinator {
         lookAtDisplays(changed: true)
         refreshVirtualDesktop()
         return true
+    }
+
+    /// The windows Sill just moved off the Virtual Desktop, each with where it went (the book's), and the display they
+    /// leave; nil with none moved, or no display (a test host's is only said).
+    private func leavingVirtualDesktop() -> (sent: [(id: CGWindowID, to: CGRect)], display: CGRect)? {
+        guard let d = headlessDisplay, d.displayID != 0, !desktopBook.isEmpty else { return nil }
+        return (desktopBook.items.map { (id: $0.key, to: $0.value.entry.put) }, CGDisplayBounds(d.displayID))
     }
 
     /// Forgotten as it goes (removed, or by macOS): what it was, its follow, its rate, its status; an app still waited for to

@@ -275,8 +275,8 @@ check(coordinator.contains("let up = await displays.waitUntilUp(made, as: .deskt
 check(coordinator.contains("_ = await displays.waitUntilListed(newDisplay, as: .desktop, timeout: 3)"), "and listed there")
 check(coordinator.contains("            displays.say(.desktop)\n            desktopLife.made(.virtualDesktop, at: now)\n"),
       "a test host's is only said to be made")
-check(coordinator.contains("moveVirtualDesktopWindowsOut(waitsForFullScreen: true)\n        displays.remove(.desktop)\n"),
-      "it is removed there, its windows moved off it first")
+check(coordinator.range(of: "moveVirtualDesktopWindowsOut(waitsForFullScreen: true)\n").map { coordinator[$0.upperBound...].prefix(1200).contains("\n        }\n        displays.remove(.desktop)\n        desktopLife.removed(") } == true,
+      "it is removed there, its windows moved off it first (stage-release: once they have left it)")
 // The Mac's own screen the main display beside it (MainDisplay; #576, #535): the screens read before the make, the main
 // place given back once it is up, before the Desktop's capture and its windows; later when its rule says so; and in place
 // of the headless release while a device shows it. One configuration, a mirror left in its set, kept by macOS only for

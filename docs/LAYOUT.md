@@ -737,7 +737,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   them out, and what Sill does when a display of its own has another one's: one more beside it, three at most, made again
   when a monitor comes with it later, `SillDisplays.waitUntilUp`; the lines; pure, `Tests/checks/display-numbers`, over a
   model of macOS's side), `StageWait` (#333, 2026-12-21: the stage's display waits ten seconds, empty, for the next pick,
-  and what speaks against it; pure, `Tests/checks/stage-release`),
+  and what speaks against it; pure, `Tests/checks/stage-release`), `StageRelease` (when a display of Sill's may go: once the
+  windows sent off it have left it, the picked window's, the Virtual Desktop's and, for a moment, at Quit; pure, the same check),
   `DisplayFacts` (#333 and #380, 2026-12-21: a line for each of the Mac's screens that went, came, fell asleep or has
   another mode after a change of Sill's display; pure, `Tests/checks/display-facts`), `HeadlessDesktopPolicy` (VirtualDisplay.swift,
   PR #200 finished: Sill's own display for a Mac with no working screen, `Watch`; TEST ONLY

@@ -1006,9 +1006,14 @@ final class VirtualStage {
     }
 
     /// Window home, then display gone, in one go: the teardowns (Quit, the signals, a shutdown mid-switch), which cannot
-    /// wait. The ways out that go on running take `releaseHome`.
+    /// await: the display is held for its window `StageRelease.quitDeadline` at most, since nothing puts the window back
+    /// once Sill has ended. The ways out that go on running take `releaseHome`.
     func release() {
         releaseWindow()
+        if let d = display, d.isAlive, let w = homeward, w.from == d.displayID {
+            StageRelease.leaveForQuit([(id: w.placement.windowID, to: w.placement.originalFrame)], display: CGDisplayBounds(d.displayID),
+                                      listed: { WindowSizer.liveBounds(of: $0) })
+        }
         returnGeneration &+= 1
         homeward = nil
         homeCorrection?.task.cancel()

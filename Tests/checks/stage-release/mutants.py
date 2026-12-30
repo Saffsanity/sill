@@ -109,16 +109,32 @@ MUTANTS = [
      "            } else if"),
     (SIZER, "W10 the frame as it was read, wherever the displays are", "            case .at(let frame): return frame\n", "            case .at: return readFrame\n"),
     (SIZER, "W11 the displays not read with the window's frame", ",\n                         displays: Self.displaysNow())", ")"),
-    (SIZER, "W12 another home without its displays", ",\n                      displays: displays.isEmpty ? [] : StageRelease.others(WindowSizer.displaysNow(), than: gone ?? kCGNullDirectDisplay))", ")"),
+    (SIZER, "W12 another home without its displays", ",\n                                  displays: displays.isEmpty ? [] : StageRelease.others(WindowSizer.displaysNow(), than: gone ?? kCGNullDirectDisplay))", ")"),
     (STAGE, "W13 a picked window found on Sill's display goes back to it", "            p = p.homed(at: home)\n", ""),
     (STAGE, "W14 where it came to rest kept as bare points", "settled = listed.map { w.placement.homed(at: $0, off: d.displayID) }", "settled = w.placement"),
     (STAGE, "W17 where it came to rest noted with Sill's display", "w.placement.homed(at: $0, off: d.displayID)", "w.placement.homed(at: $0)"),
     (STAGE, "W15 the look after judges as the displays move", "            guard StageRelease.atRest(last: last, now: now, gone: gone) else { continue }\n", ""),
     (STAGE, "W16 the displays read once Sill's has gone", "        let displays = WindowSizer.displaysNow(), gone = d.displayID\n", "        let gone = d.displayID\n"),
+    # Several windows at once (the Virtual Desktop as it goes), and Quit
+    (RULE, "V1 only the first window waited for", "        sent.filter { !leftStage", "        sent.prefix(1).filter { !leftStage"),
+    (RULE, "V2 no wait before the display goes", "            if still == 0 || took >= commitDeadline { return (still, took) }\n", "            if still >= 0 { return (still, took) }\n"),
+    (RULE, "V3 always the whole second", "            if still == 0 || took >= commitDeadline { return (still, took) }\n", "            if took >= commitDeadline { return (still, took) }\n"),
+    (RULE, "V4 a window that never leaves holds it for good", "            if still == 0 || took >= commitDeadline { return (still, took) }\n", "            if still == 0 { return (still, took) }\n"),
+    (RULE, "V5 Quit does not wait", "            if still == 0 || took >= quitDeadline { return (still, took) }\n", "            if still >= 0 { return (still, took) }\n"),
+    (RULE, "V6 Quit always holds", "            if still == 0 || took >= quitDeadline { return (still, took) }\n", "            if took >= quitDeadline { return (still, took) }\n"),
+    (RULE, "V7 Quit waits as long as the rest", "    static let quitDeadline: Double = 0.3\n", "    static let quitDeadline: Double = 1.0\n"),
+    (RULE, "V8 the line says none stayed", "        guard still > 0 else {", "        guard still > windows else {"),
+    (COORD, "V9 the Virtual Desktop goes in the turn its windows are moved", "            let left = await StageRelease.leave(out.sent, display: out.display, listed: { WindowSizer.liveBounds(of: $0) })\n",
+     "            let left = (still: 0, seconds: 0.0)\n"),
+    (COORD, "V10 another display removed after the wait", "            guard displays.exists(.desktop), !shuttingDown, headlessDisplay?.displayID == made else { return false }\n        }\n        displays.remove(.desktop)\n",
+     "        }\n        displays.remove(.desktop)\n"),
+    (COORD, "V11 Quit removes it at once", "        if let out = leavingVirtualDesktop() { StageRelease.leaveForQuit(out.sent, display: out.display, listed: { WindowSizer.liveBounds(of: $0) }) }\n", ""),
+    (COORD, "V12 the place asked, where it was", "(id: $0.key, to: $0.value.entry.put)", "(id: $0.key, to: $0.value.entry.was)"),
+    (STAGE, "V13 Quit removes the picked window's display at once", "            StageRelease.leaveForQuit([(id: w.placement.windowID, to: w.placement.originalFrame)], display: CGDisplayBounds(d.displayID),\n                                      listed: { WindowSizer.liveBounds(of: $0) })\n", ""),
 ]
 if sys.argv[1:]: MUTANTS = [m for m in MUTANTS if m[1].split()[0] in sys.argv[1:]]
 plain = os.path.join(OUT, "unmutated")
-subprocess.run(["swiftc", "-O", os.path.join(ROOT, RULE), os.path.join(SP, "main.swift"), "-o", plain], check=True)
+subprocess.run(["swiftc", "-O", os.path.join(ROOT, RULE), os.path.join(ROOT, WAIT), os.path.join(SP, "main.swift"), "-o", plain], check=True)
 r = subprocess.run([plain], capture_output=True, text=True, timeout=600)
 if r.returncode != 0:
     print("the check fails without a mutant, so none is judged:\n" + "\n".join(r.stdout.splitlines()[-5:])); sys.exit(1)
