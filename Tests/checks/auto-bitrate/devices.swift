@@ -37,6 +37,12 @@ func checkDevices() {
     _ = b.close("iPad", slow, fps: 60, keyframe: 0, top: top) { _ in true }; _ = b.close("iPad", slow, fps: 60, keyframe: 0, top: top) { _ in true }
     let beside = { () -> AutoBitrate.Move? in for _ in 0..<12 { if let m = b.close("iPad", slow, fps: 60, keyframe: 0, top: top, looks: { _ in true }) { return m } }; return nil }()
     check(beside != nil && beside?.pause == 0, "beside a device that looks nothing is held back from the encoder")
+    for k in 0..<8 {
+        var many = All()
+        for i in 0..<8 { many.joined("device \(i)"); _ = many.close("device \(i)", fine, fps: 60, keyframe: 0, top: top) { _ in true } }
+        _ = falls(&many, "device \(k)")
+        eq(many.bits(top: top) { _ in true }, 7_200_000, "the slowest of 8, whichever it is")
+    }
     a.left("iPad")
     eq(a.bits(top: top) { _ in true }, top, "the slow one left: the Quality again")
     eq(falls(&a, "iPad"), nil, "a second of it that comes late: nothing")
@@ -46,6 +52,7 @@ func checkDevices() {
     a.streams(picked, top: top)
     a.joined("iPad")
     _ = falls(&a, "iPad")
+    for _ in 0..<10 { _ = a.close("iPad", fine, fps: 60, keyframe: 0, top: top) { _ in true } }
     a.streams(picked, top: top)
     eq(a.bits(top: top) { _ in true }, 7_200_000, "the stream starts again (a window picked): what it knows stays")
     eq(falls(&a, "iPad"), nil, "and the next seconds do not count")
@@ -55,6 +62,8 @@ func checkDevices() {
     eq(a.bits(top: 30_000_000) { _ in true }, 7_200_000, "another frame rate: the same connection")
     a.streams(.init(bitrate: 15_000_000, fps: 30, captureScale: 2), top: 5_000_000)
     eq(a.bits(top: 5_000_000) { _ in true }, 5_000_000, "never over what it asks for in all")
+    a.streams(picked, top: top)
+    eq(a.bits(top: top) { _ in true }, top, "which it had whole: whole again at 60")
     a.streams(.init(bitrate: 25_000_000, fps: 30, captureScale: 2), top: 12_500_000)
     eq(a.bits(top: 12_500_000) { _ in true }, 12_500_000, "another Quality: a person's choice, tried whole")
     _ = falls(&a, "iPad", top: 12_500_000)
