@@ -18,5 +18,6 @@ bug hunt of 2026-12-30. Host only; nothing on the wire, nothing on the device, n
 - Counted in Sill.log's one-second line: `in.buttonLetGo`.
 - Known: a device whose link broke and that is back and moving within two seconds of its last word, in a new session, is
   taken for one that moved: its button stays down until its next tap, as before.
-- **Untested, for Noah:** on the iPhone's trackpad, touch and hold a Finder window's title bar, drag, and turn Wi-Fi
-  off with the finger down. Two or three seconds later, move the Mac's own mouse: the window must stay where it is.
+- **Untested, for Noah:** the Mac on Wi-Fi alone; in Terminal `sleep 15; networksetup -setairportpower en0 off; sleep 20;
+  networksetup -setairportpower en0 on`; meanwhile drag a Finder window by its title bar on the iPhone's trackpad and keep
+  the finger down until the picture stops. Connect again and move the pointer without pressing: the window must stay.

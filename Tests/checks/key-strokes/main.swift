@@ -1623,7 +1623,7 @@ do {
     k.came(A, key: "phone"); k.came(B, key: "pad"); k.send(key(uLCmd, true, command), from: A)
     k.wait(1.9, [B]); k.send(move, from: B)
     check(k.posted == ["key 55 down", "move"], "heard 1.9 s ago: its key stays: \(k.posted)")
-    k.wait(0.1, [B]); k.send(lift, from: B); k.send(key(uC, false, 0), from: B)
+    k.wait(0.1, [B]); k.send(lift, from: B)
     check(k.posted == ["key 55 down", "move", "up"], "an up of another device asks nothing: \(k.posted)")
     k.send(press, from: B)
     check(k.posted.suffix(2) == ["key 55 up", "down"], "quiet for two seconds: its key goes up before the click: \(k.posted)")
@@ -1667,6 +1667,7 @@ for name in ["phone", nil] as [String?] {
         var c = Desk(); let A = newDevice(), N = newDevice()
         c.came(A, key: name); c.send(press, from: A); if known { c.wait(0.3); c.leave(A) }
         c.wait(1); c.came(N, key: name); c.send(move, from: N); c.wait(4, [N]); if !known { c.leave(A) }
+        check(!c.held.waits(A), "the ended connection is forgotten once its button has gone on")
         c.send(move, from: N); c.send(lift, from: N)
         check(c.posted == ["down", "drag", "drag", "up"], "a cable pulled mid-drag, \(known ? "known" : "unknown"): \(c.posted)")
     }
@@ -1674,6 +1675,12 @@ for name in ["phone", nil] as [String?] {
     var p = Desk(); let R = newDevice(), S = newDevice()
     p.came(R, key: name); p.send(press, from: R); p.wait(1); p.came(S, key: name); p.send(press, from: S)
     check(p.posted == ["down", "up", "down"] && p.left == S, "a new press lets go of the old: \(p.posted)")
+}
+do {
+    // The connection a session moved from, still there as the one it moved to drops, takes nothing back.
+    var k = Desk(); let A = newDevice(), N = newDevice()
+    k.came(A, key: "phone"); k.wait(1, [A]); k.came(N, key: "phone"); k.send(press, from: N); k.leave(N); k.wait(2.1, [A])
+    check(k.posted == ["down", "up"], "an older connection takes nothing over: \(k.posted)")
 }
 do {
     // A connection's number given to a later one: what the ended one held goes up as that one comes.

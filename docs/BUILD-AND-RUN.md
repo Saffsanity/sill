@@ -1340,6 +1340,7 @@ a session, `unsent: …` (UnsentInput: off the picture, a palm, no session, a vi
 | `in.key` | Keys down and up posted. |
 | `in.keyRepeat` | A held key's repeats. |
 | `in.keyLetGo` | Keys let go for a device that left. |
+| `in.buttonLetGo` | A drag let go for a device that left, or went quiet, with no lift sent. |
 | `in.specialKey` | The function row's keys as their icons say. |
 | `in.gesture` | Three-finger gestures' shortcuts posted. |
 | `in.inputSource` | Switches of the Mac's input source. |
