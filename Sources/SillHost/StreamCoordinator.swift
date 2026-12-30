@@ -1638,6 +1638,9 @@ package final class StreamCoordinator {
             Task { @MainActor in await self.followDesktopDisplay() }
         }
         catalog.streamRepaintedAt = { [weak self] in self?.encoder?.repaintedAt }
+        catalog.buttonHeld = { [weak self] in
+            [PointerAction.leftUp, .rightUp].contains { self?.injector.isUpOfSomethingDown(.pointer($0, x: 0, y: 0)) == true }
+        }
         catalog.onThumbnail = { [weak self] id, jpeg in
             self?.server.broadcast(StreamMessage(kind: .thumbnail, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
                                                  payload: ImageBlob.encodeThumbnail(windowID: id, jpeg: jpeg)))
@@ -3080,6 +3083,7 @@ package final class StreamCoordinator {
         case .launchApp:
             guard let req = Wire.decode(LaunchApp.self, from: message.payload) else { LostInputs.count(.undecodable, from: sender); return }
             if await refusesItself(req.bundleID, brings: false, asker: ObjectIdentifier(connection)) { return }
+            catalog.expectsNews(for: WindowNews.afterLaunch)
             // Open Apps on the Virtual Desktop: there, and nothing picked (VirtualDesktopApps.route), for a device without
             // Bring Windows to the Desktop alone (DesktopBring.launchRoute); else as before.
             if await launchOnVirtualDesktop(req.bundleID, asker: ObjectIdentifier(connection)) { return }
@@ -3119,6 +3123,7 @@ package final class StreamCoordinator {
                 return
             }
             notePress(event, from: device)
+            if Self.changesWindows(event) { catalog.expectsNews() }     // before it lands: what it changes comes after
             deliver(event, in: rect, from: device)
             textFocusInput(event, in: rect, from: device)
             desktopInputMayActivate(event)
@@ -9859,6 +9864,15 @@ package final class StreamCoordinator {
             return
         }
         injector.chord(keyCode: keyCode, flags: flags)
+    }
+
+    /// Whether this may open, close, move or resize a window, or show another tab (WindowNews): a button either way, a key;
+    /// never typed text, a move or a scroll.
+    private static func changesWindows(_ event: InputEvent) -> Bool {
+        switch gestureInput(event) {
+        case .buttonDown, .buttonUp, .keyDown: return true
+        case .text, .pointerMove, .scroll, .keyUp: return false
+        }
     }
 
     /// Whether someone at the device would miss this input if it went nowhere (LostInputs' line): a press, a key, text; never a
