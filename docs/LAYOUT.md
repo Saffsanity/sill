@@ -355,6 +355,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   link judged once a second from the sweep: fine, behind, stalled, the carried
   rate, the suggestion, the host's lines, and which restarts judge afresh
   (`judgedAfresh`); pure, `Tests/checks/link-judge`),
+  `AutoBitrate` (Automatic Quality's rule for one device, and `LinkReading`, what its connection carries: down after 2 bad seconds of 3
+  to what was carried, up a fifth when there is room, never over the Quality picked nor under 0.75 Mbit/s; docs/auto-bitrate-plan.md, 2026-12-30;
+  pure, `Tests/checks/auto-bitrate`, which runs it against HomePacing on made-up links),
   `HostStatus` (the snapshot the app shows, pushed on events; `onChange`
   publishes the devices' settings state; `firewall`, the macOS firewall's
   verdict), `FirewallRule` (what the macOS firewall's read-only answers mean
