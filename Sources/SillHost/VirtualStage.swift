@@ -174,6 +174,9 @@ final class VirtualStage {
     private var lastReleased: (windowID: CGWindowID, element: AXUIElement)?
     /// The display `StageRelease.nowhereToEvictLine` was last said for, so it is said once a display (#426).
     private var saidNowhereToEvict: CGDirectDisplayID?
+    /// Windows of the Mac's own screens that hung over the picked one and would not go under it (`liftOver`): each with its
+    /// place, and where it was put. They go back as Sill's display goes.
+    private var aside: [(home: WindowSizer.Placement, put: CGRect)] = []
     /// The displays no display of Sill's got a number of its own beside, and whose it got last (DisplayNumbers): none is
     /// made beside the same ones again.
     private var gaveUpBeside: Set<UInt32>?
@@ -698,6 +701,7 @@ final class VirtualStage {
         crop.size = CGSize(width: CGFloat(outW) / captureScale, height: CGFloat(outH) / captureScale)
         captureRect = crop
         Stats.shared.bump("vd.placed")
+        await liftOver()
 
         let filter = try await captureFilter(window: window)
         // The grow path may have replaced the display, so read `display` again here rather than
@@ -849,8 +853,81 @@ final class VirtualStage {
         if d.hdr { print(HDRPolicy.displayLine("a window's display", id: d.displayID, reference: VirtualDisplay.isReference, room: Self.room(of: d.displayID))) }
     }
 
+    /// Every other display's frame, for a window that hangs over from one of them (StageRelease.hangsOver).
+    private func otherDisplays(than stage: CGDirectDisplayID) -> [CGRect] {
+        WindowCatalog.onlineDisplayIDs().filter { $0 != stage }.map { CGDisplayBounds($0) }
+    }
+
+    /// The ordinary windows on screen, front to back, by the size an eviction goes by.
+    private static func onScreen() -> [(id: CGWindowID, pid: pid_t, app: String, frame: CGRect)] {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        return list.compactMap { info in
+            guard (info[kCGWindowLayer as String] as? Int) == 0, (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
+                  let id = info[kCGWindowNumber as String] as? CGWindowID, let pid = info[kCGWindowOwnerPID as String] as? pid_t, pid != getpid(),
+                  let b = info[kCGWindowBounds as String] as? NSDictionary, let rect = CGRect(dictionaryRepresentation: b as CFDictionary),
+                  rect.width >= 100, rect.height >= 100 else { return nil }
+            return (id, pid, info[kCGWindowOwnerName as String] as? String ?? "?", rect)
+        }
+    }
+
+    /// The staged window comes over the ones that hang over Sill's display from another (`evictForeignWindows` leaves them
+    /// where they are): raised, with nothing activated. One it does not come over within `StageRelease.liftWait` would keep it
+    /// from drawing and take its clicks: that one is moved aside, and goes back as Sill's display goes (`asideGoesBack`).
+    func liftOver() async {
+        guard let d = display, let p = placement else { return }
+        func over() -> [(id: CGWindowID, pid: pid_t, app: String, frame: CGRect)] {
+            let front = Self.onScreen()
+            let ids = StageRelease.over(p.windowID, in: front.map { ($0.id, $0.frame) }, stage: CGDisplayBounds(d.displayID),
+                                        others: otherDisplays(than: d.displayID))
+            return front.filter { ids.contains($0.id) }
+        }
+        guard !over().isEmpty else { return }
+        _ = WindowSizer.raise(p.element)
+        let deadline = Date().addingTimeInterval(StageRelease.liftWait)
+        while !over().isEmpty, Date() < deadline { try? await Task.sleep(for: .milliseconds(20)) }
+        guard display === d, d.isAlive, placement?.windowID == p.windowID,
+              let target = StageRelease.homeDisplay(stage: d.displayID, main: CGMainDisplayID(), online: WindowCatalog.onlineDisplayIDs()) else { return }
+        for w in over() {
+            guard let ax = WindowSizer.axWindow(pid: w.pid, frame: w.frame), !WindowSizer.isFullScreen(ax) else { continue }
+            var home = WindowSizer.Placement(windowID: w.id, pid: w.pid, element: ax, originalFrame: w.frame, appName: w.app, title: "",
+                                             displays: StageRelease.others(WindowSizer.displaysNow(), than: d.displayID))
+            home.restoresSize = false
+            let put = WindowSizer.homeFrame(size: w.frame.size, on: target)
+            let err = WindowSizer.setPosition(ax, put.origin)
+            print("\(p.appName)'s window did not come over a \(w.app) window that reaches onto Sill's display from \(Self.fmt(w.frame)); "
+                  + "that one is at \(Self.fmt(put)) until Sill's display goes (\(WindowSizer.axErrorName(err)))")
+            Stats.shared.bump("vd.aside")
+            if err == .success, !aside.contains(where: { $0.home.windowID == w.id }) { aside.append((home, put)) }
+        }
+    }
+
+    /// Sill's display (`gone`) went: what `liftOver` moved aside goes back to its place, once macOS has the displays at rest,
+    /// unless it was moved again meanwhile. Not when another display of the stage's came at once (one made anew).
+    private func asideGoesBack(_ gone: CGDirectDisplayID) {
+        guard !aside.isEmpty else { return }
+        Task { @MainActor [weak self] in
+            var last = WindowSizer.displaysNow()
+            let deadline = Date().addingTimeInterval(StageRelease.commitDeadline)
+            while Date() < deadline {
+                try? await Task.sleep(for: .milliseconds(Int(StageRelease.afterPoll * 1000)))
+                let now = WindowSizer.displaysNow()
+                if !now.contains(where: { $0.id == gone }), StageRelease.atRest(last: last, now: now, gone: gone) { break }
+                last = now
+            }
+            guard let self, self.display == nil else { return }
+            let back = self.aside
+            self.aside = []
+            for w in back {
+                guard let live = WindowSizer.liveBounds(of: w.home.windowID, owner: w.home.pid), StageRelease.same(live, w.put) else { continue }
+                let ok = self.sizer.restore(w.home)
+                print((ok ? "Put" : "Could not put") + " a \(w.home.appName) window back at \(Self.fmt(w.home.originalFrame)).")
+            }
+        }
+    }
+
     /// Sends every window that is not `keeping` off the virtual display to the main display (another one when
-    /// the stage's is main). Full-screen strangers cannot be moved and are only reported; the system's probe windows
+    /// the stage's is main), but one that hangs over from another display (StageRelease.hangsOver), which `liftOver` lifts
+    /// the staged one over. Full-screen strangers cannot be moved and are only reported; the system's probe windows
     /// and anything too small to be a real window are ignored. With no other display (#426) nothing is moved, and
     /// one line says so for each display.
     func evictForeignWindows(keeping: CGWindowID? = nil) {
@@ -860,7 +937,7 @@ final class VirtualStage {
             if saidNowhereToEvict != d.displayID { print(StageRelease.nowhereToEvictLine); saidNowhereToEvict = d.displayID }
             return
         }
-        let bounds = CGDisplayBounds(d.displayID)
+        let bounds = CGDisplayBounds(d.displayID), others = otherDisplays(than: d.displayID)
         let keep = keeping ?? placement?.windowID
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return }
         let stagedOnScreen = placement.map { p in
@@ -878,7 +955,8 @@ final class VirtualStage {
                   let pid = info[kCGWindowOwnerPID as String] as? pid_t, pid != getpid(),
                   let b = info[kCGWindowBounds as String] as? NSDictionary,
                   let rect = CGRect(dictionaryRepresentation: b as CFDictionary),
-                  rect.width >= 100, rect.height >= 100, rect.intersects(bounds) else { continue }
+                  rect.width >= 100, rect.height >= 100, rect.intersects(bounds),
+                  !StageRelease.hangsOver(rect, stage: bounds, others: others) else { continue }
             // When the staged window went off screen because the user clicked another native tab of the
             // same app (#366), that tab is the staged window now, not a stranger to evict.
             if keeping == nil, !stagedOnScreen, let p = placement, pid == p.pid { continue }
@@ -983,6 +1061,7 @@ final class VirtualStage {
         captureMembership = nil
         if let id = displays.remove(.stage) {
             print("Removed virtual display \(id)" + (note.map { " (\($0))" } ?? ""))
+            asideGoesBack(id)
         }
     }
 
@@ -1133,6 +1212,7 @@ final class VirtualStage {
         endWait()
         releaseWindow()
         Stats.shared.bump("vd.lost")
+        asideGoesBack(kCGNullDirectDisplay)
         if !waited { onLost?() }
     }
 

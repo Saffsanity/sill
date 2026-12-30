@@ -117,6 +117,34 @@ enum StageRelease {
         return online.first { $0 != stage }
     }
 
+    /// Whether `window`, found over Sill's display (`stage`), hangs over from another display (`others`: every one but the
+    /// stage's): some of it is there. It is that display's window, and nobody asked Sill to move it. Window managers keep the
+    /// windows they hide just inside a screen's edge, a point of each still on it (issue #714), and a person's own window can
+    /// reach past the edge; where Sill's display comes to stand beside that edge, such a window lies on it. One an earlier run
+    /// left on Sill's display, or one macOS put back there as the display came, has nothing on another.
+    static func hangsOver(_ window: CGRect, stage: CGRect, others: [CGRect]) -> Bool {
+        func meets(_ d: CGRect) -> Bool {
+            let i = window.intersection(d)
+            return !i.isNull && i.width > 0 && i.height > 0
+        }
+        return meets(stage) && others.contains(where: meets)
+    }
+
+    /// The windows of `front` (front to back, the picked one's number among them) that lie over the picked one's rectangle
+    /// from another display: what it is lifted over. None when the picked one is not listed.
+    static func over(_ picked: CGWindowID, in front: [(id: CGWindowID, frame: CGRect)], stage: CGRect, others: [CGRect]) -> [CGWindowID] {
+        guard let at = front.firstIndex(where: { $0.id == picked }) else { return [] }
+        let own = front[at].frame
+        return front[..<at].filter { w in
+            let i = w.frame.intersection(own)
+            return !i.isNull && i.width > 0 && i.height > 0 && hangsOver(w.frame, stage: stage, others: others)
+        }.map(\.id)
+    }
+
+    /// How long the picked window may take to come over them once it was raised; then they are moved aside, and put back as
+    /// Sill's display goes.
+    static let liftWait: Double = 0.3
+
     /// The line the stage says once a display when there is nowhere to send the other windows (`homeDisplay` nil).
     static let nowhereToEvictLine = "Sill's display is this Mac's only display, so the windows on it stay where they are; the picked one is raised over them."
 

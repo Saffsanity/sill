@@ -5719,8 +5719,8 @@ package final class StreamCoordinator {
         // On the stage, and in the Mac's full screen, the app's own sheet, toolbar or new tab (#366) is not a stranger.
         let covered = cover != nil && cover?.id != id && !((staged || asItIs != nil) && cover?.pid == pid)
         // On the virtual display a cover is a stranger (a window left there by an earlier run):
-        // move it off, then the click lands.
-        if staged, covered { stage.evictForeignWindows() }
+        // move it off, then the click lands. One that only reaches over from another display stays: the window comes over it.
+        if staged, covered { stage.evictForeignWindows(); Task { await stage.liftOver() } }
         let notActive = needsFocus && Self.activePID(trustAppKit: appKitLoop) != pid
         guard notActive || covered else { return }
         // A failed activation must not stall every later interaction: one attempt per 2 s.
