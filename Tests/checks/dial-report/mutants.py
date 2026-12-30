@@ -44,7 +44,7 @@ M = [
     ("a name is an address", F, 'c.isName ? "name" :', 'false ? "name" :'),
     ("the interfaces' names left out", F, 'return (words(way, to: a.candidate) ?? "over another kind of network") + names', 'return words(way, to: a.candidate) ?? "over another kind of network"'),
     ("a connection that worked has no end", F, 'if a.connected { return "connected" }\n', ""),
-    ("one let go gave no answer", F, 'guard let end = a.end else { return "let go" }', 'guard let end = a.end else { return "no answer" }'),
+    ("one let go gave no answer", F, 'return a.end.map { words($0) } ?? "let go"', 'return a.end.map { words($0) } ?? "no answer"'),
     ("a reset is a refusal", F, "case ECONNREFUSED: return", "case ECONNREFUSED, ECONNRESET: return"),
     ("the winner that failed still connected", F, "            next.attempts[i].connected = false\n", ""),
     ("the winner that failed without its end", F, "            next.attempts[i].end = end\n", ""),
