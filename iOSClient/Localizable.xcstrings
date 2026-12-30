@@ -75984,54 +75984,54 @@
         }
       }
     },
-    "Sill can’t use the camera. Enter the code instead, or allow the camera in the Settings app." : {
+    "Sill can’t use the camera. Enter the code instead, or allow the camera in Settings." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill kann die Kamera nicht verwenden. Gib stattdessen den Code ein oder erlaube die Kamera in der App „Einstellungen“."
+            "value" : "Sill kann die Kamera nicht verwenden. Gib stattdessen den Code ein oder erlaube die Kamera in den Einstellungen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill no puede usar la cámara. Introduce el código en su lugar, o permite la cámara en la app Ajustes."
+            "value" : "Sill no puede usar la cámara. Introduce el código en su lugar, o permite la cámara en Ajustes."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill ne peut pas utiliser l’appareil photo. Saisissez plutôt le code, ou autorisez l’appareil photo dans l’app Réglages."
+            "value" : "Sill ne peut pas utiliser l’appareil photo. Saisissez plutôt le code, ou autorisez l’appareil photo dans Réglages."
           }
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Sillがカメラを使えません。代わりにコードを入力するか、「設定」Appでカメラを許可してください。"
+            "state" : "translated",
+            "value" : "Sillがカメラを使えません。代わりにコードを入力するか、設定でカメラを許可してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill이 카메라를 사용할 수 없습니다. 대신 코드를 입력하거나 설정 앱에서 카메라를 허용하십시오."
+            "value" : "Sill이 카메라를 사용할 수 없습니다. 대신 코드를 입력하거나 설정에서 카메라를 허용하십시오."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "O Sill não pode usar a câmera. Digite o código, ou permita a câmera no app Ajustes."
+            "value" : "O Sill não pode usar a câmera. Digite o código, ou permita a câmera nos Ajustes."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Sill 无法使用相机。请改为输入配对码，或在“设置”App 中允许使用相机。"
+            "state" : "translated",
+            "value" : "Sill 无法使用相机。请改为输入配对码，或在“设置”中允许使用相机。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Sill 無法使用相機。請改為輸入配對碼，或在「設定」App 中允許使用相機。"
+            "state" : "translated",
+            "value" : "Sill 無法使用相機。請改為輸入配對碼，或在「設定」中允許使用相機。"
           }
         }
       }

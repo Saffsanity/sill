@@ -12,7 +12,8 @@ On an iPhone or iPad:
 - **Fill the Picture** says, as Larger Picture does, that Bring Windows to the Desktop being on leaves it nothing to do (`StageFill` runs for a window that streams by itself).
 - **Arrow Keys** no longer promises a place after shift: in a key row of one's own they come at the end (`KeyRowLayout.with`).
 - **Share Camera** says it turns off when Sill closes or connects to another Mac, as Share Microphone always did.
-- "Settings" that means iOS's is "the Settings app"; Sill for Mac's is "Sill's Settings", capital S.
+- "Settings" that means iOS's is "the Settings app"; Sill for Mac's is "Sill's Settings", capital S. Left as it is: the pairing scanner's sentence, whose
+  Portuguese a native speaker corrects in #823.
 - VoiceOver's "Not a favorite" and Copy Details for Support were English in every language.
 
 In Sill for Mac:
