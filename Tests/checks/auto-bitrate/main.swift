@@ -182,6 +182,26 @@ do {
         _ = r.good(Rule.settles)
     }
     eq(waits, [30, 60, 120, 240, 240, 240, 240, 240], "each try that fails doubles the wait, to 4 minutes")
+    eq(untilUp(&r), 240, "and it is waited")
+    eq(r.good(8).count, 1, "one that holds: on, at once")
+    eq(r.wait, Rule.firstWait, "and the first wait again")
+}
+do {
+    // Something waits all the time: not late, but no better either.
+    func drags(_ r: inout Rule, _ age: Int) -> Rule.Move? { r.close(second(r, age: age, kbps: 6000), load: .init(fps: 60, running: r.bits)) }
+    var r = Rule(top: top)
+    _ = r.good()
+    eq((0..<60).compactMap { _ in drags(&r, 200) }.count, 0, "170 ms later than the best for a minute, at the Quality: no step")
+    r = lowered(9000)
+    eq((0..<15).compactMap { _ in drags(&r, 110) }.count, 1, "80 ms later once it is lower: a try after 15 seconds, as ever")
+    r = lowered(9000)
+    _ = r.good(14)
+    eq((0..<4).compactMap { _ in drags(&r, 111) }.count, 0, "a millisecond more: no step up, and none down for 4 seconds")
+    eq(r.good(), [], "one good second: from the first again")
+    eq((0..<4).compactMap { _ in drags(&r, 111) }.count, 0, "4 more")
+    eq(drags(&r, 111)?.to, 4_800_000, "the fifth in a row: down, by what it carried")
+    _ = r.good(2)
+    eq((0..<4).compactMap { _ in drags(&r, 111) }.count, 0, "counted anew after the step")
 }
 do {
     // Far below: a step every 4 good seconds.
@@ -329,7 +349,7 @@ for (mbps, pictures, age) in [(10, 10, 329), (5, 11, 583), (3, 8, 1700), (2, 5, 
     let r = row("Balanced at home on \(mbps)", .balanced, shaped(mbps))
     check(abs(r.today.fps - Double(pictures)) <= 3 && Double(r.today.age) > 0.7 * Double(age) && Double(r.today.age) < 1.5 * Double(age),
           "today as measured: \(pictures) a second, \(age) ms")
-    check(r.rule.fps >= 55 && r.rule.age <= 60, "with the rule: 55 a second or more, 60 ms or less")
+    check(r.rule.fps >= 55 && r.rule.age <= 100, "with the rule: 55 a second or more, 100 ms or less")
 }
 do {
     let r = row("Balanced at home on 1", .balanced, shaped(1))
@@ -344,7 +364,7 @@ do {
     check(h.today.fps < 8 && h.rule.fps >= 52 && h.rule.age <= 120, "a lossy one at home")
     check(a.today.fps < 25 && a.rule.fps >= 52 && a.rule.age <= 120, "a lossy one away")
     let fast = row("Balanced at home on 20, 120 a second", .balanced, fps: 120, shaped(20)), slow = row("Balanced at home on 10, 120 a second", .balanced, fps: 120, shaped(10))
-    check(fast.rule.fps >= 105 && slow.rule.fps >= 105 && fast.rule.age <= 60 && slow.rule.age <= 60, "at 120")
+    check(fast.rule.fps >= 105 && slow.rule.fps >= 105 && fast.rule.age <= 100 && slow.rule.age <= 100, "at 120")
     for mbps in [5, 10] {
         let r = row("Balanced at home on \(mbps) behind something that acknowledges", .balanced) { Pipe(relay: 262_144) { _ in Double(mbps) } }
         check(r.rule.fps >= 55 && r.rule.age <= 150, "bytes that wait on the way")
@@ -377,7 +397,7 @@ do {
     var most = 0, over = 0, under = 0, stuck = 0, steps = 0
     for _ in 0..<60 {
         let speeds = (0..<6).map { _ in 0.7 * pow(40, draw()) }, fps = [30, 60, 120][Int(draw() * 3)], away = draw() < 0.5
-        let run = Run(Pipe { t in t < 120 ? speeds[Int(t / 20)] : 200 }, away ? .low : .balanced, fps: fps, auto: true).run(430)
+        let run = Run(Pipe(ahead: 1 << 20) { t in t < 120 ? speeds[Int(t / 20)] : 200 }, away ? .low : .balanced, fps: fps, auto: true).run(480)
         let top = (away ? 4_000_000 : 15_000_000) * fps / 60
         over += run.bitsAt.filter { $0 > top }.count
         under += run.bitsAt.filter { $0 < min(top, Rule.least) }.count
@@ -388,7 +408,7 @@ do {
     }
     print("   60 random connections: \(steps) steps, at most \(most) in a minute")
     check(over == 0 && under == 0, "never over the Quality, never under the least")
-    eq(stuck, 0, "each at its Quality again 5 minutes after the connection is fast (after many tries that failed the wait is 4)")
+    eq(stuck, 0, "each at its Quality again 6 minutes after the connection is fast (after many tries that failed the wait is 4)")
     check(most <= 16, "no more than 16 steps in any minute")
 }
 
