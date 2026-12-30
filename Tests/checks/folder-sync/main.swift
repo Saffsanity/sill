@@ -973,6 +973,50 @@ func diskChecks(useStat: Bool) {
           "deleted here while it was read: not put back, the saved version kept (\(bin()))")
     put("doc.txt", "V7")
     disk.beforeSwap = nil; disk.afterSwap = nil
+    for u in [shut, gone] { try? fm.removeItem(at: u) }
+    // Sill ended in the middle of a replacement (a crash, a kill, a quit that waits a second): the folder as it was then, and
+    // the next launch's cleaning of it. Nothing of this side's is deleted as half written.
+    func ended(_ was: String, save: String? = nil, at t: Double, inAway: Bool = false) -> (doc: String?, kept: [String], left: [String]) {
+        let copy = root.appendingPathComponent("ended-\(UUID().uuidString)", isDirectory: true), gone = copy.appendingPathExtension("removed")
+        defer { for u in [copy, gone] { try? fm.removeItem(at: u) } }
+        put("doc.txt", was)
+        let snap = { try! fm.copyItem(at: folder, to: copy) }
+        if let save { disk.beforeSwap = { put("doc.txt", save) } }
+        if !inAway { disk.afterSwap = snap }
+        let s = staged("V8")
+        _ = disk.place(s, as: "doc.txt", base: h(was), sha256: h("V8"), away: { u in if inAway { snap() }; try fm.removeItem(at: u) }, at: t)
+        disk.beforeSwap = nil; disk.afterSwap = nil
+        try? fm.removeItem(at: s)
+        let incoming = copy.appendingPathComponent(SyncDisk.stagingName, isDirectory: true)
+        SyncDisk.rescue(in: incoming) { try SyncDisk.moveAway($0, into: gone) }
+        FileStore(destination: copy).cleanLeftovers()
+        return (read("doc.txt", in: copy), ((try? fm.contentsOfDirectory(atPath: gone.path)) ?? []).sorted().map { "\($0)=\(read($0, in: gone) ?? "?")" },
+                (try? fm.contentsOfDirectory(atPath: incoming.path)) ?? [])
+    }
+    for (what, end) in [("while the old version is read", ended("MADE HERE", at: 20_000)),
+                        ("while it goes to the Trash", ended("MADE HERE", at: 30_000, inAway: true))] {
+        check(end.doc == "V8" && end.kept == ["doc.txt=MADE HERE"] && end.left.isEmpty, "Sill ended \(what): it is kept at the next launch, by its own name (\(end))")
+    }
+    let saved = ended("MADE HERE", save: "JUST SAVED", at: 40_000)
+    check(saved.doc == "V8" && saved.kept == ["doc.txt=JUST SAVED"] && saved.left.isEmpty, "…and a version saved here in that moment the same (\(saved))")
+    // A version saved here that the Trash does not take now: it stays set aside for the next launch, never deleted.
+    put("doc.txt", "V7")
+    disk.beforeSwap = { put("doc.txt", "FIRST SAVE") }
+    disk.afterSwap = { put("doc.txt", "SECOND SAVE") }
+    let full = staged("V8")
+    check(!disk.place(full, as: "doc.txt", base: h("V7"), sha256: h("V8"), away: { _ in throw Full() }, at: 50_000) && read("doc.txt") == "SECOND SAVE", "saved here twice, no room in the Trash: the newest stays")
+    disk.beforeSwap = nil; disk.afterSwap = nil
+    try? fm.removeItem(at: full)
+    FileStore(destination: folder).cleanLeftovers()
+    let before = bin().count
+    check(SyncDisk.rescue(in: staging) { _ in throw Full() } == 0 && SyncDisk.rescue(in: staging, by: away) == 1 && bin().count == before + 1
+          && bin().values.filter { $0 == "FIRST SAVE" }.count == 2, "…and the one before it waits until there is (\(bin()))")
+    // Only what was set aside, and never through a link.
+    try! Data("HALF".utf8).write(to: staging.appendingPathComponent("00000001-00000001.part"))
+    try! fm.createSymbolicLink(at: staging.appendingPathComponent("old-link"), withDestinationURL: outside)
+    check(SyncDisk.rescue(in: staging, by: away) == 0 && read("secret", in: outside) == "SECRET", "a half-written file and a link are not what was set aside")
+    FileStore(destination: folder).cleanLeftovers()
+    put("doc.txt", "V7")
     check(((try? fm.contentsOfDirectory(atPath: staging.path)) ?? []).allSatisfy { !$0.hasPrefix("old-") }, "no folder left beside the staged files")
     for u in [refused, late, step] { try? fm.removeItem(at: u) }
     try! fm.removeItem(at: folder.appendingPathComponent("doc.txt"))

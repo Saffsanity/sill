@@ -1058,5 +1058,24 @@ do {
     dev.stop(); mac.stop()
 }
 
+// MARK: - At launch: what an earlier run left
+
+do {
+    let incoming = scratch.appendingPathComponent("launch-incoming", isDirectory: true), removed = scratch.appendingPathComponent("launch-removed", isDirectory: true)
+    DeviceFiles.cleanIncoming(incoming, removed: removed)
+    check(!fm.fileExists(atPath: incoming.path) && !fm.fileExists(atPath: removed.path), "nothing left: no folder made")
+    let half = make(incoming, "00000001-00000001.part", 1000), mine = make(incoming.appendingPathComponent("old-0", isDirectory: true), "mine.txt", 10)
+    let bytes = try? Data(contentsOf: mine)
+    // Nowhere to keep it now (a file stands where the folder goes): it waits, never deleted.
+    try! Data().write(to: removed)
+    DeviceFiles.cleanIncoming(incoming, removed: removed)
+    check(!fm.fileExists(atPath: half.path) && (try? Data(contentsOf: mine)) == bytes, "a version that cannot be kept now left for the next launch: \(listing(incoming))")
+    try! fm.removeItem(at: removed)
+    DeviceFiles.cleanIncoming(incoming, removed: removed)
+    check(listing(incoming).isEmpty, "a half-written file deleted, and nothing left: \(listing(incoming))")
+    check(listing(removed) == ["mine.txt"] && (try? Data(contentsOf: removed.appendingPathComponent("mine.txt"))) == bytes,
+          "a version of the Sill Folder's it was replacing kept, in Removed from Sill Folder: \(listing(removed))")
+}
+
 print("device-files: \(checks - failures)/\(checks) checks passed")
 exit(failures == 0 ? 0 : 1)

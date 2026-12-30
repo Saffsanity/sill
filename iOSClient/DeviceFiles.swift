@@ -650,9 +650,11 @@ final class DeviceFiles: @unchecked Sendable {
         try? FileManager.default.removeItem(at: outbox)
     }
 
-    /// At launch: what an earlier run left half written of files from a Mac.
-    static func cleanIncoming() {
-        DeviceInbox(staging: SillDocuments.incoming, folder: SillDocuments.fromMac).cleanLeftovers()
+    /// At launch: what an earlier run left half written of files from a Mac. A version of the Sill Folder's it was replacing
+    /// as it ended is no such file: it goes to Removed from Sill Folder (SyncDisk.rescue).
+    static func cleanIncoming(_ incoming: URL = SillDocuments.incoming, removed: URL = SillDocuments.syncRemoved) {
+        SyncDisk.rescue(in: incoming) { try SyncDisk.moveAway($0, into: removed) }
+        DeviceInbox(staging: incoming, folder: SillDocuments.fromMac).cleanLeftovers()
     }
 
     /// Files that came while the device was locked keep the app's ordinary protection, since iOS gives none a stricter one
@@ -1189,7 +1191,8 @@ struct DeviceInbox {
         unlink(p.url.path)
     }
 
-    /// Every staging file deleted (no transfer runs: one at a time, and this before each and at launch).
+    /// Every staging file deleted (no transfer runs: one at a time, and this before each and at launch), but not what the Sill
+    /// Folder set aside there (SyncDisk.rescue: in folders, which `unlink` leaves).
     func cleanLeftovers() {
         guard Self.kind(staging.path) == .typeDirectory else { return }
         for name in (try? FileManager.default.contentsOfDirectory(atPath: staging.path)) ?? [] {

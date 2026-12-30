@@ -6,6 +6,8 @@ import module
 D = "iOSClient/DeviceFiles.swift"
 L = "iOSClient/SessionLink.swift"
 M = [
+    ("a version that cannot be kept at launch deleted", D, "            unlink(staging.appendingPathComponent(name).path)\n", "            try? FileManager.default.removeItem(at: staging.appendingPathComponent(name))\n"),
+    ("a version it was replacing never kept at launch", D, "        SyncDisk.rescue(in: incoming) { try SyncDisk.moveAway($0, into: removed) }\n", ""),
     # The person's own files go first (polish-071)
     ("a person's send behind the folder's transfer (dropped)", D, "        if !sources.isEmpty { yieldSync(outgoing: true) }\n", ""),
     # Sync the Sill Folder off stops what moves (review-071-ios-input, 6)

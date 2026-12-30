@@ -204,7 +204,8 @@ package final class FileStore {
     }
 
     /// Every leftover in the staging folder deleted: at launch, at quit, when the folder changes. Never follows
-    /// a link; never touches the destination's own files. Returns how many went.
+    /// a link; never touches the destination's own files, nor what the Sill Folder set aside there (SyncDisk.rescue: in
+    /// folders, which `unlink` leaves). Returns how many went.
     @discardableResult
     package func cleanLeftovers() -> Int {
         var st = stat()
