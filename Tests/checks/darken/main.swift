@@ -1462,6 +1462,56 @@ do {
     check(SP.drySilence.hasPrefix("Privacy (dry run): would silence") && SP.drySilence.hasSuffix("nothing is muted."), "the dry run mutes nothing")
 }
 
+// An attempt that fails is no silence (2026-12-30): it is made again while the Mac is dark, soon and then once a minute, its
+// line said once; until then one failure left the Mac playing out loud until the next dark.
+do {
+    typealias SP = DarkenPolicy.Speakers
+    /// PrivacyScreen.followSpeakers with a clock: what the seam answers, by attempt, and the looks a Task makes after `again`.
+    struct Desk {
+        var follow = SP.Follow(), on = true, dark = false, access = SP.Access.allowed
+        var works: (Int) -> Bool
+        var tried: [Double] = [], lines: [String] = [], reads = 0, next: Double?
+        mutating func look(at: Double) {
+            var read = 0
+            let access = access
+            switch follow.look(on: on, dark: dark, access: { read += 1; return access }) {
+            case .nothing: break
+            case .silence(let says):
+                tried.append(at)
+                let worked = works(tried.count)
+                if worked { lines.append("silent") } else if says { lines.append("failed") }
+                follow.answered(worked)
+            case .play: lines.append("play")
+            case .sayNotAllowed: lines.append("not allowed")
+            }
+            reads += read
+            next = follow.again.map { at + $0 }
+        }
+        mutating func run(to end: Double) { while let at = next, at <= end { look(at: at) } }
+    }
+    var d = Desk(works: { $0 >= 3 }); d.look(at: 0)
+    check(d.tried.isEmpty && d.reads == 0 && d.next == nil, "lit: nothing tried or read")
+    d.dark = true; d.look(at: 10); d.run(to: 600)
+    same(d.tried, [10, 11, 14], "two failures, then silence: tried again after 1 s and 3 s, and no more")
+    same(d.lines, ["failed", "silent"], "the failure said once")
+    check(d.follow.silent && d.next == nil, "silent, nothing due")
+    d.look(at: 700); d.access = .denied; d.look(at: 701)
+    same(d.lines, ["failed", "silent"], "silent stays, whatever is read since"); same(d.reads, 3, "and nothing is read for it")
+    d.dark = false; d.look(at: 800)
+    check(d.lines.last == "play" && !d.follow.silent && d.next == nil, "lit: they play, nothing due")
+
+    var f = Desk(dark: true, works: { _ in false }); f.look(at: 0); f.run(to: 200)
+    same(f.tried, [0, 1, 4, 14, 44, 104, 164], "never works: 1, 3, 10, 30 s, then once a minute")
+    same(f.lines, ["failed"], "one line in the whole dark"); check(!f.follow.silent, "and never taken for silence")
+    f.dark = false; f.look(at: 201); same(f.lines, ["failed"], "lit: nothing was silent, so nothing plays again"); check(f.next == nil, "nor is anything tried")
+    f.dark = true; f.look(at: 300); same(f.lines, ["failed", "failed"], "the next dark says it again")
+    f.on = false; f.look(at: 301); check(f.next == nil, "the switch off: no more")
+
+    var a = Desk(dark: true, access: .notAsked, works: { _ in true }); a.look(at: 0); a.run(to: 20)
+    same(a.lines, ["not allowed"], "Sill may not: said once, not tried"); check(a.tried.isEmpty, "never tried without")
+    a.access = .allowed; a.run(to: 50); same(a.lines, ["not allowed", "silent"], "allowed while dark: silent at the next look")
+}
+
 // Both rules together: #402's lock and an unlock here (known defect 3).
 do {
     var b = Pair(.away, lock: true, wait: S, spares: true)

@@ -96,12 +96,11 @@ final class PrivacyScreen {
     private let locker: ScreenLocker
     private let watchdog: PrivacyWatchdog
     /// Run 9 (known defect 2): Silence this Mac's speakers too, its seam (SpeakerTap in Sill.app on macOS 14.2 and later,
-    /// else the dry run's lines), whether they are silenced now, and whether the line that Sill may not was said in this
-    /// spell of dark.
+    /// else the dry run's lines), whether they are silenced now and when it is tried again (DarkenPolicy.Speakers.Follow).
     private var silencesSpeakers: Bool
     private let speakers: SpeakerSeam?
-    private var speakersSilent = false
-    private var noAudioAccessSaid = false
+    private var speakersFollow = DarkenPolicy.Speakers.Follow()
+    private var speakersAgain: Task<Void, Never>?
     /// Sill.app's watch on display changes while darkening is on (nil on every other host, whose displays a test host
     /// fixes with SILL_TEST_PRIVACY_DISPLAYS, so macOS's own changes reach no test host's rule).
     private let displays: DisplayChanges?
@@ -214,28 +213,31 @@ final class PrivacyScreen {
                            coversDrops: config.darkenCoversDrops, voiceOverLocks: config.darkenVoiceOverLocks, at: now))
         if config.darkenSilencesSpeakers != silencesSpeakers {
             silencesSpeakers = config.darkenSilencesSpeakers
-            noAudioAccessSaid = false
             followSpeakers()
         }
         followDisplays()
     }
 
     /// Run 9 (known defect 2): the speakers silent while the black is up with the switch on (DarkenPolicy.Speakers), read
-    /// at a raise, a lift and the switch's change, never at a tick. System Audio Recording is read only when they would be
-    /// silenced (a test host's is taken as allowed: it has no answer of its own and mutes nothing).
+    /// at a raise, a lift and the switch's change, never at a tick, and again after a while when they should be silent and
+    /// are not. System Audio Recording is read only when they would be silenced (a test host's is taken as allowed: it has
+    /// no answer of its own and mutes nothing).
     private func followSpeakers() {
         guard let speakers else { return }
-        let wanted = silencesSpeakers && state.up
-        let access: DarkenPolicy.Speakers.Access = wanted && !speakersSilent ? (real ? AudioCaptureAccess.read() : .allowed) : .allowed
-        let silent = speakersSilent ? wanted : DarkenPolicy.Speakers.silenced(on: silencesSpeakers, dark: state.up, access: access)
-        if !state.up { noAudioAccessSaid = false }
-        if wanted, !silent, !noAudioAccessSaid {
-            print(DarkenPolicy.Speakers.notAllowed)
-            noAudioAccessSaid = true
+        switch speakersFollow.look(on: silencesSpeakers, dark: state.up, access: { real ? AudioCaptureAccess.read() : .allowed }) {
+        case .nothing: break
+        case .silence(let saysWhy): speakersFollow.answered(speakers.silence(true, saysWhy: saysWhy))
+        case .play: _ = speakers.silence(false, saysWhy: false)
+        case .sayNotAllowed: print(DarkenPolicy.Speakers.notAllowed)
         }
-        guard silent != speakersSilent else { return }
-        speakersSilent = silent
-        speakers.silence(silent)
+        speakersAgain?.cancel()
+        speakersAgain = speakersFollow.again.map { wait in
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(wait))
+                guard !Task.isCancelled else { return }
+                self?.followSpeakers()
+            }
+        }
     }
 
     /// macOS reported a display change: SillDisplays' one reconfiguration callback (its `watchReconfiguration`, the

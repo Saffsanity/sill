@@ -5,13 +5,17 @@ import Foundation
 /// (DarkenPolicy.Speakers decides; PrivacyScreen follows it). Sill.app's seam is SpeakerTap; every other host's is
 /// DrySpeakers, which says what it would do. On the main actor, as PrivacyScreen calls it.
 protocol SpeakerSeam: AnyObject {
-    /// Silence the speakers (true) or let them play again (false); each said once in Sill.log.
-    func silence(_ on: Bool)
+    /// Silence the speakers (true) or let them play again (false); each said once in Sill.log, and why it could not
+    /// only with `saysWhy`. Whether they are silent now.
+    func silence(_ on: Bool, saysWhy: Bool) -> Bool
 }
 
 /// Every host but Sill.app itself: the lines alone.
 final class DrySpeakers: SpeakerSeam {
-    func silence(_ on: Bool) { print(on ? DarkenPolicy.Speakers.drySilence : DarkenPolicy.Speakers.dryPlay) }
+    func silence(_ on: Bool, saysWhy: Bool) -> Bool {
+        print(on ? DarkenPolicy.Speakers.drySilence : DarkenPolicy.Speakers.dryPlay)
+        return on
+    }
 }
 
 /// Sill.app's: a process tap of every app's sound, private and muted while it is read (`mutedWhenTapped`), in a private
@@ -27,18 +31,23 @@ final class SpeakerTap: SpeakerSeam {
     private var proc: AudioDeviceIOProcID?
     private let queue = DispatchQueue(label: "me.saffer.sill.speakers", qos: .userInitiated)
 
-    func silence(_ on: Bool) {
-        if on { start() } else { stop(say: true) }
+    func silence(_ on: Bool, saysWhy: Bool) -> Bool {
+        guard on else { stop(say: true); return false }
+        guard let (step, status) = start() else { return true }
+        if saysWhy { print(DarkenPolicy.Speakers.couldNotSilence(step, status)) }
+        stop(say: false)
+        return false
     }
 
-    private func start() {
-        guard tap == kAudioObjectUnknown else { return }
+    /// Nil once the speakers are silent, else the step that failed and Core Audio's error; `silence` undoes the rest.
+    private func start() -> (String, OSStatus)? {
+        guard tap == kAudioObjectUnknown else { return nil }
         let description = CATapDescription(stereoGlobalTapButExcludeProcesses: [])
         description.name = "Sill: this Mac’s speakers while its screen is dark"
         description.isPrivate = true
         description.muteBehavior = .mutedWhenTapped
         var status = AudioHardwareCreateProcessTap(description, &tap)
-        guard status == noErr else { return fail("the tap", status) }
+        guard status == noErr else { return ("the tap", status) }
         var aggregate: [String: Any] = [
             kAudioAggregateDeviceNameKey: "Sill speakers",
             kAudioAggregateDeviceUIDKey: "me.saffer.sill.speakers.\(UUID().uuidString)",
@@ -52,18 +61,14 @@ final class SpeakerTap: SpeakerSeam {
             aggregate[kAudioAggregateDeviceSubDeviceListKey] = [[kAudioSubDeviceUIDKey: output]]
         }
         status = AudioHardwareCreateAggregateDevice(aggregate as CFDictionary, &device)
-        guard status == noErr else { return fail("its device", status) }
+        guard status == noErr else { return ("its device", status) }
         // Read and dropped: the tap mutes only while it is read.
         status = AudioDeviceCreateIOProcIDWithBlock(&proc, device, queue) { _, _, _, _, _ in }
-        guard status == noErr, let proc else { return fail("its reader", status) }
+        guard status == noErr, let proc else { return ("its reader", status) }
         status = AudioDeviceStart(device, proc)
-        guard status == noErr else { return fail("its start", status) }
+        guard status == noErr else { return ("its start", status) }
         print(DarkenPolicy.Speakers.silencing)
-    }
-
-    private func fail(_ step: String, _ status: OSStatus) {
-        print(DarkenPolicy.Speakers.couldNotSilence(step, status))
-        stop(say: false)
+        return nil
     }
 
     private func stop(say: Bool) {
