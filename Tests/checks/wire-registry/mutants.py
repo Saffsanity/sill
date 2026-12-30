@@ -18,14 +18,11 @@ T = '\t'
 # (what it does, the sentence the check must say, [(file, old, new), …]); `old` is found exactly once in its file. A registry
 # line is named by its first cells, tab between them, and `LINE:` before them means the whole line that begins so.
 MUTANTS = [
-    ('a new kind takes a number without a line', 'kind 67 (extra) is a case in StreamMessage.swift and has no line here',
-     [(KINDS, '    case unknown = 255', '    case extra = 67\n    case unknown = 255')]),
     ('a new kind takes a number that is held for other work', 'keeps the number for',
      [(KINDS, '    case unknown = 255', '    case extra = 60\n    case unknown = 255')]),
     ('a new kind takes a number kept for the mutants', 'keeps the number for',
      [(KINDS, '    case unknown = 255', '    case extra = 250\n    case unknown = 255')]),
     ('a kind renamed', 'a number is never reused or renamed', [(KINDS, 'case gesture = 28', 'case gestures = 28')]),
-    ('a kind renumbered', 'is no case in StreamMessage.swift any more', [(KINDS, 'case tick = 13', 'case tick = 67')]),
     ('a second kind takes a number main has', 'is taken already', [(REGISTRY, 'LINE:kind\t23\thello\t', 'ADD:kind\t23\thelloAgain\tmain\tsomebody\tskipped')]),
     ('a claim of a number that is held', 'is taken already', [(REGISTRY, 'LINE:held\t60\t', 'ADD:kind\t60\tsomething\tclaimed\tsomebody\tskipped')]),
     ('a kind\'s line taken out', 'kind 23 (hello) is a case in StreamMessage.swift and has no line here', [(REGISTRY, 'LINE:kind\t23\thello\t', '')]),
@@ -57,6 +54,21 @@ MUTANTS = [
 ]
 
 
+def unclaimed_kind_mutants(registry):
+    # Even an unshipped claim or a held number changes the diagnostic. Both
+    # edits need a number with no line in this particular registry.
+    lines, _ = check.parse_registry(registry)
+    taken = {int(line.name) for line in lines if line.what in ('kind', 'held')}
+    free = next((n for n in range(250) if n not in taken), None)
+    if free is None:
+        raise SystemExit('mutants: no unclaimed kind below 250 for the missing-line checks')
+    return [
+        ('a new kind takes a number without a line', f'kind {free} (extra) is a case in StreamMessage.swift and has no line here',
+         [(KINDS, '    case unknown = 255', f'    case extra = {free}\n    case unknown = 255')]),
+        ('a kind renumbered', 'is no case in StreamMessage.swift any more', [(KINDS, 'case tick = 13', f'case tick = {free}')]),
+    ]
+
+
 def edit(text, old, new, where):
     """`text` with the one edit; a registry line is addressed by how it begins."""
     if old.startswith('LINE:'):
@@ -79,9 +91,10 @@ def main(root):
     registry = open(os.path.join(root, REGISTRY), encoding='utf-8').read()
     clean = check.self_test() + check.verdict(tree, registry)
     if clean:
-        print('the check fails before any mutant:'); print('\n'.join(clean[:10])); print(f'0 of {len(MUTANTS)} mutants caught'); return 1
+        print('the check fails before any mutant:'); print('\n'.join(clean[:10])); print('0 of 0 mutants caught'); return 1
+    mutants = unclaimed_kind_mutants(registry) + MUTANTS
     caught = 0
-    for what, sentence, edits in MUTANTS:
+    for what, sentence, edits in mutants:
         t, r = dict(tree), registry
         for path, old, new in edits:
             if path == REGISTRY: r = edit(r, old, new, path)
@@ -90,8 +103,8 @@ def main(root):
         ok = any(sentence in s for s in said)
         caught += ok
         print(f'{"caught" if ok else "NOT CAUGHT"}: {what}' + ('' if ok else f' (it said: {said[:2] or "nothing"})'))
-    print(f'{caught} of {len(MUTANTS)} mutants caught')
-    return 0 if caught == len(MUTANTS) else 1
+    print(f'{caught} of {len(mutants)} mutants caught')
+    return 0 if caught == len(mutants) else 1
 
 
 if __name__ == '__main__':
