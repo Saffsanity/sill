@@ -14,3 +14,8 @@ bug-mac-windows 1) and in `WindowSizer.axWindow(titled:)` (verify-3). `WindowPai
 
 Verified: `window-pairs`, with the way out and back over a stand-in Mac and the old match beside it. Not verified: a real Virtual
 Desktop (no agent makes one on this Mac).
+
+Mended 2026-12-30 after GitHub's first run: two harnesses compile `WindowSizer.swift` by a list of their own
+(`Scripts/menu-check/build.sh`'s close, `Scripts/restore-probe/run.sh`'s driver), and it now needs `WindowPairs.swift`.
+Added to both lists; `Tests/checks/harness-lists` holds again (32 of 32). It had not been run on this Mac before the
+push: the checks named for the branch were its own and own-app's.
