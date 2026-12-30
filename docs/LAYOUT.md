@@ -2373,8 +2373,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   shake through `UIWindow.motionEnded`, the hint, the swipe in's preview cut, `RevealCutMask`, the hidden
   picture's element, DEBUG `FullScreenDebug`; A27A/F27A), `KeyChords`
   (`KeyModifiers`; a
-  shortcut with its modifiers' own keys pressed around it, `ShiftClick`, a hardware keyboard's Shift around a click while iPadOS types
-  (`Tests/checks/shift-click`), the Spotlight key's
+  shortcut with its modifiers' own keys pressed around it, the Spotlight key's
   ⌘Space, the trackpad's modifier keys around a click; `ForwardedKeys`, a
   hardware key's up after its down, its way (a key, or the text system's)
   decided at the down by `KeyTyping` (`characterUsages`; a letter with Caps Lock
@@ -2388,7 +2387,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `shortcutCommandKeys`, each character as the key a US keyboard types it with,
   never ⌘Q); `HeldCap`, the portrait key row's esc, tab and arrows down from
   a finger's touch to its release, so the Mac repeats them (#162), and a tap one press whichever of its
-  action and its press is told first (`latePress`); `ModifierLock`,
+  action and its press is told first (`latePress`); `ShiftClick`, a hardware keyboard's Shift around a click while iPadOS types
+  the characters (`Tests/checks/shift-click`); `ModifierLock`,
   the key row's modifier caps (#268, PR #276): a tap latches one for one use,
   and with Hold to Lock Modifiers on (`switchKey`, `Sill.holdToLockModifiers`,
   off unless turned on: Settings › This ‹device› › Keys) a finger held a second
