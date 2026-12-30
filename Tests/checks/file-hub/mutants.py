@@ -48,6 +48,10 @@ M = [
      "            if pick != nil"),
     ("a malformed offer left unanswered", F, "guard let o = FilePolicy.offer(t) else { refuse(transfer, .damaged, to: c); return }",
      "guard let o = FilePolicy.offer(t) else { return }"),
+    # Two devices: what one changes, the other is told of (2026-12-30).
+    ("what a round with one device changed seen by all", Y, "        dev.seen = disk.signature()\n        devices[id] = dev\n", "        dev.seen = disk.signature()\n        devices[id] = dev\n        for k in devices.keys where devices[k]?.seen != nil { devices[k]?.seen = dev.seen }\n"),
+    ("a device asked at every look", Y, "            dev.seen = signature\n            if dev.round", "            if dev.round"),
+    ("a round's own changes asked about", Y, "        dev.seen = disk.signature()\n        devices[id] = dev\n", "        dev.seen = 0\n        devices[id] = dev\n"),
     # The Mac's files to a device.
     ("parts past the window", F, "guard let action = o.sender.next(window: window(id, o.connection)) else { return }",
      "guard let action = o.sender.next(window: Int.max) else { return }"),
