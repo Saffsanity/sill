@@ -487,6 +487,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   queue, with the held frame's timer and the stats line's `cap.complete`, `cap.leftOut`, `cap.held` and `cap.gap`),
   `DevicePace` (which frames of the one stream a device that asks for fewer is sent: 90 of 120, 60 of 90; only those no later frame needs, which
   `HEVCEncoder.setLayers` has the encoder make while the devices' rates differ, 2026-12-27; pure, `Tests/checks/device-pace`),
+  `AutoFrameRate` (Automatic Frame Rate's rule for one device: down to half after 6 late seconds of 8, up a step when there is room,
+  never under 30; docs/auto-frame-rate-plan.md, 2026-12-28; pure, `Tests/checks/auto-rate`, whose `model.py` is its specification),
   `CaptureRestart` (when
   macOS stops the capture by itself, the host starts again what streamed: which
   stops, by ScreenCaptureKit's code, the tries 0.25, 1, 2, 4, 8 and 15 s apart,
