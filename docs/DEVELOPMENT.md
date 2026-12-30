@@ -502,7 +502,7 @@ attached, a Mac mini with no monitor; issues #61 and #298, addhumal's PR #200,
 finished as phase 2a of `docs/virtual-desktop-plan.md`) gets Sill's own display
 when a device shows the Desktop, so the lock screen streams and takes the
 password. It is on by default (Noah on #61) and has a switch, "Make a display
-when this Mac has no screen" in Settings › Virtual Display's section "A Mac with
+when this Mac has no screen" in Settings › Displays' section "A Mac with
 no screen" (`headlessDisplay` in `me.saffer.sill.mac`; the CLI's
 `--no-headless-display`; Noah, 2026-11-18: a toggle wherever it makes sense):
 turned off it makes none, and one that exists goes at once. It is made only in
@@ -540,7 +540,7 @@ removed Sill's display …", "…: turned off in Settings; removed Sill's displa
 "…: no real screen, but Sill's display for a Mac with no screen is turned off;
 none made.", and in every host, the CLI too, after each `Locked:` and
 `Unlocked:` line a `Displays:` line with the counts. The menu's card names it
-("Sill’s display · 1218×800") and Settings › Virtual Display's row "Sill’s
+("Sill’s display · 1218×800") and Settings › Displays' row "Sill’s
 display" says "1218 × 800 for iPad mini, streaming now", or "…, kept until a
 screen works" while no device shows it.
 
@@ -550,7 +550,7 @@ any display of its own and removes it once the display is up or failed, and at a
 clean quit. A marker found at launch is one stop (`displayMakeStops` in
 `me.saffer.sill.mac`); two runs in a row and Sill makes no display by itself (the
 stage streams windows where they are, a Mac with no screen what macOS shows)
-until Try Again in Settings › Virtual Display; a display that comes up resets the
+until Try Again in Settings › Displays; a display that comes up resets the
 count (`DisplayMakeGuard`). To start over: `defaults delete me.saffer.sill.mac
 displayMakeStops`. The CLI keeps no marker.
 
