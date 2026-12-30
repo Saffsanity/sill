@@ -53,6 +53,8 @@ package final class FileStore {
     package var staging: URL { destination.appendingPathComponent(Self.stagingName, isDirectory: true) }
     /// What a kept file is marked as coming from: "‹device›, through Sill" in Get Info's Where from.
     private let agentBundleID: String
+    /// `keepsWhatIsThere` for this destination. TEST ONLY: the check's own answer.
+    var keeps: (URL) -> Bool = FileStore.keepsWhatIsThere
 
     package init(destination: URL, agentBundleID: String = Bundle.main.bundleIdentifier ?? "me.saffer.sill.mac") {
         self.destination = destination.standardizedFileURL
@@ -67,9 +69,11 @@ package final class FileStore {
     }
 
     /// The destination and its staging folder, made if they are missing (0755 and 0700). Neither may be a
-    /// link: a folder Sill writes into is one it can name.
+    /// link: a folder Sill writes into is one it can name. On a disk where Sill cannot save without a chance of replacing
+    /// a file, refused here, before any byte.
     package func prepare() throws {
         try makeFolder(destination, mode: 0o755)
+        guard keeps(destination) else { throw Failure.cantSave("its disk cannot move a file into place without a chance of replacing one") }
         try makeFolder(staging, mode: 0o700)
     }
 
@@ -217,21 +221,36 @@ package final class FileStore {
 
     /// Why a folder the Mac's person chose cannot take files from devices, in Settings' words; nil when it can:
     /// it must be a folder, not a link to one (Sill writes only where it can name the place), and writable.
-    package static func refusal(forFolder url: URL) -> String? {
+    /// On an exFAT or FAT disk Sill cannot save (`keepsWhatIsThere`).
+    package static func refusal(forFolder url: URL, keeps: (URL) -> Bool = FileStore.keepsWhatIsThere) -> String? {
         var st = stat()
         guard lstat(url.path, &st) == 0 else { return String(localized: "That folder can’t be found.") }
         if (st.st_mode & S_IFMT) == S_IFLNK { return String(localized: "Choose the folder itself, not an alias or a link to it.") }
         guard (st.st_mode & S_IFMT) == S_IFDIR else { return String(localized: "Choose a folder.") }
-        guard access(url.path, W_OK) == 0 else { return String(localized: "Sill can’t save files in that folder.") }
+        guard access(url.path, W_OK) == 0, keeps(url) else { return String(localized: "Sill can’t save files in that folder.") }
         return nil
+    }
+
+    /// Whether the disk `url` is on can move a file to a name only while nothing has it (`renamex_np`, RENAME_EXCL), which is how
+    /// a file is kept without ever replacing one. exFAT and FAT disks cannot (measured 2026-12-30: ENOTSUP, once the whole
+    /// file had come); one that does not say is tried.
+    package static func keepsWhatIsThere(_ url: URL) -> Bool {
+        (try? url.resourceValues(forKeys: [.volumeSupportsExclusiveRenamingKey]))?.volumeSupportsExclusiveRenaming != false
     }
 
     /// The destination volume's free space for an ordinary file (nil when it cannot be read).
     package func freeSpace() -> UInt64? {
         let probe = (try? destination.checkResourceIsReachable()) == true ? destination : destination.deletingLastPathComponent()
-        guard let v = try? probe.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]),
-              let free = v.volumeAvailableCapacityForImportantUsage, free >= 0 else { return nil }
-        return UInt64(free)
+        let v = try? probe.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey])
+        return Self.freeSpace(important: v?.volumeAvailableCapacityForImportantUsage, plain: v?.volumeAvailableCapacity)
+    }
+
+    /// `important` counts what macOS would clear for a file a person asked for, on APFS alone: on Mac OS Extended, exFAT and FAT
+    /// disks it is 0 however much is free (measured 2026-12-30), and until then every file for such a disk was refused
+    /// as too large for it. There `plain`, the bytes free now.
+    static func freeSpace(important: Int64?, plain: Int?) -> UInt64? {
+        if let important, important > 0 { return UInt64(important) }
+        return plain.flatMap { $0 >= 0 ? UInt64($0) : nil }
     }
 
     /// A write's or a move's failure, by errno: a full volume, or anything else.

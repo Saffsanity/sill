@@ -695,7 +695,9 @@ Xcode's console's `files:` lines and `tail -F ~/Library/Logs/Sill/Sill.log`.
     finishes.
 15. Plug the cable in during a transfer: the session moves only after it ends.
 16. A 90-character Japanese name, an emoji name, a name with "/": the Mac's names, readable and whole.
-17. A USB stick as the folder, nearly full: `noRoom` before any byte moves.
+17. A USB stick as the folder, nearly full: `noRoom` before any byte moves. (Since 2026-12-30 an exFAT or FAT stick is not taken
+    as the folder: `renamex_np(RENAME_EXCL)` does not work there, so a file could not be kept without a chance of replacing one. Try it with
+    an APFS or Mac OS Extended disk.)
 18. Quit Sill on the Mac mid-transfer, open it again: nothing partial is left anywhere.
 19. VoiceOver: the rows, the chip, Accept and Decline, the drop's description on the picture.
 20. The iPhone upright: Send Photos, the chip's place, Get Files.

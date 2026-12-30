@@ -165,6 +165,20 @@ chmod(readOnly.path, 0o755)
 
 // The free space, errno's meaning, the reasons.
 check((store.freeSpace() ?? 0) > 0, "the free space reads")
+check(FileStore.freeSpace(important: 9, plain: 5) == 9, "what macOS would clear counted, where it says (APFS)")
+check(FileStore.freeSpace(important: 0, plain: 5) == 5 && FileStore.freeSpace(important: nil, plain: 5) == 5, "0 or nothing on any other disk: what is free now")
+check(FileStore.freeSpace(important: 0, plain: 0) == 0, "a full disk is full")
+check(FileStore.freeSpace(important: nil, plain: nil) == nil && FileStore.freeSpace(important: 0, plain: -1) == nil, "nothing that can be read: not known")
+// A disk that cannot move a file into place without a chance of replacing one (exFAT, FAT).
+check(FileStore.keepsWhatIsThere(real) && FileStore.keepsWhatIsThere(scratch.appendingPathComponent("missing")), "this disk can, and one that does not say is tried")
+check(FileStore.refusal(forFolder: real, keeps: { _ in false }) == "Sill can’t save files in that folder.", "a folder on one: not taken in Settings")
+do {
+    let other = FileStore(destination: scratch.appendingPathComponent("exfat", isDirectory: true))
+    other.keeps = { _ in false }
+    var said: FileReason?
+    do { try other.prepare() } catch { said = (error as? FileStore.Failure)?.reason }
+    check(said == .cantSave && listing(other.destination).isEmpty, "a folder on one chosen before: refused before any byte, as what cannot be saved")
+}
 check(FileStore.failure(ENOSPC) == .noRoom && FileStore.failure(EDQUOT) == .noRoom, "a full volume or quota: noRoom")
 check(FileStore.failure(EACCES) != .noRoom && FileStore.failure(EACCES).reason == .cantSave, "anything else: cantSave")
 check(FileStore.Failure.damaged.reason == .damaged && FileStore.Failure.noRoom.reason == .noRoom, "each failure's reason")
