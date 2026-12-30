@@ -64,6 +64,8 @@ struct Outcome {
     var failed: RemoteConnector.Failed?
     var seconds = 0.0
 }
+/// Every dial made here, kept as the app keeps a pairing's until the Mac has answered: its limit comes while it is there.
+var dials: [RemoteConnector] = []
 /// One pairing dial of `candidates`, up to `limit` seconds: how it ended, or neither.
 func pair(_ candidates: [RemoteDialPolicy.Candidate], attempt: Double = 1, cancelAfter: Double? = nil, limit: Double = 8) -> Outcome {
     var out = Outcome()
@@ -71,10 +73,10 @@ func pair(_ candidates: [RemoteDialPolicy.Candidate], attempt: Double = 1, cance
     let dial = RemoteConnector(candidates: candidates, mode: .pairing(pin: mac.fingerprint), identity: device, queue: queue, pairingAttempt: attempt)
     dial.onWinner = { out.won = $0; out.seconds = ProcessInfo.processInfo.systemUptime - began; done.signal() }
     dial.onFailed = { out.failed = $0; out.seconds = ProcessInfo.processInfo.systemUptime - began; done.signal() }
+    dials.append(dial)
     dial.start()
     if let cancelAfter { queue.asyncAfter(deadline: .now() + cancelAfter) { dial.cancel() } }
     _ = done.wait(timeout: .now() + limit)
-    withExtendedLifetime(dial) {}
     return queue.sync { out }
 }
 
