@@ -838,7 +838,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Sill.app's alone), `DeviceNote` (#472, 2026-12-21: a paired device's own line in this log, `ClientStats.note`; pure,
   `Tests/checks/device-note`), `CommandLineArguments` (the reading of a program's arguments from one table, SillHost's
   `HostArgument` and Sill.app's `AppArgument`: what is refused, in which order, and `--help`'s text; pure,
-  `Tests/checks/cli-arguments`), `VirtualDisplaySelfTest`
+  `Tests/checks/cli-arguments`), `PickMeanwhile` (2026-12-30: a pick while the Mac still changes to another one
+  waits, the newest wins; pure, `Tests/checks/pick-meanwhile`), `VirtualDisplaySelfTest`
   (`--virtual-display-selftest`), `Stats` (1 s lines while active, 30 s
   heartbeat when idle), `SourceChange` (the log's line each time the streamed
   source changes, what it was, what it became and why, #532 for #346; written
