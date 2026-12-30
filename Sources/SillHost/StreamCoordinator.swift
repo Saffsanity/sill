@@ -297,7 +297,8 @@ package final class StreamCoordinator {
         }
     }
     private var rectCache: (id: CGWindowID, rect: CGRect, at: CFAbsoluteTime)?
-    private var pendingLaunch: String?
+    /// The app a device opened last, whose first window streams once it shows (LaunchedApp: for how long, and what ends it).
+    private var pendingLaunch: LaunchedApp?
     private var switching = false
     /// The stage generation whose latest catalog look still needs judging. Kept across a switch,
     /// but discarded when that stage is released or replaced.
@@ -544,6 +545,7 @@ package final class StreamCoordinator {
     private var startingAgain: StreamSource?
     /// Its reason, for the log's line (SourceChange).
     private var pickArrivedWhy: SourceChange.Why?
+    private var pickArrivedAt: CFAbsoluteTime = 0
     /// The display the Desktop's capture was built on (`desktopCapture`). When the catalog's Desktop
     /// display moves off it (the display a device stepped to plugged in again, a new ID after a sleep),
     /// the Desktop restarts there, so input never lands on a display the devices are not shown.
@@ -1494,6 +1496,7 @@ package final class StreamCoordinator {
                 if count == 0 { self.viewport = nil; self.clientFPS = [:]; self.unwatched = []; self.fitScales = [:] }   // the next device starts from scratch
                 if count == 0 { self.viewports = [:]; self.newestViewport = nil; self.desktopAsker = nil; self.headlessRefusedHz = nil }
                 if count == 0 { self.gestureChords.forget() }                 // and did not open a view it could close
+                if count == 0 { self.pendingLaunch = nil }                    // nor the app the last one opened
                 // On the software encoder, the hardware is checked only while someone watches.
                 if count == 0 { self.stopRecheck() } else { self.devicesPresent(firstArrived: wasEmpty) }
                 // With nobody left, no window comes back at the unlock (LockPolicy.Restore).
@@ -4441,12 +4444,15 @@ package final class StreamCoordinator {
     /// device, or a pick made before the device heard of the close, can still let it land during
     /// a restart that follows the user's pick, and then it is queued like the user's own.
     ///
-    /// `why`: the pick's reason for the log's line (SourceChange): which device, or what opened it.
-    private func handlePick(_ source: StreamSource, why: SourceChange.Why?, caller: String = #function) async {
+    /// `why`: the pick's reason for the log's line (SourceChange): which device, or what opened it. `asked`: when it was made,
+    /// for one that waited its turn.
+    private func handlePick(_ source: StreamSource, why: SourceChange.Why?, asked: CFAbsoluteTime = CFAbsoluteTimeGetCurrent(),
+                            caller: String = #function) async {
         captureRestartPicked(source)        // a pick of something else ends the host's own tries (CaptureRestart)
+        if pendingLaunch?.ends(picked: asked, desktop: source == .desktop, streams: active != .none) == true { pendingLaunch = nil }
         if switching {
             if let r = restartOf ?? startingAgain, source != r || stageHold?.blocksStaging == true {
-                pickArrivedWhileSwitching = source; pickArrivedWhy = why
+                pickArrivedWhileSwitching = source; pickArrivedWhy = why; pickArrivedAt = asked
             }
             return
         }
@@ -4456,7 +4462,7 @@ package final class StreamCoordinator {
             // restart may have begun meanwhile). A later pick has won.
             let mine = picks
             guard await bringOutOfDock(id), picks == mine else { return }
-            await handlePick(source, why: why, caller: caller)
+            await handlePick(source, why: why, asked: asked, caller: caller)
             return
         }
         // A pick of a window the catalog lists is the person's choice of it as it shows now: a tab switch
@@ -4511,7 +4517,7 @@ package final class StreamCoordinator {
             selecting = nil
             restartOf = nil
             var pick = pickArrivedWhileSwitching
-            let pickWhy = pickArrivedWhy
+            let pickWhy = pickArrivedWhy, pickAt = pickArrivedAt
             pickArrivedWhileSwitching = nil
             pickArrivedWhy = nil
             // Requests that arrived mid-switch, applied now that `switching` is clear again (every
@@ -4535,7 +4541,7 @@ package final class StreamCoordinator {
                 // Through the handler's rule again, not straight to `select`: another restart can
                 // start before this Task runs (a viewport's new rate, an encoder hang, a lost
                 // display), and `select` would drop the pick; the rule queues it behind that one.
-                Task { @MainActor in await self.handlePick(pick, why: pickWhy) }
+                Task { @MainActor in await self.handlePick(pick, why: pickWhy, asked: pickAt) }
             } else if viewportArrivedWhileSwitching {
                 viewportArrivedWhileSwitching = false
                 Task { @MainActor in await self.applyViewportToActiveWindow(retryStage: retryStage) }
@@ -6244,6 +6250,10 @@ package final class StreamCoordinator {
         if !desktopLaunches.isEmpty, !switching, !shuttingDown {
             let listed = Set(catalog.infos.map(\.bundleID))
             Task { @MainActor in _ = await self.desktopLaunchesLooked(listed) }
+        }
+        // An app a device opened: its window that showed while the picture was changing, or its wait over.
+        if let app = pendingLaunch, app.looksAgain(now: CFAbsoluteTimeGetCurrent()) {
+            Task { @MainActor in _ = await self.launchedLooked(self.catalog.infos) }
         }
         if !switching, !shuttingDown, case .window(let id) = active, catalog.tabSwaps[id] != nil {
             Task { @MainActor in _ = await self.followTabSwap(for: id) }
@@ -9080,13 +9090,15 @@ package final class StreamCoordinator {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
                 ?? catalog.installedAppURL(for: bundleID) else { return }
         gestureChords.forget()              // the app comes forward, which closes a view a gesture opened
-        pendingLaunch = bundleID
+        pendingLaunch = LaunchedApp(bundleID, at: CFAbsoluteTimeGetCurrent())
         let config = NSWorkspace.OpenConfiguration()
         // The launch itself takes no focus on the Mac. Its first window is then picked for the
         // device (`windowsChanged`), which in regular mode brings it forward like any pick.
         config.activates = false
-        NSWorkspace.shared.openApplication(at: url, configuration: config) { _, error in
-            if let error { print("Launch failed: \(error.localizedDescription)") }
+        NSWorkspace.shared.openApplication(at: url, configuration: config) { [weak self] _, error in
+            guard let error else { return }
+            print("Launch failed: \(error.localizedDescription)")
+            Task { @MainActor in if self?.pendingLaunch?.bundleID == bundleID { self?.pendingLaunch = nil } }
         }
     }
 
@@ -9696,6 +9708,26 @@ package final class StreamCoordinator {
         recheckTask?.cancel()   // ends the held-back loop's sleep; its tail starts a new loop while a device is connected
     }
 
+    /// A look at the windows while an app a device opened has shown none (LaunchedApp): true once its first is picked.
+    private func launchedLooked(_ infos: [WindowInfo]) async -> Bool {
+        guard let app = pendingLaunch else { return false }
+        let w = infos.first(where: { $0.bundleID == app.bundleID && !catalog.away.contains($0.id) })
+            ?? reach(window: nil, app: app.bundleID).flatMap({ id in infos.first { $0.id == id } })     // on no screen: in full screen, say
+        switch pendingLaunch?.look(listed: w != nil, switching: switching, now: CFAbsoluteTimeGetCurrent()) {
+        case .streams?:
+            pendingLaunch = nil
+            guard let w else { return false }
+            await select(.window(w.id), bringForward: true, why: .launched)   // launched from the device to use it: a pick
+            return true
+        case .over?:
+            pendingLaunch = nil
+            print(LaunchedApp.expiredLine(app: appName(app.bundleID)))
+            return false
+        case .waits?, .later?, nil:
+            return false
+        }
+    }
+
     private func windowsChanged(_ infos: [WindowInfo]) async {
         // The pointer's rectangle follows the catalog: the Desktop's display, a window's bounds. So does the touchscreen, to the
         // display the window is on now, so it is there before the next finger lands; never under one (it may be dragging the window).
@@ -9706,12 +9738,7 @@ package final class StreamCoordinator {
         // Locked, with no window streaming: the devices' list has no windows whatever changed, and no
         // launched app's window is picked (LockPolicy).
         if !lockAllowed.windows, !Self.isWindow(active) { return }
-        if let pending = pendingLaunch, let w = infos.first(where: { $0.bundleID == pending && !catalog.away.contains($0.id) })
-            ?? reach(window: nil, app: pending).flatMap({ id in infos.first { $0.id == id } }) {      // on no screen: in full screen, say
-            pendingLaunch = nil
-            await select(.window(w.id), bringForward: true, why: .launched)   // launched from the device to use it: a pick
-            return
-        }
+        if await launchedLooked(infos) { return }
         // Open Apps on the Virtual Desktop: an app waited for has a window on screen now (a pick, where it cannot go there).
         if !desktopLaunches.isEmpty, await desktopLaunchesLooked(Set(infos.map(\.bundleID))) { return }
         if case .window(let id) = active {

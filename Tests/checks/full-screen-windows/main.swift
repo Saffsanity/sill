@@ -646,7 +646,7 @@ check("the list has the windows in the Dock marked, and nothing that streams or 
 check("minimized while it streams: the Desktop, by the host itself, for no device asks while the window is listed",
       host.contains("if catalog.minimized[id] != nil { missingPolls = 0; await select(.desktop, why: .minimized); return }"))
 check("a pick brings it out before anything that streams is touched", host.range(of: "guard await bringOutOfDock(id), picks == mine else { return }").map { a in
-      host[a.upperBound...].prefix(200).contains("await handlePick(source, why: why, caller: caller)") } == true)
+      host[a.upperBound...].prefix(200).contains("await handlePick(source, why: why, asked: asked, caller: caller)") } == true)
 check("the stage makes no display for a window in the Mac's full screen", stage.contains("if placement?.windowID != p.windowID, WindowSizer.isFullScreen(p.element) { throw Failure.inFullScreen }\n\n        // (3)"))
 
 print("\(passes) passed, \(fails) failed; \(looks) looks, \(restarts) pictures made again, \(brought) Spaces brought, \(slidAway) slides away from a full screen")
