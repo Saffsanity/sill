@@ -48,6 +48,8 @@ check(WindowOwn.offScreen(s("News", small), listed: [], windows: [s("Mail - App"
 check(WindowOwn.offScreen(s("Untitled", small), listed: [s("Untitled", beside)], windows: [s("Untitled", beside.offsetBy(dx: -90, dy: 0))]) == nil,
       "its twin on the move across the screen is not it either")
 check(WindowOwn.offScreen(s("New Tab"), listed: [], windows: [s("New Tab"), s("New Tab")]) == nil, "two that could be it: none")
+check(WindowOwn.offScreen(s("Untitled", small), listed: [], windows: [s("Untitled", beside), s("Untitled", small), s("Mail", small)]) == 1,
+      "two of its title: the one at its frame, whatever of another title is there too")
 
 // MARK: Random apps
 
