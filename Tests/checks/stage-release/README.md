@@ -4,10 +4,10 @@
 
 **Also:** the empty display's wait for another pick (`StageWait`, issue #333): ten seconds, which spare 14 of the 16 makes within thirty in Noah's log; each thing that speaks against it (nothing streams, nobody there, locked, no screen of the Mac's, Sill's Desktop display there or asked for, another display's number, macOS having made it the main display); its wiring
 
-**A window from another display:** a window that reaches over Sill's display from another one (#714: hidden by a window manager with a point of it left inside the screen's edge, or a person's own past the edge) told from one an earlier run left there, which alone is moved, what the picked window is lifted over, and one it could not come over put back as Sill's display goes.
-
 **Compiles:** `Sources/SillHost/StageRelease.swift` and `Sources/SillHost/StageWait.swift` (it reads `Sources/SillHost/VirtualStage.swift` and `Sources/SillHost/StreamCoordinator.swift` as text)
 
 The simulated home confirmation also covers a delayed size commit that shifts
 the origin, a position-only restore, a closed or invalidated window, and a
 bounded wait when the requested size cannot be restored.
+
+**A window from another display:** a window that reaches over Sill's display from another one (#714: hidden by a window manager with a point of it left inside the screen's edge, or a person's own past the edge) told from one an earlier run left there, which alone is moved, what the picked window is lifted over, and one it could not come over put back as Sill's display goes.
