@@ -3,7 +3,7 @@ The 254 checks ran strictly one after another: 118 of a CI run's 153 Mac minutes
 
 - **`--jobs N`** runs N checks at once, the longest first (`shard-seconds.tsv`). One is the default, so nothing changes for who does not ask. What a check says, the
   summary, its order and the exit status are those of a run one by one. CI's three Macs ask for 3 each. It goes with neither `--mutants` (time limits of their own) nor `-v`.
-- **Those that judge real time run alone, at the end: 31 of them, not six.** Every check's sources were searched for sleeps, clocks, run loops and listeners, and each read.
+- **Those that judge real time run alone, at the end: 29 of them, not six.** 31 have a clock. Every check's sources were searched for sleeps, clocks, run loops and listeners, and each read.
   Such a check says `alone` once it has compiled: it compiles beside the others, gives up its place, and runs when nothing else compiles or runs. Why not the
   whole check at the end: their compile is most of their time. `virtual-display-api`, on the first list, has a clock of its own and waits on nothing: it runs beside others.
   `combination-keys` and `key-row-layout` only have a clock that stops a run that never ends, and say so. `check-shards` fails a new check that has a clock and says neither.
