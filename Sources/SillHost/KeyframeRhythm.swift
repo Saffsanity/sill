@@ -11,16 +11,17 @@ import Foundation
 ///   at full rate for a keyframe it needs and nobody asked for.
 /// - `leanedSeconds`' worth, as every host made them until 2026-12-30, while a connected device `leans` on them: one that
 ///   cannot ask (from before kind 44), one that records the stream (its video holds the stream's own pictures, and one can only
-///   be jumped to from a keyframe), or one that has waited `patience` for a keyframe, its first among them, so one that was
+///   be jumped to from a keyframe), or one that has waited about 4 s (`patience`) for a keyframe, its first among them, so one that was
 ///   asked for and lost never leaves it without a picture.
 ///
 /// Both count frames, as VideoToolbox does: a still window makes none. Pure: Tests/checks/keyframe-rhythm.
 package struct KeyframeRhythm {
     package static let ownSeconds = 30
     package static let leanedSeconds = 4
-    /// How long a device waits for a keyframe before the encoder makes them at `leanedSeconds`: as long as a device that keeps
-    /// losing frames waits to ask again beside one that keeps up (HomePacing.calmSpacing), so an ask that is due goes first.
-    package static let patience: TimeInterval = 4
+    /// How long a device waits for a keyframe before the encoder makes them at `leanedSeconds`: 4 s by the server's look once a
+    /// second, half a second taken off so a look a moment early never makes it 5. As long as a device that keeps losing frames
+    /// waits to ask again beside one that keeps up (HomePacing.calmSpacing), so an ask that is due goes first.
+    package static let patience: TimeInterval = 3.5
 
     /// The encoder's own interval, in frames (`kVTCompressionPropertyKey_MaxKeyFrameInterval`).
     package static func interval(fps: Int) -> Int { fps * ownSeconds }

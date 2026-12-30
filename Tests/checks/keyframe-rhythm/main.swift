@@ -14,8 +14,8 @@ check(R.interval(fps: 60) == 1800 && R.interval(fps: 120) == 3600 && R.interval(
 check(!R.leans(asks: true, recording: false, waitsSince: nil, now: 100), "a device that can ask, records nothing and waits for nothing leans on none")
 check(R.leans(asks: false, recording: false, waitsSince: nil, now: 100), "one that cannot ask leans on them")
 check(R.leans(asks: true, recording: true, waitsSince: nil, now: 100), "one that records the stream leans on them")
-check(!R.leans(asks: true, recording: false, waitsSince: 96.001, now: 100), "one that has waited under 4 s for a keyframe does not yet")
-check(R.leans(asks: true, recording: false, waitsSince: 96, now: 100), "one that has waited 4 s does")
+check(!R.leans(asks: true, recording: false, waitsSince: 96.501, now: 100), "one that has waited under 3.5 s for a keyframe does not yet")
+check(R.leans(asks: true, recording: false, waitsSince: 96.5, now: 100), "one that has waited 3.5 s does, so the fourth look of the server finds it")
 
 // MARK: The frames as they go in
 
@@ -109,12 +109,12 @@ do {
     check(s.gap(165, 355) > 29, "after it, 30 s again")
 }
 do {
-    // The keyframe a device joins with is lost, and its three retries: it has no picture and nothing asks again.
-    let s = Stream([Device()], fps: 120); s.lost(0, asks: true); s.loses = 4
+    // A device joins a stream that runs: the keyframe asked for it is lost, and its three retries. It has no picture and nothing asks again.
+    let s = Stream([Device(), Device()], fps: 120).run(10.3); s.lost(1, asks: true); s.loses = 4
     for _ in 0..<4 { s.asked = true; s.step() }
     _ = s.run(60)
-    check(s.devices[0].longest > 3.9 && s.devices[0].longest <= 5.1,
-          "a first keyframe lost with its retries: the picture comes after \(s.devices[0].longest) s")
+    check(s.devices[1].longest > 3.9 && s.devices[1].longest <= 5.1,
+          "a first keyframe lost with its retries: the picture comes after \((s.devices[1].longest * 100).rounded() / 100) s")
 }
 do {
     // 2,000 lives: loss, joining, asks lost with their retries, stillness, recordings, other devices beside.
@@ -142,7 +142,7 @@ do {
             for d in s.devices { worst = max(worst, d.longest); if d.needs { stuck += 1 } }
         }
     }
-    check(stuck == 0 && worst <= 5.1, "2,000 random streams, \(lostAsks) asks lost: no device waits longer than \(worst) s of motion for a picture")
+    check(stuck == 0 && worst <= 5.1, "2,000 random streams, \(lostAsks) asks lost: no device waits longer than \((worst * 100).rounded() / 100) s of motion for a picture")
 }
 print("\nkeyframe-rhythm: \(passed) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

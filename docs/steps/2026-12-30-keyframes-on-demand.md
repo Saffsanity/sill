@@ -12,7 +12,7 @@ frame, and 22 to 30 ms in the encoder instead of 9 to 16. Together about 20 to 5
 - After 4 s of frames, exactly as before, while a connected device that takes the picture **leans** on them:
   - it cannot ask for one: from before kind 44 (0.6.0) by its hello, or without a hello (`DeviceGate.asksForKeyframes`);
   - it records the stream (kind 12's `recording`): its video holds the stream's own pictures, and one can only be jumped to from a keyframe;
-  - it has waited 4 s for a keyframe, its first one among them. Until now an asked keyframe that the encoder lost with its three retries was
+  - it has waited about 4 s for a keyframe (the server looks once a second), its first one among them. Until now an asked keyframe that the encoder lost with its three retries was
     made good by the next one of the encoder's own, for a first keyframe and for a device away nothing else asks again.
 
 **Decisions.**
