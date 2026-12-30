@@ -48,7 +48,7 @@ MUTANTS = [
     ("AB42 what was carried is never forgotten", "if Double(bits) >= carried { carried = .infinity }", ""),
     ("AB43 a failed try keeps the wait", "wait = min(Self.mostWait, wait * 2)", ""),
     ("AB44 a failed try goes to what fits", "if let was = before {", "if let was = before, was < 0 {"),
-    ("AB45 over the Quality", "let next = min(top, Int(Double(bits) * Self.up))", "let next = Int(Double(bits) * Self.up)"),
+    ("AB45 over the Quality", "let next = min(top, Int((Double(bits) * Self.up).rounded()))", "let next = Int((Double(bits) * Self.up).rounded())"),
     ("AB46 under the least", "min(top, max(Self.least, Int(min(fit", "min(top, max(0, Int(min(fit"),
     ("AB47 what was bad before a step counts after it", "        bits = new\n        recent = []; good = 0", "        bits = new\n        good = 0"),
     ("AB48 good seconds before a step count after it", "        bits = new\n        recent = []; good = 0", "        bits = new\n        recent = []"),

@@ -150,7 +150,7 @@ struct AutoBitrate: Equatable {
             if Double(bits) >= failed { failed = .infinity; wait = Self.firstWait }
         }
         guard holds, before == nil else { return nil }
-        let next = min(top, Int(Double(bits) * Self.up))
+        let next = min(top, Int((Double(bits) * Self.up).rounded()))
         let near = Double(next) > min(Self.nearFailed * failed, carried)
         guard good >= (near ? wait : Self.calm) else { return nil }
         if near { before = bits }
@@ -178,7 +178,7 @@ struct AutoBitrate: Equatable {
             move = step(to: was, .back(wait: wait))
         } else {
             let fit = read.map { Self.fits(carried: $0, fill: Self.fill, keyframe: load.keyframe, at: Double(ran)) } ?? Self.blind * Double(ran)
-            move = step(to: min(top, max(Self.least, Int(min(fit, Self.atLeast * Double(ran))))), .late(kbps: s.carriedKbps))
+            move = step(to: min(top, max(Self.least, Int(min(fit, Self.atLeast * Double(ran)).rounded()))), .late(kbps: s.carriedKbps))
         }
         move.pause = pause
         return move

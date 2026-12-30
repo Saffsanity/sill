@@ -1,7 +1,7 @@
 # Automatic Bitrate
 
 Noah, 2026-12-28, after the plan for Automatic Frame Rate (docs/auto-frame-rate-plan.md): "What about Automatic Bitrate?" and "Scope it".
-This is the scope: what was measured, the plan, the questions. Nothing is built.
+This is the scope: what was measured, the plan, the questions. Since 2026-12-30 the reading and the rule are built, and nothing uses them ("Built", at the end).
 
 **In three sentences.**
 1. This is the stronger of the two on a slow connection: with the picture's data stepped down to what the connection carries, a pretend link of 10, 5, 3 or 2 Mbit/s shows
@@ -245,3 +245,35 @@ A switch right under Quality, on the device in Settings and on the Mac in Settin
 2. **Build it?** My pick: yes, after the hardware check and after Automatic Frame Rate is in; not for 0.8.
 3. **One slow device softens the picture for every device. All right?** My pick: yes. Quality is shared already, and a second device is rare. The other way is that Automatic waits whenever two devices watch.
 4. **A switch of its own, "Automatic Quality", off at first?** My pick: yes, and you decide about on for everyone once you have seen it on a slow connection, as with the frame rate.
+
+## Built (2026-12-30)
+
+### The hardware encoder's answer (the check above, run 2026-12-28 on an M2 Pro, macOS 27.3.1, the moving picture at 1032 × 1376)
+
+| Change while it runs | Taken? | What the data did |
+|---|---|---|
+| The average alone, 15 to 5 Mbit/s, Retina | yes, no error, no keyframe | 5 within half a second, 4.3 in seconds 3 to 5 |
+| 15 to 1, Retina; 4 to 1, Standard | yes | at 1 from the first quarter second on |
+| Back up: 5 or 1 to 15 | yes | 11 in the first quarter second, then 3 to 13 and swinging for some 4 s. It gave 8.4 of the 15 before any change |
+| The data rate limits, down, with the average or alone | yes, no error | as good as alone, and about a third less than asked |
+| The limits back **up** | no error, and **no effect**: it stayed at 3.3 of 15, at 0.8 of 15 | |
+
+So a step changes the average and nothing else. #485 leaves the limits alone too, for another reason: its author saw errors, which this run did not. A step up is no burst of three times
+here, as the software encoder's was, but it swings; a fifth at a time stays.
+
+### Step 3 before step 2: the rule and the reading (`AutoBitrate`, `LinkReading`; Tests/checks/auto-bitrate)
+
+The check runs the rule against the host's own pacing on made-up links in virtual time. Without the rule the model says what the harness measured with the real server; that is what makes the
+other column worth reading. Pictures a second, and how old the usual one is:
+
+RESULTS
+
+What is not as the plan had it, each found by a run:
+- **Gone is not slow.** The trial took three steps it should not have on a connection gone for 3 s three times, and with "gone, not slow" as the plan words it still fell to 1.1 Mbit/s:
+  the 3 s in which nothing crossed counted as time the connection was slow. A wait of over 0.3 s in which nothing at all was acknowledged is no part of the reading now, and such a second counts for nothing.
+- **What failed stays known.** In the trial a try that held opened the way to the next step at once, so it ran into the same wall every half minute. Now what failed is forgotten only once the bits have been
+  there and held.
+- **A page that hardly changes says nothing.** A good second counts towards a step up only where the stream used 0.4 of its bits; else a page read for half a minute brought back the Quality that the next scroll can't have.
+- **The second reading needs nothing of the device.** The plan has the device say how many bytes it got. It says how many pictures came already, and the Mac knows how large they were.
+- **A keyframe's share** is the last one's, made smaller as the root of the bits.
+
