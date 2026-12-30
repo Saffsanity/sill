@@ -784,6 +784,7 @@ key	Sill.syncOwnNotices	HostSettingsPanel.swift, StreamClient+Files.swift	main	m
 key	Sill.systemSuggestions	HostSettingsPanel.swift, SystemSuggestions.swift	claimed	#774 ios-suggestions	
 key	Sill.tapSuggestions	HostSettingsPanel.swift, LaptopKeyboardView.swift, TapSuggestions.swift	claimed	#773 tap-suggestions	
 key	Sill.textFieldKeyboard	HostSettingsPanel.swift, TextFieldKeyboard.swift	main	main	
+key	Sill.textSize	AaButton.swift	claimed	#834 display-size-stays	
 key	Sill.thisRun	LastCloseKeeper.swift	claimed	#674 cellular-close	
 key	Sill.thumbnailHold	HostSettingsPanel.swift, StreamScreen.swift, ThumbnailHold.swift	0.6.0	main	
 key	Sill.touchController	GamepadPolicy.swift, HostSettingsPanel.swift	main	main	
