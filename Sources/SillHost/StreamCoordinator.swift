@@ -555,6 +555,8 @@ package final class StreamCoordinator {
     /// the last one to report wins. Only ever one a host takes (ViewportBounds); a refused one
     /// leaves it as it was.
     private var viewport: Viewport?
+    /// Whose that is, and whose it is once that device leaves (WindowViewports).
+    private var windowViewports = WindowViewports<ObjectIdentifier>()
     /// When each connection's last "Viewport from … refused" line was printed: one a second at most.
     private var viewportRefusedLineAt: [ObjectIdentifier: CFAbsoluteTime] = [:]
     /// Each connection's last viewport scale, nil for none: Aa going from a scale to Off puts the windows back.
@@ -1391,6 +1393,10 @@ package final class StreamCoordinator {
                     self.screensLeft.left(Self.screenHz(v), asks: v.fps ?? 60, at: CFAbsoluteTimeGetCurrent(), hold: self.desktopLife.graceSeconds)
                 }
                 self.viewports[id] = nil
+                // The window was sized for it: from here on for the one that stays (`viewportPassed`, below).
+                let sizedFor = self.viewport, nextID = self.windowViewports.left(id, looks: { self.asks($0) })
+                let next = nextID.flatMap { self.viewports[$0] }
+                if let next { self.viewport = next }
                 if self.newestViewport == id { self.newestViewport = nil }
                 if self.desktopAsker == id { self.desktopAsker = nil }
                 // The Virtual Desktop's matched device left: its size stays, until the device the make's rule names next
@@ -1449,6 +1455,8 @@ package final class StreamCoordinator {
                 // Darken this Mac's screen: the last session that darkens leaving starts its wait (a dropped connection's
                 // the old cover, run 9).
                 self.darkenSessions(departure: departure)
+                // Before the rate below: its restart, if the window needs one, takes the rate and the flip too.
+                if let next, let nextID { await self.viewportPassed(from: sizedFor, to: next, of: nextID) }
                 // A 120 Hz device left a 60 Hz one behind: come down to its rate. The restart takes
                 // the flip too (select's commit), so a device that leaves costs one.
                 if self.active != .none, self.catalog.clientCount > 1, self.streamRate(for: self.active) != self.fps {
@@ -1492,7 +1500,7 @@ package final class StreamCoordinator {
                 // worked two seconds (HeadlessDesktopPolicy.Watch), devices or not; when the last leaves, after
                 // `select(.none)` has stopped the capture.
                 if count == 0 { self.viewport = nil; self.clientFPS = [:]; self.unwatched = []; self.fitScales = [:] }   // the next device starts from scratch
-                if count == 0 { self.viewports = [:]; self.newestViewport = nil; self.desktopAsker = nil; self.headlessRefusedHz = nil }
+                if count == 0 { self.viewports = [:]; self.windowViewports = WindowViewports(); self.newestViewport = nil; self.desktopAsker = nil; self.headlessRefusedHz = nil }
                 if count == 0 { self.gestureChords.forget() }                 // and did not open a view it could close
                 // On the software encoder, the hardware is checked only while someone watches.
                 if count == 0 { self.stopRecheck() } else { self.devicesPresent(firstArrived: wasEmpty) }
@@ -3223,7 +3231,7 @@ package final class StreamCoordinator {
             let panelChanged = viewport.map {
                 abs($0.width - v.width) > 2 || abs($0.height - v.height) > 2
             } ?? true
-            viewport = v
+            viewport = v; windowViewports.sent(id)
             let before = viewports[id]
             viewports[id] = v; newestViewport = id      // Sill's own display is sized to a device's (VirtualDesktopSize)
             virtualDesktopViewport(v, before: before, from: id)   // the Virtual Desktop follows its matched device's space (rule A)
@@ -3999,6 +4007,22 @@ package final class StreamCoordinator {
         // Nor does the off-console view (Accessibility acts in a session nobody at the device can use).
         guard case .window(let id) = active, lockAllowed.actsOnWindows, let w = catalog.window(id: id) else { return }
         if fitToViewport(w) != nil { await catalog.refreshWindows() }
+    }
+
+    /// The device the streamed window was sized for left, and `viewport` is another's now (WindowViewports): the window takes
+    /// that one's size, as if it had just sent it. With no text size there, and one on the device that left, the window goes back
+    /// to its own frame, as when Aa is turned off.
+    private func viewportPassed(from before: Viewport?, to now: Viewport, of id: ObjectIdentifier) async {
+        let resized = before.map { abs($0.width - now.width) > 2 || abs($0.height - now.height) > 2 } ?? true
+        guard case .window = active, resized || before?.scale != now.scale else { return }
+        print(WindowViewports<ObjectIdentifier>.line(now: deviceName(id: id)))
+        if TextScale.endsFit(from: before?.scale, to: now.scale), restoreFits(keeping: nil) { await catalog.refreshWindows() }
+        if switching {
+            viewportArrivedWhileSwitching = true
+            viewportSizeChangedWhileSwitching = viewportSizeChangedWhileSwitching || resized
+            return
+        }
+        await applyViewportToActiveWindow(retryStage: resized)
     }
 
     /// `--virtual-display`: how big the window should be on the virtual display and how big the
