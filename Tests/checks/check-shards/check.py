@@ -189,6 +189,11 @@ try:
     check(sorted(r[0] for r in rows) == everything and all(len(r) == 4 for r in rows) and all(1.1 < float(r[1]) <= float(r[2]) for r in rows if r[0] == "module"), "and times.tsv has them all", rows)
     wrong = beside("module", BAD="1")
     check(wrong[0] == 1 and "error: no such name" in wrong[1], "what the compiler says and how it ends come through the clock", wrong)
+    # Above, module's compiling outlasts every other check, so it would run last without waiting at all. Here another still
+    # runs when it is compiled (it goes on a second after module's compiler ends, by the log and not by a clock).
+    stand_in("slow", 'say begins slow; for n in $(seq 400); do if grep -q "^ends module" "%s"; then break; fi; sleep 0.05; done; sleep 1; say ends slow; echo ok slow' % log)
+    late = beside("--jobs", "3", "slow", "module")
+    check(late[0] == 0 and late[4][-3:] == ["ends slow", "alone module", "done module"], "one compiled by module.py waits for its turn while another still runs", late[4])
     check(most(beside("--jobs", "3", "a", "b", "c", sills="x \u00b7 0 clients\nx \u00b7 1 client\n")[4]) == 1, "one at a time while a device is connected to this Mac's Sill")
     check(most(beside("--jobs", "3", "a", "b", "c", MEET="3", sills="x \u00b7 1 client\n", age=600)[4]) == 3, "a log nobody has written to for ten minutes counts for nothing")
     stand_in("killed", 'say begins killed; kill -9 $PPID')
