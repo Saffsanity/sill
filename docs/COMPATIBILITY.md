@@ -421,6 +421,9 @@ device keeps working with Macs from the first public build on, or each says why
   whose window list says `deviceTakes` 1 or more, whole each time: `{}` everything, as each connection starts, `sound` false no
   kind 43, `picture` false no kind 1, each until a message leaves it out. A later field that stops something else goes only to a
   host that says 2. An older device never sends it and gets everything; to an older Mac nothing is said and it sends everything.
+- The encoder's own keyframes (KeyframeRhythm, 2026-12-30): nothing on the wire. A host makes one every 30 s of frames, and every
+  4 s of frames, as every host before it did, while a connected device from before 0.6.0 (no kind 44, by its hello's `appVersion`, or
+  no hello) takes the picture, or one says in kind 12 that it is `recording`. So a later device never counts on one within 4 s: it asks.
 - The post-quantum identity (kind 66 `identityProof`, QuantumIdentity.swift, docs/post-quantum-plan.md, step 3), once a public build
   carries it: the hello's and the window list's `pqIdentity`, 1 from a side that proves an ML-DSA-65 key on each connection and reads
   the other's proof, 0 from one whose system has no ML-DSA (before macOS 26 and iOS 26), left out by every build before. Kind 66, both
