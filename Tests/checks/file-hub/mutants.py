@@ -103,6 +103,10 @@ M = [
     ("files received without their folder", F, "folder: names == nil ? nil : i.store.destination)", "folder: nil)"),
     ("a device's transfer not shown as it starts", F, "        if incoming[id] === i, i.receiver.takesParts { publish(i, id: id, .moving) }\n        running()", "        running()"),
     ("an app read as a package", F, "        if v.isApplication == true || v.contentType?.conforms(to: .application) == true { return .app }\n", ""),
+    # Two devices: what one changes, the other is told of (2026-12-30).
+    ("what a round with one device changed seen by all", Y, "        dev.seen = disk.signature()\n        devices[id] = dev\n", "        dev.seen = disk.signature()\n        devices[id] = dev\n        for k in devices.keys where devices[k]?.seen != nil { devices[k]?.seen = dev.seen }\n"),
+    ("a device asked at every look", Y, "            dev.seen = signature\n            if dev.round", "            if dev.round"),
+    ("a round's own changes asked about", Y, "        dev.seen = disk.signature()\n        devices[id] = dev\n", "        dev.seen = 0\n        devices[id] = dev\n"),
     # A device's listings of the Sill Folder, a second apart (the security review of 2026-12-21).
     ("listings as fast as they come", F, "        let wait = folderSync.listWait(id, now: now)\n", "        let wait = 0.0\n"),
     ("the first listing that waits kept, not the newest", F, "        let first = listings.updateValue((t, arrived), forKey: id) == nil\n", "        let first = listings[id] == nil\n        if first { listings[id] = (t, arrived) }\n"),

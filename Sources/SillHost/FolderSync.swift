@@ -65,6 +65,9 @@ package final class FolderSync {
         var afterPerson = false
         /// It waited while the folder was read: its next listing is planned, whatever came or does not read since.
         var readFor = false
+        /// The folder (SyncDisk.signature) as its last round left it, or as it was when it was last asked to list: `look`
+        /// asks again once it is another. Nil before its first plan.
+        var seen: Int?
         /// When its last listing was taken (`listWait`), and the refusal the log last said of it, with when.
         var listedAt: Double?
         var refusal: (why: FileReason, at: Double)?
@@ -75,13 +78,14 @@ package final class FolderSync {
     private(set) var disk: SyncDisk
     private var devices: [ObjectIdentifier: Device] = [:]
     private var connections: [ObjectIdentifier: NWConnection] = [:]
-    private var lastSignature: Int?
     private var timer: DispatchSourceTimer?
     private let testLog: Bool
     /// The folder's new files being read, a slice at a time, for the devices that wait for it (`readFirst`).
     private var reading: (ahead: SyncDisk.Ahead, depth: Int, waiting: Set<ObjectIdentifier>)?
     /// How long a slice reads, in seconds (one file at least). TEST ONLY: the file-hub check's own.
     var slice = 1.0
+    /// How often the folder is looked at. TEST ONLY: the file-hub check's own, set before its first listing.
+    var lookEvery = SyncPolicy.lookEvery
     /// A kind 49 to a device.
     var send: (FileTransfer, NWConnection) -> Void = { _, _ in }
     /// The Mac's files to a device (FileHub's sync offer); false when none was offered (a transfer of that
@@ -104,7 +108,6 @@ package final class FolderSync {
         disk = SyncDisk(folder: new.folder)
         devices = [:]
         reading = nil
-        lastSignature = nil
     }
 
     // MARK: A device's listing
@@ -208,8 +211,8 @@ package final class FolderSync {
             dev.round = nil
             if !dev.afterPerson, round.again || dev.askAfter { dev.askAfter = false; send(.syncAsk, c) }
         }
+        dev.seen = disk.signature()
         devices[id] = dev
-        lastSignature = disk.signature()
         startTimer()
     }
 
@@ -302,7 +305,7 @@ package final class FolderSync {
     private func startTimer() {
         guard timer == nil else { return }
         let t = DispatchSource.makeTimerSource(queue: queue)
-        t.schedule(deadline: .now() + SyncPolicy.lookEvery, repeating: SyncPolicy.lookEvery, leeway: .seconds(1))
+        t.schedule(deadline: .now() + lookEvery, repeating: lookEvery, leeway: .milliseconds(Int(lookEvery * 200)))
         t.setEventHandler { [weak self] in self?.look() }
         timer = t
         t.resume()
@@ -318,11 +321,13 @@ package final class FolderSync {
             if let r = dev.round, r.pulling, !r.offered, now - r.started >= SyncPolicy.pullWait { ended(id, toDevice: false, reason: nil) }
         }
         let signature = disk.signature()
-        guard signature != lastSignature else { return }
-        lastSignature = signature
+        // Each device by what its own last round saw. Until 2026-12-30 one signature stood for all: what a round with one
+        // device changed here counted as seen by every other, which heard of it at its own next listing, up to 5 minutes later.
         for (id, var dev) in devices {
-            if dev.round != nil { dev.askAfter = true; devices[id] = dev }
-            else if let c = connections[id] { send(.syncAsk, c) }
+            guard let seen = dev.seen, seen != signature else { continue }
+            dev.seen = signature
+            if dev.round != nil { dev.askAfter = true } else if let c = connections[id] { send(.syncAsk, c) }
+            devices[id] = dev
         }
     }
 

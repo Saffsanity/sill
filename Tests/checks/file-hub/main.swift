@@ -922,5 +922,60 @@ do {
     check(staged(syncDir).isEmpty, "a quit: nothing left in the Sill Folder's staging folder: \(staged(syncDir))")
 }
 
+// MARK: - Two devices: what one changes, the other is told of (2026-12-30)
+
+do {
+    let r = Rig("two-devices")
+    let pad = connection(), phone = connection()
+    let syncDir = scratch.appendingPathComponent("two-devices-sync", isDirectory: true)
+    try! fm.createDirectory(at: syncDir, withIntermediateDirectories: true)
+    for n in ["a.txt", "b.txt"] { try! Data(n.utf8).write(to: syncDir.appendingPathComponent(n)) }
+    func entry(_ n: String) -> SyncEntry { SyncEntry(name: n, size: UInt64(n.utf8.count), sha256: sha(Data(n.utf8))) }
+    var ctx = FileHub.Context()
+    ctx.folder = r.folder; ctx.sync = true; ctx.syncPlaces = FolderSync.Places.test(syncDir)
+    ctx.peers[ObjectIdentifier(pad)] = FileHub.Peer(name: "Test iPad", paired: true, takesSync: true, key: "two-pad")
+    ctx.peers[ObjectIdentifier(phone)] = FileHub.Peer(name: "Test iPhone", paired: true, takesSync: true, key: "two-phone")
+    r.hub.update(ctx); r.flush()
+    r.hub.queue.sync { r.hub.folderSync.lookEvery = 0.3 }
+    func asks(_ c: NWConnection) -> Int { r.flush(); return r.box.all.filter { $0.0.knownOp == .syncAsk && $0.1 == ObjectIdentifier(c) }.count }
+    func list(_ names: [String], from c: NWConnection) {
+        usleep(1_050_000)       // SyncPolicy.listSpacing
+        r.offer(.syncList(folder: c === pad ? "0123456789abcdef" : "fedcba9876543210", entries: names.map(entry), skipped: 0), from: c)
+    }
+    /// Whether `c` is asked within two seconds (seven looks), and how often by then.
+    func asked(_ c: NWConnection, since n: Int) -> Int { usleep(2_000_000); return asks(c) - n }
+    list(["a.txt", "b.txt"], from: pad); list(["a.txt", "b.txt"], from: phone)
+    let still = (asks(pad), asks(phone))
+    usleep(1_500_000)
+    check(asks(pad) == still.0 && asks(phone) == still.1, "nothing changed: nobody asked")
+    // Deleted on the iPad: the Mac's own copy goes as it plans, and the iPhone hears of it.
+    var before = asks(phone)
+    list(["b.txt"], from: pad)
+    check(!fm.fileExists(atPath: syncDir.appendingPathComponent("a.txt").path), "deleted on the iPad: gone here")
+    eq(asked(phone, since: before), 1, "and the iPhone asked to list, once")
+    list(["a.txt", "b.txt"], from: phone)
+    check(r.last(.syncPlan)?.steps?.map(\.op) == ["remove"], "which deletes it there: \(String(describing: r.last(.syncPlan)?.steps))")
+    list(["b.txt"], from: phone); list(["b.txt"], from: pad)
+    // Added on the iPad, which lists again as soon as it is here, before any look.
+    before = asks(phone)
+    r.hub.queue.sync { }
+    list(["b.txt", "new.txt"], from: pad)
+    r.offer(.syncOffer(transfer: 11, files: [.init(id: 1, name: "new.txt", size: 7, sha256: sha(Data("new.txt".utf8)))]), from: pad)
+    r.part(1, total: 7, offset: 0, Data("new.txt".utf8), from: pad)
+    r.offer(.end(transfer: 11, file: 1, sha256: sha(Data("new.txt".utf8))), from: pad)
+    check(fm.fileExists(atPath: syncDir.appendingPathComponent("new.txt").path), "added on the iPad: here: \(listing(syncDir))")
+    list(["b.txt", "new.txt"], from: pad)
+    check(asked(phone, since: before) >= 1, "and the iPhone asked to list")
+    list(["b.txt"], from: phone)
+    check(r.sent.last { $0.knownOp == .offer }?.files?.map(\.name) == ["new.txt"], "which gets it")
+    // Changed on the Mac: both asked.
+    let was = (asks(pad), asks(phone))
+    try! Data("on the Mac".utf8).write(to: syncDir.appendingPathComponent("mac.txt"))
+    usleep(1_500_000)
+    check(asks(pad) == was.0 + 1, "changed on the Mac: the iPad asked, once (\(asks(pad) - was.0))")
+    r.offer(.refused(transfer: r.sent.last { $0.knownOp == .offer }!.transfer!, reason: .busy), from: phone)
+    check(asks(phone) == was.1 + 1, "the iPhone at the end of its round (\(asks(phone) - was.1))")
+}
+
 print("file-hub: \(checks - failures)/\(checks) checks passed")
 exit(failures == 0 ? 0 : 1)

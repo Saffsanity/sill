@@ -78,8 +78,8 @@ few optional fields. **No new message kind**, so nothing is taken from `next/KIN
   cannot be read there is no listing and no plan: the Mac refuses the round (`cantRead`) or the device sends none, and its
   line says so. The next look that can read goes on. A folder made anew or replaced has another token, so it deletes nothing.
 - **Rounds.** The device lists when a session starts (and the Mac's list says `sync` 1), when the Mac asks
-  (`syncAsk`: its folder changed, or a round's transfers ended), when its own folder changed (looked at every 5 s
-  while connected), and once a minute. One round at a time for each device; a round whose plan is the same as the
+  (`syncAsk`: its folder changed, by this Mac's person or by another device's round, or a round's transfers ended), when
+  its own folder changed (looked at every 5 s while connected), and every 5 minutes. One round at a time for each device; a round whose plan is the same as the
   last two in a row asks for no next round (a file that cannot be read never loops).
 - **New files are read first, a second at a time** (2026-12-25). The Mac's folder is read on the queue that carries every
   file transfer. When it holds files not hashed yet, they are read in slices of about a second (one file at least), the
