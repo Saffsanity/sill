@@ -18,3 +18,10 @@ Verified: `stage-release` (the report's frames on a 1512x982 MacBook, a window l
 type-checks. Not verified: how macOS orders a raised window of an app that is not active on Sill's display, and what macOS and a window
 manager do with a hidden window as Sill's display comes and goes (most of it lies on that display). Both need a real display. The log says
 which happened: "did not come over a … window".
+
+## stage-release's mutants could not run (2026-12-30, evening)
+
+On main the list of stage-release's mutants is broken in two lines: the build with no mutant on leaves StageWait.swift out,
+which the check needs, so nothing was judged; and "W12 another home without its displays" looks for a line by an indent it
+no longer has. Both are mended in the draft that keeps the Virtual Desktop's windows (#853), and this branch takes the same
+two lines, letter for letter, so the two merge without a word. After: stage-release every mutant caught (89 of 89).

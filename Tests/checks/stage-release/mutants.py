@@ -129,7 +129,7 @@ MUTANTS = [
      "            } else if"),
     (SIZER, "W10 the frame as it was read, wherever the displays are", "            case .at(let frame): return frame\n", "            case .at: return readFrame\n"),
     (SIZER, "W11 the displays not read with the window's frame", ",\n                         displays: Self.displaysNow())", ")"),
-    (SIZER, "W12 another home without its displays", ",\n                      displays: displays.isEmpty ? [] : StageRelease.others(WindowSizer.displaysNow(), than: gone ?? kCGNullDirectDisplay))", ")"),
+    (SIZER, "W12 another home without its displays", ",\n                                  displays: displays.isEmpty ? [] : StageRelease.others(WindowSizer.displaysNow(), than: gone ?? kCGNullDirectDisplay))", ")"),
     (STAGE, "W13 a picked window found on Sill's display goes back to it", "            p = p.homed(at: home)\n", ""),
     (STAGE, "W14 where it came to rest kept as bare points", "settled = listed.map { w.placement.homed(at: $0, off: d.displayID) }", "settled = w.placement"),
     (STAGE, "W17 where it came to rest noted with Sill's display", "w.placement.homed(at: $0, off: d.displayID)", "w.placement.homed(at: $0)"),
@@ -138,7 +138,7 @@ MUTANTS = [
 ]
 if sys.argv[1:]: MUTANTS = [m for m in MUTANTS if m[1].split()[0] in sys.argv[1:]]
 plain = os.path.join(OUT, "unmutated")
-subprocess.run(["swiftc", "-O", os.path.join(ROOT, RULE), os.path.join(SP, "main.swift"), "-o", plain], check=True)
+subprocess.run(["swiftc", "-O", os.path.join(ROOT, RULE), os.path.join(ROOT, WAIT), os.path.join(SP, "main.swift"), "-o", plain], check=True)
 r = subprocess.run([plain], capture_output=True, text=True, timeout=600)
 if r.returncode != 0:
     print("the check fails without a mutant, so none is judged:\n" + "\n".join(r.stdout.splitlines()[-5:])); sys.exit(1)
