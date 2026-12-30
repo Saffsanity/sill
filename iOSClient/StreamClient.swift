@@ -1547,6 +1547,8 @@ final class StreamClient: ObservableObject {
     var clipboardChipChange: Int?
     var clipboardChipSpent: (changeCount: Int, shownFor: Double)?
     var clipboardAppActive = UIApplication.shared.applicationState == .active
+    /// The clipboard's change count as this window left the front (ClipboardPolicy.keepsOwnCopy); read only while it is away.
+    var clipboardAtLeaving: Int?
     /// A Paste waiting for the pong that says the Mac has read it (ClipboardPolicy.receiptLength), and
     /// its timeout (`receiptWait`).
     var clipboardReceipt: ClipboardReceipt?

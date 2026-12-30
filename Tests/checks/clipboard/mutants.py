@@ -5,6 +5,7 @@ import os, shutil, subprocess, sys, tempfile
 WT = sys.argv[1]
 HERE = os.path.dirname(os.path.abspath(__file__))
 P = "ClipboardPolicy.swift"
+APP = "iOSClient/StreamClient+Clipboard.swift"      # read by rules.py, never compiled here
 MUTANTS = [
     # The wire.
     ("kind 32 as 33", "StreamMessage.swift", "case clipboard = 32", "case clipboard = 33"),
@@ -217,10 +218,34 @@ MUTANTS = [
     ("the words: the subscription's line never says images", P, 'images ? "Clipboard: \\(device) shares the clipboard, images too." : sharesLine(device: device)',
      'sharesLine(device: device)'),
     ("the words: images' moves unsaid", P, '"Clipboard: \\(device) takes \\(images ? "images too" : "no images") now."', '"Clipboard: \\(device) takes images too now."'),
+    # The device's own copy while Sill's window is not in front.
+    ("the person's own copy replaced", P, "return changeCount != left && changeCount != wrote && !remote()", "return false"),
+    ("the Mac's next copy never written", P, "return changeCount != left && changeCount != wrote && !remote()", "return changeCount != left && !remote()"),
+    ("no copy of the Mac's written away from the front", P, "return changeCount != left && changeCount != wrote && !remote()", "return changeCount != wrote && !remote()"),
+    ("Universal Clipboard's taken for the person's", P, "return changeCount != left && changeCount != wrote && !remote()", "return changeCount != left && changeCount != wrote"),
+    ("a clipboard emptied by iOS kept", P, "guard let left, !empty else { return false }", "guard let left else { return false }"),
+    ("a count that began again is no copy", P, "return changeCount != left && changeCount != wrote && !remote()", "return changeCount > left && changeCount != wrote && !remote()"),
+    ("every write taken", P, "Bool { after != before }", "Bool { true }"),
+    ("asked in front too", APP, "left: sceneInFront ? nil : clipboardAtLeaving", "left: clipboardAtLeaving"),
+    ("a refused write noted as the Mac's", APP, "            return\n        }\n        Self.keepClipboardHandled(", "        }\n        Self.keepClipboardHandled("),
+    ("another window's leaving counts", APP, "        guard displayView.window?.windowScene === scene else { return }\n", ""),
+    ("the window's leaving never heard", APP, "            self?.clipboardLeavesFront(note.object as? UIScene)\n", ""),
     ("the words: images refused uncounted", P, '        if images > 0 { parts.append(', '        if false { parts.append('),
 ]
 caught = 0
 for name, file, old, new in MUTANTS:
+    if file == APP:
+        text = open(os.path.join(WT, APP), encoding="utf-8").read()
+        if text.count(old) != 1:
+            print(f"{name}: NOT APPLIED (pattern found {text.count(old)} times)"); continue
+        with tempfile.TemporaryDirectory() as t:
+            os.makedirs(os.path.join(t, "iOSClient"))
+            open(os.path.join(t, APP), "w", encoding="utf-8").write(text.replace(old, new, 1))
+            r = subprocess.run([sys.executable, os.path.join(HERE, "rules.py"), t], capture_output=True, text=True, timeout=60)
+        failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
+        caught += r.returncode != 0
+        print(f"{name}: " + (f"caught ({failed[0][:100] if failed else r.returncode})" if r.returncode else "NOT CAUGHT"))
+        continue
     with tempfile.TemporaryDirectory() as t:
         src = os.path.join(t, "StreamProtocol"); shutil.copytree(os.path.join(WT, "Sources/StreamProtocol"), src)
         path = os.path.join(src, file); text = open(path).read()

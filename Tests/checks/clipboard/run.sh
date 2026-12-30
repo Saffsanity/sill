@@ -12,3 +12,4 @@ source "$here/../common.sh"
 if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py" "$root"; exit; fi
 swiftc -O -wmo Sources/StreamProtocol/*.swift "$here/main.swift" -o "$out/check"
 "$out/check"
+python3 "$here/rules.py" "$root"
