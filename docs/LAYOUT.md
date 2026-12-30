@@ -2374,7 +2374,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   picture's element, DEBUG `FullScreenDebug`; A27A/F27A), `KeyChords`
   (`KeyModifiers`; a
   shortcut with its modifiers' own keys pressed around it, the Spotlight key's
-  ⌘Space, the trackpad's modifier keys around a click; `ForwardedKeys`, a
+  ⌘Space, the trackpad's modifier keys around a click; `ClickModifiers`, the picture's (`Tests/checks/click-modifiers`); `ForwardedKeys`, a
   hardware key's up after its down, its way (a key, or the text system's)
   decided at the down by `KeyTyping` (`characterUsages`; a letter with Caps Lock
   on carries Shift, `carried`) and, for ⌥ with an ISO keyboard's extra key, by

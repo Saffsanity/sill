@@ -270,6 +270,39 @@ enum KeyChord {
     }
 }
 
+/// What is latched on the key row, around a click made on the picture: a tap, the hold's right click and its drag, the
+/// Pencil's and a mouse's click (InputOverlayView.sendPointer). A click has no place for a modifier, so each latched one's own
+/// key goes down before the button and up after it, as the on-screen trackpad's do (`KeyChord.modifiersDown`, `modifiersUp`).
+/// The latch is spent as the button goes down, as a held cap's is (HeldCap), so one tapped during a drag waits for the next key.
+/// Checked in Tests/checks/click-modifiers.
+struct ClickModifiers {
+    /// The modifiers pressed for the buttons down now.
+    private var held: KeyModifiers = []
+    private var buttons: Set<PointerAction> = []
+
+    /// What goes to the Mac before `action` and after it, and whether it uses the latch. `lands`: the action has a place in the
+    /// picture; a press without one is no click, a release without one still lets the modifiers go. `others`: the modifiers
+    /// a keyboard holds down on the Mac now, whose keys are left alone and which every key here says too, as the Mac
+    /// lets go of one that is left out.
+    mutating func around(_ action: PointerAction, lands: Bool, latched: KeyModifiers, others: KeyModifiers)
+        -> (before: [InputEvent], after: [InputEvent], uses: Bool) {
+        switch action {
+        case .move: return ([], [], false)
+        case .leftDown, .rightDown:
+            guard lands else { return ([], [], false) }
+            defer { buttons.insert(action) }
+            guard buttons.isEmpty else { return ([], [], false) }
+            held = latched.subtracting(others)
+            return (KeyChord.modifiersDown(held, over: others), [], true)
+        case .leftUp, .rightUp:
+            buttons.remove(action == .leftUp ? .leftDown : .rightDown)
+            guard buttons.isEmpty else { return ([], [], false) }
+            defer { held = [] }
+            return ([], KeyChord.modifiersUp(held, over: others), false)
+        }
+    }
+}
+
 /// The portrait key row's esc, tab and arrows, held (#162): a cap's key goes down when a finger lands on
 /// it and comes up when the finger lifts, slides off or is cancelled, so the Mac repeats it while it is
 /// held, after its own Delay Until Repeat and at its Key Repeat Rate, as it repeats a key of its own
@@ -613,6 +646,9 @@ struct ForwardedKeys {
         if swallowed.remove(usage) != nil { return .swallow }
         return ended(usage).map { .send($0) } ?? .text
     }
+
+    /// The modifiers whose own keys are down on the Mac, for a click (ClickModifiers).
+    var modifiersDown: KeyModifiers { KeyModifiers(rawValue: held) }
 
     /// The modifier flags of the modifier keys down on the Mac.
     private var held: UInt64 { down.reduce(0) { $0 | (KeyModifiers.flag(forKey: $1)?.rawValue ?? 0) } }
