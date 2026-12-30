@@ -30,7 +30,7 @@ eq(HomePacing.inFlightKeyframeWait, 4.0, "sibling in-flight keyframe wait matche
 eq(HomePacing.homeLate, 1.0, "the time cap at home: a frame waiting over 1 s is late")
 eq(HomePacing.calmAfter, 2.0, "a device that lost nothing for 2 s keeps up")
 eq(HomePacing.repeatSpacing, 2.0, "a device that keeps losing frames asks at most every 2 s")
-eq(HomePacing.calmSpacing, 4.0, "beside a device that keeps up: 4 s, the encoder's own interval")
+eq(HomePacing.calmSpacing, 4.0, "beside a device that keeps up: 4 s, as many as the encoder made by itself until 2026-12-30")
 eq(HomePacing.quickRepeats, 1, "a one-off may ask once more at 0.25 s before the spacing applies")
 
 // MARK: Requests spacing and sibling in-flight wait
@@ -645,7 +645,7 @@ func simulateHotspot(useNewPacing: Bool) -> (keyframesSent: Int, maxPendingBytes
             if isKey { pacing.keyframeTaken(bytes: bytes, pendingBytes: pending) }
         }
 
-        let isKey = forcedNext || sinceKey >= fps * 4
+        let isKey = forcedNext || sinceKey >= (useNewPacing ? KeyframeRhythm.interval(fps: fps) : fps * 4)
         if isKey { forcedNext = false; sinceKey = 0 } else { sinceKey += 1 }
         let frameBytes = isKey ? 120_000 : 8_000
 
@@ -982,7 +982,7 @@ final class SimDevice {
     var needs = true, first = true
     var pacing = HomePacing()
     var times = Backlog.FrameTimes()
-    var oldestUnacked: Double?
+    var oldestUnacked: Double?, waitsSince: Double?
     var connectedAt = 0.0
     var evicted: (t: Double, why: Backlog.Eviction)?
     var shown: [(t: Double, age: Double)] = []
@@ -1046,19 +1046,21 @@ final class SimDevice {
     func worstAge(_ a: Double, _ b: Double) -> Double { ages(a, b).max() ?? .nan }
 }
 
-/// The host: one encoder for every device (a keyframe the frame after a request, or after `gop` seconds), the catalog
+/// The host: one encoder for every device (a keyframe the frame after a request, or by KeyframeRhythm: every 30 s of
+/// frames, every 4 while a device has waited 4 s for one; `gop`: every so many seconds instead, as before it), the catalog
 /// at connect (`icons` icons and 11 thumbnails) and a thumbnail pass every 6 s, a pong every 0.25 s, the sweep once a
 /// second. `oldRule`: main's home rule at 22ab5a3e (a delta dropped while more than two messages wait asks for a
 /// keyframe at once, and the keyframe is always sent, after parameter sets broadcast to every device); otherwise
 /// HomePacing, Requests and Backlog as StreamServer calls them.
 final class SimHost {
-    let devices: [SimDevice], fps: Double, kf: Int, delta: Int, gop: Double, icons: Int, oldRule: Bool
+    let devices: [SimDevice], fps: Double, kf: Int, delta: Int, gop: Double?, icons: Int, oldRule: Bool
+    var rhythm = KeyframeRhythm(), leaned = false
     var requests = HomePacing.Requests()
-    var askPending = true, lastKey = -100.0
+    var askPending = true, lastKey = -100.0, lastOwn = 0
     var keyframeTimes: [Double] = [], asks: [Double] = [], encoded: [Double] = []
     var stills: [(t: Double, d: Double)] = []
-    init(_ devices: [SimDevice], fps: Double = 60, kf: Int, delta: Int, gop: Double = 4, icons: Int = 119, oldRule: Bool = false) {
-        self.devices = devices; self.fps = fps; self.kf = kf; self.delta = delta; self.gop = gop; self.icons = icons
+    init(_ devices: [SimDevice], fps: Double = 60, kf: Int, delta: Int, gop: Double? = nil, icons: Int = 119, oldRule: Bool = false) {
+        self.devices = devices; self.fps = fps; self.kf = kf; self.delta = delta; self.gop = gop ?? (oldRule ? 4 : nil); self.icons = icons
         self.oldRule = oldRule
     }
     var live: [SimDevice] { devices.filter { $0.evicted == nil } }
@@ -1071,7 +1073,14 @@ final class SimHost {
         return true
     }
     func frame(_ t: Double) {
-        let key = askPending || t - lastKey >= gop
+        let key: Bool
+        if let gop {
+            key = askPending || t - lastKey >= gop
+        } else {
+            key = rhythm.handed(asked: askPending || encoded.isEmpty, leaned: leaned, fps: Int(fps))
+                || encoded.count - lastOwn >= KeyframeRhythm.interval(fps: Int(fps))
+            if key { rhythm.came(); lastOwn = encoded.count }
+        }
         askPending = false
         encoded.append(t)
         if key { lastKey = t; keyframeTimes.append(t); requests.recordKeyframe(now: t) }
@@ -1103,6 +1112,7 @@ final class SimHost {
             switch decision {
             case .send(let ps):
                 if ps { d.hand(100, at: t) }
+                if key { d.waitsSince = nil }
                 d.hand(key ? kf : delta, at: t, frame: true, keyframe: key); d.sent += 1
             case .drop:
                 d.dropped += 1
@@ -1131,6 +1141,8 @@ final class SimHost {
             requests.recordRequest(now: t); asks.append(t); askPending = true
             for d in waiting { d.pacing.requested() }
         }
+        for d in live { d.waitsSince = d.needs ? d.waitsSince ?? t : nil }
+        leaned = live.contains { KeyframeRhythm.leans(asks: true, recording: false, waitsSince: $0.waitsSince, now: t) }
     }
     @discardableResult
     func run(_ seconds: Double) -> SimHost {

@@ -224,9 +224,9 @@ final class HEVCEncoder {
         set(kVTCompressionPropertyKey_ProfileLevel, kVTProfileLevel_HEVC_Main_AutoLevel)
         set(kVTCompressionPropertyKey_AllowFrameReordering, kCFBooleanFalse)      // no B-frames
         // Keyframes are requested on demand (new client, dropped delta, source switch); this is
-        // only a safety interval. Longer intervals cut the periodic IDR hitch; 4 s is the value
-        // every working stream so far has used.
-        set(kVTCompressionPropertyKey_MaxKeyFrameInterval, (fps * 4) as CFNumber)
+        // only a safety interval, and each one is a late frame on every device. `submit` forces them
+        // every 4 s of frames while a device leans on them (KeyframeRhythm).
+        set(kVTCompressionPropertyKey_MaxKeyFrameInterval, KeyframeRhythm.interval(fps: fps) as CFNumber)
         // Not the stream's rate for a hardware session: the engine goes slow after three seconds' worth of frames at the
         // rate it is told (HEVCLevel). The level that rate makes it declare is put right in `handle`.
         set(kVTCompressionPropertyKey_ExpectedFrameRate,
@@ -387,6 +387,11 @@ final class HEVCEncoder {
     /// last one, for the keyframe the first device back asks for, and none is encoded. Set before the first frame.
     var rests: (() -> Bool)?
 
+    /// A connected device leans on the encoder's own keyframes (the server's `keyframesLeanedOn`): every 4 s of frames, else
+    /// every 30 (KeyframeRhythm). Read as each frame goes in. Set before the first frame; a probe's encoder has none.
+    var leanedOn: (() -> Bool)?
+    private var rhythm = KeyframeRhythm()   // under lock
+
     /// Capture queue. Returns at once.
     func encode(_ pixelBuffer: CVPixelBuffer, pts: CMTime) {
         let resting = rests?() == true
@@ -445,6 +450,7 @@ final class HEVCEncoder {
     /// one inside at a time (`EncoderMailbox`).
     private func submit(_ frame: Frame, id: Int) {
         guard var session else { return }
+        let leaned = leanedOn?() == true
         lock.lock()
         let now = CACurrentMediaTime()
         let handOver = mailbox.handOver(id, pts: frame.pts, now: now)
@@ -458,6 +464,8 @@ final class HEVCEncoder {
             self.session = next
             slowState?.swapped(at: now)
         }
+        // A new session starts with a keyframe anyway; forcing it keeps the retry below for it.
+        let forced = handOver.map { rhythm.handed(asked: $0.keyframe || retired != nil, leaned: leaned, fps: fps) } ?? false
         lock.unlock()
         guard let handOver else { return }   // a frame queued just before the watchdog gave up
         if let retired {
@@ -466,7 +474,7 @@ final class HEVCEncoder {
             // session calls back on a thread of its own. Should that handler be descheduled for longer
             // than the new keyframe takes (22–30 ms at 3024×1964), the device would get the old
             // delta after the keyframe that flushed its references, and show nothing new until the
-            // next keyframe (up to 4 s). Completing the old session first waits for that handler to
+            // next keyframe (up to 30 s). Completing the old session first waits for that handler to
             // return (it holds no frame: measured on this Mac's hardware, 0.07–0.13 ms after the
             // handler ends). Never under `lock`, which the handler takes. Were this ever to block
             // for good, this frame's clock, started at its hand-over, still fires the watchdog.
@@ -474,8 +482,6 @@ final class HEVCEncoder {
             Self.retire(retired)
         }
         if handOver.ptsFixed { bump("enc.ptsFixed") }
-        // A new session starts with a keyframe anyway; forcing it keeps the retry below for it.
-        let forced = handOver.keyframe || retired != nil
         let props: CFDictionary? = forced ? [kVTEncodeFrameOptionKey_ForceKeyFrame: true] as CFDictionary : nil
         let pts = handOver.pts
 
@@ -676,7 +682,7 @@ final class HEVCEncoder {
                 let declared = HEVCLevel.declared(width: width, height: height, fps: fps, bitrate: bitrate)
                 ps = ParameterSets(nalUnitHeaderLength: made.nalUnitHeaderLength, sets: made.sets.map { HEVCLevel.rewrite($0, to: declared) ?? $0 })
             }
-            lock.lock(); forcedRetries = 0; lock.unlock()
+            lock.lock(); forcedRetries = 0; rhythm.came(); lock.unlock()
         }
         guard let block = CMSampleBufferGetDataBuffer(sb) else { return }
         let length = CMBlockBufferGetDataLength(block)

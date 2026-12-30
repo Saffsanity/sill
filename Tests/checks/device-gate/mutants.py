@@ -17,6 +17,8 @@ MUTANTS = [
     ("hello line's build not cleaned", "DeviceGate.swift", "let build = SafeText.label(hello.build ?? \"\", limit: 32)", "let build = hello.build ?? \"\""),
     ("a shipped floor above 0", "DeviceGate.swift", "package static let minimumDeviceVersion = \"0\"", "package static let minimumDeviceVersion = \"0.1\""),
     ("a shipped floor that does not parse", "DeviceGate.swift", "package static let minimumDeviceVersion = \"0\"", "package static let minimumDeviceVersion = \"zero\""),
+    ("0.5.1 counted as asking for keyframes", "DeviceGate.swift", "firstToAskForKeyframes = \"0.6\"", "firstToAskForKeyframes = \"0.5\""),
+    ("0.6 counted as not asking", "DeviceGate.swift", "map { version(hello) >= $0 }", "map { version(hello) > $0 }"),
     ("count line always plural", "DeviceGate.swift", "Refused \\(n) more connection\\(n == 1 ? \"\" : \"s\")", "Refused \\(n) more connections"),
 ]
 caught = 0

@@ -114,6 +114,8 @@ enum FakeVT {
     /// with the session's number (the delivery-order case of E7 holds a handler with `Inject`).
     static var beforeHandler: ((Int) -> Void)?
     static var afterHandler: ((Int) -> Void)?
+    /// The last session's own keyframe interval, in frames, as it was told; it makes one that long after the last (E8).
+    static var keyframeInterval = 0
     private static var sessionCount = 0
 
     static func reset(plan p: @escaping (_ session: Int, _ call: Int, _ seq: Int, _ software: Bool) -> Behavior = { _, _, _, _ in .returnAfter(0.009) },
@@ -140,6 +142,7 @@ final class VTCompressionSession {
     let software: Bool
     private let lock = UnfairLock()
     private var callCount = 0
+    private var lastKey = 1
     /// Frames accepted and not out yet, by call number: the surfaces this "encoder" holds.
     private var held: [Int: CVPixelBuffer] = [:]
     private var lastDue: CFTimeInterval = 0
@@ -184,7 +187,12 @@ final class VTCompressionSession {
                 FakeVT.calls.append(call)
                 return FakeVT.serialEngine
             }
-            let key = forced || n == 1
+            let interval = FakeVT.lock.run { FakeVT.keyframeInterval }
+            let key = lock.run { () -> Bool in
+                let key = forced || n == 1 || (interval > 0 && n - lastKey >= interval)
+                if key { lastKey = n }
+                return key
+            }
             let (due, count) = lock.run { () -> (CFTimeInterval, Int) in
                 held[n] = pb
                 var due = now + d
@@ -265,7 +273,10 @@ func VTCompressionSessionCreate(allocator: CFAllocator?, width: Int32, height: I
     compressionSessionOut.pointee = VTCompressionSession(software: software)
     return noErr
 }
-@discardableResult func VTSessionSetProperty(_ session: VTCompressionSession, key: CFString, value: CFTypeRef?) -> OSStatus { noErr }
+@discardableResult func VTSessionSetProperty(_ session: VTCompressionSession, key: CFString, value: CFTypeRef?) -> OSStatus {
+    if CFEqual(key, kVTCompressionPropertyKey_MaxKeyFrameInterval), let n = value as? Int { FakeVT.lock.run { FakeVT.keyframeInterval = n } }
+    return noErr
+}
 @discardableResult func VTCompressionSessionPrepareToEncodeFrames(_ session: VTCompressionSession) -> OSStatus { noErr }
 func VTCompressionSessionEncodeFrame(_ session: VTCompressionSession, imageBuffer: CVImageBuffer, presentationTimeStamp: CMTime,
                                      duration: CMTime, frameProperties: CFDictionary?,

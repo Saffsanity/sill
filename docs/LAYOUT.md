@@ -590,7 +590,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   frames and 4 s beside one that keeps up, a 1 s time cap on what waits and the
   encoder's own keyframe not dropped for a thumbnail pass; pure,
   `Tests/checks/home-pacing`, with a model of a connection in virtual time;
-  docs/steps/2026-11-29-home-pacing.md), `Backlog` (what each connection has
+  docs/steps/2026-11-29-home-pacing.md), `KeyframeRhythm` (when the encoder makes
+  a keyframe nobody asked for: every 30 s of frames, every 4 while a device leans
+  on them; pure, `Tests/checks/keyframe-rhythm`), `Backlog` (what each connection has
   not taken, on every route: when each frame was handed over, `FrameTimes`,
   and who is too far behind and dropped once with one line, 64 MiB queued or
   the oldest frame waiting 10 s at home and 30 s away, beside the drain
