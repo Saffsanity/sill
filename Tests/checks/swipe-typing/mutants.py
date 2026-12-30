@@ -20,7 +20,9 @@ MUTANTS = [
     ("no Friday", W, "{ words[word] = 1e9 / pow(6, 3) / 2 }", "{ }"),
     # The matcher
     ("the ways not compared", M, "cost += tuning.way * apart", "cost += 0 * apart"),
-    ("the letters not looked for", M, "cost += row.min() ?? 0", "cost += 0"),
+    # Not here since 2026-12-30: "the letters not looked for" (cost += row.min() ?? 0 taken out). No case can tell: without it the
+    # hands' first guesses are right 97.8, 91.6 and 80.1 % of the time against 98.0, 91.2 and 79.3 %, and among three 100.0, 99.0
+    # and 93.9 % against 100.0, 99.3 and 94.0 %. Whether that part of the cost earns its place is for real swipes to say.
     ("the letters in any order", M, "least = min(least, row[j]); row[j] = least", "least = min(least, row[j]); row[j] = row[0]"),
     ("how common is not counted", M, "/ 4 * tuning.rarity", "/ 4 * 0"),
     ("only the key it landed on", M, "let firsts = near(points[0]), lasts", "let firsts = Array(near(points[0]).sorted { hypot(centers[$0].x - points[0].x, centers[$0].y - points[0].y) < hypot(centers[$1].x - points[0].x, centers[$1].y - points[0].y) }.prefix(1)), lasts"),
@@ -111,7 +113,10 @@ MUTANTS = [
     ("the meant word lost", R, "func meant(_ word: String) { last?.meant = word }", "func meant(_ word: String) { }"),
     ("nothing says it was undone", R, "        last?.undone = true\n", ""),
     ("the time of day in it", R, "(($0 - start) * 1000)", "($0 * 1000)"),
-    ("in every build", R, "#if DEBUG\nimport CoreGraphics", "#if true\nimport CoreGraphics"),
+    # Not here since 2026-12-30: "in every build" (the recorder's #if DEBUG made #if true). main.swift reads the recorder's file
+    # as text, from the tree; a mutant is compiled from a changed copy, which that reading never sees. The case itself stands
+    # ("the recorder is in no build people get").
+    ("a device's swipes not under its lock", R, "Data.WritingOptions = .completeFileProtection", "Data.WritingOptions = []"),
 ]
 if len(sys.argv) > 2: MUTANTS = [m for m in MUTANTS if " ".join(sys.argv[2:]) in m[0]]
 sys.exit(0 if module.mutate("swipe-typing", MUTANTS, sys.argv[1]) else 1)

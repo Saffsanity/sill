@@ -42,11 +42,16 @@ final class SwipeRecorder {
     /// About 4 MB; no more is written after it.
     static let most = 4_000_000
 
+    /// Under the device's lock. The check's own recorder takes none: a Mac writes no such file while its screen is locked,
+    /// and that is when the checks run by themselves.
+    static let protection: Data.WritingOptions = .completeFileProtection
+
     private let file: URL?
+    private let options: Data.WritingOptions
     private var last: SwipeRecord?
     private let queue = DispatchQueue(label: "sill.swipe-recorder", qos: .utility)
 
-    init(file: URL?) { self.file = file }
+    init(file: URL?, options: Data.WritingOptions = SwipeRecorder.protection) { self.file = file; self.options = options }
 
     func swiped(_ points: [CGPoint], _ times: [Double], centers: [CGPoint]) {
         over()
@@ -62,11 +67,12 @@ final class SwipeRecorder {
         guard let record = last, let file, var line = try? JSONEncoder().encode(record) else { return }
         last = nil
         line.append(0x0A)
+        let options = options
         queue.async {
             let size = (try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int) ?? 0
             guard size < Self.most else { return }
             if size == 0 {
-                try? line.write(to: file, options: .completeFileProtection)
+                try? line.write(to: file, options: options)
                 var kept = file, values = URLResourceValues()
                 values.isExcludedFromBackup = true
                 try? kept.setResourceValues(values)
