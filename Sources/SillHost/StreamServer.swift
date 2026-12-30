@@ -2563,7 +2563,7 @@ final class StreamServer {
                         }
                         if client.linkRead != nil {
                             let usual = AutoBitrate.usual(ageMs: stats.frameAgeMs, rttMs: stats.rttMs)
-                            client.usualAge = usual.map { ($0, now) }
+                            client.usualAge = usual.map { ($0, Date().timeIntervalSince1970) }
                             client.linkReading.reported(pictures: stats.fps, usualMs: usual)
                         }
                         self.onClientStats?(c, stats)
