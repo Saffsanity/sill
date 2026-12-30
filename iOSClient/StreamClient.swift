@@ -461,7 +461,7 @@ final class StreamClient: ObservableObject {
     /// move of its pointer to a new frame's middle (`pointerFrameChanged`), which nobody at the device
     /// made. The device's auto-lock hold reads it (DeviceIdleTimer; DeviceIdlePolicy.Uses.input).
     /// Main thread.
-    private(set) var lastPersonInputAt: Double?
+    private(set) var lastPersonInputAt: Double? { didSet { if let lastPersonInputAt { SwipeHuntPace.handAt = lastPersonInputAt } } }
     /// The start of this session as the person started it, carried across the automatic reconnect's
     /// (DeviceIdlePolicy.sessionStart; systemUptime), for the device's auto-lock hold. Main thread.
     private(set) var personSessionAt: Double?

@@ -63,6 +63,7 @@ MUTANTS = [
     ("a second finger is silent", T, "if way.gate.verdict == .swipe { news.append(.nothing(.twoFingers)) } else { refused[way.touch] = .twoFingers }", "if way.gate.verdict == .swipe { news.append(.nothing(.twoFingers)) }"),
     # How fast the words are asked for
     ("the list waits while he tries", W, "static let afterKey = 0.15", "static let afterKey = 1.0"),
+    ("a moving pointer waits for a question", W, "        key(at: hand)\n", ""),
     ("a typist holds it for ever", W, "guard now < until, now - from < Self.longest else", "guard now < until else"),
     ("a key waits for a question", W, "until = max(until, time + Self.afterKey)", "until = time"),
     ("the list takes the main thread", W, "min(0.5, max(0.008, took * 2))", "0.001"),
