@@ -223,9 +223,12 @@ public struct SyncIndex: Codable, Equatable, Sendable {
     public var deviceFolder: String?
     public var base: [String: String]
     /// What was new on each side at the last round (key → SHA-256 or folder mark: listed there, not agreed on), and so on its
-    /// way to the other one: `settle`. Nil in an index saved before 2026-12-30.
+    /// way to the other one: `settle`. An item that was agreed on and that the side listed no more stands as `gone`: that is
+    /// on its way too. Nil in an index saved before 2026-12-30.
     public var macNew: [String: String]?
     public var deviceNew: [String: String]?
+    /// In `macNew` and `deviceNew`: agreed on, and listed there no more. No SHA-256 is empty, nor is the folder mark.
+    static let gone = ""
 
     public init(macFolder: String? = nil, deviceFolder: String? = nil, base: [String: String] = [:]) {
         self.macFolder = macFolder; self.deviceFolder = deviceFolder; self.base = base
@@ -246,7 +249,13 @@ public struct SyncIndex: Codable, Equatable, Sendable {
         let fromMac = macNew ?? [:], fromDevice = deviceNew ?? [:]
         guard !fromMac.isEmpty || !fromDevice.isEmpty else { return }
         let m = Self.contents(mac, depth: depth), d = Self.contents(device, depth: depth)
-        for k in Set(fromMac.keys).union(fromDevice.keys) where m[k] != d[k] {
+        for k in Set(fromMac.keys).union(fromDevice.keys) {
+            // Gone from one side at the last round, and the other has none now: both let it go, so nothing of it is agreed on
+            // any more, and what a side holds under that name since is new there (renamed back, made again). Without this a
+            // file renamed and renamed back between two rounds read as deleted on the other side, and was removed. While the
+            // other side still lists it, the removal has not crossed, and the plan asks for it again.
+            if fromMac[k] == Self.gone && d[k] == nil || fromDevice[k] == Self.gone && m[k] == nil { base[k] = nil; continue }
+            guard m[k] != d[k] else { continue }
             let crossedOver = d[k] != nil && d[k] == fromMac[k], crossedBack = m[k] != nil && m[k] == fromDevice[k]
             // Both (each has what the other had): which came first is not known, so both are kept.
             if crossedOver != crossedBack { base[k] = crossedOver ? d[k] : m[k] }
@@ -256,11 +265,17 @@ public struct SyncIndex: Codable, Equatable, Sendable {
     /// The round's end: what its plan agreed on, and what is new on each side, for the next one's `settle`.
     public mutating func close(_ plan: SyncPlan, mac: [SyncEntry], device: [SyncEntry], depth: Int = 1) {
         base = plan.base
-        macNew = Self.contents(mac, depth: depth).filter { plan.base[$0.key] != $0.value }
-        var new = Self.contents(device, depth: depth).filter { plan.base[$0.key] != $0.value }
+        let onMac = Self.contents(mac, depth: depth), onDevice = Self.contents(device, depth: depth)
+        var fromMac = onMac.filter { plan.base[$0.key] != $0.value }
+        var fromDevice = onDevice.filter { plan.base[$0.key] != $0.value }
         // The device's copy of a file both changed comes under its new name.
-        for p in plan.pull { new[SyncPaths.key(p.target)] = p.sha256 }
-        deviceNew = new
+        for p in plan.pull { fromDevice[SyncPaths.key(p.target)] = p.sha256 }
+        // What was agreed on and a side lists no more is on its way to the other as well.
+        for k in plan.base.keys {
+            if onMac[k] == nil { fromMac[k] = Self.gone }
+            if onDevice[k] == nil, fromDevice[k] == nil { fromDevice[k] = Self.gone }
+        }
+        macNew = fromMac; deviceNew = fromDevice
     }
 
     /// A listing as the planner reads it: each item's SHA-256, or the folder mark, by key.

@@ -424,6 +424,23 @@ do {
         p = round(&i, [], [e("n.txt", "1")])
         check(p.device.map(\.op) == ["send"], "a folder made anew deletes nothing on the other side: \(p)")
     }
+    // Renamed, and renamed back once that had crossed (found by the stories below, 2026-12-30): the old name was agreed on, its
+    // side listed it no more, and has it again. That is new there; until then it read as deleted on the other side.
+    i = after([k("d.txt"): h("2")], [e("d.txt", "2")], [e("e.txt", "2")])
+    p = round(&i, [e("e.txt", "2")], [e("d.txt", "2")])
+    check(p.device.isEmpty && p.push.isEmpty && p.pull.isEmpty && p.mac == [SyncStep(.rename, "e.txt", to: "d.txt", sha256: h("2"))],
+          "renamed on the device, and back once that had crossed: renamed back on the Mac, deleted nowhere: \(p)")
+    i = after([k("b.txt"): h("1")], [e("e.txt", "1")], [e("b.txt", "1")])
+    p = round(&i, [e("b.txt", "1"), e("e.txt", "4")], [e("e.txt", "1")])
+    check(p.mac.isEmpty && p.device.isEmpty && p.pull.isEmpty && Set(p.push.map(\.name)) == ["b.txt", "e.txt"],
+          "renamed on the Mac, back once that had crossed, and a new file under the name between: both go across, nothing is deleted: \(p)")
+    // Gone from one side and still on the other: the removal has not crossed. It is asked for again, and nothing comes back.
+    i = after([k("x.txt"): h("1")], [], [e("x.txt", "1")])
+    p = round(&i, [], [e("x.txt", "1")])
+    check(p.pull.isEmpty && p.device == [SyncStep(.remove, "x.txt", sha256: h("1"))], "deleted on the Mac and still on the device: asked for again: \(p)")
+    i = after([k("x.txt"): h("1")], [e("x.txt", "1")], [])
+    p = round(&i, [e("x.txt", "1")], [])
+    check(p.push.isEmpty && p.mac == [SyncStep(.remove, "x.txt", sha256: h("1"))], "deleted on the device and still on the Mac: asked for again: \(p)")
     check(Wire.decode(SyncIndex.self, from: Data(#"{"macFolder":"M","deviceFolder":"D","base":{"k":"v"}}"#.utf8)) == SyncIndex(macFolder: "M", deviceFolder: "D", base: ["k": "v"]),
           "an index saved before reads as it was")
     // Folders: made here and there, then deleted or renamed here before the next listing.

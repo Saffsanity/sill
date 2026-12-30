@@ -47,7 +47,13 @@ M = [
      ["let crossedOver = d[k] == fromMac[k] || d[k] == nil && m[k] == fromMac[k]", "crossedOver ? d[k] ?? m[k] : m[k] }"]),
     ("each has what the other had: one of them replaced", S, "            if crossedOver != crossedBack { base[k]", "            if crossedOver || crossedBack { base[k]"),
     ("what was on its way kept through a new folder", S, "{ base = [:]; macNew = nil; deviceNew = nil }", "{ base = [:] }"),
-    ("what was agreed kept as on its way", S, "        macNew = Self.contents(mac, depth: depth).filter { plan.base[$0.key] != $0.value }", "        macNew = Self.contents(mac, depth: depth)"),
+    ("what was agreed kept as on its way", S, "        var fromMac = onMac.filter { plan.base[$0.key] != $0.value }", "        var fromMac = onMac"),
+    # What a side lists no more, and the other has none of now (renamed and renamed back, 2026-12-30).
+    ("what the Mac lists no more not noted", S, "            if onMac[k] == nil { fromMac[k] = Self.gone }\n", ""),
+    ("what the device lists no more not noted", S, "            if onDevice[k] == nil, fromDevice[k] == nil { fromDevice[k] = Self.gone }\n", ""),
+    ("gone on both and still agreed on", S, "m[k] == nil { base[k] = nil; continue }", "m[k] == nil { continue }"),
+    ("gone on the Mac, still on the device, and forgotten", S, "if fromMac[k] == Self.gone && d[k] == nil || fromDevice[k]", "if fromMac[k] == Self.gone || fromDevice[k]"),
+    ("gone on the device, still on the Mac, and forgotten", S, "|| fromDevice[k] == Self.gone && m[k] == nil { base[k] = nil; continue }", "|| fromDevice[k] == Self.gone { base[k] = nil; continue }"),
     ("a conflict's copy saved again reads as changed on both", S, "        for p in plan.pull { new[SyncPaths.key(p.target)] = p.sha256 }\n", ""),
     # Names and paths.
     ("a name not cleaned as it is", S, "        return FileNames.clean(n) == n          //", "        return !n.contains(\"/\")          //"),

@@ -16,3 +16,27 @@ Found by reading (the hunt of 2026-12-30), not reported.
 
 **What checks it** (its first runs were still queued when this was written): `folder-sync` by case and over 6,000 random stories of eight rounds with changes at any moment and files that fail to come: nothing taken
 from a side that was never on the other; one side alone changed, never kept twice, that side never touched. `file-hub`: the two saves through the Mac's own hub.
+
+## Its first runs: a fault in the new rule, and two registry lines (2026-12-30, evening)
+
+The checks named above had not run when this was written. Run that evening, `folder-sync` failed in 3 of the 6,000 stories, and
+`wire-registry` lacked the two new fields' lines (added; all agree).
+
+**The fault.** One person alone renames a file and renames it back, a round between the two. A traced story: the device renames
+d to e, the Mac is told to and does, the device renames e back to d. `settle` saw that the Mac has what was new on the device
+(e) and took it as agreed on. It did not see that d, agreed on before, was listed on the device no more at the last round and is
+on the Mac no more now, so d stayed agreed on. The planner then read both as deletions: d removed on the device, e removed on
+the Mac, the file in both bins. On the Mac's side likewise (renamed b to e, back to b, a new e saved): b was removed from the
+Mac's folder, whose person alone had changed anything. Before this branch such a rename was undone on the side that made it, the
+"came back" this branch is about; so the new rule had a worse case of its own, and its own stories found it.
+
+**The mend.** `close` also notes, for each side, what was agreed on and is listed there no more (`gone`, an empty value in
+`macNew` and `deviceNew`: no new field). `settle` forgets an item that was gone from one side at the last round when the other
+has none of it now: both let it go, whoever took it there, and what a side holds under that name since is new there. While the
+other side still lists it the removal has not crossed, and the plan asks for it again as before. An item missing where it was
+sent still says nothing. The safe side throughout: forgetting what was agreed on can bring a file back, never delete one.
+
+**Checked.** Four cases by hand (renamed and back, from each side; deleted on one side and still on the other, from each side)
+and six mutants, each caught. `folder-sync`: 503,355 checks, none failing, the 6,000 stories among them. `device-files`,
+`file-hub`, `mac-trust`, `sync-notices`, `localization`, `wire-registry`, `repo-rules` hold. Not run here: the other 200
+mutants of folder-sync (hours; the board's job runs them), and no real device.
