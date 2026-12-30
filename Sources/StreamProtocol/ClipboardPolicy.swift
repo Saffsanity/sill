@@ -446,6 +446,21 @@ public enum ClipboardPolicy {
         return text
     }
 
+    /// Whether the clipboard holds what the person copied on this device since Sill's window left the front, which a copy on the
+    /// Mac must not replace: a session goes on out of sight (Stay Connected in the Background, the microphone in a call, another
+    /// window of Sill in front), and the person is in another app. `left`: the change count as the window left, nil while it is
+    /// in front, where the newest copy wins. `wrote`: the count of the Mac's copy Sill last wrote here, which the Mac's
+    /// next one replaces as ever. `empty`: nothing is there to lose (iOS took the Mac's copy away, `deviceExpiry` later).
+    /// `remote`: Universal Clipboard brought it, most often the Mac's own copy; asked last.
+    public static func keepsOwnCopy(left: Int?, changeCount: Int, wrote: Int?, empty: Bool, remote: @autoclosure () -> Bool) -> Bool {
+        guard let left, !empty else { return false }
+        return changeCount != left && changeCount != wrote && !remote()
+    }
+
+    /// Whether iOS took what Sill wrote: every write raises the count. One it did not take is no copy of the Mac's, and
+    /// the person's own that is there still is offered to the Mac at the return.
+    public static func landed(before: Int, after: Int) -> Bool { after != before }
+
     /// The marker an app puts on a copy that holds a secret (a password manager's; nspasteboard.org).
     public static let concealedType = "org.nspasteboard.ConcealedType"
 

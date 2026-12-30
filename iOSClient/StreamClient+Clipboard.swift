@@ -150,9 +150,13 @@ extension StreamClient {
         }
         center.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
             guard let self else { return }
+            self.clipboardLeavesFront(nil)
             self.clipboardAppActive = false
             self.updateClipboardChipClock()
             self.syncNoticeAppChanged(active: false)
+        }
+        center.addObserver(forName: UIScene.willDeactivateNotification, object: nil, queue: .main) { [weak self] note in
+            self?.clipboardLeavesFront(note.object as? UIScene)
         }
         center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
             self?.settleClipboardChip()
@@ -160,6 +164,13 @@ extension StreamClient {
         center.addObserver(forName: UIAccessibility.voiceOverStatusDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.updateClipboardChipClock()
         }
+    }
+
+    /// A window of Sill leaves the front (`scene`; nil: the app, for a picture in no window yet): what the clipboard holds
+    /// as it is this one's is remembered, so what the person copies in another app is told from it (`receiveClipboard`).
+    private func clipboardLeavesFront(_ scene: UIScene?) {
+        guard displayView.window?.windowScene === scene else { return }
+        clipboardAtLeaving = Self.pasteboard.changeCount
     }
 
     // MARK: The subscription
@@ -261,6 +272,16 @@ extension StreamClient {
             return
         }
         let board = Self.pasteboard
+        // Nor while the session goes on out of sight and the person has copied something of their own meanwhile.
+        let before = board.changeCount
+        if ClipboardPolicy.keepsOwnCopy(left: sceneInFront ? nil : clipboardAtLeaving, changeCount: before,
+                                        wrote: Self.clipboardWroteUntil == nil ? nil : clipboardHandled, empty: board.numberOfItems == 0,
+                                        remote: board.contains(pasteboardTypes: [ClipboardPolicy.remoteClipboardType], inItemSet: nil)) {
+            #if DEBUG
+            print("clipboard: a copy from the Mac not written: this window is not in front, and something was copied here since")
+            #endif
+            return
+        }
         var until = Date().addingTimeInterval(ClipboardPolicy.deviceExpiry)
         #if DEBUG
         if let brief = Self.clipboardScriptExpiry { until = Date().addingTimeInterval(brief) }
@@ -268,7 +289,7 @@ extension StreamClient {
         let options: [UIPasteboard.OptionsKey: Any] = [.localOnly: true, .expirationDate: until]
         let wrote: String
         if let text = ClipboardPolicy.deviceWrites(clip, switchOn: Self.clipboardOn, hostClipboard: hostClipboard,
-                                                   lastSent: clipboardSent, changeCount: board.changeCount) {
+                                                   lastSent: clipboardSent, changeCount: before) {
             board.setItems([[UTType.utf8PlainText.identifier: text]], options: options)
             wrote = "\(text.utf8.count) bytes of text"
         } else if let image = ClipboardPolicy.deviceWritesImage(clip, switchOn: Self.clipboardOn, imagesOn: Self.clipboardImagesOn,
@@ -277,6 +298,12 @@ extension StreamClient {
             board.setItems([[type: image]], options: options)
             wrote = "an image of \(image.count) bytes (\(type))"
         } else {
+            return
+        }
+        guard ClipboardPolicy.landed(before: before, after: board.changeCount) else {
+            #if DEBUG
+            print("clipboard: iOS did not take \(wrote) from the Mac")
+            #endif
             return
         }
         Self.keepClipboardHandled(board.changeCount, wroteUntil: until)

@@ -521,6 +521,38 @@ check(P.deviceWrites(echo, switchOn: true, hostClipboard: 1, lastSent: sent, cha
 check(P.deviceWrites(echo, switchOn: true, hostClipboard: 1, lastSent: sent, changeCount: 42) == "mine", "the same text after the clipboard changed: written")
 check(P.deviceWrites(fromMac, switchOn: true, hostClipboard: 1, lastSent: sent, changeCount: 41) == "from the Mac", "other text: written")
 
+// Sill's window not in front (2026-12-30): what the person copied here since it left is not replaced.
+check(!P.keepsOwnCopy(left: nil, changeCount: 8, wrote: nil, empty: false, remote: false), "in front, the newest copy wins")
+check(!P.keepsOwnCopy(left: 5, changeCount: 5, wrote: nil, empty: false, remote: false), "away, nothing copied here since: the Mac's is written, as ever")
+check(P.keepsOwnCopy(left: 5, changeCount: 6, wrote: nil, empty: false, remote: false), "away, an address copied in Messages stands")
+check(P.keepsOwnCopy(left: 5, changeCount: 6, wrote: 4, empty: false, remote: false), "also after a copy of the Mac's from before")
+check(!P.keepsOwnCopy(left: 5, changeCount: 6, wrote: 6, empty: false, remote: false), "away, the Mac's own copy is replaced by its next")
+check(P.keepsOwnCopy(left: 5, changeCount: 7, wrote: 6, empty: false, remote: false), "but not what the person copied after it")
+check(!P.keepsOwnCopy(left: 5, changeCount: 7, wrote: 6, empty: true, remote: false) && !P.keepsOwnCopy(left: 5, changeCount: 2, wrote: nil, empty: true, remote: false), "nothing there, nothing to lose")
+check(P.keepsOwnCopy(left: 5, changeCount: 1, wrote: nil, empty: false, remote: false), "a count that began again is a copy too")
+check(!P.keepsOwnCopy(left: 5, changeCount: 6, wrote: nil, empty: false, remote: true), "what Universal Clipboard brought is the Mac's own, as ever")
+check(P.landed(before: 5, after: 6) && !P.landed(before: 5, after: 5), "a write iOS did not take is no copy of the Mac's")
+do {
+    // 3,000 random stays away: a person who copies, a Mac that copies, copies that expire. Theirs is never replaced, and
+    // while they have copied nothing the clipboard always holds the Mac's newest.
+    var g = SystemRandomNumberGenerator(), lost = 0, missed = 0, kept = 0, written = 0
+    for _ in 0..<3_000 {
+        var count = Int.random(in: 0...50, using: &g), wrote: Int?, empty = Bool.random(using: &g), theirs = false, macs: Int?
+        let left = count
+        for step in 0..<12 {
+            switch Int.random(in: 0...3, using: &g) {
+            case 0: count += 1; empty = false; theirs = true
+            case 1 where wrote == count: empty = true       // the Mac's copy expires
+            default:
+                if P.keepsOwnCopy(left: left, changeCount: count, wrote: wrote, empty: empty, remote: false) { kept += 1; if !theirs { missed += 1 } }
+                else { if theirs, !empty { lost += 1 }; count += 1; wrote = count; empty = false; macs = step; written += 1; theirs = false }
+            }
+            if !theirs, let macs, macs == step, wrote != count { missed += 1 }
+        }
+    }
+    check(lost == 0 && missed == 0 && kept > 1_000 && written > 1_000, "3,000 random stays away: \(kept) copies of the person's own kept, \(lost) lost; \(written) of the Mac's written, \(missed) missed")
+}
+
 // MARK: - The device: the chip
 
 // Every case of the rule: the count below, at and above the one dealt with (or none), what is there, whose it is.

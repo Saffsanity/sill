@@ -92,6 +92,12 @@ dependency, the device through the local package).
   says 1 or more, text not empty and within the cap, and not the text this device sent while its
   clipboard still holds it (its change count unchanged since the send: the Mac's echo, which a host of
   this change never sends, but a later one could).
+  Since 2026-12-30 also not while its window is not in front and the clipboard holds what the person copied here
+  since it left the front (`keepsOwnCopy`; "the person copied" is a change count that is neither the one the window
+  left with nor the Mac's copy Sill last wrote, on a clipboard that is not empty and not Universal Clipboard's): a
+  session goes on out of sight with Stay Connected in the Background, with the microphone in a call, or behind
+  another window of Sill. A write iOS did not take (`landed`: the count did not move) is not noted as the Mac's.
+  Only in Picture in Picture nothing is written at all, as before.
 - **A Paste's receipt** (`receiptLength`, `receiptWait`, after the review): "Sent" only once a ping sent
   after the text comes back, its payload 16 random bytes; none within max(4 s, 4 × the worst round trip),
   "Didn’t reach ‹Mac›. Try Paste again." and the copy not dealt with.
