@@ -1669,7 +1669,7 @@ final class StreamClient: ObservableObject {
     private var videoBytesCounter = 0
     private var keyframeCounter = 0
     private var receivedBytes: Int64 = 0
-    private var frameAgeSamples: [Double] = []   // ms, one per frame
+    private var frameAges = LatencyMath.FrameAges()   // one per frame, and the two clocks
     private var rttSamples: [Double] = []        // ms, one per pong
     /// A running Connection Test's ear on this queue; nil at every other time. On `queue`.
     private var testProbe: ConnectionProbe?
@@ -6117,6 +6117,10 @@ final class StreamClient: ObservableObject {
         LatencyTest.shared?.heard(header, bytes: data.count)       // -SillLatency: the Mac's clock beside this one
         #endif
         testProbe?.heard(header, bytes: data.count)
+        // The small messages the Mac stamps as they leave say how far its clock is from this one (FrameAges).
+        if header.kind == .tick || header.kind == .macPointer {
+            frameAges.heard(stamp: header.timestamp, at: CACurrentMediaTime(), bytes: data.count)
+        }
         switch header.kind {
         case .parameterSets:
             if let ps = ParameterSets(encoded: data) {
@@ -6128,15 +6132,14 @@ final class StreamClient: ObservableObject {
             }
         case .frame:
             // Every frame is a sample, stamped on arrival before the hand-off to the display layer:
-            // the worst frame of a second is the stutter, and one sample in fifteen missed it.
-            // Clocks that disagree can make an age negative; nothing arrives before it was sent, so
-            // that reads as 0, which keeps -1 free on the wire for "no frame this second".
-            let age = (Date().timeIntervalSince1970 - header.timestamp) * 1000
-            if age.isFinite { frameAgeSamples.append(min(max(age, 0), Self.sampleCeilingMs)) }
+            // the worst frame of a second is the stutter, and one sample in fifteen missed it. The
+            // second's end takes the two clocks' distance out of them (FrameAges). An age is never
+            // below 0, which keeps -1 free on the wire for "no frame this second".
+            let arrival = CACurrentMediaTime()
+            frameAges.frame(stamp: header.timestamp, at: arrival, bytes: data.count)
             frameCounter += 1
             videoBytesCounter += data.count
             if header.isKeyframe { keyframeCounter += 1 }
-            let arrival = CACurrentMediaTime()
             framesSinceKeyframe = header.isKeyframe ? 0 : framesSinceKeyframe + 1
             if header.isKeyframe, let ps = lastParameterSets {
                 lastKeyframe = (data, ps, header.timestamp, arrival)   // the tile's picture (ConnectionList); its payload, not a copy
@@ -6574,7 +6577,7 @@ final class StreamClient: ObservableObject {
         videoBytesCounter = 0
         keyframeCounter = 0
         receivedBytes = 0
-        frameAgeSamples.removeAll()
+        frameAges = LatencyMath.FrameAges()
         rttSamples.removeAll()
     }
 
@@ -6588,7 +6591,8 @@ final class StreamClient: ObservableObject {
         let fps = elapsed > 0 ? Int((Double(frameCounter) / elapsed).rounded()) : frameCounter
         let audio = sound.takeSecond()
         let bytesPerSecond = elapsed > 0 ? Double(videoBytesCounter) / elapsed : Double(videoBytesCounter)
-        let stats = LinkStats(fps: fps, frameAge: MedianMax(frameAgeSamples), rtt: MedianMax(rttSamples),
+        let ages = frameAges.close(ping: rttSamples.min().map { $0 / 1000 }, at: now, alike: now - Date().timeIntervalSince1970)
+        let stats = LinkStats(fps: fps, frameAge: MedianMax(ages), rtt: MedianMax(rttSamples),
                               soundBehindMs: audio.map { $0.behindMs ?? -1 }, soundLate: audio?.late,
                               jitterMs: StatsForNerds.jitter(rttSamples),
                               videoBytes: Int(bytesPerSecond.rounded()),
@@ -6597,7 +6601,6 @@ final class StreamClient: ObservableObject {
         frameCounter = 0
         videoBytesCounter = 0
         keyframeCounter = 0
-        frameAgeSamples.removeAll(keepingCapacity: true)
         rttSamples.removeAll(keepingCapacity: true)
         if let rtt = stats.rtt { worstRecentRttMs = Double(rtt.max) }
         sound.rtt(median: stats.rtt?.median)

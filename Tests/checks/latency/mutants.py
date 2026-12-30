@@ -69,6 +69,21 @@ MATH = [
     ("M36 a clock set not said", "moved ? \"The clocks", "!moved ? \"The clocks"),
     ("M37 what was not read not said", "if r.unread > 0 {", "if r.unread > 1_000 {"),
     ("M38 the last round trip", ".round = min(seconds[Int(at.rounded(.down))]?.round ?? .infinity, took)", ".round = took"),
+    ("A1 the clocks taken as set alike, as before", "let offset = best?.estimate.offset ?? alike", "let offset = alike"),
+    ("A2 the whole ping for the way here", "offset: q.at - q.stamp - ping / 2, error", "offset: q.at - q.stamp - ping, error"),
+    ("A3 none of it", "offset: q.at - q.stamp - ping / 2, error", "offset: q.at - q.stamp, error"),
+    ("A4 the newest comparison, a full link's too", ": new.error <= off { best", ": true { best"),
+    ("A5 the first comparison for good", ": new.error <= off { best", ": best == nil { best"),
+    ("A6 one second that contradicts believed", "if contradicts ? doubted : new", "if contradicts ? true : new"),
+    ("A7 a clock set never believed", "if contradicts ? doubted : new", "if contradicts ? false : new"),
+    ("A8 the last small message, not the quickest", "            if let q = quickest, q.at - q.stamp <= at - stamp { return }\n", ""),
+    ("A9 the slowest", "q.at - q.stamp <= at - stamp { return }", "q.at - q.stamp >= at - stamp { return }"),
+    ("A10 a large frame taken for a quick one", "guard bytes < Self.small, (at - stamp).isFinite else { return }", "guard (at - stamp).isFinite else { return }"),
+    ("A11 an age below 0", "min(max(($0 - offset) * 1000, 0), Self.most)", "min(($0 - offset) * 1000, Self.most)"),
+    ("A12 an endless one", "min(max(($0 - offset) * 1000, 0), Self.most)", "max(($0 - offset) * 1000, 0)"),
+    ("A13 a second's frames told again", "            arrivals.removeAll(keepingCapacity: true)\n", ""),
+    ("A14 seconds, not milliseconds", "max(($0 - offset) * 1000, 0)", "max($0 - offset, 0)"),
+    ("A15 a stamp that is no time", "            guard (at - stamp).isFinite else { return }\n            arrivals", "            arrivals"),
 ]
 only = sys.argv[1:]
 caught = ran = 0

@@ -6,7 +6,8 @@ import StreamProtocol
 /// The arithmetic of the latency test (docs/latency-plan.md): the Mac's clock on this device's, a run's pictures and taps as one
 /// figure and its parts, and the words that say them. LatencyTest feeds it.
 ///
-/// The Connection Test reads the Mac's clock by it too (`Clock`, `Spread`), so it is in every build.
+/// The Connection Test reads the Mac's clock by it too (`Clock`, `Spread`), and so does every session, for the age of its frames
+/// (`FrameAges`), so it is in every build.
 ///
 /// Pure: Foundation only, with LatencyCode by Tests/checks/latency. Times are seconds: the Mac's are its wall clock's (since
 /// 1970, as every message's header has it), the device's the media clock's (CACurrentMediaTime).
@@ -63,6 +64,69 @@ enum LatencyMath {
         func moved(from a: Double, to b: Double) -> Bool {
             guard let x = estimate(at: a), let y = estimate(at: b) else { return false }
             return abs(x.offset - y.offset) > x.error + y.error + 100e-6 * abs(b - a)
+        }
+    }
+
+    // MARK: The age of a session's frames
+
+    /// How old each frame of a session is as it arrives, in milliseconds: what the stats' "age" is, here and in the Mac's log.
+    ///
+    /// Until 2026-12-30 it was this device's wall clock less the Mac's stamp, so it held how far the two clocks are apart, which
+    /// at home is as much as the delay: in 27 of 100 seconds of motion it read less than half the way there and back, often 0.
+    /// Now the clocks are compared by `Clock`'s rule, once a second, on what is on the wire anyway: the second's quickest small
+    /// message less half its quickest ping. It can be off by that half, no more.
+    ///
+    /// The best comparison of the session is kept, not the newest: while a link is full every message and every ping waits in the
+    /// same queue, and a comparison made then would take half of that wait for the clocks' and hide it from the age. It counts
+    /// for less as time goes, since two clocks drift, and not at all once one of them was set or this device slept: then two
+    /// seconds in a row contradict it. One alone may be a second whose ping came back just before the link filled.
+    ///
+    /// On StreamClient's network queue. Times as above; a frame costs a subtraction and two comparisons.
+    struct FrameAges {
+        /// What two clocks may run apart, a second.
+        static let drift = 100e-6
+        /// A message this small leaves at once and is not itself what takes the time.
+        static let small = 16_384
+        /// A day: beyond it a stamp is no time, and nothing infinite goes on.
+        static let most = 86_400_000.0
+
+        private var best: (estimate: Clock.Estimate, at: Double)?
+        /// The second before contradicted `best`.
+        private var doubted = false
+        /// The second's frames: when each was here less its stamp, and the quickest small message.
+        private var arrivals: [Double] = []
+        private var quickest: (stamp: Double, at: Double)?
+
+        init() {}
+
+        mutating func frame(stamp: Double, at: Double, bytes: Int) {
+            guard (at - stamp).isFinite else { return }
+            arrivals.append(at - stamp)
+            heard(stamp: stamp, at: at, bytes: bytes)
+        }
+
+        /// A message the Mac stamped as it left.
+        mutating func heard(stamp: Double, at: Double, bytes: Int) {
+            guard bytes < Self.small, (at - stamp).isFinite else { return }
+            if let q = quickest, q.at - q.stamp <= at - stamp { return }
+            quickest = (stamp, at)
+        }
+
+        /// The second's end: its frames' ages, and the next one starts. `ping`: its quickest round trip, in seconds; nil for none.
+        /// `alike`: how far this device's clock is from the Mac's if both are set right (its own media clock less its wall clock),
+        /// for a session's first moment, before a ping came back.
+        mutating func close(ping: Double?, at: Double, alike: Double) -> [Double] {
+            if let q = quickest, let ping, ping.isFinite, ping >= 0 {
+                let new = Clock.Estimate(offset: q.at - q.stamp - ping / 2, error: ping / 2 + Clock.drift)
+                let off = best.map { $0.estimate.error + Self.drift * abs(at - $0.at) } ?? .infinity
+                let contradicts = best.map { abs(new.offset - $0.estimate.offset) > new.error + off } ?? false
+                if contradicts ? doubted : new.error <= off { best = (new, at); doubted = false } else { doubted = contradicts }
+            }
+            let offset = best?.estimate.offset ?? alike
+            let ages = arrivals.map { min(max(($0 - offset) * 1000, 0), Self.most) }
+            arrivals.removeAll(keepingCapacity: true)
+            quickest = nil
+            return ages
         }
     }
 

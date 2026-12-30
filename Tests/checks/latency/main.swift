@@ -205,6 +205,103 @@ check(clocks(least: 0.001, back: 0.001, more: 0.001, ahead: 5, set: 0.02).0.move
 check(clocks(least: 0.001, back: 0.001, more: 0.001, ahead: 5, set: -0.02).0.moved(from: 2, to: 28), "and back")
 check(!Clock().moved(from: 1, to: 2), "nothing known: nothing moved")
 
+// MARK: The age of a session's frames
+
+typealias FrameAges = LatencyMath.FrameAges
+/// A session: `rate` frames a second, a tenth of them too large to compare clocks by, 30 ticks and 4 pings a second, over a link
+/// of `there` and `back` seconds and a little chance; the Mac's clock `ahead` of this device's at first and running `fast`.
+/// `queue`: what waits on the way here at a moment; `set`: what the Mac's clock was set by; `slept`: how long this device slept
+/// (its media clock stood still). For each second: the ages told, the true ones, and what the rule until 2026-12-30 told.
+func session(seconds: Int, there: Double, back: Double, ahead: Double, fast: Double = 0, rate: Int = 60, pings: Bool = true,
+             queue: (Double) -> Double = { _ in 0 }, set: (Double) -> Double = { _ in 0 },
+             slept: (Double) -> Double = { _ in 0 }) -> (told: [[Double]], true: [[Double]], old: [[Double]]) {
+    var ages = FrameAges(), told: [[Double]] = [], real: [[Double]] = [], old: [[Double]] = []
+    let epoch = 1.7e9
+    func wall(_ t: Double) -> Double { epoch + t }
+    func mac(_ t: Double) -> Double { epoch + t + ahead + fast * t + set(t) }
+    func media(_ t: Double) -> Double { 5000 + t - slept(t) }
+    func chance() -> Double { -log(Double.random(in: 1e-9...1, using: &random)) * 0.0004 }
+    for s in 0..<seconds {
+        var truth: [Double] = [], before: [Double] = [], least = Double.infinity
+        for i in 0..<rate {
+            let t = Double(s) + Double(i) / Double(rate), way = there + queue(t) + chance() + (i % 10 == 0 ? 0.006 : 0)
+            ages.frame(stamp: mac(t), at: media(t + way), bytes: i % 10 == 0 ? 60_000 : 9_000)
+            truth.append(way * 1000)
+            before.append(max(0, (wall(t + way) - mac(t)) * 1000))
+        }
+        for i in 0..<30 { let t = Double(s) + Double(i) / 30; ages.heard(stamp: mac(t), at: media(t + there + queue(t) + chance()), bytes: 0) }
+        if pings { for i in 0..<4 { let t = Double(s) + Double(i) / 4; least = min(least, there + back + queue(t) + chance()) } }
+        let end = Double(s + 1)
+        told.append(ages.close(ping: pings ? least : nil, at: media(end), alike: media(end) - wall(end)))
+        real.append(truth); old.append(before)
+    }
+    return (told, real, old)
+}
+func middle(_ a: [Double]) -> Double { a.sorted()[a.count / 2] }
+/// How far the told ages are from the true ones, at the most, over some seconds.
+func furthest(_ s: (told: [[Double]], true: [[Double]], old: [[Double]]), from: Int = 0, to: Int? = nil) -> Double {
+    (from..<(to ?? s.told.count)).map { n in zip(s.told[n], s.true[n]).map { abs($0 - $1) }.max()! }.max()!
+}
+do {
+    // Home, 3 ms each way, the Mac's clock 5 ms ahead: every age read 0.
+    let home = session(seconds: 60, there: 0.003, back: 0.003, ahead: 0.005)
+    check(middle(home.old[30]) == 0 && middle(home.true[30]) > 3, "the rule before told 0 for \(middle(home.true[30])) ms")
+    check(furthest(home) < 1.5, "this one is right to \(furthest(home)) ms")
+    check(home.told.allSatisfy { $0.count == 60 }, "one age a frame")
+}
+for ahead in [-7200.0, -0.04, 0, 0.0045, 3, 34_560_000.0] {
+    for (there, back) in [(0.0005, 0.0005), (0.002, 0.008), (0.008, 0.002), (0.030, 0.032)] {
+        let s = session(seconds: 20, there: there, back: back, ahead: ahead)
+        check(furthest(s) <= (there + back) * 500 + 1.5, "the clocks \(ahead) s apart, \(there * 1000) and \(back * 1000) ms: off by \(furthest(s)) ms, half the way there and back at most")
+    }
+}
+do {
+    let s = session(seconds: 600, there: 0.003, back: 0.003, ahead: 0.02, fast: 40e-6)
+    check(furthest(s) < 3.5, "ten minutes with clocks that run 40 millionths apart: \(furthest(s)) ms")
+    // A full link: 300 ms wait on the way here for half a minute, for every message and every ping's answer.
+    let full = session(seconds: 60, there: 0.003, back: 0.003, ahead: 1, queue: { (20..<50).contains($0) ? 0.3 : 0 })
+    check(furthest(full) < 6 && middle(full.told[45]) > 297, "a link that is full reads its whole wait: \(middle(full.told[45])) of \(middle(full.true[45])) ms")
+    // The Mac's clock set, forward and back.
+    for by in [0.5, -0.5] {
+        let set = session(seconds: 40, there: 0.003, back: 0.003, ahead: 0, set: { $0 >= 15 ? by : 0 })
+        check(furthest(set, to: 15) < 1.5 && furthest(set, from: 17) < 1.5, "the Mac's clock set by \(by) s: right again in the second second after (\(furthest(set, from: 17)) ms)")
+    }
+    let asleep = session(seconds: 40, there: 0.003, back: 0.003, ahead: 0, slept: { $0 >= 15 ? 3600 : 0 })
+    check(furthest(asleep, from: 17) < 1.5, "this device slept an hour: \(furthest(asleep, from: 17)) ms")
+    // Nothing to compare by: what was told before.
+    let bare = session(seconds: 5, there: 0.003, back: 0.003, ahead: -0.01, pings: false)
+    check(zip(bare.told, bare.old).allSatisfy { zip($0, $1).allSatisfy { near($0, $1, 0.001) } }, "no ping back yet: the two clocks taken as set alike, as before")
+    // A second whose ping came back before the link filled and whose only small message came after: alone it changes nothing.
+    var b = FrameAges()
+    func second(_ n: Double, way: Double, ping: Double) -> Double? {
+        b.frame(stamp: 1000 + n, at: n + way, bytes: 100)
+        return b.close(ping: ping, at: n + 1, alike: 0).first
+    }
+    let mixed = [second(0, way: 0.003, ping: 0.006), second(1, way: 0.303, ping: 0.006), second(2, way: 0.303, ping: 0.306), second(3, way: 0.003, ping: 0.006)]
+    check(zip(mixed, [3, 303, 303, 3]).allSatisfy { near($0, $1, 0.01) }, "one second that contradicts the others is not believed: \(mixed)")
+    // A second without a small message, or without a ping, keeps what was known.
+    var a = FrameAges()
+    a.heard(stamp: 100, at: 10.002, bytes: 0)
+    check(a.close(ping: 0.004, at: 11, alike: -90).isEmpty, "a second without a frame has no age")
+    a.frame(stamp: 130, at: 40.02, bytes: 200_000)
+    let later = a.close(ping: nil, at: 41, alike: -90)
+    check(later.count == 1 && near(later.first, 20, 0.01), "half a minute later, only a large frame: \(later)")
+    a.frame(stamp: .nan, at: 42, bytes: 10); a.frame(stamp: .infinity, at: 42, bytes: 10); a.heard(stamp: .nan, at: 42, bytes: 1)
+    a.frame(stamp: 200, at: 42, bytes: 100_000); a.frame(stamp: -1e300, at: 42, bytes: 100_000)
+    check(a.close(ping: nil, at: 42.5, alike: -90) == [0, FrameAges.most], "nonsense counts for nothing, none is below 0 and none endless")
+    check(a.close(ping: nil, at: 43.5, alike: -90).isEmpty, "each second its own")
+    // Two seconds running with a ping and only a large frame, each 50 ms in the sending. A large frame is no small message: the
+    // clocks are not compared by it, the second time either (one second that contradicts is not believed, two would be).
+    var c = FrameAges()
+    c.heard(stamp: 100, at: 10.002, bytes: 0); c.frame(stamp: 100, at: 10.002, bytes: 100)
+    _ = c.close(ping: 0.004, at: 11, alike: 0)
+    c.frame(stamp: 101, at: 11.052, bytes: 200_000)
+    let once = c.close(ping: 0.004, at: 12, alike: 0)
+    c.frame(stamp: 102, at: 12.052, bytes: 200_000)
+    let twice = c.close(ping: 0.004, at: 13, alike: 0)
+    check(near(once.first, 52, 0.01) && near(twice.first, 52, 0.01), "large frames alone, two seconds running: no clock is set by them: \(once) \(twice)")
+}
+
 // MARK: Many as one
 
 typealias Spread = LatencyMath.Spread
