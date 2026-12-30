@@ -188,6 +188,12 @@ struct PortraitStreamScreen: View {
     var chromeTransition: AnyTransition = .identity
     /// The hidden picture's Show Controls (HiddenPictureElement).
     var showChrome: () -> Void = {}
+    /// The controls pushed away (PushAway): how far they have gone, whether they may be, and what the swipe (its state, travel,
+    /// speed and the room to off the screen) and the handle do (StreamScreen's `pushMoved`, `pushTapped`).
+    let push: PushDrag
+    var pushOffered = false
+    var pushMoved: (UIGestureRecognizer.State, CGFloat, CGFloat, CGFloat) -> Void = { _, _, _, _ in }
+    var pushTapped: (CGFloat) -> Void = { _ in }
 
     private var streamShape: RoundedRectangle { RoundedRectangle(cornerRadius: hidden ? 0 : 12, style: .continuous) }
     /// The Duo's fold across this screen (StreamScreen, iOS 27.1): where the halves split.
@@ -308,8 +314,19 @@ struct PortraitStreamScreen: View {
                         .allowsHitTesting(standIn == nil)
                         .accessibilityHidden(while: standIn != nil)
                         .frame(height: size.height - split.controls)
+                        .modifier(PushedControls(push: push, way: .down))
                         .transition(chromeTransition)
                 }
+            }
+
+            // The controls pushed off the foot of the screen (PushAway), as on a phone: from the handle over the window bar, or
+            // the bar. Not while a keyboard, iOS's or Sill's own, stands in their place.
+            if pushOffered, !hidden, !preview, !keyboardShown, standIn == nil, crease == nil, !laptopKeyboard.shows {
+                let top = split.controls - DuoPosture.paneInset
+                pushAway(pad: CGRect(x: 0, y: top, width: size.width, height: DuoPosture.paneInset + metrics.padTop + metrics.barHeight),
+                         handle: CGRect(x: (size.width - PushAway.tapWidth) / 2, y: top, width: PushAway.tapWidth,
+                                        height: DuoPosture.paneInset + metrics.padTop + (metrics.barHeight - metrics.buttonHeight) / 2),
+                         room: size.height - top, in: size)
             }
 
             if let row = standIn?.row {
@@ -792,27 +809,40 @@ struct PortraitStreamScreen: View {
                     .accessibilityHidden(drawerOpen)
                 if !hidden {
                     phoneRow1(lift.layout, menus: larger && client.menus.hasMenus)
+                        .modifier(PushedControls(push: push, way: .down))
                         .transition(chromeTransition)
                     if !larger {
                         phoneRow2(lift.layout)
                             .opacity(drawerOpen ? 0 : 1)
                             .accessibilityHidden(drawerOpen)
                             .modifier(TuckedAway(tucked: lift.tucked))
+                            .modifier(PushedControls(push: push, way: .down))
                             .transition(chromeTransition)
                     }
                     if keysShown {
                         keyRow(.phone).accessibilityHidden(drawerOpen)
+                            .modifier(PushedControls(push: push, way: .down))
                             .transition(chromeTransition)
                     } else {
                         Color.clear.accessibilityHidden(true)
                     }
                     if TouchPadLayout.Placement.trackpadShown(controllerOn: touchPadOn) {
                         trackpad(verticalSpan: span).accessibilityHidden(drawerOpen)
+                            .modifier(PushedControls(push: push, way: .down))
                             .transition(chromeTransition)
                     } else {
                         Color.clear.accessibilityHidden(true)
                     }
                 }
+            }
+
+            // The controls pushed off the foot of the screen (PushAway): from the gap over row 1, where the handle is, row 1
+            // or the thumbnails; the key row and the trackpad are the Mac's. Not while the keyboard is up.
+            if pushOffered, !hidden, !preview, !keyboardShown {
+                let top = lift.row1.minY - PushAway.phoneGap, foot = larger ? lift.row1.maxY : lift.strip.maxY
+                pushAway(pad: CGRect(x: 0, y: top, width: layout.size.width, height: foot - top),
+                         handle: CGRect(x: (layout.size.width - PushAway.tapWidth) / 2, y: top, width: PushAway.tapWidth, height: PushAway.phoneGap),
+                         room: layout.size.height - top, in: layout.size)
             }
 
             // The drawer and its dim follow row 1 when the keyboard lifts it (Apps leaves the keyboard up).
@@ -826,6 +856,19 @@ struct PortraitStreamScreen: View {
                     .transition(.opacity.lettingGo)
             }
         }
+    }
+
+    /// The handle at `handle` and the swipe that starts in `pad`, going down with the controls, `room` points to off the screen.
+    private func pushAway(pad: CGRect, handle: CGRect, room: CGFloat, in size: CGSize) -> some View {
+        ZStack(alignment: .topLeading) {
+            PushPad(way: .down) { pushMoved($0, $1, $2, room) }
+                .allowsHitTesting(false)
+                .placed(pad, in: size)
+            PushHandle { pushTapped(room) }
+                .placed(handle, in: size)
+        }
+        .modifier(PushedControls(push: push, way: .down))
+        .transition(.opacity.lettingGo)
     }
 
     /// Row 1: the landscape bar's five, in its order, widened to share the row with the key row's
@@ -989,6 +1032,7 @@ struct PortraitStreamScreen: View {
         .overlay { HiddenPictureElement(hidden: hidden, mac: client.macName.isEmpty ? String(localized: "The Mac") : client.macName, show: showChrome) }
         .clipShape(streamShape)
         .overlay(streamShape.strokeBorder(Color.white.opacity(hidden ? 0 : 0.09), lineWidth: 1))
+        .modifier(PushedPicture(push: push, video: client.videoSize))
         .onGeometryChange(for: CGSize.self, of: { $0.size }, action: { if measured { onPanelSize($0) } })
         .tourTarget(.stream)
     }

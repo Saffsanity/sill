@@ -355,6 +355,9 @@ struct StreamScreen: View {
     /// Whether the controls slide in and out with the left edge as they come and go; off for the moment an
     /// interactive swipe in lands, whose preview has brought them in already.
     @State private var chromeSlides = true
+    /// The controls pushed away (PushAway): how far they have gone. Held, not watched (`@State`, as `overlay` is): only the
+    /// controls and the picture watch it.
+    @State private var push = PushDrag()
     /// Sill's window covers the screen (FullScreenEdges; FullScreenPolicy.offered): full screen is offered. While the
     /// controls are hidden a window smaller for a moment still counts (`windowCovers`): since when it is smaller, and the
     /// look at the end of that moment.
@@ -756,6 +759,8 @@ struct StreamScreen: View {
             }
             .onChange(of: layout, initial: true) { _, now in layoutChanged(to: now) }
             .onChange(of: hiddenRoom.size, initial: true) { _, size in hiddenRoomSize = size }
+            // Where the picture goes as the controls are pushed away; on the Duo it goes there after them, as from Settings.
+            .onChange(of: posture.hinge == .unknown ? hiddenRoom : nil, initial: true) { _, room in push.pictureRoom = room }
             .onChange(of: duo, initial: true) { _, now in panels.showing = now }
             // Full Screen on the Duo's cover: the space the Mac is told in place of the picture's own frame.
             .onChange(of: hidden ? coverRoom?.size ?? .zero : .zero, initial: true) { _, size in coverSpace = size }
@@ -2023,8 +2028,10 @@ struct StreamScreen: View {
     /// may start (FullScreenPolicy.hideAllowed). The person's own software keyboard goes with it (a hardware
     /// keyboard's hold stays, and keeps typing to the Mac: HardwareKeyboardPolicy.toggled), and comes back with
     /// the interface. The hint the first few times; VoiceOver hears where the controls went every time.
+    /// `gone`: the controls have been pushed off the screen already (`landPush`), so nothing slides, and a picture that grew
+    /// with them is where it goes.
     @discardableResult
-    private func hideChrome(by how: String, keyboardWasUp: Bool? = nil) -> Bool {
+    private func hideChrome(by how: String, keyboardWasUp: Bool? = nil, gone: Bool = false) -> Bool {
         guard chrome == .shown else { return true }
         guard FullScreenPolicy.hideAllowed(fullScreenSituation) else {
             #if DEBUG
@@ -2035,9 +2042,11 @@ struct StreamScreen: View {
         keyboardBeforeHide = keyboardWasUp ?? keyboardShown
         overlay.putKeyboardAside()
         overlay.textFields.fullScreen = true
-        chromeSlides = true
+        chromeSlides = !gone
         reveal = nil
-        withAnimation(chromeMotion) { chrome = chrome.afterHide; refusedLine = nil }
+        let there = gone && push.grows
+        push.grows = false
+        withAnimation(there ? nil : chromeMotion) { chrome = chrome.afterHide; refusedLine = nil }
         applyShakeToUndo()
         client.noteAction()
         if FullScreenPolicy.showsHint(shownBefore: hintsShown, forced: hintForced) {
@@ -2058,6 +2067,7 @@ struct StreamScreen: View {
         guard chrome != .shown else { return }
         hintFade?.cancel()
         hintFade = nil
+        push.reset()
         withAnimation(chromeMotion) {
             chrome = chrome.afterReveal
             reveal = nil
@@ -2075,6 +2085,75 @@ struct StreamScreen: View {
         #if DEBUG
         print("full screen: shown by \(why)")
         #endif
+    }
+
+    /// The handle or a swipe pushes the controls away (PushAway) while Full Screen would hide them: nothing open over the
+    /// picture, nothing that would bring them straight back. Otherwise there is no handle.
+    private var pushOffered: Bool { chrome == .shown && FullScreenPolicy.hideAllowed(fullScreenSituation) }
+
+    /// A finger pushes the controls (PushPad), `room` points from where they stand to off the screen.
+    private func pushMoved(_ state: UIGestureRecognizer.State, travel: CGFloat, speed: CGFloat, room: CGFloat) {
+        guard chrome == .shown, !push.landing else { return }
+        switch state {
+        case .began, .changed:
+            if state == .began { push.start(room: room) }
+            // Under Reduce Motion the controls stand until the lift, then go as from Settings.
+            if !reduceMotion { push.travel = min(travel, push.room) }
+        case .ended:
+            let goes = PushAway.finishes(travel: Double(travel), speed: Double(speed), room: Double(room))
+            #if DEBUG
+            print(String(format: "push: lifted after %.0f pt at %.0f pt/s of %.0f pt: the controls %@ (they go past %.0f pt)",
+                         travel, speed, room, goes ? "go" : "come back", PushAway.distance(room: Double(room))))
+            #endif
+            if goes { landPush(by: "a swipe on them") } else { pushBack() }
+        default:
+            pushBack()
+        }
+    }
+
+    /// The handle tapped.
+    private func pushTapped(room: CGFloat) {
+        guard chrome == .shown, !push.landing else { return }
+        push.start(room: room)
+        landPush(by: "their handle")
+    }
+
+    /// The controls the rest of the way out, the picture into the room they leave, and then full screen's layout in its place.
+    private func landPush(by how: String) {
+        guard FullScreenPolicy.hideAllowed(fullScreenSituation) else {
+            pushBack()
+            refuseHide()
+            return
+        }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        guard !reduceMotion else {
+            push.reset()
+            hideChrome(by: how)
+            return
+        }
+        push.landing = true
+        chromeSlides = false
+        withAnimation(.easeOut(duration: PushAway.landSeconds(progress: push.progress))) {
+            push.travel = push.room
+        } completion: {
+            guard push.landing else { return }          // brought back meanwhile (`showChrome`)
+            guard hideChrome(by: how, gone: true) else {
+                pushBack()
+                refuseHide()
+                return
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(0.4))
+                push.reset()
+                chromeSlides = true
+            }
+        }
+    }
+
+    /// The controls back where they stood.
+    private func pushBack() {
+        push.landing = false
+        withAnimation(chromeMotion) { push.travel = 0 } completion: { if push.travel == 0 { push.reset(); chromeSlides = true } }
     }
 
     /// iOS's Shake to Undo for the app: off only while the interface is hidden and a shake is Sill's
@@ -2809,6 +2888,7 @@ struct StreamScreen: View {
                        toggleKeyboard: { overlay.toggleKeyboard() },
                        setSettings: { setSettings($0, restoreKeyboard: $1) },
                        menusOpened: menusOpened, menusClosed: menusClosed)
+                    .modifier(PushedControls(push: push, way: .up))
                     .transition(chromeTransition)
             }
             contentArea(screen: screen, hidden: hidden, room: room, preview: preview, hole: hole, edgeToEdge: edgeToEdge, discTop: discTop)
@@ -2821,6 +2901,27 @@ struct StreamScreen: View {
                                                                             windowMenu: $windowMenu, keyboardShown: keyboardShown,
                                                                             toggleKeyboard: { overlay.toggleKeyboard() })))
                 #endif
+        }
+        // The bar pushed off the top (PushAway): from anywhere on it, or by the handle at its foot, which takes a tap in the margin
+        // its buttons leave there and the one round the picture. Its fade is its own: the picture never moves with it.
+        .overlay(alignment: .top) {
+            ZStack(alignment: .top) {
+                if pushOffered, !hidden, !preview {
+                    let foot = (bar.height - bar.buttonHeight) / 2, room = bar.height + (shownInsets?.top ?? 0) + 8
+                    PushPad(way: .up) { pushMoved($0, travel: $1, speed: $2, room: room) }
+                        .frame(height: bar.height + 8)
+                        .allowsHitTesting(false)
+                        .overlay(alignment: .bottom) {
+                            // The pill in the black between the bar and the picture, as upright: on the bar the thumbnails'
+                            // badges, 4 pt from its foot, would scroll under it. On the bar where the picture leaves no black.
+                            PushHandle(lowered: edgeToEdge ? -4 : foot / 2) { pushTapped(room: room) }
+                                .frame(width: PushAway.tapWidth, height: foot + 8)
+                        }
+                        .modifier(PushedControls(push: push, way: .up))
+                        .transition(.opacity.lettingGo)
+                }
+            }
+            .animation(.easeOut(duration: 0.18), value: pushOffered)
         }
     }
 
@@ -2859,6 +2960,8 @@ struct StreamScreen: View {
                              hidden: hidden, room: room, aaInBar: aaInBar, preview: preview, tour: TourPolicy.clearsLaptopKeyboard(tour), tourReads: tour != nil, laptopPlace: laptopPlace,
                              chromeTransition: chromeTransition,
                              showChrome: { showChrome(by: "an assistive technology") },
+                             push: push, pushOffered: pushOffered,
+                             pushMoved: { pushMoved($0, travel: $1, speed: $2, room: $3) }, pushTapped: { pushTapped(room: $0) },
                              openSettingsAt: { openSettings(at: $0) })
     }
 
@@ -2959,6 +3062,7 @@ struct StreamScreen: View {
                                             show: { showChrome(by: "an assistive technology") }) }
             .clipShape(streamShape(square))
             .overlay(streamShape(square).strokeBorder(Color.white.opacity(square ? 0 : 0.09), lineWidth: 1))
+            .modifier(PushedPicture(push: push, video: client.videoSize))
             .tourTarget(.stream)
             .padding(.top, discTop)
             // The panel itself, inside the padding below, with what it gives iOS's disc: the size the host fits the Mac window to.

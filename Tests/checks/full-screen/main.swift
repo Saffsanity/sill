@@ -472,7 +472,58 @@ check(streamScreen.contains("            onCoverage: { windowCovers($0) },") && 
 check(streamScreen.contains("            try? await Task.sleep(for: .seconds(FullScreenPolicy.windowBears))\n            if !Task.isCancelled { windowCovers(false) }"),
       "…and is looked at again at the end of the moment")
 check(streamScreen.contains("            if !hideChrome(by: \"Settings › Full Screen\", keyboardWasUp: keyboard) { refuseHide() }")
-      && streamScreen.components(separatedBy: "refuseHide()").count == 3, "Settings › Full Screen says why it hid nothing; Start in Full Screen, which waits its turn, never does")
+      && streamScreen.components(separatedBy: "refuseHide()").count == 5, "Settings › Full Screen and the controls pushed away say why they hid nothing; Start in Full Screen, which waits its turn, never does")
+
+// MARK: - The controls pushed away (PushAway)
+
+check(PushAway.travel(y: 40, way: .down) == 40 && PushAway.travel(y: -40, way: .down) == 0, "under an upright picture they go down, never up")
+check(PushAway.travel(y: -40, way: .up) == 40 && PushAway.travel(y: 40, way: .up) == 0, "the bar on its side goes up, never down")
+check(PushAway.begins(vx: 0, vy: 200, way: .down) && !PushAway.begins(vx: 0, vy: -200, way: .down), "a finger setting off down pushes the ones that go down")
+check(PushAway.begins(vx: 0, vy: -200, way: .up) && !PushAway.begins(vx: 0, vy: 200, way: .up), "…and up, the bar")
+check(!PushAway.begins(vx: 200, vy: 60, way: .down) && !PushAway.begins(vx: -200, vy: 60, way: .down), "along the thumbnails scrolls them, either way")
+check(!PushAway.begins(vx: 100, vy: 100, way: .down) && PushAway.begins(vx: 99, vy: 100, way: .down), "45° is the row's, steeper the push")
+check(!PushAway.begins(vx: 0, vy: 0, way: .down) && !PushAway.begins(vx: 0, vy: 0, way: .up), "a still finger pushes nothing")
+check(PushAway.distance(room: 556) == 80 && PushAway.distance(room: 86) == 0.4 * 86, "80 pt upright, as the swipe in; two fifths of the bar on its side")
+check(PushAway.finishes(travel: 80, speed: 0, room: 556) && !PushAway.finishes(travel: 79, speed: 0, room: 556), "let go at rest: from 80 pt they go")
+check(PushAway.finishes(travel: 12, speed: 300, room: 556) && !PushAway.finishes(travel: 11, speed: 300, room: 556), "a flick, once 12 pt")
+check(!PushAway.finishes(travel: 40, speed: 200, room: 556) && PushAway.finishes(travel: 50, speed: 200, room: 556), "the lift's speed carries them on for 0.15 s")
+check(!PushAway.finishes(travel: 400, speed: -200, room: 556) && PushAway.finishes(travel: 400, speed: -199, room: 556), "let go moving back: they come back, however far they were")
+check(PushAway.finishes(travel: 35, speed: 0, room: 86) && !PushAway.finishes(travel: 34, speed: 0, room: 86), "the bar on its side")
+check(!PushAway.finishes(travel: 100, speed: 500, room: 0), "no room, no push")
+check(PushAway.progress(travel: 278, room: 556) == 0.5 && PushAway.progress(travel: 900, room: 556) == 1
+      && PushAway.progress(travel: -5, room: 556) == 0 && PushAway.progress(travel: 5, room: 0) == 0, "how far, 0 to 1")
+check(PushAway.landSeconds(progress: 0) == 0.28 && PushAway.landSeconds(progress: 1) == 0.14 && PushAway.landSeconds(progress: 7) == 0.14, "the rest of the way: the sooner the less there is")
+// The picture ends where full screen draws it: an iPhone 13's pane upright and on its side, a wide, a tall and an unknown video.
+for (from, to) in [(CGRect(x: 8, y: 55, width: 374, height: 233), CGRect(x: 0, y: 47, width: 390, height: 797)),
+                   (CGRect(x: 55, y: 86, width: 734, height: 296), CGRect(x: 47, y: 0, width: 750, height: 390))] {
+    for video in [CGSize(width: 2568, height: 1600), CGSize(width: 900, height: 1600), .zero] {
+        let shape = video == .zero ? from.size : video
+        func drawn(_ r: CGRect) -> CGRect {
+            let k = min(r.width / shape.width, r.height / shape.height)
+            return CGRect(x: r.midX - shape.width * k / 2, y: r.midY - shape.height * k / 2, width: shape.width * k, height: shape.height * k)
+        }
+        func moved(_ p: Double) -> CGRect {
+            let now = PushAway.picture(from: from, to: to, video: video, progress: p), r = drawn(from)
+            return CGRect(x: from.midX + now.move.width - r.width * now.scale / 2, y: from.midY + now.move.height - r.height * now.scale / 2,
+                          width: r.width * now.scale, height: r.height * now.scale)
+        }
+        func near(_ a: CGRect, _ b: CGRect) -> Bool { abs(a.minX - b.minX) + abs(a.minY - b.minY) + abs(a.width - b.width) + abs(a.height - b.height) < 0.001 }
+        check(near(moved(0), drawn(from)) && near(moved(1), drawn(to)) && near(moved(3), drawn(to)), "a \(Int(video.width))×\(Int(video.height)) picture from its pane to full screen's place")
+        check((1...20).allSatisfy { moved(Double($0) / 20).width >= moved(Double($0 - 1) / 20).width }, "…never smaller on the way")
+    }
+}
+check(PushAway.picture(from: .zero, to: CGRect(x: 0, y: 0, width: 9, height: 9), video: .zero, progress: 1).scale == 1, "no pane yet: as it is")
+check(PushAway.phoneGap == PhonePortraitLayout.margin + PhonePortraitLayout.underPicture + PhonePortraitLayout.band, "the handle's room on a phone is the gap that is there")
+check(PushAway.pill.height < 10 && PushAway.tapWidth >= 44, "the pill fits the margin under the bar's buttons")
+func source(_ name: String) -> String {
+    (try? String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../iOSClient/\(name)"), encoding: .utf8)) ?? ""
+}
+let portraitScreen = source("PortraitStreamScreen.swift")
+check(streamScreen.contains("private var pushOffered: Bool { chrome == .shown && FullScreenPolicy.hideAllowed(fullScreenSituation) }"), "a handle only where Full Screen would hide the controls")
+check(portraitScreen.components(separatedBy: "if pushOffered, !hidden, !preview, !keyboardShown").count == 3 && streamScreen.contains("if pushOffered, !hidden, !preview {"),
+      "…never in the swipe in's preview, and upright not over a keyboard")
+check(portraitScreen.contains("foot = larger ? lift.row1.maxY : lift.strip.maxY"), "a phone's key row and trackpad are never where a push starts")
+check(streamScreen.contains("guard hideChrome(by: how, gone: true) else {") && streamScreen.contains("let there = gone && push.grows"), "full screen's layout only once they have gone")
 check(streamScreen.contains("        if !person { client.noteForMac(FullScreenPolicy.Copy.cameBackNote(why)) }"), "the Mac's log hears of controls that came back by themselves alone")
 check(streamScreen.contains("HostSettingsPanel.FullScreenRow(offered: FullScreenPolicy.hideAllowed(s),\n")
       && streamScreen.contains("note: FullScreenPolicy.Copy.rowNote(FullScreenPolicy.mustShow(s), mac: macWords), hide: hideFromSettings)"), "the row's words go by what makes it gray")
