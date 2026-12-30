@@ -294,6 +294,8 @@ check("the Mac by itself has its signal and its router judged", T.verdict(.mac, 
 check("a cost on the other's side is not this one's", T.verdict(.device, with { $0.device.quality = "moderate"; $0.between.trips = long; $0.mac?.router = trips(14, 30, 40) }) == .good)
 check("Direct Wireless: a measured cost, never the encoder's or the heat's", W.advice(lost(90, 90, 90) { $0.mac?.link = "wifi"; $0.mac?.directWireless = true; $0.mac?.heat = "critical" }, phone).allSatisfy { !$0.contains("Direct Wireless") }
       && W.advice(lost(120, 80, 80) { $0.mac?.link = "wifi"; $0.mac?.directWireless = true }, phone).first?.contains("Direct Wireless") == true)
+let radio: (inout T.Report) -> Void = { $0.mac?.link = "wifi"; $0.mac?.radioLeaves = true }
+check("the radio leaves: frames lost on the way, never the encoder's or the device's", T.radioLeavesCosts(lost(120, 80, 80, radio)) && !T.radioLeavesCosts(lost(90, 90, 90, radio)) && !T.radioLeavesCosts(lost(120, 119, 70, radio)))
 check("the same with frames lost on the way: a quality that fits", W.advice(lost(120, 80, 80) { $0.between.down = 140 }, phone) == ["Choose High: Pro at 120 fps needs 80 Mbps of the 140 that get through, and frames are lost on the way."], W.advice(lost(120, 80, 80) { $0.between.down = 140 }, phone))
 check("long trips: by the way they take", W.advice(with { $0.between.trips = long }, phone) == ["Restart the router. If that doesn’t help, use the USB cable."]
       && W.advice(with { $0.between.trips = long; $0.device.link = "cable" }, phone) == ["Unplug the USB cable and plug it in again."]
