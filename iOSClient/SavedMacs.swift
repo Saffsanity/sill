@@ -212,12 +212,12 @@ enum SavedMacs {
         if list.contains(where: { $0.macID == mac.macID && $0.setupSettled == true }) { mac.setupSettled = true }
         if let old = list.first(where: { $0.macID == mac.macID }) {
             mac.kind = mac.kind ?? old.kind
+            mac.typedAddresses = keepingTyped(from: old, in: mac)
             let at = mac.pairedAt.timeIntervalSince1970
             let kept = remembering(outgoing: old.addresses, outgoingAt: listedAt(old),
                                    kept: (old.rememberedAddresses ?? []) + (mac.rememberedAddresses ?? []),
                                    current: mac.addresses, remotePort: mac.remotePort, now: at)
             mac.rememberedAddresses = kept.isEmpty ? nil : kept
-            mac.typedAddresses = keepingTyped(from: old, in: mac)
         }
         var next = list.filter { $0.macID != mac.macID }
         next.append(mac)
