@@ -15,6 +15,7 @@ if let pen { deliver(pen: pen, in: .null, from: sender) } | return  ## let go of
 if await startOnVirtualDesktop(ObjectIdentifier(connection)) { return }  ## done
 guard !synthetic || catalog.testDisplays != nil else { return }  ## TEST ONLY: a test pattern has no next display
 if await launchOnVirtualDesktop(req.bundleID, asker: ObjectIdentifier(connection)) { return }  ## done
+await pressInFinder(event, from: device) | return  ## handed on: pressed in Finder, or counted there
 deliver(event, in: .null, from: device) | return  ## delivered: the up of what the Mac has down
 deliver(pen: pen, in: .null, from: device) | return  ## delivered: what lets the pen go
 keyframeRequestDrops.count("keyframes") | return  ## not input; a line a minute

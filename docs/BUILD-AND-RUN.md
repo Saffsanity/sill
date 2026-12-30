@@ -1379,6 +1379,7 @@ a session, `unsent: …` (UnsentInput: off the picture, a palm, no session, a vi
 | `win.forwardSoon` | Not in front, and tried less than 2 s ago: the click went to what is. |
 | `win.forwardCovered` | It could not be brought in front of the one that covers it. |
 | `win.forwardLate` | Its app was not in front after 0.6 s, and what was held went all the same. |
+| `win.finderLate` | AirDrop or Hidden Files from the key row: Finder was not in front after 2 s, so its shortcut was not pressed. |
 | `win.fitOff` | Aa set to Off by a device. |
 | `touch.frames` | Native Touch messages with fingers that came. |
 | `touch.landed` | Fingers macOS was told have landed. |
