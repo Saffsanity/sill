@@ -151,6 +151,8 @@ do {
     _ = r.good(2)
     _ = r.bad(700)
     eq(r.bad(700), nil, "with nothing waiting: nothing")
+    _ = r.good(2)
+    eq(untilUp(&r), Rule.firstWait, "and up from there only as a try: it was late at that")
 }
 
 // MARK: Up
