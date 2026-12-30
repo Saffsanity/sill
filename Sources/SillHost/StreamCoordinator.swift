@@ -1421,7 +1421,10 @@ package final class StreamCoordinator {
                 self.appsAndIconsSent.remove(id)
                 self.lastPublished[id] = nil
                 self.linkReports[id] = nil
-                if self.autoBits.ids.contains(id) { self.autoBits.left(id); self.holdBits() }
+                if self.autoBits.ids.contains(id) {
+                    self.autoBits.left(id)
+                    self.encoder?.setAverage(self.autoBits.bits(top: self.streamBitrate) { self.asks($0) })
+                }
                 if self.flipWait == id { self.flipWait = nil }
                 self.menus.clientLeft(connection)
                 self.clipboard.clientLeft(connection)

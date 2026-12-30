@@ -1,7 +1,7 @@
 # Automatic Bitrate
 
 Noah, 2026-12-28, after the plan for Automatic Frame Rate (docs/auto-frame-rate-plan.md): "What about Automatic Bitrate?" and "Scope it".
-This is the scope: what was measured, the plan, the questions. Since 2026-12-30 the reading and the rule are built, and nothing uses them ("Built", at the end).
+This is the scope: what was measured, the plan, the questions. Since 2026-12-30 the reading and the rule are built, and the Mac can run them, off ("Built", at the end).
 
 **In three sentences.**
 1. This is the stronger of the two on a slow connection: with the picture's data stepped down to what the connection carries, a pretend link of 10, 5, 3 or 2 Mbit/s shows
@@ -296,4 +296,40 @@ What is not as the plan had it, each found by a run:
 - **A page that hardly changes says nothing.** A good second counts towards a step up only where the stream used 0.4 of its bits; else a page read for half a minute brought back the Quality that the next scroll can't have.
 - **The second reading needs nothing of the device.** The plan has the device say how many bytes it got. It says how many pictures came already, and the Mac knows how large they were.
 - **A keyframe's share** is the last one's, made smaller as the root of the bits.
+
+### Steps 2 and 4: the Mac runs it, off
+
+`HEVCEncoder.setAverage` (the average, before the next frame; what waits goes first, and the last picture captured meanwhile goes after it), `StreamServer.readLinks` and `onLinkSecond` (the reading),
+`AutoBitrates` (each device's rule, the slowest that looks deciding) and the coordinator between them. **Off**, for everyone: no switch, nothing on the wire, no new word on a screen. A hidden setting of
+Sill for Mac turns it on for a trial (docs/BUILD-AND-RUN.md), and it is not set by anything.
+
+The real StreamServer with the real rule (Scripts/pacing, `--auto-quality`; loopback, made-up pictures, no encoder, one run a cell, six at a time, load under 27). Pictures a second and the usual one's age,
+today seconds 12 to 31, with the rule 30 to 59:
+
+| The connection | Today | With the rule | Steps, Mbit/s |
+|---|---|---|---|
+| Balanced at home, 20 Mbit/s | 60, 33 ms | 60, 33 ms | none |
+| 10 | 10, 330 ms | 60, 45 ms | 15, 7, 8.4, 10.1 |
+| 5 | 10, 619 ms | 60, 35 ms | 15, 3.5, 4.2 |
+| 3 | 8, 1.7 s | 60, 32 ms | 15, 2.1 |
+| 2 | 5, 2.5 s | 60, 32 ms | 15, 1.4 |
+| 1 | 3, 5.4 s | 56, 0.7 s | 15, 0.75 |
+| 20, 2 % lost | 5, 2.7 s | 60, 46 ms | 15, 1.9, 1.3, 1, 0.75 |
+| 20, at 120 fps | 13, 180 ms | 119, 27 ms | 30, 13.6, 16.3, 19.6, 15, 18.1 |
+| 10, at 120 fps | 10, 428 ms | 118, 28 ms | 30, 7.1, 8.5, 10.2, 7.5, 9 |
+| Low away, 5 | 60, 105 ms | 60, 34 ms | none |
+| 3 | 36, 1.0 s | 60, 31 ms | 4, 1.8 |
+| 2 | 23, 1.6 s | 59, 31 ms | 4, 1, 1.2 |
+| 1 | 11, 4.6 s | 54, 0.8 s | 4, 0.75 |
+| 5, 2 % lost | 21, 2.1 s | 60, 61 ms | 4, 1.4, 0.8 |
+| Balanced at home, 5 and 10 behind a relay that acknowledges | 16 and 31, 1.6 and 0.8 s | 60, 18 and 21 ms | to 3.3 and 6.3, then up |
+| 100, nothing for 0.1 s twice a second, or 0.25 s once a second | 60, 7 ms | 60, 7 ms | none |
+| 50, but 5 from second 20 to 50 (seconds 26 to 49) | 16, 2.2 s | 62, 16 ms | 15, 4, 2.8, then up |
+| 100, a relay that passes nothing on for 3 s, three times | 51, 7 ms | 60, 5 ms | **15, 0.75**, then up a fifth every 4 s |
+
+**The last row is a wrong step**: the relay's own sockets went on taking a little, so the connection read as very slow and not as gone, and the picture was softer than it had to be for most of a minute. A
+real connection that is gone acknowledges nothing, and the device is not heard; those seconds count for nothing (the model's rows). Whether a phone network has such spells only a trial shows.
+
+That harness found what the model had not, all mended: the icons that go as a device connects made the second reading ten times too low, so it is asked only where the first cannot be right; and the pictures' age
+never reached the rule, for two clocks with different beginnings.
 

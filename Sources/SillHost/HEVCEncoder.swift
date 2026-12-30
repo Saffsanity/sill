@@ -430,7 +430,8 @@ final class HEVCEncoder {
     /// takes that while it runs, with no keyframe and no restart (measured 2026-12-28 on an M2 Pro: 15 to 5 Mbit/s within half a second). Its data
     /// rate limits stay as they were made: lowered on a running session they did not come up again. `holdOff`: nothing is encoded for that many
     /// seconds, so that what waits for a slow connection crosses; a picture that was never made needs no keyframe after it. The last picture
-    /// captured meanwhile goes in when that is over. Any thread.
+    /// captured meanwhile goes in when that is over. Any thread. (That the running session takes another average, and that the limits are better left
+    /// alone, is lie5860's, #485.)
     func setAverage(_ bits: Int, holdOff seconds: TimeInterval = 0) {
         lock.lock()
         average = min(bitrate, max(1, bits))
