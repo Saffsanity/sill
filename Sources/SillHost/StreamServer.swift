@@ -1983,12 +1983,13 @@ final class StreamServer {
     /// On `queue`: a second of a device whose connection is read. A Connection Test measures this very stream: no second of it counts.
     private func linkSecond(_ client: Client, _ second: LinkJudge.Second, now: TimeInterval, uptime: TimeInterval) {
         guard let reached = reached(client) else { return }        // TCP does not say: nothing to go by
-        let kbps = client.linkReading.close(reached: reached, now: uptime), crossed = reached > client.linkReached
+        let read = client.linkReading.close(reached: reached, now: uptime), crossed = reached > client.linkReached
         client.linkReached = reached
         guard test.owner == nil else { return }
         // Its report comes once a second too, a little before or after this: the last one, unless it is an old one.
         let age = client.usualAge.flatMap { now - $0.at < 1.6 ? $0.ms : nil }
-        onLinkSecond?(client.connection, AutoBitrate.Second(link: second, ageMs: age, carriedKbps: kbps, queued: client.handed - reached, crossed: crossed),
+        onLinkSecond?(client.connection, AutoBitrate.Second(link: second, ageMs: age, carriedKbps: read.carried, cameKbps: read.came,
+                                                              queued: client.handed - reached, crossed: crossed),
                       client.lastKeyframe)
     }
 
