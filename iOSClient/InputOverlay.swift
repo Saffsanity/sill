@@ -81,6 +81,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     var lockedModifiers: KeyModifiers = []
     /// Fires once a latch has been spent, so the key row can un-highlight itself.
     var onModifiersConsumed: (() -> Void)?
+    /// What fingers hold on Sill's own keyboard below the picture (TypingHands), which a click here uses as one on the pad does.
+    var hands: TypingHands?
 
     /// What iPadOS's text system sees: the composition in progress and what was typed since the Mac's
     /// caret last moved some other way.
@@ -421,10 +423,18 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// was rejected (the letterbox, or no video yet) and nothing was sent.
     @discardableResult
     private func sendPointer(_ action: PointerAction, at point: CGPoint, clamped: Bool) -> CGPoint? {
-        guard let p = normalized(point, clamped: clamped) else { return nil }
-        send(.pointer(action, x: p.x, y: p.y))
-        return CGPoint(x: p.x, y: p.y)
+        let p = normalized(point, clamped: clamped)
+        // A click takes what is latched on the key row with it (ClickModifiers).
+        if action == .leftDown || action == .rightDown { hands?.used() }
+        let click = clickModifiers.around(action, lands: p != nil, latched: latchedModifiers,
+                                          others: forwarded.modifiersDown.union(hands?.held() ?? []))
+        click.before.forEach(send)
+        if let p { send(.pointer(action, x: p.x, y: p.y)) }
+        click.after.forEach(send)
+        if click.uses { consumeLatch() }
+        return p.map { CGPoint(x: $0.x, y: $0.y) }
     }
+    private var clickModifiers = ClickModifiers()
 
     // MARK: - Finger gestures
 
@@ -1366,7 +1376,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     //     goes as its capital, as text, right on every layout of the Mac's; a digit, a mark, a space,
     //     return and tab go as their keys with Shift, so the Mac's layout says what they type (1 is
     //     "!"); a word that comes whole (dictation, a swiped word, an input method's pick) has its
-    //     letters capitalized. (On the arrows and on clicks it rides along in the modifier bits.)
+    //     letters capitalized. (On the arrows it rides along in the modifier bits, around a click its own key is
+    //     pressed: ClickModifiers.)
     //
     //   • Control, option and command never produce characters on a Mac — they make shortcuts —
     //     and the software keyboard has no way to express them. While one of them is latched a
@@ -3746,6 +3757,8 @@ struct InputOverlay: UIViewRepresentable {
     /// What the session's Mac says of its input source (`StreamClient.macSwitching`); see
     /// `InputOverlayView.macSwitching`.
     var macSwitching: () -> HardwareKeyMap.Mac = { HardwareKeyMap.Mac() }
+    /// Sill's own keyboard below the picture; see `InputOverlayView.hands`.
+    var hands: TypingHands? = nil
     /// The picture's zoom, kept by the stream screen (its StreamZoomModel, which ZoomedStreamView draws):
     /// read for every touch, written while two fingers pinch or move the picture. Nil keeps it in the
     /// view.
@@ -3778,6 +3791,7 @@ struct InputOverlay: UIViewRepresentable {
         uiView.macHasISOKeys = macHasISOKeys
         uiView.macHasLanguageKeys = macHasLanguageKeys
         uiView.macSwitching = macSwitching
+        uiView.hands = hands
         uiView.readZoom = readZoom
         uiView.writeZoom = writeZoom
         uiView.macTakesPinch = macTakesPinch

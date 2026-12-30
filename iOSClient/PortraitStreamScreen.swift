@@ -951,6 +951,7 @@ struct PortraitStreamScreen: View {
                          macHasISOKeys: { ISOKeys.macHasThem(keyRepeat: client.hostKeyRepeat) },
                          macHasLanguageKeys: { LanguageKeys.macHasThem(keyRepeat: client.hostKeyRepeat) },
                          macSwitching: { client.macSwitching },
+                         hands: typing.hands,
                          readZoom: { [zoom] in zoom.zoom },
                          writeZoom: { [zoom] in zoom.set($0) },
                          native: client.nativeTouchLink)

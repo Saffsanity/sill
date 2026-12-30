@@ -1599,7 +1599,9 @@ as every typed character does. The key row's shift, latched, does the same for
 the on-screen keyboard's return and tab.
 
 The key row's ctrl, opt, cmd and shift latch for the next key, character or
-click, and the use spends them. With Hold to Lock Modifiers on (Settings ›
+click, and the use spends them. A click made on the picture takes them as one on
+the trackpad does (`ClickModifiers`: a tap, touch and hold, a drag, a mouse, the
+Pencil as the mouse; before 0.8.1 it took none). With Hold to Lock Modifiers on (Settings ›
 This iPad › Keys; off unless turned on, `-Sill.holdToLockModifiers 1` for one
 run), a finger held on one for a second (`ModifierLock.holdSeconds`, #268)
 locks it instead: it stays on through every use until its cap is tapped again,
