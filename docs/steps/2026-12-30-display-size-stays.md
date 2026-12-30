@@ -31,6 +31,8 @@ The other sizes a person can choose, and every path that writes them, read on ma
   (docs/steps/2026-10-28-pinch-to-zoom.md): a look closer, not a setting, and left as it is.
 - **Two devices on one Mac** share one stream: the window fits the device that spoke last, at its own Aa. Meant, left.
 
-**Verified:** see the pull request.
+**Verified:** `aa-button` 61 checks and 32 of 32 mutants (four of them of the stream screen's lines, read as text); with main's
+`StreamScreen.swift` in its place two of the 61 fail; `repo-rules`, `settings-menus`, `settings-look`, `settings-tour`, `full-screen`
+and `localization` pass; `StreamScreen.swift` and `AaButton.swift` type-check for iOS, Debug and Release.
 
 **Untested:** on a device. Which of these the reviewer meant is not known: the review does not say.
