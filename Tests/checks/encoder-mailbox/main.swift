@@ -81,7 +81,8 @@ final class StandIn {
     var inOrder = false
     var refuse: (Frame) -> Bool = { _ in false }
     var duplicateAfterRefusal: (Frame) -> Bool = { _ in false }
-    var failOutput: (Frame) -> Bool = { _ in false }
+    var failOutput: (Frame) -> Bool = { _ in false }     // dropped for the rate cap: no error, no picture
+    var breakOutput: (Frame) -> Bool = { _ in false }    // VideoToolbox answers with an error
     /// TEST ONLY hooks: seconds a frame's submit waits before the encode call, by id.
     var hold: (Int) -> Double = { _ in 0 }
     /// Seconds an encode call takes to return after VideoToolbox took the frame, by id: the
@@ -233,9 +234,9 @@ final class StandIn {
             refused += 1
             settle(f, "refused")
             if h.keyframe { retryKeyframe() }
-            _ = frameReturned(id)
+            _ = frameReturned(id, failed: true)
             if duplicateAfterRefusal(f) {
-                clock.after(0.004) { [self] in handler(id, f, h, ok: false) }
+                clock.after(0.004) { [self] in handler(id, f, h, ok: false, broken: true) }
             }
             return
         }
@@ -251,7 +252,7 @@ final class StandIn {
             done = engineFree + post
         }
         guard let done else { return }   // stuck for good
-        let ok = !failOutput(f)
+        let ok = !failOutput(f) && !breakOutput(f)
         clock.at(done) { [self] in
             if inOrder {
                 ready[id] = (f, h, ok)
@@ -274,13 +275,13 @@ final class StandIn {
     private func deliver(_ id: Int, _ f: Frame, _ h: Box.HandOver, ok: Bool) {
         guard vtHolds.removeValue(forKey: id) != nil else { return }   // drained at teardown
         returnOrder.append(id)
-        handler(id, f, h, ok: ok)
+        handler(id, f, h, ok: ok, broken: breakOutput(f))
     }
 
     // The output handler.
-    private func handler(_ id: Int, _ f: Frame, _ h: Box.HandOver, ok: Bool) {
+    private func handler(_ id: Int, _ f: Frame, _ h: Box.HandOver, ok: Bool, broken: Bool) {
         guard !gone else { settle(f, "back after release"); return }
-        let (forward, duplicate) = frameReturned(id)
+        let (forward, duplicate) = frameReturned(id, failed: broken)
         guard forward else { late += 1; settle(f, "late: dead"); return }
         guard ok else {
             errors += 1
@@ -297,8 +298,8 @@ final class StandIn {
 
     // HEVCEncoder.frameReturned. Returns (forward, duplicate).
     @discardableResult
-    private func frameReturned(_ id: Int) -> (Bool, Bool) {
-        let outcome = box.returned(id, now: clock.now)
+    private func frameReturned(_ id: Int, failed: Bool) -> (Bool, Bool) {
+        let outcome = box.returned(id, now: clock.now, failed: failed)
         var result = (true, false)
         switch outcome {
         case .late: result = (false, false)
@@ -318,7 +319,9 @@ final class StandIn {
     private func watchdogTick() {
         guard !gone, !watchdogOff else { return }
         let waitingBefore = box.waiting
-        let fired = box.giveUpIfHung(now: clock.now, after: hangAfter)
+        let broken = box.giveUpIfFailing(now: clock.now, after: hangAfter)
+        let fired = box.giveUpIfHung(now: clock.now, after: hangAfter) || broken
+        if box.wantsAnotherTry { requestKeyframe() }
         if fired {
             if let waitingBefore { settle(waitingBefore, "dropped: watchdog") }
             expect(box.waiting == nil, "a frame still waits after the watchdog gave up")
@@ -575,6 +578,55 @@ do {
     expect(s.hung == 1, "the watchdog fired \(s.hung) times")
     let teardown = s.release()
     expect(teardown == .stalled(since: t), "teardown \(teardown), not stalled since \(t)")
+}
+
+// S6b: a session that answers with errors alone (it became invalid): each frame is back at once, so no frame is ever inside
+// long enough for S6's watchdog. The session is given up on 1.5 to 2.0 s after the first error, refused at the call or in the
+// output, over 60 a second and on a window that went still with one failed frame, the last picture asked for again meanwhile.
+for (name, refused, captures) in [("refused", true, captureTimes(fps: fps, from: 0, to: 6)), ("errors", false, captureTimes(fps: fps, from: 0, to: 6)),
+                                  ("errors, then still", false, captureTimes(fps: fps, from: 0, to: 100.5 / fps))] {
+    scenarioName = "a broken session, " + name
+    let clock = Clock()
+    let s = StandIn(clock: clock, engine: .independent { _ in 0.009 })
+    if refused { s.refuse = { $0.index >= 100 } } else { s.breakOutput = { $0.index >= 100 } }
+    schedule(s, captures: captures)
+    s.startWatchdog(until: 8)
+    clock.run(until: 8)
+    let t = 100 / fps
+    print(line(scenarioName, s, summary(s, from: 0.5, to: t)))
+    expect(s.hung == 1, "given up on \(s.hung) times")
+    expect((s.hungAt ?? 0) > t + 1.5 && (s.hungAt ?? 9) <= t + 2.1, "given up on at \(s.hungAt ?? -1), not 1.5 to 2.1 s after \(t)")
+    expect(s.out == 100 && s.box.failures >= 3, "out \(s.out), failures \(s.box.failures)")
+    expect(s.release() == .idle, "nothing is inside a session given up on for its errors")
+}
+// What is not a broken session: frames dropped for the rate cap for three seconds (no error), errors with a picture or a drop
+// between them, a burst of errors shorter than a second and a half. And one error on the last frame before the window went
+// still: the picture is asked for again and comes, once.
+for (name, drops, breaks) in [("three seconds of drops", { (300..<480).contains($0) }, { _ in false }),
+                              ("every other frame", { _ in false }, { $0 >= 100 && $0 % 2 == 0 }),
+                              ("a drop now and then", { $0 % 60 == 0 }, { $0 >= 100 && $0 < 400 }),
+                              ("a second of errors", { _ in false }, { (100..<160).contains($0) })] as [(String, (Int) -> Bool, (Int) -> Bool)] {
+    scenarioName = "not broken: " + name
+    let clock = Clock()
+    let s = StandIn(clock: clock, engine: .independent { _ in 0.009 })
+    s.failOutput = { drops($0.index) }; s.breakOutput = { breaks($0.index) }
+    schedule(s, captures: captureTimes(fps: fps, from: 0, to: 9))
+    s.startWatchdog(until: 11)
+    clock.run()
+    expect(s.hungAt == nil && s.outputs.last?.frame.index == 539, "given up on at \(s.hungAt ?? -1), last out \(s.outputs.last?.frame.index ?? -1)")
+    expectAllSettled(s)
+}
+do {
+    scenarioName = "one error, then still"
+    let clock = Clock()
+    let s = StandIn(clock: clock, engine: .independent { _ in 0.009 })
+    s.breakOutput = { $0.index == 99 && !$0.reencode }
+    schedule(s, captures: captureTimes(fps: fps, from: 0, to: 99.5 / fps))
+    s.startWatchdog(until: 8)
+    clock.run()
+    expect(s.hungAt == nil && s.outputs.last?.frame.index == 99 && s.outputs.filter { $0.frame.reencode }.count == 1,
+           "the last picture: \(s.outputs.last?.frame.index ?? -1) after \(s.outputs.filter { $0.frame.reencode }.count) re-encodes, watchdog \(s.hungAt ?? -1)")
+    expectAllSettled(s)
 }
 
 // S7: SILL_TEST_ENCODER_HANG: frame 90 waits 3 s on encodeQueue after its hand-over, before its
@@ -973,6 +1025,21 @@ do {
     expect(q.giveUpIfHung(now: 1.6, after: 1.5), "the watchdog did not fire on a frame let in 1.6 s ago")
     expect(q.teardown == .idle, "given up on with the frame on encodeQueue: teardown \(q.teardown), not idle (it never went in)")
     expect(q.handOver(1, pts: p, now: 2) == nil, "a frame was handed over after the watchdog")
+
+    scenarioName = "direct: errors alone"
+    var x = B()
+    func back(_ f: Int, _ now: Double, _ failed: Bool) { if case .goesIn(let id) = x.admit(f, now: now) { _ = x.handOver(id, pts: p, now: now); _ = x.returned(id, now: now, failed: failed) } }
+    back(1, 0, true); back(2, 1, true)
+    expect(x.wantsAnotherTry && x.failures == 2 && x.failingSince == 0, "after two errors: \(x.failures) since \(x.failingSince ?? -1)")
+    expect(!x.giveUpIfFailing(now: 3, after: 1.5), "given up on after two errors")
+    back(3, 1.4, true)
+    expect(!x.giveUpIfFailing(now: 1.5, after: 1.5), "given up on after 1.5 s to the second")
+    _ = x.admit(4, now: 1.5)
+    expect(!x.wantsAnotherTry, "a frame inside, and another try is wanted")
+    expect(x.giveUpIfFailing(now: 1.6, after: 1.5) && x.dead, "not given up on after 1.6 s of errors")
+    expect(!x.giveUpIfFailing(now: 2, after: 1.5) && !x.wantsAnotherTry, "given up on twice, or tried again after")
+    x = B(); back(1, 0, true); back(2, 0.1, false)
+    expect(x.failures == 0 && x.failingSince == nil && !x.wantsAnotherTry, "a frame encoded, or dropped for the rate, ends the run")
 
     scenarioName = "direct: giving up"
     var a = B()

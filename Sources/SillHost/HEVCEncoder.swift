@@ -79,7 +79,7 @@ final class HEVCEncoder {
     /// What the server goes by to leave a frame out for a slower device (DevicePace): when it was shown, in seconds, and whether no later frame needs it
     /// (kCMSampleAttachmentKey_IsDependedOnByOthers said false: "A frame is considered droppable if and only if" it does, CMSampleBuffer.h).
     struct Note { let pts: Double; let leavable: Bool }
-    /// The session stopped returning frames. Called once, on the watchdog's queue. The encoder is
+    /// The session stopped returning frames, or returns errors alone. Called once, on the watchdog's queue. The encoder is
     /// dead afterwards: it drops every further frame.
     var onHung: (() -> Void)?
     /// For a session given up on (the watchdog, or `abandon`) with a frame still inside: called on a
@@ -112,6 +112,8 @@ final class HEVCEncoder {
     private var mailbox: EncoderMailbox<Frame>
     /// Forced keyframes VideoToolbox dropped and we asked for again (bounded, see `submit`).
     private var forcedRetries = 0
+    /// What VideoToolbox said of the last frame that failed.
+    private var lastFailure: OSStatus = noErr
     /// Most recent captured frame. ScreenCaptureKit only delivers frames when the window repaints,
     /// so a client that connects while the window is static would otherwise never get a keyframe.
     private var lastFrame: CVPixelBuffer?
@@ -487,13 +489,14 @@ final class HEVCEncoder {
             Thread.sleep(forTimeInterval: TestHang.hold)
         }
         let captured: CMTime? = frame.again ? nil : frame.pts
-        let status = VTCompressionSessionEncodeFrame(session, imageBuffer: frame.buffer, presentationTimeStamp: pts,
+        let testRefusal = !quiet && testRefuses(id)
+        let status = testRefusal ? kVTInvalidSessionErr : VTCompressionSessionEncodeFrame(session, imageBuffer: frame.buffer, presentationTimeStamp: pts,
                                                      duration: .invalid, frameProperties: props, infoFlagsOut: nil) { [weak self] status, _, sampleBuffer in
             guard let self else { return }
             // A session the watchdog gave up on may still cough up late output. Its clients have
             // moved on to a new session (new size, new parameter sets): never forward it.
             let bytes = status == noErr ? sampleBuffer.map { CMSampleBufferGetTotalSampleSize($0) } : nil
-            guard self.frameReturned(id, bytes: bytes, captured: captured) else { return }
+            guard self.frameReturned(id, bytes: bytes, captured: captured, failure: status) else { return }
             guard status == noErr, let sampleBuffer else {
                 self.bump("enc.error")
                 // VideoToolbox dropped the frame (real-time mode over its data-rate cap). A forced
@@ -510,7 +513,7 @@ final class HEVCEncoder {
             // would call a transient error a hang and drop the stream to the software encoder.
             bump("enc.refused")
             if forced { retryKeyframe() }
-            frameReturned(id, bytes: nil, captured: nil)
+            frameReturned(id, bytes: nil, captured: nil, failure: status)
         }
     }
 
@@ -527,9 +530,10 @@ final class HEVCEncoder {
     /// if there is one, takes it. Returns false when the session is dead, so late output is not
     /// forwarded. A duplicate notice for a frame already back (an error status *and* a handler
     /// call) frees nothing. `bytes`: it came back encoded, this long (nil: refused or dropped). `captured`: when the
-    /// capture stamped it (nil: a re-encode, or none).
+    /// capture stamped it (nil: a re-encode, or none). `failure`: VideoToolbox's error, `noErr` for a frame it encoded or
+    /// dropped for its rate.
     @discardableResult
-    private func frameReturned(_ id: Int, bytes: Int?, captured: CMTime?) -> Bool {
+    private func frameReturned(_ id: Int, bytes: Int?, captured: CMTime?, failure: OSStatus) -> Bool {
         lock.lock()
         let now = CACurrentMediaTime()
         // The slow state is judged on frames that came back encoded, timed from their hand-over.
@@ -550,7 +554,8 @@ final class HEVCEncoder {
                 time("enc.age", age)
             }
         }
-        let outcome = mailbox.returned(id, now: now)
+        let outcome = mailbox.returned(id, now: now, failed: failure != noErr)
+        if failure != noErr { lastFailure = failure }
         // Queued before the lock is released, like every frame let in (`admitLocked`).
         if case .next(let frame, let next) = outcome { encodeQueue.async { [weak self] in self?.submit(frame, id: next) } }
         lock.unlock()
@@ -578,15 +583,23 @@ final class HEVCEncoder {
     /// point; that thread is abandoned with the session.
     private func checkWatchdog() {
         lock.lock()
-        let hung = mailbox.giveUpIfHung(now: CACurrentMediaTime(), after: Self.hangAfter)
+        let now = CACurrentMediaTime()
+        let failed = mailbox.failures, failure = lastFailure
+        // Errors alone are the owner's to answer as a hang is; a probe (quiet) times its own frame.
+        let broken = !quiet && mailbox.giveUpIfFailing(now: now, after: Self.hangAfter)
+        let hung = mailbox.giveUpIfHung(now: now, after: Self.hangAfter) || broken
+        let tryAgain = !quiet && mailbox.wantsAnotherTry
         var spare: VTCompressionSession?
-        if hung { hungReported = true; lastFrame = nil; spare = replacement; replacement = nil }   // lastFrame: 8+ MB at Retina size, no longer needed
+        if hung { hungReported = !broken; lastFrame = nil; spare = replacement; replacement = nil }   // lastFrame: 8+ MB at Retina size, no longer needed
         lock.unlock()
+        if tryAgain { requestKeyframe() }
         guard hung else { return }
         if let spare { Self.retire(spare) }
         watchdog?.cancel()
         bump("enc.hung")
-        if !quiet {
+        if broken {
+            print("Encoder (\(software ? "software" : "hardware") HEVC \(width)×\(height)) answered the last \(failed) frames with an error (\(failure)): giving up on this session")
+        } else if !quiet {
             print("Encoder (\(software ? "software" : "hardware") HEVC \(width)×\(height)) returned nothing for \(Int(Self.hangAfter * 1000)) ms: giving up on this session")
         }
         onHung?()
@@ -686,6 +699,25 @@ final class HEVCEncoder {
         }
         guard copied == noErr else { return }
         onEncoded?(data, isKey, ps, Note(pts: CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sb)), leavable: leavable))
+    }
+
+    /// TEST ONLY. `SILL_TEST_ENCODER_REFUSE=N`: the first N stream sessions of this process, the software encoder's too,
+    /// refuse every frame from their 90th on with the error of a session gone invalid, so `giveUpIfFailing` fires and
+    /// the owner makes another. Probes (quiet) never take one. Read once.
+    private static let testRefusalsAsked = Int(ProcessInfo.processInfo.environment["SILL_TEST_ENCODER_REFUSE"] ?? "") ?? 0
+    private static var testRefusalsTaken = 0   // under serialLock
+    private var testRefusing: Bool?            // encodeQueue
+    private func testRefuses(_ id: Int) -> Bool {
+        guard Self.testRefusalsAsked > 0, id >= 90 else { return false }
+        if let testRefusing { return testRefusing }
+        let mine = Self.serialLock.withLock { () -> Bool in
+            guard Self.testRefusalsTaken < Self.testRefusalsAsked else { return false }
+            Self.testRefusalsTaken += 1
+            return true
+        }
+        testRefusing = mine
+        if mine { print("TEST: this encoder session refuses every frame from frame \(id) on (SILL_TEST_ENCODER_REFUSE)") }
+        return mine
     }
 
     static func parameterSets(from desc: CMFormatDescription) -> ParameterSets? {

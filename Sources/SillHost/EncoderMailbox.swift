@@ -48,6 +48,10 @@ struct EncoderMailbox<Frame> {
     private(set) var lastPTS: CMTime = .invalid
     /// The next frame to go in becomes a keyframe.
     var keyframeRequested = false
+    /// Frames VideoToolbox answered with an error, one after another, and when the first of them came back: none
+    /// encoded since, and none dropped for the rate cap, which is a session at work.
+    private(set) var failures = 0
+    private(set) var failingSince: CFTimeInterval?
     /// The last id given out: 1 for the first frame let in, 2 for the next, and so on.
     private var lastID = 0
 
@@ -118,11 +122,14 @@ struct EncoderMailbox<Frame> {
 
     /// VideoToolbox let go of frame `id`: its output came, or the encode call refused it. A frame still inside behind
     /// it is served only from now on (VideoToolbox takes them one after the other), so its clock starts again: the
-    /// watchdog times a frame's own turn, and so does whoever reads how long frames take.
-    mutating func returned(_ id: Int, now: CFTimeInterval) -> Return {
+    /// watchdog times a frame's own turn, and so does whoever reads how long frames take. `failed`: with an error,
+    /// not encoded, and not merely dropped (no error, no picture).
+    mutating func returned(_ id: Int, now: CFTimeInterval, failed: Bool = false) -> Return {
         guard !dead else { return .late }
         guard let i = insides.firstIndex(where: { $0.id == id }) else { return .duplicate }
         insides.remove(at: i)
+        failures = failed ? failures + 1 : 0
+        failingSince = failed ? failingSince ?? now : nil
         for j in insides.indices where insides[j].handed { insides[j].since = now }
         guard insides.count < limit, let frame = waiting else { return .freed }
         waiting = nil
@@ -141,6 +148,20 @@ struct EncoderMailbox<Frame> {
         giveUp()
         return true
     }
+
+    /// The watchdog's other half: true, once, when the session has answered with errors alone for more than `after`
+    /// seconds, three frames at least. Each comes back at once, so none is ever inside long enough for
+    /// `giveUpIfHung`: until 2026-12-30 a session that had become invalid kept the last picture on the devices
+    /// for good.
+    mutating func giveUpIfFailing(now: CFTimeInterval, after: CFTimeInterval) -> Bool {
+        guard !dead, failures >= 3, let failingSince, now - failingSince > after else { return false }
+        giveUp()
+        return true
+    }
+
+    /// The last frame came back with an error, nothing is inside and nothing waits: on a still window nothing
+    /// would ask the session again, and what that frame showed would be missing.
+    var wantsAnotherTry: Bool { !dead && failures > 0 && insides.isEmpty && waiting == nil }
 
     /// Nothing more goes in, and the waiting frame is dropped. True when a frame is still inside
     /// VideoToolbox (handed over and not back); a frame still on `encodeQueue` never goes in now.
