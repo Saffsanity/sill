@@ -1468,6 +1468,7 @@ package final class StreamCoordinator {
                 guard let v = self.viewports[id], takes == self.unwatched.contains(id) else { return }
                 if takes {
                     self.unwatched.remove(id)
+                    self.catalog.thumbnailsLookedAtAgain()
                 } else {
                     self.screensLeft.left(Self.screenHz(v), asks: v.fps ?? 60, at: CFAbsoluteTimeGetCurrent(), hold: self.desktopLife.graceSeconds)
                     self.unwatched.insert(id)
@@ -1638,6 +1639,7 @@ package final class StreamCoordinator {
             Task { @MainActor in await self.followDesktopDisplay() }
         }
         catalog.streamRepaintedAt = { [weak self] in self?.encoder?.repaintedAt }
+        catalog.thumbnailsRest = { [weak self] in self.map { ThumbnailsRest.rest(connected: $0.connections.keys, lookingAway: $0.unwatched) } ?? false }
         catalog.onThumbnail = { [weak self] id, jpeg in
             self?.server.broadcast(StreamMessage(kind: .thumbnail, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
                                                  payload: ImageBlob.encodeThumbnail(windowID: id, jpeg: jpeg)))

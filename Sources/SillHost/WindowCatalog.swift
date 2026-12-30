@@ -119,6 +119,11 @@ final class WindowCatalog {
         didSet { if thumbnailsWanted && clientCount > 0 { resendAllThumbnails() } }
     }
 
+    /// Whether every connected device looks away (ThumbnailsRest; the coordinator's to say), asked at each pass: none is taken then.
+    var thumbnailsRest: () -> Bool = { false }
+    /// A device looks again: a pass now, which takes the ones due and sends those that changed.
+    func thumbnailsLookedAtAgain() { lookNow() }
+
     /// This Mac's screen is locked (the coordinator's reading; LockPolicy, docs/locked-mac-plan.md): no
     /// thumbnail is taken, and none that a capture under way brings back is sent, no new icon goes out
     /// and the installed apps are not sent when their scan ends (`allIcons` and `installedApps` keep
@@ -860,6 +865,7 @@ final class WindowCatalog {
     /// last is not sent again (CatalogLook.sendsThumbnail), but to devices that need every one (`thumbStamps` emptied).
     private func refreshThumbnails() async {
         guard !Self.screenless else { return }      // TEST ONLY: no captures either
+        guard !thumbnailsRest() else { return }
         // 2× the 104×66 pt tile in the client's bar. Fit each window's aspect inside that box.
         let box = CGSize(width: 208, height: 132)
         let now = ContinuousClock.now
