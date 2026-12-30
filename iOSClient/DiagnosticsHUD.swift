@@ -18,6 +18,8 @@ import StreamProtocol
 final class ClientStatsReporter: ObservableObject {
     private weak var client: StreamClient?
     private var subscription: AnyCancellable?
+    /// What Sill had used of the processor at the last report (`ClientStats.cpu`).
+    private var used: ProcessorUse?
 
     /// Idempotent: `onAppear` can fire more than once.
     func attach(to client: StreamClient) {
@@ -66,6 +68,10 @@ final class ClientStatsReporter: ObservableObject {
                 stats.held = even.held
             }
         }
+        // What Sill costs this device: since the last report, unless that is a session ago.
+        let use = ProcessorUse.now()
+        stats.cpu = use?.percent(since: used, within: 3).map { ($0 * 10).rounded() / 10 }
+        used = use
         // The app icon, which only a session's Settings change: the Mac's menu bar can match it (issue #495).
         stats.appIcon = AppIconNow.name
         // The few apps the widgets show for this Mac, while their icons are small (SharpIcons).

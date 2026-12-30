@@ -180,6 +180,7 @@ field	ClientStats.cameraDropped	Int?	main	main	skipped
 field	ClientStats.cameraFps	Int?	main	main	skipped
 field	ClientStats.cameraKbps	Int?	main	main	skipped
 field	ClientStats.cameraPause	String?	main	main	skipped
+field	ClientStats.cpu	Double?	claimed	#840 mac-second-line	skipped
 field	ClientStats.device	String	0.3.0	main	floor
 field	ClientStats.fps	Int	0.3.0	main	floor
 field	ClientStats.frameAgeMaxMs	Int?	0.3.0	main	floor

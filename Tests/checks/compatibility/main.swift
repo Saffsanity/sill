@@ -634,6 +634,17 @@ check(evenStats.paceWords == paceStats.paceWords + ", 3 repeated, longest 17 ms"
 var paceSome = heard
 paceSome.screenHz = 60; paceSome.showMs = 11
 check(paceSome.paceWords == ", screen 60 Hz, on screen in 11 ms", "only what is known: \(paceSome.paceWords)")
+// What Sill uses of the device's processor (2026-12-30): one more, for the Mac's log alone.
+var cpuStats = heard
+cpuStats.cpu = 12.4
+check(Wire.decode(ClientStats.self, from: Wire.encode(cpuStats)) == cpuStats && json(cpuStats).contains(#""cpu":12.4"#),
+      "ClientStats carries the processor's share: \(json(cpuStats))")
+check(Wire.decode(OldClientStats.self, from: Wire.encode(cpuStats))
+      == OldClientStats(fps: 60, frameAgeMs: 9, rttMs: 7, device: "iPad", frameAgeMaxMs: 20, rttMaxMs: 11),
+      "an older host reads the stats and skips the processor's")
+check(!json(heard).contains(#""cpu""#) && heard.cpuWords == "", "a device that does not know it sends none, and the line says nothing")
+check(cpuStats.cpuWords == ", cpu 12%", "the client line's word: \(cpuStats.cpuWords)")
+for wrong in [-1, Double.nan, .infinity] { cpuStats.cpu = wrong; check(cpuStats.cpuWords == "", "no share: \(wrong) says nothing") }
 check(Wire.decode(ClientStats.self, from: Data(#"{"fps":60,"frameAgeMs":9,"rttMs":7,"device":"iPad"}"#.utf8)).map { $0.shown == nil && $0.screenHz == nil && $0.overtaken == nil && $0.showMs == nil && $0.showMaxMs == nil } == true,
       "an older device's stats decode, the picture's nil")
 // The three types as whole messages: the header's kind, and a frame's capture time and keyframe flag.

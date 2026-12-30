@@ -246,6 +246,13 @@ final class StreamServer {
         var weakLink: TestLink?
         init(_ c: NWConnection) { connection = c }
 
+        /// Its connection has taken `bytes` more, or failed with them: this second's, for its judge, and for the log's line what
+        /// it took (`net.kB`).
+        func taken(_ bytes: Int, _ error: NWError?) {
+            takenThisSecond += bytes
+            if error == nil { Stats.shared.bump("net.bytes", by: bytes) }
+        }
+
         /// Its connection's own `send` and `receive`; a test host's cross the made-up link first.
         func send(content data: Data, completion: NWConnection.SendCompletion) {
             guard let weakLink else { connection.send(content: data, completion: completion); return }
@@ -2237,10 +2244,10 @@ final class StreamServer {
         client.lastSentAt = Date().timeIntervalSince1970
         client.handed += Self.wireBytes(data.count)
         client.pendingBytes += data.count
-        client.send(content: data, completion: .contentProcessed { [weak self, weak client] _ in
+        client.send(content: data, completion: .contentProcessed { [weak self, weak client] error in
             guard let client else { return }
             client.pendingBytes -= data.count
-            client.takenThisSecond += data.count
+            client.taken(data.count, error)
             if !client.route.isRemote {
                 client.homePacing.bytesTaken(pendingBytes: client.pendingBytes)
                 if client.oldestUnackedFrameAt != nil {
@@ -2515,7 +2522,7 @@ final class StreamServer {
                                 sound = ", sound \(behind) ms behind" + (client.audioLateSincePrint > 0 ? ", \(client.audioLateSincePrint) late" : "")
                             }
                             client.audioLateSincePrint = 0
-                            print("client \(client.device ?? "\(c.endpoint)"): \(stats.fps) fps, frame age \(age), rtt \(rtt)\(sound)\(Self.cameraPart(stats))")
+                            print("client \(client.device ?? "\(c.endpoint)"): \(stats.fps) fps, frame age \(age), rtt \(rtt)\(sound)\(Self.cameraPart(stats))\(stats.paceWords)\(stats.cpuWords)")
                             client.worstFrameAgeSincePrint = -1
                             client.worstRttSincePrint = -1
                         }
@@ -2940,11 +2947,11 @@ final class StreamServer {
         client.handed += Self.wireBytes(data.count)
         client.pendingBytes += data.count
         client.lastSentAt = Date().timeIntervalSince1970
-        client.send(content: data, completion: .contentProcessed { [weak self, weak client] _ in
+        client.send(content: data, completion: .contentProcessed { [weak self, weak client] error in
             guard let self, let client else { return }
             client.imageBytesInFlight = 0
             client.pendingBytes -= data.count
-            client.takenThisSecond += data.count
+            client.taken(data.count, error)
             if !client.route.isRemote {
                 client.homePacing.bytesTaken(pendingBytes: client.pendingBytes)
                 if client.oldestUnackedFrameAt != nil {
@@ -3060,7 +3067,7 @@ final class StreamServer {
             client.audioUnsent -= 1
             if error == nil { client.lastProgressAt = Date().timeIntervalSince1970 } else { client.sendFailed = true }
             client.pendingBytes -= data.count
-            client.takenThisSecond += data.count
+            client.taken(data.count, error)
             if client.pendingImage != nil { self?.pumpImage(client) }
             if client.fileSlot != nil { self?.pumpFileSlot(client) }
             if !remote {
@@ -3330,11 +3337,11 @@ final class StreamServer {
             client.handed += Self.wireBytes(count)
             client.pendingBytes += count
             client.lastSentAt = Date().timeIntervalSince1970
-            client.send(content: b.piece, completion: .contentProcessed { [weak self, weak client] _ in
+            client.send(content: b.piece, completion: .contentProcessed { [weak self, weak client] error in
                 guard let client else { return }
                 b.waiting -= count; b.taken += count
                 client.pendingBytes -= count
-                client.takenThisSecond += count
+                client.taken(count, error)
                 client.lastProgressAt = Date().timeIntervalSince1970
                 if !client.route.isRemote { client.homePacing.bytesTaken(pendingBytes: client.pendingBytes) }
                 if client.oldestUnackedFrameAt != nil {
@@ -3418,13 +3425,15 @@ final class StreamServer {
             if client.oldestUnackedFrameAt == nil { client.oldestUnackedFrameAt = now }
             lastFrameAt = ProcessInfo.processInfo.systemUptime
             client.frameTimes.handed(at: ProcessInfo.processInfo.systemUptime, keyframe: isKeyframe)
+            if isKeyframe { Stats.shared.bump("net.key") }
         }
+        let handedAt = ProcessInfo.processInfo.systemUptime
         client.send(content: data, completion: .contentProcessed { [weak self, weak client] error in
             guard let client else { return }
             client.inflight -= 1
             if error == nil { client.lastProgressAt = Date().timeIntervalSince1970 } else { client.sendFailed = true }
             client.pendingBytes -= data.count
-            client.takenThisSecond += data.count
+            client.taken(data.count, error)
             if client.fileSlot != nil { self?.pumpFileSlot(client) }
             if remote {
                 if let seq = keyframeSeq, let i = client.keyframesInFlight.firstIndex(where: { $0.seq == seq }) {
@@ -3440,7 +3449,11 @@ final class StreamServer {
             }
             if isFrame {
                 // In order: the frame taken is the oldest one it had (Backlog.FrameTimes).
-                client.frameTimes.taken(at: ProcessInfo.processInfo.systemUptime)
+                let takenAt = ProcessInfo.processInfo.systemUptime
+                client.frameTimes.taken(at: takenAt)
+                // From being handed to its connection until that has it all: TLS and the Mac's own send buffer, and what
+                // waited before it. Not the way there, which starts after.
+                if error == nil { Stats.shared.time("net.wait", takenAt - handedAt) }
                 client.inflightFrames -= 1
                 if client.inflightFrames <= 0 {
                     client.inflightFrames = 0

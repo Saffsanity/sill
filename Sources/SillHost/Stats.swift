@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(StreamProtocol)
+import StreamProtocol
+#endif
 
 /// Counters for the spike, printed as one line so a stalled stage is obvious.
 ///
@@ -6,6 +9,11 @@ import Foundation
 /// last second) or a client is connected. When a second passes with neither, the 1 s timer is
 /// rescheduled to a 30 s heartbeat with generous leeway, so an idle host is not woken every
 /// second. The next `bump` or a client arriving switches back to 1 s.
+///
+/// Beside the counters each line says what they cost: `cpu` is this process's own use of the processor since the line before
+/// (ProcessorUse), `load` the Mac's load average over the last minute, so a slow second can be told from a busy Mac. Both are
+/// read once a line, in the tick. `net.kB` is what the devices' connections took, in thousands of bytes (counted as
+/// `net.bytes`). What the words are is `line` and `restLine`, pure: Tests/checks/stats-line.
 ///
 /// Threading: `bump` comes from the capture queue, VideoToolbox's callback thread and the
 /// network queue; `activeClients` / `windowCount` from the main actor. All shared state is under
@@ -33,6 +41,7 @@ package final class Stats {
     // Main queue only.
     private var timer: DispatchSourceTimer?
     private var fast = true
+    private var used: ProcessorUse?
 
     static let activeInterval: DispatchTimeInterval = .seconds(1)
     static let idleInterval: DispatchTimeInterval = .seconds(30)
@@ -94,6 +103,7 @@ package final class Stats {
         timer.setEventHandler { [weak self] in self?.tick() }
         self.timer = timer
         fast = true
+        used = .now()
         schedule()
         timer.resume()
     }
@@ -125,18 +135,49 @@ package final class Stats {
         if quiet { armed = true }
         lock.unlock()
 
+        let use = ProcessorUse.now()
+        let cpu = use?.percent(since: used)
+        used = use
+
         onTick?(snapshot)
         if quiet {
             if fast { fast = false; schedule() }       // heartbeat from now on, until woken
-            print("[30s] idle · 0 clients · \(windows) windows")
+            print(Self.restLine(windows: windows, cpu: cpu))
             return
         }
         if !fast { fast = true; schedule() }           // a heartbeat tick found work (normally bump wakes us first)
-        let words = snapshot.mapValues { "\($0)" }
-            .merging(took.mapValues { String(format: "%.1f/%.1f", $0.sum / Double($0.count) * 1000, $0.longest * 1000) }) { count, _ in count }
-        let line = words.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: "  ")
-        let who = clients == 1 ? "1 client" : "\(clients) clients"
-        print("[1s] " + (line.isEmpty ? "nothing captured" : line) + " · " + who)
+        print(Self.line(counts: snapshot, times: took, cpu: cpu, load: Self.loadAverage(), clients: clients))
+    }
+
+    /// One second's line: every counter and time by its name, in the alphabet's order, and who is connected at its end, where
+    /// the scripts that read the log look for it.
+    static func line(counts: [String: Int], times: [String: (count: Int, sum: Double, longest: Double)], cpu: Double?, load: Double?,
+                     clients: Int) -> String {
+        // What a connection took is of what was sent before too: a second with nothing else in it had nothing captured.
+        let nothing = counts.keys.allSatisfy { $0 == "net.bytes" } && times.isEmpty ? "nothing captured  " : ""
+        var words = counts.mapValues { "\($0)" }
+        if let bytes = counts["net.bytes"] {
+            words["net.bytes"] = nil
+            words["net.kB"] = "\(Int((Double(bytes) / 1000).rounded()))"
+        }
+        for (key, t) in times where words[key] == nil && t.count > 0 {
+            words[key] = String(format: "%.1f/%.1f", t.sum / Double(t.count) * 1000, t.longest * 1000)
+        }
+        if let cpu { words["cpu"] = ProcessorUse.words(cpu) }
+        if let load { words["load"] = String(format: "%.1f", load) }
+        let line = nothing + words.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: "  ")
+        return "[1s] " + line.trimmingCharacters(in: .whitespaces) + " · " + (clients == 1 ? "1 client" : "\(clients) clients")
+    }
+
+    /// The idle heartbeat's: what Sill costs a Mac that streams nothing, over the whole time since the line before.
+    static func restLine(windows: Int, cpu: Double?) -> String {
+        "[30s] idle · 0 clients · \(windows) windows" + (cpu.map { " · cpu " + ProcessorUse.words($0) } ?? "")
+    }
+
+    /// How many threads on the whole Mac ran or waited to run, over the last minute; nil where macOS does not say.
+    private static func loadAverage() -> Double? {
+        var one = 0.0
+        return getloadavg(&one, 1) == 1 ? one : nil
     }
 
     /// One-shot print of every counter, for the self-test.

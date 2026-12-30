@@ -10,6 +10,7 @@ OUT = os.path.join(ROOT, ".build", "checks", "viewport-bounds")
 os.makedirs(OUT, exist_ok=True)
 SRC = os.path.join(ROOT, "Sources/StreamProtocol/Viewport.swift")
 MESSAGE = os.path.join(ROOT, "Sources/StreamProtocol/StreamMessage.swift")
+USE = os.path.join(ROOT, "Sources/StreamProtocol/ProcessorUse.swift")
 orig = open(SRC).read()
 SIDES = "    public static let sides: ClosedRange<Double> = 1...16384\n"
 SCALES = "    public static let scales: ClosedRange<Double> = 0.25...4\n"
@@ -109,7 +110,7 @@ for name, old, new in MUTANTS:
     open(src, "w").write(orig.replace(old, new, 1))
     exe = os.path.join(OUT, "mutant")
     if os.path.exists(exe): os.remove(exe)
-    c = subprocess.run(["swiftc", "-O", src, MESSAGE, os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
+    c = subprocess.run(["swiftc", "-O", src, MESSAGE, USE, os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
     if c.returncode != 0:
         print(f"{name}: did not compile: {c.stderr.strip().splitlines()[0] if c.stderr.strip() else ''}"); continue
     r = subprocess.run([exe], capture_output=True, text=True, timeout=600)

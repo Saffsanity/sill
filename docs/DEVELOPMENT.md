@@ -3535,6 +3535,18 @@ AirDrop, Sidecar and Universal Control can hold AWDL on too.
   longest, which in motion are the same; `cap.held` counts those that waited for
   their slot because nothing newer came: the last change of a movement, or an app
   that draws beside the slots, for two of them.
+- Read what the second cost and carried in the same line (since 2026-12-30).
+  `cpu 4.1%` is Sill for Mac's own use of the processor, 100 for one core (macOS's
+  capture service and video encoder are other processes and not in it); `load 9.1`
+  the whole Mac's load average over the last minute, so that a slow second on a busy
+  Mac can be told from a slow Sill; `net.kB` what the devices' connections took, in
+  thousands of bytes, the sound and the control messages with the picture (8 × that
+  is kbit/s); `net.key` the keyframes sent; `net.wait 0.8/4.2` how long a frame
+  waited until its connection had taken all of it, the average and the longest: what
+  TLS and the Mac's own send buffer cost, and a link that is full. The idle line
+  every 30 s says `cpu` too. The device's line (`client …`) ends with what the device
+  says of its own screen (frames shown, the screen's rate, frames overtaken, repeated
+  and held) and its own `cpu`.
 - Read the host's stats line. `enc.mailboxDrop` counts captured frames the
   encoder had no room for, so `enc.out` well under `cap.complete` with the
   difference in `enc.mailboxDrop` means the encoder takes longer than a frame
