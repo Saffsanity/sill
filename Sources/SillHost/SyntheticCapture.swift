@@ -51,7 +51,7 @@ final class SyntheticCapture: @unchecked Sendable {   // state is confined to `q
         guard let raw = ProcessInfo.processInfo.environment["SILL_TEST_PATTERN"], raw.hasPrefix("picture:") else { return nil }
         return String(raw.dropFirst("picture:".count))
     }()
-    var onFrame: ((CVPixelBuffer, CMTime) -> Void)?
+    var onFrame: ((CVPixelBuffer, CMTime, _ handed: CFTimeInterval) -> Void)?
     /// What the next `start` draws on its frames (TEST ONLY, SILL_TEST_DISPLAYS); nil for nothing. Set by
     /// the main actor while stopped.
     var label: String?
@@ -82,7 +82,7 @@ final class SyntheticCapture: @unchecked Sendable {   // state is confined to `q
     /// `hdr` (TEST ONLY, SILL_TEST_HDR): each frame drawn as ever, then turned into a 10-bit one in that curve (HDRTestFrame).
     func start(width: Int, height: Int, fps: Int, displayHz: Double? = nil, sills: Bool = false, hdr: HDRChoice = .off) {
         if let id = Self.fromDisplay {
-            let feed = DisplayFeed { [weak self] pb, pts in self?.onFrame?(pb, pts) }
+            let feed = DisplayFeed { [weak self] in self?.onFrame?($0, $1, $2) }
             self.feed = feed
             feed.start(display: id, width: width, height: height, fps: fps)
             return
@@ -98,7 +98,7 @@ final class SyntheticCapture: @unchecked Sendable {   // state is confined to `q
         let drawn = label.flatMap { SyntheticLabel(text: $0, frameHeight: height) }
         let tenBit = hdr.isOn ? HDRTestFrame(width: width, height: height, hdr: hdr) : nil
         let hz = Self.patternAtDisplay ? displayHz : Self.patternHz, sills = Self.patternAtDisplay ? sills : true
-        let capped = hz.map { CappedFrames(rate: fps, displayHz: $0, sills: sills, queue: queue) { [weak self] in self?.onFrame?($0, $1) } }
+        let capped = hz.map { CappedFrames(rate: fps, displayHz: $0, sills: sills, queue: queue) { [weak self] in self?.onFrame?($0, $1, $2) } }
         // What the capture gives of a display that draws at every refresh: each where each is asked for, else the stream's rate.
         let given = hz.flatMap { StreamRate.every(rate: fps, displayHz: $0, sills: sills) == nil ? nil : $0 } ?? Double(fps)
         queue.async { [weak self] in
@@ -134,7 +134,7 @@ final class SyntheticCapture: @unchecked Sendable {   // state is confined to `q
         let now = CMClockGetTime(CMClockGetHostTimeClock())
         guard let capped, let hz = refreshHz else {
             Stats.shared.bump("cap.complete")
-            onFrame?(pb, now)
+            onFrame?(pb, now, now.seconds)
             return
         }
         let first = firstTick ?? now.seconds
@@ -287,7 +287,7 @@ private struct SyntheticLabel {
 /// device's too; a device that connects later gets it from the encoder's keyframe request, which encodes
 /// the last frame again. `onFrame` is set by the main actor while stopped; the rest lives on `queue`.
 final class StillCapture: @unchecked Sendable {
-    var onFrame: ((CVPixelBuffer, CMTime) -> Void)?
+    var onFrame: ((CVPixelBuffer, CMTime, _ handed: CFTimeInterval) -> Void)?
     private let queue = DispatchQueue(label: "sill.still", qos: .userInitiated)
     /// Bumped by each start and stop, so a late second delivery of an older one does nothing.
     private var generation = 0
@@ -317,7 +317,8 @@ final class StillCapture: @unchecked Sendable {
 
     private func deliver(_ frame: CVPixelBuffer) {
         Stats.shared.bump("cap.placeholder")
-        onFrame?(frame, CMClockGetTime(CMClockGetHostTimeClock()))
+        let now = CMClockGetTime(CMClockGetHostTimeClock())
+        onFrame?(frame, now, now.seconds)
     }
 
     /// Full-range 4:2:0, the test pattern's format: luma 0, chroma 128 (black).
@@ -404,12 +405,12 @@ private struct SyntheticPicture {
 /// TEST ONLY: a display's capture for `SyntheticCapture.fromDisplay`, asked for and held to the stream's rate as the real one
 /// is (WindowCapture: StreamRate.captureInterval, CappedFrames). The display stands for the Virtual Desktop: one of Sill's own.
 final class DisplayFeed: NSObject, SCStreamOutput, @unchecked Sendable {
-    private let onFrame: (CVPixelBuffer, CMTime) -> Void
+    private let onFrame: (CVPixelBuffer, CMTime, _ handed: CFTimeInterval) -> Void
     private let queue = DispatchQueue(label: "sill.synthetic.display", qos: .userInteractive)
     private var stream: SCStream?
     /// Set before the stream starts, then `queue`'s.
     private var frames: CappedFrames?
-    init(onFrame: @escaping (CVPixelBuffer, CMTime) -> Void) { self.onFrame = onFrame }
+    init(onFrame: @escaping (CVPixelBuffer, CMTime, _ handed: CFTimeInterval) -> Void) { self.onFrame = onFrame }
 
     func start(display id: CGDirectDisplayID, width: Int, height: Int, fps: Int) {
         Task {

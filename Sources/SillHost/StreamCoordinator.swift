@@ -5430,10 +5430,10 @@ package final class StreamCoordinator {
         if picture == .display, filter == nil { try await scriptedTestStart() }
         if picture == .placeholder {
             // A locked Mac: a black still, no ScreenCaptureKit, nothing of the Mac (StillCapture).
-            stillCapture.onFrame = { pixelBuffer, pts in enc.encode(pixelBuffer, pts: pts) }
+            stillCapture.onFrame = { pixelBuffer, pts, handed in enc.encode(pixelBuffer, pts: pts, handed: handed) }
             stillCapture.start(width: width, height: height)
         } else if let filter {
-            capture.onFrame = { [testPicture] pixelBuffer, pts in if !testPicture.holds(pixelBuffer) { enc.encode(pixelBuffer, pts: pts) } }
+            capture.onFrame = { [testPicture] pixelBuffer, pts, handed in if !testPicture.holds(pixelBuffer) { enc.encode(pixelBuffer, pts: pts, handed: handed) } }
             try await capture.start(filter: filter, width: width, height: height, fps: fps, displayHz: displayHz, sillsDisplay: refresh.sills,
                                     showsCursor: false, sourceRect: sourceRect,
                                     scaleWords: CaptureScale.words(knob: captureScale, displayScale: displayScale), hdr: hdr,
@@ -5443,7 +5443,7 @@ package final class StreamCoordinator {
             try capture.commit()
             captureRestartStarted()
         } else {
-            syntheticCapture.onFrame = { [testPicture] pixelBuffer, pts in if !testPicture.holds(pixelBuffer) { enc.encode(pixelBuffer, pts: pts) } }
+            syntheticCapture.onFrame = { [testPicture] pixelBuffer, pts, handed in if !testPicture.holds(pixelBuffer) { enc.encode(pixelBuffer, pts: pts, handed: handed) } }
             syntheticCapture.start(width: width, height: height, fps: fps, displayHz: displayHz, sills: refresh.sills, hdr: hdr)
         }
         encoder = enc

@@ -3539,9 +3539,13 @@ AirDrop, Sidecar and Universal Control can hold AWDL on too.
   encoder had no room for, so `enc.out` well under `cap.complete` with the
   difference in `enc.mailboxDrop` means the encoder takes longer than a frame
   interval. `enc.ms 8.3/11.0` is the time a frame spent in it, the second's
-  average and longest, and `enc.age` the same from the capture's stamp until
-  the frame left the encoder, its wait included: the Mac's part of the
-  latency. At the Retina Desktop's size that is either its slow state (about
+  average and longest, and `enc.wait` how long it waited before that, from macOS
+  handing the picture over: the two together are Stats for Nerds' "Captured to
+  encoded". `cap.late -4.1/1.3` is how long after the refresh of the Mac's screen
+  a picture is for macOS handed it over, the average and the latest, below 0 when
+  before it; `enc.age` how long after that refresh the frame left the encoder: the
+  Mac's part of the latency, which can be below 0 too (since 2026-12-30; before,
+  a negative one read 0). At the Retina Desktop's size that is either its slow state (about
   30 ms a frame, so 33 fps with ~24 drops a second; it can set in after a few
   seconds of few frames, at any bitrate; at 2804×1700 23 to 25 ms, 40 to 44 of
   60) or another app encoding at the same

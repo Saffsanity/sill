@@ -61,9 +61,14 @@ package final class Stats {
     /// average and its longest in milliseconds, "enc.ms 8.3/11.0".
     func time(_ key: String, _ seconds: Double) {
         lock.lock()
-        let t = times[key] ?? (0, 0, 0)
-        times[key] = (t.count + 1, t.sum + seconds, max(t.longest, seconds))
+        times[key] = Self.adding(seconds, to: times[key])
         lock.unlock()
+    }
+
+    /// One more of them: a time may be below 0 (`enc.age`, `cap.late`), and so may the longest of a second.
+    static func adding(_ seconds: Double, to t: (count: Int, sum: Double, longest: Double)?) -> (count: Int, sum: Double, longest: Double) {
+        guard let t else { return (1, seconds, seconds) }
+        return (t.count + 1, t.sum + seconds, max(t.longest, seconds))
     }
 
     /// Connected clients. With any, the line prints every second even when nothing is counted.

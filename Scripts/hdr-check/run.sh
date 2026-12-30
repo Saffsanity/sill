@@ -12,7 +12,7 @@ rm -rf "$out/src"; mkdir -p "$out/src"
 cd "$root"
 # One module of both: the host's own StreamRate goes over StreamProtocol's of the same name, as it does in the host.
 for f in Sources/StreamProtocol/*.swift \
-    Sources/SillHost/{HEVCEncoder,HEVCLevel,CappedFrames,EvenCap,StreamRate,EncoderMailbox,EncoderSlowState,EncoderSecondPlace,Stats,SyntheticCapture,HDRPolicy}.swift \
+    Sources/SillHost/{HEVCEncoder,HEVCLevel,CappedFrames,EvenCap,StreamRate,EncoderMailbox,EncoderSlowState,EncoderSecondPlace,EncodeTimes,Stats,SyntheticCapture,HDRPolicy}.swift \
     iOSClient/{HDRPicture,HDRTestPlan,KeyframePicture,KeyframeRecovery,ConnectionList}.swift; do
     sed -e '/^import StreamProtocol$/d' "$f" > "$out/src/$(basename "$f")"
 done

@@ -27,7 +27,7 @@ build() {   # NAME TREE
   grep -q 'harnessOutputPTS = ' $d/HEVCEncoder.swift || { echo "patch failed for $name"; exit 1 }
   local extra=()
   local f   # what HEVCEncoder.swift compiles with; a tree from before one of these lacks the file
-  for f in EncoderMailbox EncoderSlowState EncoderSecondPlace HEVCLevel HDRPolicy; do
+  for f in EncoderMailbox EncoderSlowState EncoderSecondPlace EncodeTimes HEVCLevel HDRPolicy; do
     [[ -f $tree/Sources/SillHost/$f.swift ]] || continue
     sed '/^import StreamProtocol$/d' $tree/Sources/SillHost/$f.swift > $d/$f.swift
     extra+=($d/$f.swift)

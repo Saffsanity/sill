@@ -237,7 +237,7 @@ do {
     let o = LatencyMath.result(odd, clock: c)
     check(o?.whole == r?.whole && o?.toRefresh == r?.toRefresh && o?.mac == r?.mac && o?.decode == r?.decode && o?.toScreen == r?.toScreen, "one left out takes its parts with it: \(String(describing: o))")
     check(r.map(LatencyMath.lines) == ["By hand: 40.0 ms from drawn to shown (95 in 100 under 40.0, worst 40.0; 1 pictures, 2 not read)",
-                                       "   to the Mac's refresh 4.0 · captured and encoded 16.0 (9.0 of it from capture to encoded) · on its way 1.0 (worst 1.0) · decoded 11.0 · to the screen 8.0"], "its words: \(r.map(LatencyMath.lines) ?? [])")
+                                       "   to the Mac's refresh 4.0 · captured and encoded 16.0 (9.0 from macOS handing it over, before that refresh) · on its way 1.0 (worst 1.0) · decoded 11.0 · to the screen 8.0"], "its words: \(r.map(LatencyMath.lines) ?? [])")
     // The same by iOS's layer, which says nothing of the frame.
     var i = Stretch(title: "iOS")
     i.pictures = [Picture(drawn: 1, toRefresh: 0.004, shown: 1.040), Picture(drawn: 2.5, toRefresh: nil, shown: 2.542)]

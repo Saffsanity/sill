@@ -22,7 +22,8 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     private var of = CaptureAsk.Of.desktop(display: nil, sills: false)
     private let streamLock = NSLock()
     private let queue = DispatchQueue(label: "sill.capture", qos: .userInteractive)
-    var onFrame: ((CVPixelBuffer, CMTime) -> Void)?
+    /// Each frame taken: the refresh it is for, and when macOS handed it over (CappedFrames).
+    var onFrame: ((CVPixelBuffer, CMTime, _ handed: CFTimeInterval) -> Void)?
     /// The stream ended on its own after it had started (the system stopped it, its window or display went, its
     /// connection to the capture service was lost, a person stopped it at the Mac). Called on an SCK thread.
     var onStopped: ((Error) -> Void)?
@@ -88,7 +89,7 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
         // Register before starting: a stop error that arrives during start must not be swallowed
         // by the identity check in didStopWithError. It fails the start (CaptureStart).
-        let frames = CappedFrames(rate: fps, displayHz: displayHz, sills: sillsDisplay, queue: queue) { [weak self] in self?.onFrame?($0, $1) }
+        let frames = CappedFrames(rate: fps, displayHz: displayHz, sills: sillsDisplay, queue: queue) { [weak self] in self?.onFrame?($0, $1, $2) }
         framesSeen = 0
         (asked, wrong) = (hdr, false)
         do {

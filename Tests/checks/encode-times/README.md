@@ -1,0 +1,5 @@
+# `encode-times`
+
+**Checks:** how long a frame takes on the Mac, in the parts it is made of (`EncodeTimes`): "captured to encoded" (Stats for Nerds, kind 58's `ageMs`) counted from macOS handing the picture over, so that it is never shorter than the time in the encoder it holds and is the wait and that time together, on frames handed over before, at and after the refresh they are for, beside the rule until 2026-12-30, which counted from that refresh and came out shorter; how far behind the refresh a frame leaves, below 0 when it leaves sooner; the second's averages and longest, a frame encoded once more counted in the encoder's time alone, and counting that starts again; the counters' longest of a second whose times are all below 0 (`Stats.adding`); and the real `CappedFrames` with real frames on its queue: a frame goes on with when it was handed over, one held for its slot too
+
+**Compiles:** `Sources/SillHost/EncodeTimes.swift`, `CappedFrames.swift`, `EvenCap.swift`, `StreamRate.swift` and `Stats.swift` with `Sources/StreamProtocol` as one module (`module.txt`)
