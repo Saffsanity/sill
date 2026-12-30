@@ -14,7 +14,7 @@ second, on another thread.
 
 Verified: `pen` (ten minutes untouched: 1,110 wakes where there were 12,000; a use after a rest read at once; 2 new mutants),
 `cursor-shape` (3 new mutants), `pointer-watch` (3 new mutants), `repo-rules`; the changed files type-check in the whole module. Not
-verified: on a Mac with a device, nor the energy itself (Scripts' mac-energy on five still minutes would say).
+verified: on a Mac with a device, nor the energy itself (the battery audit's five still minutes, before and after, would say).
 
 For Noah: stream a window, leave everything alone for five seconds, then move the Mac's mouse over text. The pointer on the device turns
 into the text cursor as quickly as ever.
