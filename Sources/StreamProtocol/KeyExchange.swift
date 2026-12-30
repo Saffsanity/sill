@@ -56,19 +56,21 @@ public struct KeyExchange: Equatable, Sendable {
         var needs: [String] = []
         switch side {
         case .mac(let device, let kind):
-            if !deviceOffered { needs.append("\(Self.system(kind)) \(Self.firstSystem) or later on \(device)") }
-            if ownOld { needs.append("macOS \(Self.firstSystem) or later on this Mac") }
+            if !deviceOffered { needs.append(Self.later(Self.system(kind), on: device)) }
+            if ownOld { needs.append(String(localized: "macOS \(String(Self.firstSystem)) or later on this Mac")) }
         case .device(let mac, let device):
-            if !deviceOffered, ownOld { needs.append("\(Self.system(device)) \(Self.firstSystem) or later on this \(device)") }
-            if deviceOffered { needs.append("macOS \(Self.firstSystem) or later on \(mac)") }
+            if !deviceOffered, ownOld { needs.append(String(localized: "\(Self.system(device)) \(String(Self.firstSystem)) or later on this \(device)")) }
+            if deviceOffered { needs.append(Self.later("macOS", on: mac)) }
         }
-        return needs.isEmpty ? nil : needs.joined(separator: " and ")
+        return needs.dropFirst().reduce(needs.first) { all, one in all.map { String(localized: "\($0) and \(one)") } }
     }
+
+    private static func later(_ system: String, on name: String) -> String { String(localized: "\(system) \(String(firstSystem)) or later on \(name)") }
 
     /// The line, with what the connection needs where it is not quantum-safe.
     public func line(_ side: Side, ownSystem: Int) -> String {
         guard !quantumSafe else { return Self.safe }
-        return Self.classical + (needs(side, ownSystem: ownSystem).map { ": needs \($0)" } ?? "")
+        return needs(side, ownSystem: ownSystem).map { String(localized: "Encrypted, not quantum-safe: needs \($0)") } ?? Self.classical
     }
 
     /// An iPad's system goes by its own name.
@@ -76,10 +78,10 @@ public struct KeyExchange: Equatable, Sendable {
     /// "iPad" or "iPhone", from the model a device says ("iPad14,1", "iPad (iPad14,1)"), else from its name.
     public static func kind(model: String?, name: String) -> String { (model ?? name).contains("iPad") ? "iPad" : "iPhone" }
 
-    public static let safe = "Quantum-safe connection"
-    public static let classical = "Encrypted, not quantum-safe"
+    public static let safe = String(localized: "Quantum-safe connection")
+    public static let classical = String(localized: "Encrypted, not quantum-safe")
 
-    /// Stats for Nerds' row, in the panel's Network section: the group by name, and what it is.
+    /// Stats for Nerds' row, in the panel's Network section: the group by name, and what it is. English, as every figure there.
     public var statsLine: String { "Key exchange \(group) \u{00B7} \(quantumSafe ? "quantum-safe" : "not quantum-safe")" }
 
     /// This side's own major system version, for `line`.

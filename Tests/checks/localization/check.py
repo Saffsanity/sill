@@ -154,7 +154,7 @@ rule([f"iOSClient/{folder}: {sum(1 for s in extensions[folder] for _, key in key
 
 # 3. every sentence for people can be translated: a literal in a type of words, or in a title or a line the screen shows, is a
 # key, or stands in english.txt with why it is not
-WORDS = re.compile(r"(Copy|Words|Notices)$")
+WORDS = re.compile(r"(Copy|Words|Notices)$|^(KeyExchange|ConnectionDetails|QuantumIdentity)$")
 SHOWN_BY = {"title", "subtitle", "hint", "messageText", "informativeText", "text", "spoken", "accessibilityLabel", "accessibilityHint"}
 ASSIGNED = re.compile(r"\b(status|toolTip|messageText|informativeText|stringValue|nameProblem)\s*\+?=\s*(.*\?.*:?)?\s*$")
 LOG = re.compile(r"(^|\.)(print|log\w*|say|bump|fatalError|preconditionFailure|assert\w*|precondition|hasPrefix|hasSuffix|contains|range|split|"
@@ -267,7 +267,8 @@ for path in shared + mac:
         bad.append(f"{path}:{source.count(chr(10), 0, m.start()) + 1} {m.group(0).strip()[:90]}")
 rule(bad, "no log line is localized", "Sill.log is English, for support")
 WIRE = {"Sources/StreamProtocol/VirtualDesktopWords.swift": "needsLoop testHost needsScreenRecording guardHolds offConsole apiMissing failed note",
-        "Sources/StreamProtocol/FilePolicy.swift": "wireLine", "Sources/StreamProtocol/DesktopDisplays.swift": "virtualDesktopName",
+        "Sources/StreamProtocol/FilePolicy.swift": "wireLine", "Sources/StreamProtocol/QuantumIdentity.swift": "newDeviceKey",
+        "Sources/StreamProtocol/DesktopDisplays.swift": "virtualDesktopName",
         "iOSClient/ConnectionList.swift": "presetGroups",       # stored, and compared with what was stored
         "Sources/SillHost/MenuPolicy.swift": "changedNote disabledNote busyNote permissionNote notRespondingNote goneNote"}
 bad = []

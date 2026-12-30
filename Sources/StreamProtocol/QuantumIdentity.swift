@@ -140,13 +140,14 @@ public enum QuantumIdentity {
     }
 
     /// The Mac's words to a device it refuses for another key than the one it pinned (goodbye "removed"). `away`: through the
-    /// remote door, where a tap connects and never pairs.
+    /// remote door, where a tap connects and never pairs. English: it goes over the wire.
     public static func newDeviceKey(mac: String, away: Bool) -> String {
-        "This device has a new key since it paired with \(mac). " + (away ? pairAgainAway : "Tap it to pair again.")
+        "This device has a new key since it paired with \(mac). " + (away ? "Pair it again from Sill\u{2019}s Settings on the Mac." : "Tap it to pair again.")
     }
     /// The device's words for a Mac it refuses, away from home (at home: DiscoveryPolicy.HomeCopy.newKey).
-    public static func newMacKeyAway(mac: String, device: String) -> String { "\(mac) has a new key since this \(device) paired. " + pairAgainAway }
-    static let pairAgainAway = "Pair it again from Sill\u{2019}s Settings on the Mac."
+    public static func newMacKeyAway(mac: String, device: String) -> String {
+        String(localized: "\(mac) has a new key since this \(device) paired. Pair it again from Sill\u{2019}s Settings on the Mac.")
+    }
 
     // MARK: Where a session stands
 
