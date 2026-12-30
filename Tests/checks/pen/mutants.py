@@ -19,6 +19,8 @@ MUTANTS = [
     ("the Mac's own input not noticed", CURSOR, "if events != count { events = count; usedAt = now }", "if events != count { events = count }"),
     ("a device's input not noticed", CURSOR, "mutating func used(at now: Double) { usedAt = now }", "mutating func used(at now: Double) {}"),
     ("the count larger, not different", CURSOR, "if events != count {", "if (events ?? 0) < count {"),
+    ("the timer never rests", CURSOR, "{ now - usedAt >= Self.lingers }", "{ false }"),
+    ("a resting look just before its read is due", CURSOR, "restingLook = 0.55", "restingLook = 0.49"),
     ("no table: every cursor an app's own but CoreCursor's", CURSOR, "        if standards.contains(fingerprint) { return true }\n", ""),
     ("any cursor with four images standard", CURSOR, "        return Double(widest) >= 9.5 * pointWidth", "        return true"),
     ("three images enough", CURSOR, "bitmapWidths.count >= 4", "bitmapWidths.count >= 3"),

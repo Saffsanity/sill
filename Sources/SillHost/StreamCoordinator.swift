@@ -1529,6 +1529,8 @@ package final class StreamCoordinator {
         server.onTextFocusWanted = { [weak self] connection, on, places in
             Task { @MainActor in self?.textFocusWanted(by: connection, on, places: places) }
         }
+        // The Mac's own mouse, after a rest: its cursor is looked at again as often as while it is used.
+        pointer.onSetsOff = { [weak self] in Task { @MainActor in self?.cursorShapes.used() } }
         cursorShapes.onChange = { [weak self] blob, standard in
             // Whether it is a standard cursor goes first (kind 50), so a device applies both together.
             let now = Date().timeIntervalSince1970

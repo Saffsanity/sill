@@ -303,6 +303,28 @@ do {
     check(reads(0.5, events: { _ in 3 }) == 10, "the count wraps: input all the same")
 }
 
+// How often the watcher's timer wakes for it: `look` while the Mac is used, `restingLook` once it rests.
+do {
+    /// Ten minutes from `at` with the uses at `uses`, each of which wakes the timer: the looks, the reads, and the longest from a use to a read.
+    func run(_ uses: [Double], rests: Bool) -> (looks: Int, reads: Int, late: Double) {
+        var pace = CursorPace(), at = 0.0, looks = 0, reads = 0, late = 0.0, use = 0, waiting: Double?
+        while at < 600 {
+            looks += 1
+            if pace.reads(events: 7, at: at) { reads += 1; if let w = waiting { late = max(late, at - w); waiting = nil } }
+            var next = at + (rests && pace.rests(at: at) ? CursorPace.restingLook : CursorPace.look)
+            if use < uses.count, uses[use] <= next { next = max(at, uses[use]); pace.used(at: next); waiting = next; use += 1 }
+            at = next
+        }
+        return (looks, reads, late)
+    }
+    let still = run([], rests: true), before = run([], rests: false)
+    check(before.looks >= 11_990 && still.looks <= 1_120, "nobody touches anything for ten minutes: \(still.looks) wakes, \(before.looks) without the rest")
+    check(still.looks - still.reads <= 1, "…and each look but the one it begins to rest at reads, about twice a second (\(still.reads))")
+    let uses = stride(from: 7.0, to: 600, by: 7.3).map { $0 }
+    check(run(uses, rests: true).late < 0.001, "a use after a rest: read at once")
+    check(CursorPace.restingLook > CursorPace.still && CursorPace.look == 0.05, "a resting look comes after `still`, never just before it")
+}
+
 // MARK: The device (PenStrokes)
 
 check(PenStrokes.leaveDelay == 0.1 && PenStrokes.palmLinger == 0.5, "a tenth of a second before a leave; half a second of quiet after the tip lifts")

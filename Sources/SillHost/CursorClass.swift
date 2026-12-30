@@ -34,6 +34,9 @@ package enum CursorClass {
 package struct CursorPace {
     package static let lingers = 1.0
     package static let still = 0.5
+    /// Seconds between two looks: while it is used, and while it rests, when each one reads (a little over `still`, so that a
+    /// timer that is early by a hair skips none).
+    package static let look = 0.05, restingLook = 0.55
 
     private var events: UInt32?
     private var usedAt = -Double.infinity
@@ -43,6 +46,9 @@ package struct CursorPace {
 
     /// Input from a device just now.
     package mutating func used(at now: Double) { usedAt = now }
+
+    /// Whether nobody has touched anything for so long that `restingLook` will do.
+    package func rests(at now: Double) -> Bool { now - usedAt >= Self.lingers }
 
     /// Whether this look, one of twenty a second, reads the cursor. `events`: the window server's count of the session's
     /// input events so far (it wraps).
