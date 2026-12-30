@@ -324,7 +324,7 @@ final class SwipeWordBook: ObservableObject {
                     if saidAway { say(String(format: "getting the words: goes on after %.0f s", now() - since)) }
                     (away, saidAway) = (nil, false)
                 }
-                if let wait = pace.wait(at: now()) {
+                if let wait = pace.wait(at: now(), hand: SwipeHuntPace.handAt) {
                     try? await Task.sleep(for: .seconds(max(0.02, wait)))
                     if Task.isCancelled { return }
                     continue

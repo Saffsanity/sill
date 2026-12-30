@@ -229,7 +229,7 @@ func asking(every: Double) -> (first: Double, everyday: Double) {
     for n in 0..<702 {
         while true {
             while landing <= t { pace.key(at: landing); landing += every }
-            guard let wait = pace.wait(at: t) else { break }
+            guard let wait = pace.wait(at: t, hand: -.infinity) else { break }
             t += max(0.02, wait)
             if t > 600 { return (first, t) }
         }
@@ -247,7 +247,24 @@ check(SwipeHuntPace.pause(after: 0.03, everyday: false) >= 0.06 && SwipeHuntPace
       && SwipeHuntPace.pause(after: 0, everyday: true) == 0.02, "a third of the main thread at most, a seventh once the everyday words are there")
 var held = SwipeHuntPace()
 held.key(at: 10)
-check(held.wait(at: 10.05).map { abs($0 - 0.1) < 1e-9 } == true && held.wait(at: 10.16) == nil, "a moment after a key")
+check(held.wait(at: 10.05, hand: 0).map { abs($0 - 0.1) < 1e-9 } == true && held.wait(at: 10.16, hand: 0) == nil, "a moment after a key")
+/// A finger moves the pointer, 120 moves a second for `seconds`, then lifts: how many questions held a move back meanwhile, each 15 ms
+/// of the main thread, and how soon after the finger the questions come again.
+func gliding(_ seconds: Double, waits: Bool) -> (questions: Int, after: Double) {
+    var t = 100.0, pace = SwipeHuntPace(), n = 0
+    while t < 100 + seconds + 5 {
+        let move = t < 100 + seconds ? (t * 120).rounded(.down) / 120 : 100 + seconds
+        if let wait = pace.wait(at: t, hand: waits ? move : -.infinity) { t += max(0.02, wait); continue }
+        if t >= 100 + seconds { return (n, t - 100 - seconds) }
+        n += 1
+        t += 0.015 + SwipeHuntPace.pause(after: 0.015, everyday: false)
+    }
+    return (n, .infinity)
+}
+let glide = gliding(30, waits: true), before = gliding(30, waits: false)
+print("a finger on the pointer for 30 s while the words are asked for: \(glide.questions) questions, \(before.questions) where it does not wait")
+check(glide.questions <= 31 && glide.questions >= 20 && before.questions > 500, "one a second while the pointer moves, never none: \(glide.questions), \(before.questions)")
+check(glide.after < 0.2, "and on again as the finger lifts: \(glide.after)")
 
 // MARK: - Swipe or slip
 
@@ -682,6 +699,7 @@ check(link.components(separatedBy: "caretMoved()").count == 4 && portrait.contai
 check(view.contains("swipe.gone()\n        keys.releaseAll()") && glue.contains("over(.keysGone)\n        show(SwipeShelf())"), "and so does the keyboard going")
 check(panel.contains("Rows { one(.swipeToType) }.padding(.top, 10)\n                SwipeToTypeNotes(offered: TextFocus.hostSays(client.hostTextFocus), mac: mac)") && panel.contains("        #if DEBUG\n        if on { Footnote(text: SwipeToType.Copy.recorded) }\n        #endif"),
       "its row under Laptop Keyboard, and a test build says that it records")
+check(glue.contains("pace.wait(at: now(), hand: SwipeHuntPace.handAt)") && client.contains("var lastPersonInputAt: Double? { didSet { if let lastPersonInputAt { SwipeHuntPace.handAt = lastPersonInputAt } } }"), "the person's every input, a finger's moves among them, holds the questions")
 check(glue.contains("actions = [\"path\": NSNull()") && portrait.contains(".frame(height: laptop ? LaptopKeyboard.height(keys: key) : nil, alignment: .top)") && portrait.contains("return LaptopKeyboardView(typing: typing"),
       "the keys and the trackpad are where they are without it")
 check(portrait.components(separatedBy: "SwipeWordsOver(desk: typing.swipe").count == 2 && glue.contains("DragGesture(minimumDistance: 0)") && glue.contains("guard shelf.live else { return SwipeTyping.Out() }"),

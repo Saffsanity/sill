@@ -161,14 +161,18 @@ struct SwipeHuntPace {
     static func pause(after took: Double, everyday: Bool) -> Double { everyday ? min(0.5, max(0.02, took * 6)) : min(0.5, max(0.008, took * 2)) }
     /// After a finger lands, so that its key is not late; a swipe's own way holds nothing back.
     static let afterKey = 0.15
+    /// When the person's hand last sent the Mac anything (StreamClient, systemUptime): a pointer that moves waits for no question
+    /// either. Main thread.
+    static var handAt = -Double.infinity
     /// Nobody types so long and so fast that no question goes in between.
     static let longest = 1.0
     private var until = 0.0
     private var since: Double?
 
     mutating func key(at time: Double) { until = max(until, time + Self.afterKey) }
-    /// How long to wait yet; nil: ask.
-    mutating func wait(at now: Double) -> Double? {
+    /// How long to wait yet; nil: ask. `hand`: `handAt`.
+    mutating func wait(at now: Double, hand: Double) -> Double? {
+        key(at: hand)
         let from = since ?? now
         guard now < until, now - from < Self.longest else {
             (until, since) = (now, nil)
