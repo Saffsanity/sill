@@ -1,5 +1,5 @@
 """Mutants of DesktopPick.swift (Sources/StreamProtocol) and DesktopBring.swift (Sources/SillHost): each changes one of them
-in one place, is compiled with the check (main.swift; VirtualDesktopApps.swift, DesktopWindowLedger.swift and
+in one place (or WindowPairs.swift, or a file the check reads), is compiled with the check (main.swift; VirtualDesktopApps.swift, DesktopWindowLedger.swift and
 WindowRestore.swift too, unmutated) and must make it fail. A mutant that does not compile is not counted as caught.
 usage: mutants.py [K9 H1 …]   (only those, by their first word)"""
 import os, subprocess, sys
@@ -11,6 +11,7 @@ FILES = {"pick": os.path.join(ROOT, "Sources/StreamProtocol/DesktopPick.swift"),
          "bring": os.path.join(ROOT, "Sources/SillHost/DesktopBring.swift"),
          "apps": os.path.join(ROOT, "Sources/SillHost/VirtualDesktopApps.swift"),        # compiled, never mutated
          "ledger": os.path.join(ROOT, "Sources/SillHost/DesktopWindowLedger.swift"),     # compiled, never mutated
+         "pairs": os.path.join(ROOT, "Sources/SillHost/WindowPairs.swift"),
          "restore": os.path.join(ROOT, "Sources/SillHost/WindowRestore.swift")}         # compiled, never mutated
 # Read by the check as text (where an app is asked for its windows), never compiled here.
 TEXTS = {"coordinator": os.path.join(ROOT, "Sources/SillHost/StreamCoordinator.swift"),
@@ -39,6 +40,15 @@ MUTANTS = [
     # Which window
     ("Q1 an app in full screen on that display filled there", "bring", "return windows.contains { $0.id == w && $0.fullScreen } ? .fullScreen(w) : .there(w)", "return .there(w)"),
     ("Q2 any window of its in full screen", "bring", "windows.contains { $0.id == w && $0.fullScreen }", "windows.contains { $0.fullScreen }"),
+    ("Q3 a window taken stays for the others (as before)", "pairs", "out[i] = free.remove(at: best.at)", "out[i] = free[best.at]"),
+    ("Q4 the titles not read", "pairs", "        for i in titled { choose(i, sameTitle: true) }\n", ""),
+    ("Q5 a layer before the real one", "pairs", "        for i in titled { choose(i, sameTitle: false) }\n", ""),
+    ("Q6 the last of its frame", "pairs", "off < best!.off", "off <= best!.off"),
+    ("Q7 any frame", "pairs", "        return off <= tolerance ? off : nil\n", "        return off\n"),
+    ("Q8 one under a layer left with none", "bring", "            return there.count == 1 ? there[0] : nil\n", "            return nil\n"),
+    ("Q9 the first with its frame for one without its own", "bring", "return there.count == 1 ? there[0] : nil", "return there.first"),
+    ("Q10 the titles not given", "reach", "title: info[kCGWindowName as String] as? String ?? \"\"", "title: \"\""),
+    ("Q11 one in the Dock among the others", "reach", "(candidates.filter { !docked.contains($0) } + docked)", "candidates"),
     # How often a waited app is looked at
     ("K6 the app asked without a window", "bring", "        list.contains { ($0[kCGWindowOwnerPID as String] as? pid_t) == pid && (", "        list.isEmpty || list.contains { ("),
     ("K7 a menu bar item counts", "bring", " && ($0[kCGWindowLayer as String] as? Int) == 0\n", "\n"),

@@ -3,7 +3,7 @@
 // over from the Mac's old setting, the defaults, the keys, the words), the host's (when a launch is a plain pick, which
 // Desktop a window comes to, which window, where it goes and how it fills, its way there over a stand-in Mac judged by where
 // it is read back, the Virtual Desktop's home kept, the lines, a test host's said apps), then 20,000 random windows brought
-// against the rules' sentences. Compiled with VirtualDesktopApps.swift, DesktopWindowLedger.swift and WindowRestore.swift
+// against the rules' sentences. Compiled with VirtualDesktopApps.swift, DesktopWindowLedger.swift, WindowPairs.swift and WindowRestore.swift
 // (Tests/checks/desktop-pick/run.sh).
 import CoreGraphics
 import Foundation
@@ -106,6 +106,33 @@ check(DB.choose(7, in: [w(7, onMon, full: true)], target: monD, among: screens) 
 check(DB.choose(7, in: [w(7, onMain, standard: false)], target: monD, among: screens) == .cannotMove(7), "a panel, or no Accessibility window: by itself")
 check(DB.choose(7, in: [w(7, onMain, standard: false, full: true)], target: monD, among: screens) == .cannotMove(7), "not one Sill can move comes first")
 check(DB.choose(7, in: [w(8, onMain)], target: monD, among: screens) == .none, "a thumbnail's window no longer on screen: none")
+// Two windows of one app, both filling the Desktop (Fill the Desktop gives each the same frame): a tap brings forward the
+// one tapped. Until 2026-12-30 each took the first Accessibility window with its frame, so the first came forward again.
+do {
+    typealias Seen = WindowPairs.Seen
+    let filled = DB.filled(CGRect(x: 0, y: 25, width: 1512, height: 957)), small = r(100, 100, 700, 500)
+    func s(_ title: String, _ frame: CGRect? = nil) -> Seen { Seen(frame: frame ?? filled, title: title) }
+    check(DB.own([s("News"), s("Mail")], among: [s("News"), s("Mail")]) == [0, 1], "two windows filling the Desktop: each its own")
+    check(DB.own([s("News"), s("Mail")], among: [s("Mail"), s("News")]) == [1, 0], "...by their titles, whatever the order")
+    check(DB.own([s("New Tab"), s("New Tab")], among: [s("New Tab"), s("New Tab")]) == [0, 1], "...of one title: front to back")
+    check(DB.own([s("News"), s("Mail"), s("Old", small)], among: [s("Old", small), s("News"), s("Mail")]) == [1, 2, 0], "a third at its own frame stays itself")
+    check(DB.own([s(""), s("")], among: [s("")]) == [0, 0], "a layer laid over a window without a title: both are that window, as before")
+    check(DB.own([s(""), s("News")], among: [s("News - App")]) == [0, 0], "...or over one Accessibility names otherwise")
+    check(DB.own([s(""), s("News"), s("Mail")], among: [s("News"), s("Mail")]) == [nil, 0, 1], "...over one of two: neither window loses its own to it")
+    check(DB.own([s("News")], among: [s("News", small)]) == [nil], "none at its frame: none")
+    check(DB.own([s("News"), s("Mail")], among: []) == [nil, nil], "Accessibility has none: none")
+    // Tapped in turn over a stand-in app: the front one is listed first by both the window server and Accessibility.
+    for (from, titles) in [("two titles", ["News", "Mail"]), ("one title", ["New Tab", "New Tab"]), ("three", ["A", "B", "A"])] {
+        var order = Array(titles.indices)       // front to back
+        var wrong = 0
+        for tap in [1, 0, 1, titles.count - 1, 0, 1, 1, 0] {
+            let seen = order.map { s(titles[$0]) }
+            if let at = DB.own(seen, among: seen)[order.firstIndex(of: tap)!] { let raised = order.remove(at: at); order.insert(raised, at: 0) }
+            if order[0] != tap { wrong += 1 }
+        }
+        check(wrong == 0, "tapped in turn, \(from): each tap brings forward the window tapped (\(wrong) of 8 did not)")
+    }
+}
 check(DB.choose(7, in: [w(8, onMain, main: true), w(7, onMain)], target: monD, among: screens) == .move(7), "the thumbnail's own window, not the app's main")
 check(DB.choose(nil, in: [w(1, onMain), w(2, onMain, main: true)], target: monD, among: screens) == .move(2), "an app: its main window")
 check(DB.choose(nil, in: [w(1, onMain), w(2, onMon)], target: monD, among: screens) == .there(2), "an app: one there already first")
@@ -290,6 +317,10 @@ do {
     let asks = coordinator.filter { l in ["WindowSizer.appWindows(", "WindowSizer.unminimize(pid:", "AppReach.bring("].contains { l.contains($0) } && !l.contains("///") }
     check(asks.count == 3 && asks.allSatisfy { $0.contains("await AppReach.run(on: ") }, "the coordinator asks an app for its windows off the main thread only (\(asks.count) places)")
     check(reach.contains { $0.contains("dispatchPrecondition(condition: .notOnQueue(.main))") }, "and AppReach never runs on it")
+    let app = reach.joined(separator: "\n")
+    check(app.contains("zip(listed, DesktopBring.own(listed.map(\\.seen), among: theirs.map(\\.seen)))"), "an app's windows are matched each to its own")
+    check(app.contains("title: info[kCGWindowName as String] as? String ?? \"\"") && app.contains("title: text(c, kAXTitleAttribute) ?? \"\""), "by their titles too")
+    check(app.contains("(candidates.filter { !docked.contains($0) } + docked)"), "one in the Dock, which keeps its frame, after the others")
 }
 // An app that was not running is opened hidden, and shown once its window is where it goes.
 do {

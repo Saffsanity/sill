@@ -1,6 +1,6 @@
 """Mutants of FullScreenWhere.swift and of the two files that go by it (StreamCoordinator.swift, AppWindows.swift, read as
 text): each changes one of them in one place, is compiled with the check (main.swift; DesktopBring.swift,
-VirtualDesktopApps.swift, DesktopWindowLedger.swift and WindowRestore.swift too, unmutated) and must make it fail. A mutant
+VirtualDesktopApps.swift, DesktopWindowLedger.swift, WindowPairs.swift and WindowRestore.swift too, unmutated) and must make it fail. A mutant
 that does not compile is not counted as caught.
 usage: mutants.py [W1 B3 …]   (only those, by their first word)"""
 import os, subprocess, sys
@@ -10,7 +10,7 @@ OUT = os.path.join(ROOT, ".build", "checks", "full-screen-where")
 os.makedirs(OUT, exist_ok=True)
 H = os.path.join(ROOT, "Sources/SillHost")
 FILES = {"where": os.path.join(H, "FullScreenWhere.swift")}
-for f in ("DesktopBring", "VirtualDesktopApps", "DesktopWindowLedger", "WindowRestore"): FILES[f] = os.path.join(H, f + ".swift")   # compiled, never mutated
+for f in ("DesktopBring", "VirtualDesktopApps", "DesktopWindowLedger", "WindowPairs", "WindowRestore"): FILES[f] = os.path.join(H, f + ".swift")   # compiled, never mutated
 TEXTS = {"coordinator": os.path.join(H, "StreamCoordinator.swift"), "reach": os.path.join(H, "AppWindows.swift")}   # read as text
 MUTANTS = [
     # The way

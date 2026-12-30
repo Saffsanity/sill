@@ -795,7 +795,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   and which windows do not, `takesFill`; forward before its place or after, `forwardFirst`; another tap while an app opens,
   `underWay`; its way there, `bring`, the Virtual Desktop's home kept as #452's; the lines; TEST ONLY `TestApps.bringToDesktop`; pure,
   `Tests/checks/desktop-pick`) and
-  `AppWindows.swift` (an app's windows on screen front to back, each with what Accessibility says of it, for `choose`;
+  `AppWindows.swift` (an app's windows on screen front to back, each with what Accessibility says of it, for `choose`,
+  each its own by WindowPairs.swift, `DesktopBring.own`;
   `AppReach`, where Bring Windows to the Desktop asks an app for its windows and brings one, on queues of its own and
   never on the main thread, every device's input's; an app that was not running is opened hidden until its window is
   where it goes, DesktopBring's `Hidden`, and one hidden on the Mac shows only there too;

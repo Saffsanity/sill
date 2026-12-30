@@ -94,6 +94,18 @@ enum DesktopBring {
         return DesktopWindowLedger.isOn(w.frame, target, among: screens) ? .there(id) : .move(id)
     }
 
+    /// Which of the windows Accessibility has for an app (`windows`) each listed one (`listed`) is, both front to back: its
+    /// own, one to one (WindowPairs), for Fill the Desktop gives every window it brings one frame. Until 2026-12-30 each took
+    /// the first with its frame, so a pick of an app's second window brought the first forward again. A listed one left with
+    /// none, where Accessibility has a single window at its frame, is a layer of that window, or the window under one.
+    static func own(_ listed: [WindowPairs.Seen], among windows: [WindowPairs.Seen]) -> [Int?] {
+        zip(listed, WindowPairs.match(listed, to: windows)).map { l, at in
+            if let at { return at }
+            let there = windows.indices.filter { WindowPairs.apart(l.frame, windows[$0].frame) != nil }
+            return there.count == 1 ? there[0] : nil
+        }
+    }
+
     // MARK: How
 
     /// The usable area in whole points, inside it: Fill the Desktop's frame.
