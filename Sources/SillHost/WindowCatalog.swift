@@ -394,6 +394,9 @@ final class WindowCatalog {
     private var lookUnansweredSince: ContinuousClock.Instant?
     private(set) var lookAnswered = true
 
+    /// Since when a thumbnail is unanswered (CatalogLook.asksThumbnails); nil once it answers.
+    private var thumbUnansweredSince: ContinuousClock.Instant?
+
     static let ownPID = ProcessInfo.processInfo.processIdentifier
 
     /// TEST ONLY (SILL_TEST_NO_SCREEN=1 on a --synthetic host, set by the coordinator): the catalog
@@ -890,6 +893,7 @@ final class WindowCatalog {
             guard CatalogLook.takesThumbnail(age: stamp.map { CatalogLook.seconds(now - $0.at) }, changed: stamp.map { $0.info != info } ?? true,
                                              interval: CatalogLook.seconds(Self.staticThumbnailInterval), streamed: streamed,
                                              repaintedAt: streamed ? streamRepaintedAt?() : nil, takenAt: stamp?.media ?? 0) else { continue }
+            guard CatalogLook.asksThumbnails(unansweredFor: thumbUnansweredSince.map { CatalogLook.seconds(.now - $0) }) else { return }
             thumbStamps[w.windowID] = (info, now, CACurrentMediaTime())
             let sf = min(box.width / w.frame.width, box.height / w.frame.height)
             let config = SCStreamConfiguration()
@@ -897,13 +901,41 @@ final class WindowCatalog {
             config.height = max(2, Int(w.frame.height * sf))
             config.showsCursor = false
             let filter = SCContentFilter(desktopIndependentWindow: w)
-            guard let image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config),
-                  let jpeg = Self.jpeg(image, quality: 0.6) else { continue }
+            guard let image = await thumbnail(filter, config, of: w.windowID), let jpeg = Self.jpeg(image, quality: 0.6) else { continue }
             // Locked while it was taken: dropped (the unlock takes every thumbnail afresh).
             if withholding { return }
             let last = pictures.updateValue(jpeg, forKey: w.windowID)
             guard CatalogLook.sendsThumbnail(jpeg, last: last, first: !thumbsSent.contains(w.windowID)) else { Stats.shared.bump("thumb.same"); continue }
             sendThumbnail(w.windowID, jpeg)
+        }
+    }
+
+    /// One window's picture from macOS, waited for at most `CatalogLook.thumbnailAnswer`: nil when it failed, or did not answer
+    /// by then. That window's is taken again at the first pass that asks; an answer after that is dropped, and thumbnails are
+    /// asked for again at once.
+    private func thumbnail(_ filter: SCContentFilter, _ config: SCStreamConfiguration, of id: UInt32) async -> CGImage? {
+        do {
+            let image: CGImage = try await AnswerWithin.wait(seconds: CatalogLook.thumbnailAnswer, what: "a window's thumbnail") { answer in
+                SCScreenshotManager.captureImage(contentFilter: filter, configuration: config) { image, error in
+                    if let image { answer(.success(image)) } else { answer(.failure(error ?? (CancellationError() as Error))) }
+                }
+            } late: { [weak self] _, behind in
+                Task { @MainActor in
+                    print("Catalog: ScreenCaptureKit answered a window's thumbnail \(AnswerWithin.words(CaptureRestart.tenths(behind))) late.")
+                    self?.thumbUnansweredSince = nil
+                }
+            }
+            thumbUnansweredSince = nil
+            return image
+        } catch let noAnswer as AnswerWithin.NoAnswer {
+            thumbUnansweredSince = .now
+            thumbStamps[id] = nil
+            Stats.shared.bump("thumb.unanswered")
+            print("Catalog: \(noAnswer.description); no other thumbnail for \(AnswerWithin.words(CatalogLook.thumbnailQuiet)) unless it answers. New and closed windows are still looked for.")
+            return nil
+        } catch {
+            thumbUnansweredSince = nil      // it answered, with an error
+            return nil
         }
     }
 

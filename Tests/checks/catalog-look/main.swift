@@ -177,5 +177,40 @@ check(!L.sendsThumbnail(one, last: one, first: false), "the same picture is not 
 check(L.sendsThumbnail(other, last: one, first: false) && L.sendsThumbnail(one, last: nil, first: false), "a new one is, and the first of a window")
 check(L.sendsThumbnail(one, last: one, first: true), "a device that joined gets it, the same or not")
 
+// A thumbnail macOS does not answer (2026-12-25: for 52 s, a device connected, no thumbnail and no look at the windows).
+check(L.asksThumbnails(unansweredFor: nil), "none unanswered: asked for")
+check(!L.asksThumbnails(unansweredFor: 0) && !L.asksThumbnails(unansweredFor: 29.9), "one unanswered: no other for 30 s")
+check(L.asksThumbnails(unansweredFor: 30), "…then one more try")
+/// The catalog's loop in virtual time over a service that answers nothing from 0 to `hang` s: when it looked at the windows.
+/// `answer`: how long a thumbnail is waited for (nil: for good, as before). A look takes no time (it has its own limit).
+func looks(hang: Double, answer: Double?, until end: Double) -> [Double] {
+    var t = 0.0, looked: [Double] = [], unanswered: Double?
+    while t < end {
+        looked.append(t)
+        if unanswered != nil, t >= hang { unanswered = nil }        // the late answer came
+        if L.asksThumbnails(unansweredFor: unanswered.map { t - $0 }), t < hang {
+            if let answer, t + answer < hang { t += answer; unanswered = t } else { t = hang }
+        }
+        t += poll
+    }
+    return looked
+}
+func longest(_ a: [Double]) -> Double { zip(a, a.dropFirst()).map { $1 - $0 }.max() ?? 0 }
+check(longest(looks(hang: 52, answer: nil, until: 90)) >= 52, "as before: no look at the windows until the service answers")
+let held = looks(hang: 52, answer: L.thumbnailAnswer, until: 90)
+check(longest(held) <= L.thumbnailAnswer + poll, "now never longer than one wait (\(longest(held)) s)")
+check(held.filter { $0 < 52 }.count >= 18, "the windows looked at all the while (\(held.filter { $0 < 52 }.count) times in 52 s)")
+check(longest(looks(hang: 372, answer: L.thumbnailAnswer, until: 400)) <= L.thumbnailAnswer + poll, "…in a hang of six minutes too")
+// The catalog's use of it, read as text.
+let catalog = (try? String(contentsOfFile: "Sources/SillHost/WindowCatalog.swift", encoding: .utf8)) ?? ""
+check(catalog.components(separatedBy: "SCScreenshotManager.captureImage(").count == 2 && !catalog.contains("await SCScreenshotManager"),
+      "every thumbnail through one function, none awaited without an end")
+check(catalog.contains("try await AnswerWithin.wait(seconds: CatalogLook.thumbnailAnswer, what: \"a window's thumbnail\") { answer in\n                SCScreenshotManager.captureImage("),
+      "…waited for thumbnailAnswer")
+check(catalog.contains("            guard CatalogLook.asksThumbnails(unansweredFor: thumbUnansweredSince.map { CatalogLook.seconds(.now - $0) }) else { return }\n            thumbStamps[w.windowID] ="),
+      "asked first, before the window is stamped")
+check(catalog.contains("            thumbUnansweredSince = .now\n            thumbStamps[id] = nil\n"), "one unanswered: the others wait, and its window's is taken again")
+check(catalog.contains("late.\")\n                    self?.thumbUnansweredSince = nil\n"), "its late answer ends that")
+
 print("\(passes) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

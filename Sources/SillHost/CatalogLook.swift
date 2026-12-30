@@ -105,6 +105,17 @@ enum CatalogLook {
     /// unless one of them has not had it (`first`).
     static func sendsThumbnail(_ picture: Data, last: Data?, first: Bool) -> Bool { first || picture != last }
 
+    /// A thumbnail is waited for at most `thumbnailAnswer` (AnswerWithin). Until 2026-12-30 it was waited for without an
+    /// end, inside the loop that looks for new and closed windows every 2 s: on 2026-12-25 macOS's capture service held a
+    /// thumbnail for the 52 s it held every other start, and the loop with it.
+    static let thumbnailAnswer: TimeInterval = 5
+    /// While one is unanswered past its wait no other is asked for so long, unless it answers: unanswered asks do not pile
+    /// up, and the looks at the windows go on in between.
+    static let thumbnailQuiet: TimeInterval = 30
+
+    /// Whether thumbnails are asked for at this pass. `unansweredFor`: seconds since one was given up on; nil: none is.
+    static func asksThumbnails(unansweredFor: TimeInterval?) -> Bool { unansweredFor.map { $0 >= thumbnailQuiet } ?? true }
+
     /// A Duration in seconds (the catalog's clock and its poll interval are Durations).
     static func seconds(_ d: Duration) -> TimeInterval {
         Double(d.components.seconds) + Double(d.components.attoseconds) / 1e18
