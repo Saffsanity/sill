@@ -210,7 +210,7 @@ M = [
     ("#572: the guess at a firewall kept for hellos that came", F, "got.isEmpty || got.keys.contains { $0.mayBeHeld }", "true"),
     ("#572: no guess while one was silent", F, "got.isEmpty || got.keys.contains { $0.mayBeHeld }", "got.isEmpty || got.keys.allSatisfy { $0.mayBeHeld }"),
     ("#572: no guess for a line without it", F, "got.isEmpty || got.keys.contains { $0.mayBeHeld }", "got.keys.contains { $0.mayBeHeld }"),
-    ("#572: how many left out", F, '(one ? "" : " (\\($0))")', '""'),
+    ("#572: how many left out", F, '(one ? "" : " (\\($0))")', '($0 < 0 ? "?" : "")'),
     # Issue #314: a connection whose TLS handshake never finished is never a refusal, and pays for its hold
     # only while every shared place is held (Places' contention).
     ("#314: every wait before a key pays its hold (the rule before: a phone's stalled dials backed it off)", F,

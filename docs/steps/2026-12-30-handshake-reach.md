@@ -33,5 +33,7 @@ beside "the Mac answered the hello, TLS not finished": the device's own TLS, or 
 after the third, which is the moment the Mac closes the listener and binds the new one, and a port with no listener refuses. It passed before by winning that race. It now waits for the log to say that the
 listener is back, as the case before it always did. The host's replacement (`StreamServer.beginSwap`) is untouched here.
 
+**The mutants.** 43 of the 44 touched here were caught on their first run. "How many left out" of door-policy did not compile (its closure used no count), so it proved nothing; it is rewritten and queued.
+
 **Known.** The status menu's "Devices Can’t Finish Connecting" still names the firewall or a filter, whichever story it is: it says "may", and its words were not touched. A note is lost with the app: a device force quit
 after its failed dials says nothing of them.
