@@ -23,6 +23,9 @@ SCAN = [
     ("the asks on the CLI's stdout", A, "CaptureAsks { HostLog.shared.append($0) }", "CaptureAsks { print($0) }"),
     ("a window's title", C, "        let display = Self.display(under: id)\n        return .window", "        let display = Self.display(under: id), title = catalog.window(id: id)?.title\n        return .window"),
     ("the lines not begun anew after a lock", V, "                textFocusLines.withheld()\n", ""),
+    ("a click waits for its line", C, "        inject(event, in: rect, from: device)\n        logClick(event, in: rect)\n", "        logClick(event, in: rect)\n        inject(event, in: rect, from: device)\n"),
+    ("a held one does", C, "inject(event, in: rect, from: device); logClick(event, in: rect)", "logClick(event, in: rect); inject(event, in: rect, from: device)"),
+    ("a Pencil's does", C, "        injector.pen(pen, in: rect, from: device)\n        if let event = PenTablet.pointerEvent(for: pen) { logClick(event, in: rect) }\n    }", "        if let event = PenTablet.pointerEvent(for: pen) { logClick(event, in: rect) }\n        injector.pen(pen, in: rect, from: device)\n    }"),
     ("an answer taken of an app no longer in front", S + "TextFocusWatcher.swift", "self.appToAsk() == .app(app) {", "self.appToAsk() != .no(.locked) {"),
 ]
 MODULE = [

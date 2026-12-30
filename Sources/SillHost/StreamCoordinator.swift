@@ -5539,8 +5539,8 @@ package final class StreamCoordinator {
     private func deliver(_ event: InputEvent, in rect: CGRect, from device: KeyStrokes.Device) {
         // Queue while holding, and while anything is still queued, so order is never inverted.
         if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { heldInput.append(.input(event, rect, device)); return }
-        logClick(event, in: rect)
         inject(event, in: rect, from: device)
+        logClick(event, in: rect)
     }
 
     /// TEST ONLY beside the injector: a synthetic host's made-up fields take text as it goes in, not as it came (TextFocusTestHook).
@@ -5552,8 +5552,8 @@ package final class StreamCoordinator {
     /// The same for an Apple Pencil's message: held in order with the input around it.
     private func deliver(pen: PenInput, in rect: CGRect, from device: KeyStrokes.Device) {
         if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { heldInput.append(.pen(pen, rect, device)); return }
-        if let event = PenTablet.pointerEvent(for: pen) { logClick(event, in: rect) }
         injector.pen(pen, in: rect, from: device)
+        if let event = PenTablet.pointerEvent(for: pen) { logClick(event, in: rect) }
     }
 
     /// `nowhere`: the window it was for did not come to a screen (`comesBack`), so only what lets go of something goes.
@@ -5577,7 +5577,7 @@ package final class StreamCoordinator {
                     else { Stats.shared.bump(gone(device) ? "in.revoked" : lockReading.locked ? "in.locked" : "in.away") }
                     continue
                 }
-                logClick(event, in: rect); inject(event, in: rect, from: device)
+                inject(event, in: rect, from: device); logClick(event, in: rect)
             case .chord(let keyCode, let flags, let device):
                 if gone(device) { Stats.shared.bump("in.revoked"); continue }
                 if !lockAllowed.gestures { Stats.shared.bump("in.locked"); continue }   // no gesture at a locked Mac
@@ -5589,8 +5589,8 @@ package final class StreamCoordinator {
                     else { Stats.shared.bump(gone(device) ? "in.revoked" : lockReading.locked ? "in.locked" : "in.away") }
                     continue
                 }
-                if let event = PenTablet.pointerEvent(for: pen) { logClick(event, in: rect) }
                 injector.pen(pen, in: rect, from: device)
+                if let event = PenTablet.pointerEvent(for: pen) { logClick(event, in: rect) }
             }
         }
         releaseKeysOfDevicesThatLeft()
@@ -5809,7 +5809,8 @@ package final class StreamCoordinator {
     }
 
     /// One line per second at most: where a click lands on the Mac and which window is there,
-    /// against the one being streamed. The quickest way to see a mapping or ordering problem.
+    /// against the one being streamed. The quickest way to see a mapping or ordering problem. Once the click
+    /// has gone: it reads every window on the screens (0.3 ms at the median, 0.8 at p95), which the click need not wait for.
     private var lastClickLog: CFAbsoluteTime = 0
     private func logClick(_ event: InputEvent, in rect: CGRect) {
         guard case .pointer(let action, let x, let y) = event, action == .leftDown || action == .rightDown,

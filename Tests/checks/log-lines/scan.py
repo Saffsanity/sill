@@ -36,5 +36,9 @@ check("if self.mayRead(), self.appToAsk() == .app(app) {" in at("TextFocusWatche
 check(all("print(" not in at(n) for n in ("CaptureAsks.swift", "LineBudget.swift", "TextFocusWhy.swift")) and "CaptureAsks { HostLog.shared.append($0) }" in at("CaptureAsks.swift"), "no line on the CLI's stdout")
 made = re.search(r"private func captureOf\(.*?\n    }\n", at("StreamCoordinator.swift"), re.S)
 check(bool(made) and "title" not in made[0] and "name" not in made[0].lower(), "what a capture is of, by kind and display")
+clicks = [m.start() for m in re.finditer(r"(?<!func )\blogClick\(", at("StreamCoordinator.swift"))]
+before = [at("StreamCoordinator.swift")[max(0, i - 160):i] for i in clicks]
+check(len(clicks) == 4 and all(re.search(r"(inject\(event, in: rect, from: device\)|injector\.pen\(pen, in: rect, from: device\))[;\s]*(if let event = PenTablet\.pointerEvent\(for: pen\) \{ )?$", b) for b in before),
+      f"a click's line, which reads every window on the screens, comes after the click: {len(clicks)} places")
 print(f"scan: {len(wrong)} failed")
 sys.exit(1 if wrong else 0)
