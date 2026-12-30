@@ -27,8 +27,9 @@ struct AutoBitrate: Equatable {
         var link: LinkJudge.Second
         /// How old its usual picture was as it came, in ms (`usual`); nil when it did not say, or none came.
         var ageMs: Int?
-        /// What the connection carried while it was full (`LinkReading.kbps`); nil when it was not.
+        /// What the connection carried while it was full, and what came of late pictures (`LinkReading.close`); nil when it was not, and none did.
         var carriedKbps: Int?
+        var cameKbps: Int?
         /// Bytes on their way: handed to the connection, not acknowledged.
         var queued = 0
         /// Whether the device acknowledged anything in it.
@@ -158,8 +159,11 @@ struct AutoBitrate: Equatable {
     }
 
     private mutating func isLate(_ s: Second, _ load: Load, ran: Int) -> Move? {
-        let read = s.carriedKbps.map { Double($0) * 1000 }
-        if let read, read > Self.gone * (Double(ran) + Double(load.keyframe) * 8 / 4) { recent = []; return nil }
+        let asked = Double(ran) + Double(load.keyframe) * 8 / 4
+        var read = s.carriedKbps.map { Double($0) * 1000 }
+        // It carried all that is asked, and yet the pictures come late: they wait past what acknowledges for the device. Then by what came of them.
+        if read ?? asked >= asked, let came = s.cameKbps.map({ Double($0) * 1000 }), came < asked { read = came }
+        if let read, read > Self.gone * asked { recent = []; return nil }
         var pause = 0.0
         if let read, read > 0 {
             pause = min(Self.mostPause, Double(s.queued) * 8 / read - 0.05)
@@ -178,7 +182,7 @@ struct AutoBitrate: Equatable {
             move = step(to: was, .back(wait: wait))
         } else {
             let fit = read.map { Self.fits(carried: $0, fill: Self.fill, keyframe: load.keyframe, at: Double(ran)) } ?? Self.blind * Double(ran)
-            move = step(to: min(top, max(Self.least, Int(min(fit, Self.atLeast * Double(ran)).rounded()))), .late(kbps: s.carriedKbps))
+            move = step(to: min(top, max(Self.least, Int(min(fit, Self.atLeast * Double(ran)).rounded()))), .late(kbps: read.map { Int($0 / 1000) }))
         }
         move.pause = pause
         return move
@@ -224,8 +228,8 @@ struct AutoBitrate: Equatable {
 ///
 /// Bytes a second alone read far too low at home: after a dropped picture the Mac sends nothing until the next keyframe (0.7 s of each second on
 /// 10 Mbit/s), so 10 read 3.5 and LinkJudge had no number at all; this read 9.1 (docs/auto-bitrate-plan.md). One case fools it: where something on
-/// the way acknowledges for the device (a VPN's box), what waits there is not seen. So a second whose pictures came late also counts by how many
-/// came; the smaller of the two is the reading.
+/// the way acknowledges for the device (a VPN's box), what waits there is not seen. For that there is a second reading, by how many pictures came in
+/// a second in which they came late; it is too low where other things crossed too (the icons as a device connects), so AutoBitrate asks it second.
 struct LinkReading: Equatable {
     /// Seconds a reading looks back, and the least time something must have waited in them.
     static let over = 5.0, needed = 0.05
@@ -269,8 +273,8 @@ struct LinkReading: Equatable {
         came = (came + [late ? Double(pictures) * Double(sizes.reduce(0, +)) / Double(sizes.count) : nil]).suffix(Self.reports)
     }
 
-    /// Closes a second: the reading, nil where nothing waited long enough and no picture came late.
-    mutating func close(reached: Int, now: Double) -> Int? {
+    /// Closes a second: what the connection carried, nil where nothing waited long enough; and what came of late pictures, nil where none was late.
+    mutating func close(reached: Int, now: Double) -> (carried: Int?, came: Int?) {
         if let o = open, now - o.at > Self.whole {
             spells.append(Spell(ended: now, seconds: now - o.at, bytes: reached - o.from))
             open = (now, reached)
@@ -278,7 +282,7 @@ struct LinkReading: Equatable {
         spells.removeAll { now - $0.ended > Self.over || $0.gone }
         let seconds = spells.reduce(0) { $0 + $1.seconds }
         let full = seconds >= Self.needed ? Double(max(0, spells.reduce(0) { $0 + $1.bytes })) / seconds : nil
-        let readings = [full, came.compactMap { $0 }.max()].compactMap { $0 }
-        return readings.min().map { Int(($0 * 8 / 1000).rounded()) }
+        func kbps(_ bytes: Double) -> Int { Int((bytes * 8 / 1000).rounded()) }
+        return (full.map(kbps), came.compactMap { $0 }.max().map(kbps))
     }
 }

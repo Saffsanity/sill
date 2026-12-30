@@ -253,41 +253,54 @@ do {
     r.note(waiting: 1000, reached: 0, now: 0)
     r.note(waiting: 500, reached: 50_000, now: 0.05)
     r.note(waiting: 0, reached: 125_000, now: 0.1)
-    eq(r.close(reached: 125_000, now: 0.9), 10_000, "125 KB in the 0.1 s something waited, of a whole second: 10 Mbit/s")
-    eq(r.close(reached: 125_000, now: 5.1), 10_000, "for five seconds")
-    eq(r.close(reached: 125_000, now: 5.2), nil, "not longer")
+    eq(r.close(reached: 125_000, now: 0.9).carried, 10_000, "125 KB in the 0.1 s something waited, of a whole second: 10 Mbit/s")
+    eq(r.close(reached: 125_000, now: 5.1).carried, 10_000, "for five seconds")
+    eq(r.close(reached: 125_000, now: 5.2).carried, nil, "not longer")
     r = LinkReading()
     r.note(waiting: 1000, reached: 0, now: 0)
     r.note(waiting: 0, reached: 1000, now: 0.049)
-    eq(r.close(reached: 1000, now: 1), nil, "under 0.05 s of waiting: no reading")
+    eq(r.close(reached: 1000, now: 1).carried, nil, "under 0.05 s of waiting: no reading")
     r = LinkReading()
     r.note(waiting: 1000, reached: 0, now: 0)
-    eq(r.close(reached: 125_000, now: 1), 1000, "a wait that goes on counts so far")
+    eq(r.close(reached: 125_000, now: 1).carried, 1000, "a wait that goes on counts so far")
     r.note(waiting: 0, reached: 500_000, now: 2)
-    eq(r.close(reached: 500_000, now: 2), 2000, "and once only")
+    eq(r.close(reached: 500_000, now: 2).carried, 2000, "and once only")
     r.note(waiting: 1000, reached: 500_000, now: 2)
-    eq(r.close(reached: 500_000, now: 3), 2000, "a second in which nothing crossed: gone, and not counted")
+    eq(r.close(reached: 500_000, now: 3).carried, 2000, "a second in which nothing crossed: gone, and not counted")
     r.note(waiting: 0, reached: 625_000, now: 4)
-    eq(r.close(reached: 625_000, now: 4), 1667, "what crossed after it is")
+    eq(r.close(reached: 625_000, now: 4).carried, 1667, "what crossed after it is")
 }
 do {
     var r = LinkReading()
     for _ in 0..<60 { r.sent(picture: 31_250) }
     r.reported(pictures: 40, usualMs: 200)
-    eq(r.close(reached: 0, now: 0), nil, "pictures that came in time say nothing")
+    eq(r.close(reached: 0, now: 0).came, nil, "pictures that came in time say nothing")
     r.reported(pictures: 20, usualMs: 201)
-    eq(r.close(reached: 0, now: 1), 5000, "20 late pictures of 31 KB in a second: 5 Mbit/s")
+    eq(r.close(reached: 0, now: 1).came, 5000, "20 late pictures of 31 KB in a second: 5 Mbit/s")
     r.reported(pictures: 24, usualMs: 900)
-    eq(r.close(reached: 0, now: 2), 6000, "the most of the last ones")
-    r.note(waiting: 1000, reached: 0, now: 2)
-    r.note(waiting: 0, reached: 5_000_000, now: 2.5)
-    eq(r.close(reached: 5_000_000, now: 3), 6000, "something on the way took 80 at once: the smaller")
+    r.reported(pictures: 10, usualMs: 900)
+    eq(r.close(reached: 0, now: 2).came, 6000, "the most of the last ones")
     for _ in 0..<3 { r.reported(pictures: 60, usualMs: 30) }
-    eq(r.close(reached: 5_000_000, now: 3), 80_000, "three reports later they are forgotten")
+    eq(r.close(reached: 0, now: 3).came, nil, "three reports later they are forgotten")
     r = LinkReading()
     for i in 0..<300 { r.sent(picture: i < 180 ? 1_000_000 : 10_000) }
     r.reported(pictures: 10, usualMs: 900)
-    eq(r.close(reached: 0, now: 0), 800, "the size is the last 120 pictures'")
+    eq(r.close(reached: 0, now: 0).came, 800, "the size is the last 120 pictures'")
+}
+do {
+    // Which of the two the step goes by.
+    func to(_ carried: Int?, _ came: Int?) -> Int? {
+        var r = Rule(top: top), s = second(r, age: 900, kbps: carried)
+        s.cameKbps = came
+        _ = r.close(s, load: .init(fps: 60, running: top))
+        return r.close(s, load: .init(fps: 60, running: top))?.to
+    }
+    eq(to(9000, 600), 7_200_000, "it carried less than is asked: by that, whatever came (icons crossed too)")
+    eq(to(80_000, 5000), 4_000_000, "it carried far more, and what came is less: something on the way took it, by what came")
+    eq(to(15_000, 5000), 4_000_000, "just what is asked: the same")
+    eq(to(nil, 5000), 4_000_000, "no reading of its own: the same")
+    eq(to(80_000, 16_000), nil, "all came, late: gone for a moment, no step")
+    eq(to(80_000, nil), nil, "nothing late said: the same")
 }
 
 // MARK: The devices of one Mac

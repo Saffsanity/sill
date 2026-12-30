@@ -122,7 +122,7 @@ final class Run {
         }
         while uCame < untaken.count, untaken[uCame].end <= wire.arrived {
             let m = untaken[uCame]; uCame += 1
-            if m.frame { shown.append((t, t - m.stamp)); gotAges.append(t - m.stamp) } else { gotRtts.append(t - m.stamp + 0.02) }
+            if m.frame { shown.append((t, t - m.stamp)); gotAges.append(t - m.stamp) } else if m.bytes == 22 { gotRtts.append(t - m.stamp + 0.02) }
         }
         if uCame > 5000 { untaken.removeFirst(uCame); uTaken -= uCame; uCame = 0 }
     }
@@ -174,8 +174,8 @@ final class Run {
         usual = gotAges.isEmpty ? nil : AutoBitrate.usual(ageMs: ms(gotAges), rttMs: gotRtts.isEmpty ? -1 : ms(gotRtts))
         reading.reported(pictures: gotAges.count, usualMs: usual)
         gotAges = []; gotRtts = []
-        let kbps = reading.close(reached: wire.acknowledged, now: t)
-        if rule != nil, let move = rule!.close(.init(link: s, ageMs: usual, carriedKbps: kbps, queued: offered - wire.acknowledged, crossed: wire.acknowledged > reached),
+        let read = reading.close(reached: wire.acknowledged, now: t)
+        if rule != nil, let move = rule!.close(.init(link: s, ageMs: usual, carriedKbps: read.carried, cameKbps: read.came, queued: offered - wire.acknowledged, crossed: wire.acknowledged > reached),
                                                load: .init(fps: fps, keyframe: keyBytes, running: rule!.bits)) {
             steps.append((t, move))
             from = bits(t); to = Double(move.to); since = t
@@ -193,12 +193,15 @@ final class Run {
     @discardableResult
     func run(_ seconds: Int) -> Run {
         var last = -1
+        // At home the icons go as a device connects, and thumbnails then and every 6 s; away they wait for the picture (CatalogHold).
+        if !kind.away { for _ in 0..<119 { hand(6_000, 0) } }
         for i in 0..<(seconds * 1000) {
             let t = Double(i) / 1000
             settle(t)
             let f = i * fps / 1000
             if f > last { last = f; if motion(t) > 0 { frame(t) } }
             if i % 250 == 0 { hand(22, t) }
+            if i % 6000 == 0, !kind.away { for _ in 0..<11 { hand(8_000, t) } }
             if i % 1000 == 0, i > 0 { second(t) }
         }
         return self
