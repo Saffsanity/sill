@@ -160,7 +160,7 @@ Sill has layouts of its own.
   beside it, it runs at that one's rate and each gets its own), follows it as it turns, stays while your device is connected so the windows on it
   don't move, and goes 30 seconds after it disconnects (or, with Remove it when
   no device shows it, 30 seconds after you look at something else). An app you open from Apps while you're
-  there opens on it, unless you turn off Open apps on the Virtual Desktop.
+  there opens on it, unless you turn off Bring Windows to the Desktop there.
   A Mac with no working screen, such as a MacBook with its lid closed or a Mac
   mini with no monitor, gets a display of Sill's own when a device shows the
   Desktop, so even its login screen streams (Make a display when this Mac has
@@ -174,7 +174,8 @@ Sill has layouts of its own.
   Downloads › Sill, or a folder you choose, marked as downloaded so macOS
   checks them before they open, never while your Mac is locked. Share files
   with devices, in Sill's Settings › General on your Mac, is on unless you
-  turn it off. Both apps need 0.7.0 or later.
+  turn it off. Both apps need 0.7.0 or later. Get Files, beside Send Photos,
+  brings files from your Mac to your device.
 - **Your Mac, kept private**: in Sill's Settings › Devices on your Mac, Darken
   this Mac's screen keeps every display black while a device uses it, and a
   key or click there locks it; Lock this Mac when the last device leaves locks
@@ -198,7 +199,7 @@ Sill has layouts of its own.
 - **A short tour** shows Sill's controls the first time your device shows a
   Mac's picture, one part of the screen at a time; after an update, What's New
   shows once what it adds and where to turn it on. Take the Tour and What's New,
-  at the end of Settings, show them again.
+  in Settings › About and Help, show them again.
 - **Nearby**, your device finds your Mac with Bonjour on your local network.
   Over a USB cable, your Mac shows as Wired and the connection uses the cable.
   If your Mac is on both Ethernet and Wi-Fi, your device uses its Ethernet.
@@ -247,7 +248,9 @@ Sill has layouts of its own.
   or iPad, moves the window you stream onto a display of
   its own on your Mac, sized for your device, so it keeps updating when other
   windows cover it. The window leaves your Mac's screen while it streams and
-  comes back where it was. The display uses a private macOS API, which is one
+  comes back where it was. That is for a window shown without the rest of the
+  Desktop: with Bring Windows to the Desktop on, in Settings on your device, a
+  window you pick comes to your Desktop instead. The display uses a private macOS API, which is one
   reason Sill for Mac comes from the website and not from the Mac App Store; if
   a macOS update breaks it, Sill streams the window where it is.
 
