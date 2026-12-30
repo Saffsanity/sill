@@ -78,6 +78,7 @@ loses the most frames: the Mac's encoder, the way, or this device's screen.
 |---|---|
 | Plug the Mac in, or check its cable | a cost of the way, and the Mac's router pings or its signal past their limits (for Test This Mac…, those alone) |
 | Turn off Direct Wireless | it is on, the Mac is on Wi-Fi, and the Mac's router is slow to it, round trips are long or jumpy, or frames are lost on the way |
+| The Mac's Wi-Fi keeps leaving your network (2026-12-30) | the Mac read of itself as the test began: peer-to-peer Wi-Fi is on, none of its channels is in the network's, and this device's round trips jump (`StreamServer.radioLeaves`); and in the test the round trips or the frames lost show it. Not beside Direct Wireless's line. In place of plugging the Mac in or moving it closer for its slow router, and of restarting the router |
 | Move the device closer, or a better signal, or its cable | a cost of the way, and its router pings past their limits or iOS's "moderate" or "minimal"; iOS's word alone is only a figure |
 | Let it cool down | hot, and it is what limits the picture (or no picture was measured) |
 | Choose a lower Quality by name, 80 or 60 fps, the cable | frames lost on the way, and the Quality needs half or more of what gets through; with no picture measured, over 70%; 80 only where that fits under 70%, and the Mac takes it |
