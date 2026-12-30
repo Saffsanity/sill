@@ -1059,6 +1059,7 @@ extension StreamClient {
                            name: String, overlay: Bool, link: PairLink?, linkSaved: PairLink? = nil, scannedSecret: Data?,
                            busyRetried: Bool = false) {
         guard let identity = deviceIdentity() else { return }
+        endAfterPairingWatch()
         lastScannedSecret = scannedSecret
         homeDialer?.cancel()
         pairingDial?.cancel()

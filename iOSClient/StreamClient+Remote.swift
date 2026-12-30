@@ -690,9 +690,7 @@ extension StreamClient {
             reconnect = r
             reconnectIfListed()
         case .afterPairing:
-            afterPairingWatch?.cancel()
-            afterPairingWatch = nil
-            pairing = .idle
+            endAfterPairingWatch()      // not another pairing's card, begun since
             status = failure == .remoteOff ? words : String(localized: "\(name) is saved. Tap it to connect.")
         case .tap, .connectRemotely, .launchArgument:
             status = words
@@ -839,11 +837,7 @@ extension StreamClient {
         let outcome = GoodbyePolicy.outcome(goodbye, mac: name, device: Self.deviceWord, saved: saved != nil)
         tearDown(status: outcome.text, restartSearch: connected)
         notice = Notice(storeLink: outcome.storeLink)
-        if s?.why == .afterPairing {
-            afterPairingWatch?.cancel()
-            afterPairingWatch = nil
-            pairing = .idle
-        }
+        if s?.why == .afterPairing { endAfterPairingWatch() }
         reconnect = outcome.reconnect ? lostReconnect(session: s, saved: saved, name: name, remoteAllowed: outcome.remoteAllowed) : nil
         #if DEBUG
         print("session: the Mac said goodbye (\(goodbye.reason.isEmpty ? "unreadable" : goodbye.reason)): “\(outcome.text)”; \(outcome.reconnect ? "reconnecting" : "not reconnecting")")
@@ -1039,8 +1033,21 @@ extension StreamClient {
     /// the VPN path.
     func connectRemotely(_ macID: String) {
         endQuickOpen()
+        endAfterPairingWatch()
         reconnect = nil
         dialSaved(macID, why: .connectRemotely)
+    }
+
+    /// The person did something else within the ten seconds a new pairing's session has (`afterPairingWatch`): a tap on a
+    /// Mac, Connect Remotely, another pairing. The watch is of the pairing's own dial, so it ends, and the pairing's
+    /// checkmark with it: until 2026-12-30 it let go whatever connection was coming up when the ten seconds were over, said
+    /// "‹Mac› is saved. Tap it to connect." of the Mac before, and took away the next pairing's "Pairing with…". What
+    /// begins instead has limits of its own. Main thread.
+    func endAfterPairingWatch() {
+        guard let watch = afterPairingWatch else { return }
+        watch.cancel()
+        afterPairingWatch = nil
+        if case .paired = pairing { pairing = .idle }
     }
 
     // MARK: Kind 18
@@ -1227,6 +1234,7 @@ extension StreamClient {
                               method: String, macName: String?, port: Int, addresses: [MacAddress], typed: MacAddress?,
                               overlay: Bool, scannedSecret: Data?, busyRetried: Bool) {
         lastScannedSecret = scannedSecret
+        endAfterPairingWatch()
         pairingAttempt += 1
         let attempt = pairingAttempt
         let identity: RemoteIdentity

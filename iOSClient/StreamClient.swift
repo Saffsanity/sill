@@ -2805,6 +2805,7 @@ final class StreamClient: ObservableObject {
             return
         }
         #endif
+        endAfterPairingWatch()
         // Its Mac is asking already, since this device was plugged in: the tap connects after Allow.
         if let ask = homeAsk, ask.isWaiting, ask.target.row == mac.id {
             homeAsk?.plugged = false
