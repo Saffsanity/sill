@@ -686,14 +686,15 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/input-source-switch`) and `MacInputSources` (Text Input Sources read at each
   switch, on the main actor, and what was selected before; whether the Mac's own Caps Lock
   switches, by HIToolbox's two private getters; a selection; a test host's own table),
+  `WindowOwn` (2026-12-30: which of Accessibility's windows one of the Mac's is, for its buttons, a pick,
+  its keys and its place: its own among those on the screen, one to one by WindowPairs.swift, or what they
+  leave, never another; pure, `Tests/checks/window-own`),
   `WindowSizer` (Accessibility resize for the Aa scale, returning what it did,
   `Fit`; `placement/move/restore` for the virtual display; `AXWindows`,
   WindowRestore's reads and writes through Accessibility; `perform`, a window's
   lights (kind 15), each element with a timeout, Close's button 1 s, and what
   came of it, `CommandOutcome`: done, refused or no answer in time, its words
-  per action), `WindowOwn` (2026-12-30: which of Accessibility's windows one of the Mac's is, for its
-  buttons, a pick, its keys and its place: its own among those on the screen, one to one by
-  WindowPairs.swift, or what they leave, never another; pure, `Tests/checks/window-own`), `WindowRestore` (a
+  per action), `WindowRestore` (a
   window Sill sized for a device goes back when it stops streaming: each fit's
   record and `movedSince`, the decision at the stop, the sequences that fit a
   window and put it back over `WindowRestore.Access` (`fit`, `stop`,
