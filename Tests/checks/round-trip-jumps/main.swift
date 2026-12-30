@@ -60,6 +60,8 @@ check(wavering.count == 1 && edge.going != nil, "two in ten after it began: it g
 r = RoundTripJumps()
 check((0..<80).allSatisfy { r.report(median: 9, worst: nil, now: Double($0)) == nil }, "an older device says no worst one")
 check((80..<160).allSatisfy { r.report(median: -1, worst: -1, now: Double($0)) == nil }, "seconds without a pong")
+r = RoundTripJumps()
+check((0..<80).allSatisfy { r.report(median: -1, worst: 90, now: 400 + Double($0)) == nil } && r.going == nil, "nor a second with a worst one and no usual one, however long")
 var gaps = RoundTripJumps()
 _ = play([Bool](repeating: true, count: 11), rule: &gaps)
 check(play([Bool](repeating: true, count: 11), rule: &gaps, from: 1060).isEmpty, "a pause: what came before says nothing of now")
@@ -70,6 +72,17 @@ check(play([true, true], rule: &near, from: 1022 + 5).count == 1, "a few seconds
 var slow = RoundTripJumps(), told: [Event] = []
 for n in 0..<40 { if let e = slow.report(median: 10, worst: 100, now: 50 + Double(n) * 2.05) { told.append(e) } }
 check(told == [.began(jumps: 12, of: 12, worst: 100, usual: 10)], "one report a window: \(told)")
+// The jump may be in either of a window's two seconds.
+var second = RoundTripJumps(), late: [Event] = []
+for n in 0..<26 { for (i, worst) in [14, 96].enumerated() { if let e = second.report(median: 9, worst: worst, now: 3000 + Double(n) * 2 + Double(i)) { late.append(e) } } }
+check(late == [.began(jumps: 12, of: 12, worst: 96, usual: 9)], "a jump in a window's second second counts: \(late)")
+// After a pause what came before says nothing of now, so it is not over before a full minute has said so.
+var paused = RoundTripJumps()
+_ = play(on, rule: &paused)
+let quiet = play([Bool](repeating: false, count: 29), rule: &paused, from: 1100)
+check(quiet.isEmpty && paused.going != nil, "it went on, a pause, then quiet for under a minute: not said to be over: \(quiet)")
+let full = play([Bool](repeating: false, count: 3), rule: &paused, from: 1158)
+check(full.map(\.1) == [.ended(seconds: 160, jumps: 39, windows: 69)] && paused.going == nil, "and over once the minute is full: \(full)")
 
 // It leaves
 check(r.leaves(now: 200) == nil, "nothing went on")
