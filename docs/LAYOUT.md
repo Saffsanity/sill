@@ -385,7 +385,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the one shown, `display` and `desktopDisplayID`, the choice a device stepped
   to and its span, `mainOnly` while locked, `mainDisplay` for the sound;
   DesktopDisplays; the native tab switches still to follow, `tabSwaps`, none
-  from before a spell with no device), `DesktopDisplaysHook` (TEST ONLY: SILL_TEST_DISPLAYS, a
+  from before a spell with no device), `WindowNews` (2026-12-30: a look before its 2 s once a device's click, key
+  or opened app changed a window; pure, `Tests/checks/window-news`), `DesktopDisplaysHook` (TEST ONLY: SILL_TEST_DISPLAYS, a
   synthetic host's stops in place of this Mac's), `CatalogLook` (whether a capture may be built from that
   look or the catalog looks again first: its display no longer active, none, no
   look, or older than two polls; the Desktop's lines and its one more try's;
@@ -840,9 +841,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `HostArgument` and Sill.app's `AppArgument`: what is refused, in which order, and `--help`'s text; pure,
   `Tests/checks/cli-arguments`), `VirtualDisplaySelfTest`
   (`--virtual-display-selftest`), `Stats` (1 s lines while active, 30 s
-  heartbeat when idle), `WindowNews` (2026-12-30: a look before its 2 s once a device's click, key or opened app changed a window; pure,
-  `Tests/checks/window-news`),
-  `SourceChange` (the log's line each time the streamed
+  heartbeat when idle), `SourceChange` (the log's line each time the streamed
   source changes, what it was, what it became and why, #532 for #346; written
   from `active`'s didSet with `select`'s `why:`; pure, `Tests/checks/source-change`), `LostInput` (2026-12-26: every way a device's input
   goes nowhere, its counter and its one line a session; docs/BUILD-AND-RUN.md, "Where input goes nowhere") and `LostInputs` (counts
