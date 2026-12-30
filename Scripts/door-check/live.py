@@ -12,7 +12,10 @@ end:
   idle     the same with nothing streaming: the icons after CatalogHold.pictureWait
   lock     the Mac locks while the icons wait: none goes, and the unlock sends them
 
-    Scripts/door-check/live.py OUT [stalls|catalog|idle|lock|all]
+  reached  how far a handshake that never finished had got (DoorPolicy.Reached, issue #572), in the minute's line: no byte, part of
+           a hello, a whole one this Mac answered
+
+    Scripts/door-check/live.py OUT [stalls|reached|catalog|idle|lock|all]
 
 Needs .build/release/SillHost and a python3 whose OpenSSL has TLS 1.3. Nothing is captured, posted or locked, and this Mac's
 firewall is never asked or changed. Exits 1 when a verdict fails."""
@@ -104,6 +107,23 @@ def silent(host, n, hold=6.0):
     return ends
 
 
+def unfinished(host, part=None, hold=6.0):
+    """One connection that sends a real ClientHello (tls-hello's captured one; its first `part` bytes) and nothing after it:
+    the bytes the Mac answered with before the door closed it."""
+    text = open(os.path.join(ROOT, "Tests/checks/tls-hello/captured.txt")).read()
+    hello = bytes.fromhex(re.search(r"^client ([0-9a-f]+)$", text, re.M).group(1))
+    got = b""
+    with socket.create_connection(("127.0.0.1", int(host.port)), timeout=5) as s:
+        s.settimeout(hold); s.sendall(hello[:part])
+        try:
+            while True:
+                more = s.recv(65536)
+                if not more: break
+                got += more
+        except OSError: pass
+    return len(got)
+
+
 def identity(out):
     d = os.path.join(out, "id"); os.makedirs(d, exist_ok=True)
     key, crt = os.path.join(d, "key.pem"), os.path.join(d, "cert.pem")
@@ -169,6 +189,7 @@ def stalls(out):
     verdict(h.ports() == [port], f"…and alone: {h.ports()}")
     summary = h.all(r"in the last minute never finished")
     verdict(bool(summary) and "came from 127.0.0.1 on lo0." in summary[0][1], f"the minute's line names them too: {summary[0][1] if summary else None}")
+    verdict(bool(summary) and "How far it got: no byte came. A firewall" in summary[0][1], "…and that no byte came of it (issue #572)")
     verdict(dial(h, out), "a device gets in on the new listener")
     t3, line3 = h.wait(r"^Home door: a device got in again")
     verdict(t3 is not None and "after the listener was replaced, so that may have helped." in line3, f"…and the log says so: {line3}")
@@ -182,8 +203,11 @@ def stalls(out):
     h.stop()
 
     h = Host(out, "stalls-on", {"SILL_TEST_STALLS": "1", "SILL_TEST_REQUIRE_PAIRING": "0"}, ["--pairing"])
-    silent(h, 6)
-    t, line = h.wait(r"^Home door: 3 more connections never finished")
+    silent(h, 3)
+    # Between the old listener's end and the new one's bind the port refuses: the next three only once it says it listens again.
+    t0, _ = h.wait(r"^Listener: listening on port \d+ again")
+    if t0 is not None: silent(h, 3)
+    t, line = h.wait(r"^Home door: 3 more connections never finished", t0 or 0)
     verdict(t is not None and len(h.all(r"^Home door: 3 connections in a row")) == 1, f"three more after the replacement: it did not help, said once: {line}")
     verdict(len(h.all(r"^Listener: listening on port \d+ again")) == 1, "…and the listener was replaced once")
     h.stop()
@@ -192,6 +216,18 @@ def stalls(out):
     silent(h, 4)
     verdict(not h.all(r"in a row|^Listener:") and bool(h.all(r"never finished")), "without the hook this Mac's own connections are only counted, as ever")
     h.stop()
+
+
+def reached(out):
+    print("== reached: how far a handshake that never finished had got (DoorPolicy.Reached, issue #572)", flush=True)
+    for label, part, words in [("reached-part", 40, "How far it got: part of a hello came. A firewall or a content filter on this Mac may be holding it."),
+                               ("reached-answered", None, "How far it got: a whole hello came and this Mac answered it. So no firewall or content filter on this Mac held it on the way in.")]:
+        h = Host(out, label, {"SILL_TEST_REQUIRE_PAIRING": "0"}, ["--pairing"])
+        n = unfinished(h, part)
+        t, line = h.wait(r"in the last minute never finished")
+        verdict(t is not None and line.endswith(words), f"{'part of' if part else 'a whole'} hello, then silence ({n} bytes came back): {line}")
+        verdict((n > 0) == (part is None), "…and the Mac answered a whole one alone")
+        h.stop()
 
 
 def pictures(out):
@@ -255,7 +291,7 @@ def lock(out):
     h.stop()
 
 
-CASES = {"stalls": stalls, "catalog": pictures, "idle": idle, "lock": lock}
+CASES = {"stalls": stalls, "reached": reached, "catalog": pictures, "idle": idle, "lock": lock}
 if len(sys.argv) < 2: sys.exit(__doc__)
 out, which = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "all"
 if which != "all" and which not in CASES: sys.exit(__doc__)

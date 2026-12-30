@@ -202,6 +202,15 @@ M = [
     ("places: prune drops the known addresses' newest", F,
      "                    provenAt = Dictionary(uniqueKeysWithValues: provenAt.sorted { $0.value > $1.value }",
      "                    provenAt = Dictionary(uniqueKeysWithValues: provenAt.sorted { $0.value < $1.value }"),
+    # Issue #572: how far a handshake that never finished had got.
+    ("#572: how far they got left out", F, 'end + (reached.map { "/\\($0.rawValue)" } ?? "") + " \\(from)"', 'end + " \\(from)"'),
+    ("#572: a hello that came read as silence", F, "        case (.whole, .none): return .unanswered\n        case (.whole, _): return .answered", "        case (.whole, .none): return .silent\n        case (.whole, _): return .silent"),
+    ("#572: answered whatever this Mac said", F, "        case (.whole, .none): return .unanswered\n", ""),
+    ("#572: a TLS that never started read as silence", F, "guard let reach else { return .unstarted }", "guard let reach else { return .silent }"),
+    ("#572: the guess at a firewall kept for hellos that came", F, "got.isEmpty || got.keys.contains { $0.mayBeHeld }", "true"),
+    ("#572: no guess while one was silent", F, "got.isEmpty || got.keys.contains { $0.mayBeHeld }", "got.isEmpty || got.keys.allSatisfy { $0.mayBeHeld }"),
+    ("#572: no guess for a line without it", F, "got.isEmpty || got.keys.contains { $0.mayBeHeld }", "got.keys.contains { $0.mayBeHeld }"),
+    ("#572: how many left out", F, '(one ? "" : " (\\($0))")', '($0 < 0 ? "?" : "")'),
     # Issue #314: a connection whose TLS handshake never finished is never a refusal, and pays for its hold
     # only while every shared place is held (Places' contention).
     ("#314: every wait before a key pays its hold (the rule before: a phone's stalled dials backed it off)", F,

@@ -1127,6 +1127,23 @@ check("stall line: one, and where it came from",
 check("stall line: those macOS failed on this Mac's side are named, and counted",
       D.stallLine(.home, ends(timedOut: 1, failed: 2, from: "10.0.0.5 on en0")).hasPrefix(
         "Home door: 3 connections in the last minute never finished their TLS handshake (1 timed out, 0 closed by the other end after waiting, 2 failed on this Mac’s side), "))
+// How far they got (issue #572): what tells a connection held on this Mac from one whose handshake began here.
+typealias Reach = TLSHello.Reach
+check("reached: TLS never started, no byte, part of a hello, a whole one not answered, one answered",
+      D.reached(nil) == .unstarted && D.reached(Reach()) == .silent && D.reached(Reach(heard: .some)) == .part
+      && D.reached(Reach(heard: .whole)) == .unanswered && D.reached(Reach(heard: .whole, said: .some)) == .answered && D.reached(Reach(heard: .whole, said: .whole)) == .answered)
+check("stall line: how far they got, counted, the least first",
+      D.stallLine(.home, [D.stallCount("timedOut", reached: .answered, from: "fe80::1c30%en0"): 1, D.stallCount("timedOut", reached: .silent, from: "192.168.1.30 on en0"): 3,
+                          D.stallCount("closed", reached: .silent, from: "192.168.1.30 on en0"): 1])
+      == "Home door: 5 connections in the last minute never finished their TLS handshake (4 timed out, 1 closed by the other end after waiting), so no key was checked and none counts as a refusal. They came from 192.168.1.30 on en0 and fe80::1c30%en0. How far they got: no byte came (4); a whole hello came and this Mac answered it (1). A firewall or a content filter on this Mac may be holding them.")
+check("stall line: every hello came whole: nothing here held them, and no guess that something did",
+      D.stallLine(.home, [D.stallCount("timedOut", reached: .answered, from: "a"): 2, D.stallCount("timedOut", reached: .unanswered, from: "a"): 1])
+        .hasSuffix("They came from a. How far they got: a whole hello came, not answered yet (1); a whole hello came and this Mac answered it (2). So no firewall or content filter on this Mac held them on the way in."))
+check("stall line: one, in the singular, without a number",
+      D.stallLine(.home, [D.stallCount("timedOut", reached: .answered, from: "a"): 1])
+        .hasSuffix("It came from a. How far it got: a whole hello came and this Mac answered it. So no firewall or content filter on this Mac held it on the way in."))
+check("stall line: no byte, part of a hello and a TLS that never started may each be held here",
+      [D.Reached.unstarted, .silent, .part].allSatisfy { D.stallLine(.home, [D.stallCount("timedOut", reached: $0, from: "a"): 2]).hasSuffix("(2). A firewall or a content filter on this Mac may be holding them.") })
 check("names: one, two, four, and more than four as three and how many more",
       D.names([]) == "" && D.names(["a"]) == "a" && D.names(["a", "b"]) == "a and b" && D.names(["a", "b", "c", "d"]) == "a, b, c and d"
       && D.names(["a", "b", "c", "d", "e"]) == "a, b, c and 2 more")

@@ -226,6 +226,14 @@ public enum TLSHello {
         public var isFinished: Bool { result != .needMore }
         /// Whether any byte has passed and the hello is not complete yet.
         public var hasBytes: Bool { !bytes.isEmpty }
+        /// What has passed, for `Reach`.
+        public var hello: Reach.Hello {
+            switch result {
+            case .done: return .whole
+            case .invalid: return .some
+            case .needMore: return hasBytes ? .some : .none
+            }
+        }
         /// Returns whether the flight is finished (now or before).
         @discardableResult
         public mutating func add<S: Sequence>(_ more: S) -> Bool where S.Element == UInt8 {
@@ -235,6 +243,27 @@ public enum TLSHello {
             if isFinished { bytes = [] }
             return isFinished
         }
+    }
+
+    /// How far one connection's TLS got, by its two hellos alone, as one side saw them: what a handshake that never
+    /// finished can still say (issue #572, where a device's dials timed out and neither side's log told whether the Mac
+    /// had ever had a byte of them). `heard`: what came from the other end; `said`: what this side's TLS wrote. Written is
+    /// not arrived: TCP takes a byte before the network does.
+    public struct Reach: Equatable, Sendable {
+        public enum Hello: Int, Comparable, Sendable {
+            /// No byte.
+            case none
+            /// Bytes that are no whole hello (yet), or none at all.
+            case some
+            case whole
+            public static func < (a: Hello, b: Hello) -> Bool { a.rawValue < b.rawValue }
+        }
+        public var heard: Hello
+        public var said: Hello
+        public init(heard: Hello = .none, said: Hello = .none) { self.heard = heard; self.said = said }
+        public init(heard: Flight, said: Flight) { self.init(heard: heard.hello, said: said.hello) }
+        /// Whether this got further than `other`: what came from the other end first, then what this side wrote.
+        public func isFurther(than other: Reach) -> Bool { (heard, said) > (other.heard, other.said) }
     }
 
     /// What one connection's two hellos said, as one side saw them.

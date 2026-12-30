@@ -391,8 +391,22 @@ extension StreamClient {
         #endif
     }
 
+    /// The session's connection at home, `c`, came to nothing before it was connected: kept for the Mac's log (HomeDials).
+    /// Before `c` is cancelled, while its path still says what it went over. `tapped`: a person asked for this dial.
+    /// Never once the Mac said why (`goodbye`), nor for a Mac this device is not paired with. Main thread.
+    func noteHomeDial(_ c: NWConnection, error: NWError? = nil, tapped: Bool) {
+        guard !connected, goodbye == nil, let s = session, !s.route.isRemote, s.home?.tls == true, let id = s.macID else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        let dial = HomeDials.Dial(way: c.currentPath.map(RemoteConnector.way), reach: TLSGroupObserver.reach(of: c, dialed: true),
+                                  ready: homeDialUp === c, end: error.map(RemoteConnector.end(of:)),
+                                  seconds: now - homeDialAt, at: now)
+        guard HomeDials.keeps(dial, tapped: tapped) else { return }
+        homeDials.failed(dial, macID: id)
+    }
+
     /// A TLS session's first window list must come within 10 s of `.ready`, as a remote one's.
     func awaitFirstList(_ c: NWConnection) {
+        homeDialUp = c
         firstListDeadline?.cancel()
         let deadline = DispatchWorkItem { [weak self] in
             guard let self, self.connection === c, !self.connected else { return }

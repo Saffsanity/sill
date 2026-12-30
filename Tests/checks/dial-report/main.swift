@@ -167,5 +167,45 @@ check("two VPNs, in order, each once", D.tunnels([("utun4", v4(100, 90, 1, 2)), 
 check("an address of no known family is nothing", D.tunnels([("utun4", [])]).isEmpty)
 check("the button's words", D.Copy.button == "Copy" && D.Copy.copied == "Copied" && D.Copy.spoken == "Copy connection report" && D.Copy.hint == "For a bug report. It has no names or addresses in it.")
 
+// MARK: Dials at home that came to nothing (HomeDials, issue #572)
+
+typealias Reach = TLSHello.Reach
+let homeWiFi = D.Way(wifi: true, names: ["en0"])
+let stalled = HomeDials.Dial(way: homeWiFi, reach: Reach(said: .whole), seconds: 10, at: 100)
+var home = HomeDials()
+check("nothing kept, nothing said", home.line(macID: "A", now: 0) == nil)
+home.failed(stalled, macID: "A"); home.failed(stalled, macID: "A"); home.failed(stalled, macID: "A")
+check("another Mac's session says nothing and leaves the count", home.line(macID: "B", now: 140) == nil && home.line(macID: nil, now: 140) == nil && home.count == 3)
+same(home.line(macID: "A", now: 140.4), "3 dials at home came to nothing before this. The last, 40 s ago over Wi\u{2011}Fi (en0): connected, hello sent, nothing back; 10.0 s.", "the report's case (#572)")
+check("said once", home.line(macID: "A", now: 141) == nil && home.count == 0)
+home.failed(stalled, macID: "A"); home.failed(stalled, macID: "B")
+check("another Mac's dials begin the count again", home.count == 1 && home.macID == "B")
+func homeLine(_ d: HomeDials.Dial, now: Double = 100) -> String? { var h = HomeDials(); h.failed(d, macID: "A"); return h.line(macID: "A", now: now) }
+same(homeLine(HomeDials.Dial(way: nil, reach: nil, seconds: 9.96, at: 100)), "1 dial at home came to nothing before this. The last, 0 s ago: no connection made; 10.0 s.", "one that never connected, over nothing known")
+same(homeLine(HomeDials.Dial(way: homeWiFi, reach: Reach(heard: .whole, said: .whole), end: .posix(ECONNRESET), seconds: 4.2, at: 100), now: 1000),
+     "1 dial at home came to nothing before this. The last, 15 min ago over Wi\u{2011}Fi (en0): the Mac answered the hello, TLS not finished; closed at the other end (54); 4.2 s.", "one the Mac answered, and how it ended")
+for (reach, ready, words) in [(Reach?.none, false, "no connection made"), (Reach(), false, "connected, no hello sent"), (Reach(said: .some), false, "connected, no hello sent"), (Reach(said: .whole), false, "connected, hello sent, nothing back"),
+                              (Reach(heard: .some, said: .whole), false, "connected, part of an answer"), (Reach(heard: .whole, said: .whole), false, "the Mac answered the hello, TLS not finished"),
+                              (Reach(heard: .whole, said: .whole), true, "TLS up, no window list")] {
+    same(HomeDials.got(HomeDials.Dial(reach: reach, ready: ready, seconds: 1, at: 0)), words, "how far one got")
+}
+for (way, words) in [(D.Way(tunnel: true, wifi: true, names: ["utun4"]), "through a VPN (utun4)"), (D.Way(wired: true, names: ["en3"]), "over a wired network (en3)"), (D.Way(cellular: true), "over cellular"),
+                     (D.Way(closed: .localNetworkOff), "with no way (localNetworkOff)"), (D.Way(names: ["awdl0"]), "over awdl0")] {
+    same(HomeDials.over(way), words, "what one went over")
+}
+check("a path that says nothing is left out", HomeDials.over(D.Way()) == nil)
+check("the hours", homeLine(stalled, now: 100 + 3 * 3600)?.contains("The last, 3 h ago") == true && homeLine(stalled, now: 100 + 7199)?.contains("119 min ago") == true && homeLine(stalled, now: 0)?.contains(", 0 s ago") == true)
+let nobody = HomeDials.Dial(way: homeWiFi, reach: nil, seconds: 5, at: 0)
+check("kept: a person's, and any that got a connection; never the reconnect's to nobody", HomeDials.keeps(nobody, tapped: true) && !HomeDials.keeps(nobody, tapped: false) && HomeDials.keeps(stalled, tapped: false)
+      && HomeDials.keeps(HomeDials.Dial(reach: nil, ready: true, seconds: 1, at: 0), tapped: false))
+do {
+    // The longest there is fits the Mac's line for a device's note (DeviceNote.limit, 200).
+    var h = HomeDials()
+    let long = HomeDials.Dial(way: D.Way(wired: true, names: ["en10", "en11", "bridge100", "en12"]), reach: Reach(heard: .whole, said: .whole), end: .posix(ECONNRESET), seconds: 120.4, at: 0)
+    for _ in 0..<999 { h.failed(long, macID: "A") }
+    let line = h.line(macID: "A", now: 119 * 60) ?? ""
+    check("999 dials fit the Mac's 200 characters (\(line.count)): \(line)", line.count <= 200 && line.contains("999 dials") && !line.contains("bridge100"))
+}
+
 print(fails == 0 ? "ok: \(passes) checks" : "FAILED: \(fails) of \(passes + fails) checks")
 exit(fails == 0 ? 0 : 1)

@@ -236,9 +236,50 @@ enum DoorPolicy {
     /// reset, a path gone quiet and a listener's own limits are the other end's or the network's.
     static func failedHere(errno code: Int32) -> Bool { code == ENOTCONN }
 
-    /// One such connection in the minute's counts (RefusalSummary, which counts by a word): how it ended and
-    /// where it came from.
-    static func stallCount(_ end: String, from: String) -> String { "\(end) \(from)" }
+    /// How far one of them got before it ended, by what crossed below TLS (TLSHello.Reach, read by the observer on the
+    /// door's listener). It tells what the line's guess cannot (issue #572): a filter that holds a connection lets no byte
+    /// of it into Sill, while a hello that came, and was answered, was held by nothing on its way in.
+    enum Reached: String, CaseIterable, Sendable {
+        /// TLS never started on it: nothing below it came up.
+        case unstarted
+        /// TLS waited, and no byte came.
+        case silent
+        /// Some bytes, and no whole hello.
+        case part
+        /// The device's hello came whole, and this Mac had not answered it.
+        case unanswered
+        /// This Mac answered it, and the handshake did not finish.
+        case answered
+
+        /// In the line.
+        var words: String {
+            switch self {
+            case .unstarted: return "TLS never started"
+            case .silent: return "no byte came"
+            case .part: return "part of a hello came"
+            case .unanswered: return "a whole hello came, not answered yet"
+            case .answered: return "a whole hello came and this Mac answered it"
+            }
+        }
+        /// Something on this Mac may still have held it on its way in.
+        var mayBeHeld: Bool { self != .unanswered && self != .answered }
+    }
+
+    static func reached(_ reach: TLSHello.Reach?) -> Reached {
+        guard let reach else { return .unstarted }
+        switch (reach.heard, reach.said) {
+        case (.none, _): return .silent
+        case (.some, _): return .part
+        case (.whole, .none): return .unanswered
+        case (.whole, _): return .answered
+        }
+    }
+
+    /// One such connection in the minute's counts (RefusalSummary, which counts by a word): how it ended, how far it
+    /// had got and where it came from.
+    static func stallCount(_ end: String, reached: Reached? = nil, from: String) -> String {
+        end + (reached.map { "/\($0.rawValue)" } ?? "") + " \(from)"
+    }
 
     /// The minute's line about them, beside the refusals' and at most once a minute like it
     /// (RefusalSummary), from its counts (`stallCount`): "Home door: 5 connections in the last minute never
@@ -247,23 +288,31 @@ enum DoorPolicy {
     /// filter on this Mac may be holding them." Issue #314: a macOS 27.3 beta's firewall held every
     /// connection to both doors until the deadline, and the log counted them "unpaired" and backed the phone
     /// off, so a filter read as a pairing problem. The sources tell the next report which device and which
-    /// network it was; those failed on this Mac's side are named only when there are any.
+    /// network it was; those failed on this Mac's side are named only when there are any. "How far they got: no byte came
+    /// (4); a whole hello came and this Mac answered it (1)." says the rest (`Reached`), and when every hello came whole
+    /// the last sentence says that nothing held them, in place of the guess.
     static func stallLine(_ door: Door, _ counts: [String: Int]) -> String {
-        var ends: [String: Int] = [:], from: [String] = []
+        var ends: [String: Int] = [:], from: [String] = [], got: [Reached: Int] = [:]
         for (key, n) in counts.sorted(by: { $0.key < $1.key }) {
             let parts = key.split(separator: " ", maxSplits: 1).map(String.init)
-            ends[parts[0], default: 0] += n
+            let end = parts[0].split(separator: "/").map(String.init)
+            ends[end[0], default: 0] += n
+            if end.count == 2, let r = Reached(rawValue: end[1]) { got[r, default: 0] += n }
             if parts.count == 2, !from.contains(parts[1]) { from.append(parts[1]) }
         }
         let timedOut = ends["timedOut", default: 0], closed = ends["closed", default: 0], failed = ends["failed", default: 0]
         let n = timedOut + closed + failed
         let one = n == 1
+        let far = Reached.allCases.compactMap { r in got[r].map { r.words + (one ? "" : " (\($0))") } }
+        let held = got.isEmpty || got.keys.contains { $0.mayBeHeld }
         return "\(name(door)): \(n) connection\(one ? "" : "s") in the last minute never finished "
             + "\(one ? "its" : "their") TLS handshake (\(timedOut) timed out, \(closed) closed by the other end after waiting"
             + (failed > 0 ? ", \(failed) failed on this Mac’s side" : "") + "), "
             + "so no key was checked and \(one ? "it doesn’t count" : "none counts") as a refusal. "
             + (from.isEmpty ? "" : "\(one ? "It" : "They") came from \(names(from)). ")
-            + "A firewall or a content filter on this Mac may be holding \(one ? "it" : "them")."
+            + (far.isEmpty ? "" : "How far \(one ? "it" : "they") got: \(far.joined(separator: "; ")). ")
+            + (held ? "A firewall or a content filter on this Mac may be holding \(one ? "it" : "them")."
+                    : "So no firewall or content filter on this Mac held \(one ? "it" : "them") on the way in.")
     }
 
     /// The door as the log's lines name it.

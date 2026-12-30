@@ -76,12 +76,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   certificate, keys), `TLSHello.swift` (docs/post-quantum-plan.md, step 1: the
   two TLS 1.3 hellos read in plain, which key-exchange groups the client offered
   and sent shares for, the one the server chose, a HelloRetryRequest, their sizes;
-  `Flight`, `Observation` and the log line; pure, checked by `tls-hello`),
+  `Flight`, `Observation`, `Reach`, how far a handshake that never finished had got, #572, and the log line; pure,
+  checked by `tls-hello`),
   `TLSGroupObserver.swift` (a framer right below TLS that copies each direction
   until its hello has passed, then steps aside; one report per connection, which
   Door logs on the Mac, "Home door: key exchange X25519MLKEM768 (0x11EC, …)", and
   DeviceTLS on the device, "home: key exchange …"; the last ones kept with the parameters, so a side can ask
-  what its own ready connection agreed on, `keyExchange(of:dialed:)`), `KeyExchange.swift` (step 2: whether a
+  what its own ready connection agreed on, `keyExchange(of:dialed:)`, or how far one that never was ready had got,
+  `reach(of:dialed:)`), `KeyExchange.swift` (step 2: whether a
   connection is quantum-safe, only from its two hellos, and the line either side shows for it, "Quantum-safe
   connection" or what it needs; pure, `tls-hello`), `ConnectionDetails.swift` (that line's symbol and the card a tap on
   it opens, in words: `ConnectionFacts` in, the two sides, the sentences and the rows out, the identity's among them; pure, `tls-hello`, `quantum-identity`), `QuantumIdentity.swift` (step 3: kind 66
@@ -2717,7 +2719,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   what a failure means, `failed`, and `RemoteCopy`'s words), `RemoteConnector`,
   `DialReport` (which way each address of a remote dial went, a VPN's tunnel or this device's own networks,
   how it ended and how long it took, #525: the line under a dial that failed, and Copy's whole report, which
-  names no Mac and no address; pure, `Tests/checks/dial-report`; pbxproj A525/F525), `StreamClient+Remote`
+  names no Mac and no address; and `HomeDials`, the dials at home that came to nothing, for the Mac's log, #572; pure,
+  `Tests/checks/dial-report`; pbxproj A525/F525), `StreamClient+Remote`
   (pairing, remote dials, the reconnect order, links), `StreamClient+Home`
   (pairing at home: `DeviceTLS`, the one TLS builder for every connection to
   a Mac, the session gate at the first window list, the ask, the cable's

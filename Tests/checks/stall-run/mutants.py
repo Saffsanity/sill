@@ -41,7 +41,7 @@ MUTANTS = [
     ("W2 a finished handshake leaves the run", DOOR, "            if let p = pending[id] { gotIn(p) }\n", ""),
     ("W3 a stall not in the run", DOOR, "            Stats.shared.bump(\"door.stalled\")\n            stalled(p)\n", "            Stats.shared.bump(\"door.stalled\")\n"),
     ("W4 this Mac's failures not counted", DOOR, "failedHere: error.map(Self.failedHere) ?? false", "failedHere: false"),
-    ("W5 the summary without its sources", DOOR, "stalls.count(DoorPolicy.stallCount(end, from: from(p)))", "stalls.count(end)"),
+    ("W5 the summary without its sources", DOOR, "stalls.count(DoorPolicy.stallCount(end, reached: reached, from: from(p)))", "stalls.count(end)"),
     ("W6 said while a device is connected", DOOR, "guard isADevices(p), server?.servesDevice(remote: kind == .remote) != true else { return }", "guard isADevices(p) else { return }"),
     ("W7 whoever it is", DOOR, "guard isADevices(p), server?.servesDevice(remote: kind == .remote) != true else { return }", "guard server?.servesDevice(remote: kind == .remote) != true else { return }"),
     ("W8 the remote door replaces the home door's listener", DOOR, "replace && kind == .home && server?.replaceStalledListener() == true", "replace && server?.replaceStalledListener() == true"),

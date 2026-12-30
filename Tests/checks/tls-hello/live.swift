@@ -35,6 +35,13 @@ final class Seen: @unchecked Sendable {
     func add(_ o: TLSHello.Observation) { lock.lock(); reports.append(o); lock.unlock() }
     var all: [TLSHello.Observation] { lock.lock(); defer { lock.unlock() }; return reports }
 }
+final class Locked<T>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: T
+    init(_ value: T) { self.value = value }
+    func get() -> T { lock.lock(); defer { lock.unlock() }; return value }
+    func set(_ new: T) { lock.lock(); value = new; lock.unlock() }
+}
 let q = DispatchQueue(label: "tls")
 let mac = RemoteIdentity(privateKey: RemoteKey.generate()!)!
 let dev = RemoteIdentity(privateKey: RemoteKey.generate()!)!
@@ -199,6 +206,87 @@ let noALPN = session(alpn: "sill/2", pin: mac.fingerprint, observe: true)
 check(!noALPN.ready, "an ALPN the server does not offer: refused (\(noALPN.failure ?? "no error"))")
 eq(noALPN.clientSeen.all.count, 1, "  …the client's observer reported once: \(noALPN.clientSeen.all.first.map(TLSHello.logLine) ?? "nothing")")
 eq(noALPN.serverSeen.all.count, 1, "  …the server's observer reported once: \(noALPN.serverSeen.all.first.map(TLSHello.logLine) ?? "nothing")")
+
+// How far a connection got that never was ready (TLSGroupObserver.reach, issue #572): the Mac's end and the device's, each
+// with a peer that is no TLS at all, so that every stop on the way is held still and looked at.
+do {
+    let relayEnd = DispatchQueue(label: "reach")
+    func listener(_ params: NWParameters, host: NWEndpoint.Host, _ got: @escaping (NWConnection) -> Void) -> NWListener {
+        params.requiredInterfaceType = .loopback
+        params.requiredLocalEndpoint = .hostPort(host: host, port: .any)
+        let l = try! NWListener(using: params), up = DispatchSemaphore(value: 0)
+        l.stateUpdateHandler = { if case .ready = $0 { up.signal() } }
+        l.newConnectionHandler = got
+        l.start(queue: relayEnd)
+        check(up.wait(timeout: .now() + 5) == .success, "a listener on \(host)")
+        return l
+    }
+    func wait(_ what: () -> Bool) { for _ in 0..<60 where !what() { Thread.sleep(forTimeInterval: 0.05) } }
+    // The Mac's end: a plain TCP client that says what it is told to. Over IPv4 and over IPv6.
+    for host in [NWEndpoint.Host.ipv4(.loopback), .ipv6(.loopback)] {
+        let box = Locked<NWConnection?>(nil)
+        let params = RemoteTLS.parameters(tls: RemoteTLS.options(identity: mac.tls, role: .server, queue: q) { _, _ in true }, dialing: false)
+        TLSGroupObserver.add(to: params) { _, _ in }
+        let l = listener(params, host: host) { c in box.set(c); c.start(queue: relayEnd) }
+        let tcp = NWParameters.tcp
+        tcp.requiredInterfaceType = .loopback
+        let client = NWConnection(host: host, port: l.port!, using: tcp)
+        client.start(queue: relayEnd)
+        wait { box.get() != nil }
+        guard let server = box.get() else { check(false, "\(host): accepted"); continue }
+        func reach() -> TLSHello.Reach? { TLSGroupObserver.reach(of: server, dialed: false) }
+        wait { reach() != nil }
+        Thread.sleep(forTimeInterval: 0.3)
+        eq(reach(), .init(), "\(host): a client that says nothing: TLS waits, no byte came")
+        let hello = [UInt8](lastRelay!.all.first!.rawUp)
+        let whole = helloRecords(hello)
+        client.send(content: Data(whole.prefix(40)), completion: .idempotent)
+        wait { reach()?.heard == .some }
+        eq(reach(), .init(heard: .some), "\(host): part of a hello came")
+        client.send(content: Data(whole.dropFirst(40)), completion: .idempotent)
+        wait { reach()?.said == .whole }
+        eq(reach(), .init(heard: .whole, said: .whole), "\(host): the whole hello came, and was answered, the handshake never finished")
+        server.cancel(); Thread.sleep(forTimeInterval: 0.2)
+        eq(reach(), .init(heard: .whole, said: .whole), "\(host): …and so it is said once the connection is over")
+        client.cancel(); l.cancel()
+    }
+    // The device's end: a listener that takes the connection and never says a word, and a port nobody listens on.
+    func dial(_ port: NWEndpoint.Port) -> NWConnection {
+        let params = RemoteTLS.parameters(tls: RemoteTLS.options(identity: dev.tls, role: .client(alpn: RemoteTLS.sessionALPN), verify: { _ in true }, queue: q), dialing: true)
+        TLSGroupObserver.add(to: params) { _, _ in }
+        let c = NWConnection(host: .ipv4(.loopback), port: port, using: params)
+        c.start(queue: relayEnd)
+        return c
+    }
+    let kept = Locked<NWConnection?>(nil)
+    let mute = listener(.tcp, host: .ipv4(.loopback)) { c in kept.set(c); c.start(queue: relayEnd) }
+    let c = dial(mute.port!)
+    wait { TLSGroupObserver.reach(of: c, dialed: true)?.said == .whole }
+    Thread.sleep(forTimeInterval: 0.2)
+    eq(TLSGroupObserver.reach(of: c, dialed: true), .init(said: .whole), "a dial to one that never answers: its hello went, nothing came back")
+    c.cancel(); Thread.sleep(forTimeInterval: 0.2)
+    eq(TLSGroupObserver.reach(of: c, dialed: true), .init(said: .whole), "  …and so it is said once it is given up")
+    let port = mute.port!
+    kept.get()?.cancel(); mute.cancel(); Thread.sleep(forTimeInterval: 0.3)
+    let nobody = dial(port)
+    Thread.sleep(forTimeInterval: 0.5)
+    eq(TLSGroupObserver.reach(of: nobody, dialed: true), nil, "a dial nobody took: TLS never started")
+    nobody.cancel()
+    // The keeper by itself.
+    func peer(_ port: UInt16) -> NWEndpoint { .hostPort(host: "127.0.0.1", port: .init(rawValue: port)!) }
+    let keeper = TLSGroupObserver.Box { _, _ in }
+    keeper.mark(.init(said: .whole), peer(1001)); keeper.mark(.init(), peer(1002))
+    eq(keeper.reach([peer(1002)], dialed: false), .init(), "two peers of one listener: each its own")
+    eq(keeper.reach([peer(1003)], dialed: false), nil, "  …a third, never seen, nothing")
+    eq(keeper.reach([peer(1003)], dialed: true), .init(said: .whole), "a dial whose address is not known: the furthest of its attempts")
+    keeper.mark(.init(heard: .some), peer(1004)); keeper.mark(.init(said: .whole), peer(1005))
+    eq(keeper.reach([peer(1003)], dialed: true), .init(heard: .some), "  …where an answer, even a part of one, is further than anything said")
+    eq(TLSGroupObserver.Box.peer(.hostPort(host: .ipv6(IPv6Address("::ffff:10.0.0.5")!), port: 9)), TLSGroupObserver.Box.peer(.hostPort(host: "10.0.0.5", port: 9)), "an IPv4 address inside an IPv6 one is itself")
+    let bare = NWEndpoint.hostPort(host: .ipv6(IPv6Address("fe80::1")!), port: 9), scoped = NWEndpoint.hostPort(host: .ipv6(IPv6Address("fe80::1%lo0")!), port: 9)
+    check("\(bare)" != "\(scoped)" && TLSGroupObserver.Box.peer(bare) == TLSGroupObserver.Box.peer(scoped), "an address spelled with its interface is the same peer as without it (\(scoped))")
+    for p in 2000..<(2000 + UInt16(TLSGroupObserver.Box.kept)) { keeper.mark(.init(), peer(p)) }
+    eq(keeper.reach([peer(1001)], dialed: false), nil, "the oldest are let go of")
+}
 
 // The cost: time to ready and a bulk transfer, with and without the observer (printed: a shared
 // runner's timing is no rule; the bytes are).

@@ -603,7 +603,8 @@ final class Door {
         }
         if !refused, !older, !p.dropped, let w = places.waited(id, now: Self.clock()), !w.ready,
            let end = DoorPolicy.stall(timedOut: p.timedOut, held: w.held, failedHere: error.map(Self.failedHere) ?? false) {
-            stalls.count(DoorPolicy.stallCount(end, from: from(p)))
+            let reached = DoorPolicy.reached(TLSGroupObserver.reach(of: p.connection, dialed: false))
+            stalls.count(DoorPolicy.stallCount(end, reached: reached, from: from(p)))
             Stats.shared.bump("door.stalled")
             stalled(p)
         }

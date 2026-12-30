@@ -144,7 +144,10 @@ struct DialReport: Equatable {
 
     private static func end(_ a: Attempt) -> String {
         if a.connected { return "connected" }
-        guard let end = a.end else { return "let go" }
+        return a.end.map { words($0) } ?? "let go"
+    }
+
+    fileprivate static func words(_ end: RemoteDialPolicy.End) -> String {
         switch end {
         case .timeout: return "no answer"
         case .noWindowList: return "answered, then sent nothing"
@@ -195,6 +198,76 @@ struct DialReport: Equatable {
         /// VoiceOver's name and hint for the button.
         static let spoken = String(localized: "Copy connection report")
         static let hint = String(localized: "For a bug report. It has no names or addresses in it.")
+    }
+}
+
+/// Dials of a saved Mac at home that came to nothing, one after another, for that Mac's log (issue #572: the iPhone said
+/// "didn’t answer", the Mac's log that handshakes timed out, and nothing said what the iPhone had seen of them). At home a
+/// dial goes to a Bonjour name, and its failure leaves no trace a person can send. So the last one is kept, in memory
+/// alone, and the next session with the same Mac, at home or away, says it once in a line of the Mac's log
+/// (ClientStats.note): how many, over what, and how far the last one got (TLSHello.Reach). No address and no name.
+///
+/// Pure, as DialReport; checked in Tests/checks/dial-report.
+struct HomeDials: Equatable {
+    struct Dial: Equatable {
+        var way: DialReport.Way?
+        /// Nil when no connection was made: the name not found, or nobody there.
+        var reach: TLSHello.Reach?
+        /// TLS was up here, and no window list came.
+        var ready = false
+        /// What Network.framework said; nil for one given up on in silence.
+        var end: RemoteDialPolicy.End?
+        var seconds: Double
+        /// When it ended, on the clock `line` is asked with.
+        var at: Double
+    }
+
+    private(set) var macID: String?
+    private(set) var count = 0
+    private(set) var last: Dial?
+
+    /// Whether a dial that came to nothing is kept: one that got a connection, whoever dialed, or one a person asked for.
+    /// The automatic reconnect's to a Mac that sleeps or is gone make no connection, all night, and say nothing.
+    static func keeps(_ dial: Dial, tapped: Bool) -> Bool { tapped || dial.ready || dial.reach != nil }
+
+    /// One more came to nothing. Another Mac's start the count again.
+    mutating func failed(_ dial: Dial, macID: String) {
+        if macID != self.macID { self = HomeDials(); self.macID = macID }
+        count += 1
+        last = dial
+    }
+
+    /// The line for `macID`'s log as a session with it starts, once: the count is over then. Nil with nothing to say, and
+    /// for another Mac, whose session leaves the count as it is.
+    mutating func line(macID: String?, now: Double) -> String? {
+        guard let macID, macID == self.macID, let last else { return nil }
+        let n = count
+        self = HomeDials()
+        let ago = max(0, now - last.at)
+        let when = ago < 120 ? "\(Int(ago)) s" : ago < 7200 ? "\(Int(ago / 60)) min" : "\(Int(ago / 3600)) h"
+        let over = last.way.flatMap(Self.over).map { " \($0)" } ?? ""
+        return "\(n) dial\(n == 1 ? "" : "s") at home came to nothing before this. The last, \(when) ago\(over): \(Self.got(last))"
+            + (last.end.map { "; \(DialReport.words($0))" } ?? "") + "; \(String(format: "%.1f", max(0, last.seconds))) s."
+    }
+
+    /// "over Wi‑Fi (en0)"; nil while iOS had said nothing of it.
+    static func over(_ way: DialReport.Way) -> String? {
+        if let closed = way.closed { return "with no way (\(closed.rawValue))" }
+        let kind = way.tunnel ? "through a VPN" : way.wired ? "over a wired network" : way.wifi ? "over Wi\u{2011}Fi" : way.cellular ? "over cellular" : nil
+        guard let kind else { return way.names.isEmpty ? nil : "over \(way.names.prefix(2).joined(separator: ", "))" }
+        return kind + (way.names.isEmpty ? "" : " (\(way.names.prefix(2).joined(separator: ", ")))")
+    }
+
+    /// How far it got, in this device's words.
+    static func got(_ d: Dial) -> String {
+        if d.ready { return "TLS up, no window list" }
+        guard let r = d.reach else { return "no connection made" }
+        switch (r.heard, r.said) {
+        case (.whole, _): return "the Mac answered the hello, TLS not finished"
+        case (.some, _): return "connected, part of an answer"
+        case (.none, .whole): return "connected, hello sent, nothing back"
+        case (.none, _): return "connected, no hello sent"
+        }
     }
 }
 
