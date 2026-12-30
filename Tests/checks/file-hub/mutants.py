@@ -6,7 +6,6 @@ import module
 F = "Sources/SillHost/FileHub.swift"
 Y, K = "Sources/SillHost/FolderSync.swift", "Sources/StreamProtocol/SyncDisk.swift"
 M = [
-    ("what crossed before the last save never settled", Y, "        index.settle(mac: mine.entries, device: entries, depth: depth)\n", ""),
     # The folder read a slice at a time (2026-12-25).
     ("a large folder read in one go", Y, "        if disk.readAhead(&ahead, depth: depth, seconds: slice) { return true }", "        _ = disk.readAhead(&ahead, depth: depth, seconds: 1e9); return true"),
     ("a device that waits never asked again", Y, "            if let c = connections[id] { send(.syncAsk, c) }\n        }\n    }\n\n    /// The device's sync offer", "        }\n    }\n\n    /// The device's sync offer"),
@@ -108,5 +107,7 @@ M = [
     ("listings as fast as they come", F, "        let wait = folderSync.listWait(id, now: now)\n", "        let wait = 0.0\n"),
     ("the first listing that waits kept, not the newest", F, "        let first = listings.updateValue((t, arrived), forKey: id) == nil\n", "        let first = listings[id] == nil\n        if first { listings[id] = (t, arrived) }\n"),
     ("a listing that waits never looked at", F, "        guard first else { return }\n        queue.asyncAfter", "        guard !first else { return }\n        queue.asyncAfter"),
+    # Saved again before the next listing (2026-12-30).
+    ("what crossed before the last save never settled", Y, "        index.settle(mac: mine.entries, device: entries, depth: depth)\n", ""),
 ]
 sys.exit(0 if module.mutate("file-hub", M, sys.argv[1]) else 1)
