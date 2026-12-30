@@ -33,3 +33,6 @@ app that hangs. A synthetic host brings no app forward.
 For Noah: 1. Two minutes, the usual case: Virtual Display off, stream a window, click another app on the Mac, then tap and type on the
 device; close, minimize and pick windows from it. All as before. 2. An app with a beach ball: tap its window on the device, then tap
 another window's thumbnail at once. The other window opens without the second's wait.
+
+When this meets #867 (a window manager's tug): one line conflicts, the raise in `select`'s regular path. It becomes
+`if comeForward || letGo, !shuttingDown, acts {` with this branch's body.
