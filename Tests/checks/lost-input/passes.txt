@@ -58,11 +58,11 @@ case .scrollGesture(let phase, _, _, _): guard phase == .began else { return }; 
 case .magnify(let phase, _, _, _), .rotate(let phase, _, _, _): guard phase == .began else { return }; needsFocus = false  ## brings nothing forward; it goes on
 case .key(_, let down, _): guard down else { return }; needsFocus = true  ## an up brings nothing forward; it goes on
 case .specialKey(let name, _): guard SpecialKey(rawValue: name).map(SpecialKeys.needsFocus) == true else { return }; needsFocus = true  ## the key is macOS’s own; it goes on
+guard self.heldReleases == turn else { return }  ## another source meanwhile, whose select took what was held and counted it
 if case .pointer = event { LostInputs.count(.forwardUnlooked, from: device) } | return  ## a burst’s later keys and scroll ticks, which go on; a click is counted there, win.forwardUnlooked
 if !staged, isAway(id), let w = catalog.window(id: id) { comesBack(w, at: now); return }  ## comesBack: held until its Space is back, or counted as in.away
 guard notActive || covered else { return }  ## in front already
 if active && onTop { came = true; break }  ## it came forward
-guard self.heldReleases == turn else { return }  ## another source meanwhile, whose select took what was held and counted it
 
 @ StreamCoordinator.swift @ private func bringForward(_ steps: 
 return came ?? AppForward.Came(answered: false)  ## what its app said, to raiseIfInteracting, which counts it

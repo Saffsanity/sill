@@ -21,8 +21,8 @@ PATHS = {
     S + "StreamCoordinator.swift": [
         "private func handle(", "private func dictatedBreak(", "private func refusedWhileLocked(", "for item in dropped {",
         "private func deliver(_ event: InputEvent", "private func deliver(pen: PenInput", "private func releaseHeldInput(",
-        "private func raiseIfInteracting(", "private func bringForward(_ steps: ", "private func queueGesture(", "private func performGesture(", "private func tookTouches(",
-        "private func handleUnlock("],
+        "private func raiseIfInteracting(", "private func queueGesture(", "private func performGesture(", "private func tookTouches(",
+        "private func handleUnlock(", "private func bringForward(_ steps: "],
     S + "InputInjector.swift": [
         "func apply(_ event: InputEvent", "private func post(_ event: CGEvent)", "private func pinch(", "private func postGesture(",
         "private func pointer(", "func pen(_ input: PenInput", "private func perform(", "private func scroll(", "private func scrollGesture(",
