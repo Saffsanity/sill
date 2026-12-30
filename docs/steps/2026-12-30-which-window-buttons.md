@@ -2,7 +2,7 @@
 Found by reading. Nothing public goes from a window's number to its Accessibility element, so `WindowSizer.axWindow` matched by the
 title, else by the frame. Accessibility lists the windows of the desktops that show, and the ones in the Dock; a device's list also
 has the ones on a desktop that does not show. For one of those the match took another window:
-- of the same title ("Untitled", "New Tab", one folder in two Finder windows), wherever it was, without a look at its frame;
+- of the same title ("New Tab", one folder in two Finder windows), wherever it was, without a look at its frame;
 - of any title, where both fill the screen: with none of the title in Accessibility's list, the frame alone decided.
 `press` (a device's window buttons) asks for the element before it brings that desktop forward, so Close closed the window that
 showed. And of two on the screen with one title and one frame the front one was always taken, so a pick of the one behind raised it,
@@ -26,5 +26,5 @@ windows. Two on the screen with one title and one frame go by the order of the t
 Changed with it: a button for a native tab that is hidden behind another (a device's list up to 2 s old) is refused; it closed the
 tab that shows.
 
-For Noah: two TextEdit windows both named "Untitled", one on the desktop, another app in full screen over it, the other on a second
-display. Close the covered one from the device's list: that one closes.
+For Noah: one folder in two Finder windows, one on the main display with an app in full screen over it, the other on a second
+display (the Virtual Desktop does). Close the covered one from the device's list: that one closes.
