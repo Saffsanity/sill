@@ -691,7 +691,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   WindowRestore's reads and writes through Accessibility; `perform`, a window's
   lights (kind 15), each element with a timeout, Close's button 1 s, and what
   came of it, `CommandOutcome`: done, refused or no answer in time, its words
-  per action), `WindowRestore` (a
+  per action), `WindowOwn` (2026-12-30: which of Accessibility's windows one of the Mac's is, for its
+  buttons, a pick, its keys and its place: its own among those on the screen, one to one by
+  WindowPairs.swift, or what they leave, never another; pure, `Tests/checks/window-own`), `WindowRestore` (a
   window Sill sized for a device goes back when it stops streaming: each fit's
   record and `movedSince`, the decision at the stop, the sequences that fit a
   window and put it back over `WindowRestore.Access` (`fit`, `stop`,

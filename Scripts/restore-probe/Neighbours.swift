@@ -1,7 +1,7 @@
 import ApplicationServices
 import CoreGraphics
 
-// TEST ONLY. The three calls WindowSizer.swift makes into WindowCatalog.swift and AppWindows.swift, for the two harnesses
+// TEST ONLY. The calls WindowSizer.swift makes into WindowCatalog.swift and AppWindows.swift, for the two harnesses
 // that compile it without the catalog and all it brings (Scripts/restore-probe/run.sh, and Scripts/menu-check/build.sh's
 // `close`). The first two answer as the catalog's own do; no harness here has a window in the Dock.
 enum WindowCatalog {
@@ -20,4 +20,5 @@ enum WindowCatalog {
 
 extension WindowSizer {
     nonisolated static func minimizedWindows(of app: AXUIElement) -> [AXUIElement] { [] }
+    nonisolated static func isInDock(_ id: CGWindowID) -> Bool { false }
 }

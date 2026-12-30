@@ -440,15 +440,15 @@ final class WindowSizer {
     // MARK: Finding the AX window
 
     /// There is no public way to go from a CGWindowID to its AXUIElement (`_AXUIElementGetWindow`
-    /// is private), so match on what both APIs can see:
+    /// is private), so match on what both APIs can see, the title and the frame (WindowOwn):
     ///
-    /// 1. Title. If exactly one of the app's AX windows has the SCWindow's title, that is it — the
-    ///    title is live on both sides, while the SCWindow's frame can be two seconds stale.
-    /// 2. Frame. With several windows sharing the title ("Untitled", or a browser's two windows on
-    ///    the same page) or none matching (an empty title, or it changed since the catalog polled),
-    ///    pick the one whose origin and size are within a few points of the window's live bounds,
-    ///    among the title matches if there were any, else among all of the app's windows.
-    /// 3. Otherwise nil: resizing the wrong window is worse than not resizing.
+    /// 1. Title. If exactly one of the app's windows on the screen has the window's title, and exactly
+    ///    one of its AX windows, that is it.
+    /// 2. Otherwise ("Untitled", a browser's two windows on the same page, no title) every window of the
+    ///    app on the screen gets its own AX window, one to one, and this one is among them; one that no
+    ///    screen shows is looked for in what they leave, for AX may not list it at all.
+    /// 3. One in the Dock: among the AX windows there (`docked`).
+    /// 4. Otherwise nil: closing or resizing the wrong window is worse than not doing it.
     private static func axWindow(matching window: SCWindow, in app: AXUIElement) -> AXUIElement? {
         axWindow(titled: window.title ?? "", id: window.windowID, frame: window.frame, in: app)
     }
@@ -457,10 +457,36 @@ final class WindowSizer {
     nonisolated static func axWindow(titled title: String, id: CGWindowID, frame: CGRect, in app: AXUIElement) -> AXUIElement? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success,
-              let candidates = value as? [AXUIElement] else { return nil }
-        return axWindow(titled: title, id: id, frame: frame, among: candidates)
+              let candidates = value as? [AXUIElement], !candidates.isEmpty else { return nil }
+        for c in candidates { AXUIElementSetMessagingTimeout(c, 0.5) }
+        var pid: pid_t = 0
+        guard AXUIElementGetPid(app, &pid) == .success,
+              let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
+            return axWindow(titled: title, id: id, frame: frame, among: candidates)
+        }
+        let its = list.filter { ($0[kCGWindowOwnerPID as String] as? pid_t) == pid }       // front to back
+        let target = its.firstIndex { ($0[kCGWindowNumber as String] as? CGWindowID) == id }
+        if target == nil, isInDock(id) {
+            let there = minimizedWindows(of: app)
+            return axWindow(titled: title, id: id, frame: frame, among: there) ?? (there.count == 1 ? there[0] : nil)
+        }
+        let listed = its.enumerated().map { i, w -> WindowPairs.Seen in
+            let name = w[kCGWindowName as String] as? String ?? ""
+            return WindowPairs.Seen(frame: (w[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } ?? .null,
+                                    title: name.isEmpty && i == target ? title : name)
+        }
+        let titles = candidates.map { string(of: $0, kAXTitleAttribute) ?? "" }
+        if let target, let at = WindowOwn.byTitle(listed[target].title, listed: listed.map(\.title), windows: titles) { return candidates[at] }
+        // One in the Dock still says the frame it had: after the others, and none of them for a window that is not there.
+        let docked = candidates.indices.filter { bool(of: candidates[$0], kAXMinimizedAttribute) }
+        let order = candidates.indices.filter { !docked.contains($0) } + (target == nil ? [] : docked)
+        let theirs = order.compactMap { i in Self.frame(of: candidates[i]).map { (element: candidates[i], seen: WindowPairs.Seen(frame: $0, title: titles[i])) } }
+        let at = target.map { WindowOwn.onScreen($0, listed: listed, windows: theirs.map(\.seen)) }
+            ?? WindowOwn.offScreen(WindowPairs.Seen(frame: liveBounds(of: id) ?? frame, title: title), listed: listed, windows: theirs.map(\.seen))
+        return at.map { theirs[$0].element }
     }
 
+    /// The same by the title, else the frame, alone: among windows all of which Accessibility lists (the Dock's).
     private static func axWindow(matching window: SCWindow, among candidates: [AXUIElement]) -> AXUIElement? {
         axWindow(titled: window.title ?? "", id: window.windowID, frame: window.frame, among: candidates)
     }
@@ -542,6 +568,11 @@ final class WindowSizer {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
         return value as? String
+    }
+
+    nonisolated private static func bool(of element: AXUIElement, _ attribute: String) -> Bool {
+        var value: CFTypeRef?
+        return AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success && value as? Bool == true
     }
 
     nonisolated private static func position(of element: AXUIElement) -> CGPoint? {

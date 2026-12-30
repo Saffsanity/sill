@@ -14,7 +14,7 @@ trap 'rm -rf "$T"' EXIT
 cp "$ROOT"/Sources/StreamProtocol/*.swift "$T"/
 files=(MenuReader MenuFormat MenuPolicy AccessibilityPlace AppElement OwnApp)
 [ "$HARNESS" = mirror ] && files+=(MenuMirror LockPolicy)
-[ "$HARNESS" = close ] && files=(WindowSizer WindowRestore StageRelease DesktopWindowLedger AppElement OwnApp)
+[ "$HARNESS" = close ] && files=(WindowSizer WindowRestore StageRelease DesktopWindowLedger AppElement OwnApp WindowOwn WindowPairs)
 # What WindowSizer asks of the list of windows, answered without it (Scripts/restore-probe/Neighbours.swift).
 [ "$HARNESS" = close ] && cp "$ROOT/Scripts/restore-probe/Neighbours.swift" "$T"/
 for f in "${files[@]}"; do

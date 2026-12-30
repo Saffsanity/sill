@@ -70,6 +70,9 @@ extension WindowSizer {
         return AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanFalse) == .success
     }
 
+    /// Whether the window server has the window `id` in the Dock; false too where it does not say.
+    nonisolated static func isInDock(_ id: CGWindowID) -> Bool { SpaceReader.read()?.minimized.contains(id) == true }
+
     /// The app's windows in the Dock, as Accessibility lists them.
     nonisolated static func minimizedWindows(of app: AXUIElement) -> [AXUIElement] {
         var value: CFTypeRef?
