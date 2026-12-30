@@ -25,7 +25,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, ready_for_review]
     # As in ci.yml: what starts no check there needs no word here.
-    paths-ignore: ['**.md', 'docs/**', 'site/**', 'design/screenshots/**', 'LICENSE']
+    paths-ignore: ['**.md', 'docs/**', 'site/**', 'design/screenshots/**', 'LICENSE', 'Tools/ReelRenderer/**']
 
 permissions: {}
 
