@@ -36,6 +36,9 @@ SCAN = [
     ("the text cursor the main actor's again", F, "    nonisolated static func showsTextCursor()", "    static func showsTextCursor()"),
     ("the pointer asked for a third time", F, "        reading = true\n", "        reading = true\n        _ = NSCursor.currentSystem\n"),
     ("the pace takes a skipped look for a read", F, [POLL, PACE], ["", PACE + POLL]),
+    ("the timer never rests", F, "if rests != resting { look(resting: rests) }", "_ = rests"),
+    ("a use waits for the resting timer", F, "        if resting { look(resting: false, from: .now()) }\n", ""),
+    ("the Mac's own mouse waits for it", "Sources/SillHost/StreamCoordinator.swift", "Task { @MainActor in self?.cursorShapes.used() }", "Task { @MainActor in _ = self }"),
     ("a skipped look not counted", F, 'return Stats.shared.bump("cursor.waits") }', "return }"),
 ]
 root = sys.argv[1]

@@ -26,6 +26,11 @@ polls = bodies(WATCHER, r"private func poll\(")
 check(len(polls) == 1 and polls[0].count("read(lastHash)") == 1 and -1 < polls[0].find("queue.async { [weak self, read,") < polls[0].find("read(lastHash)"), "and nowhere else")
 order = [polls[0].find(s) for s in ("guard !reading else { return Stats.shared.bump(\"cursor.waits\") }", "pace.reads(", "reading = true")] if polls else [-1]
 check(-1 not in order and order == sorted(order), "a look skipped for a slow read is counted, and the pace (CursorPace) does not take it for a read")
+rests = polls[0].find("let rests = pace.rests(") if polls else -1
+used = bodies(WATCHER, r"func used\(")
+check(-1 < rests < order[1] and "if rests != resting { look(resting: rests) }" in polls[0] and len(used) == 1 and "if resting { look(resting: false, from: .now()) }" in used[0],
+      "the timer rests once the pace does, and a use wakes it at once")
+check(code["Sources/SillHost/StreamCoordinator.swift"].count("pointer.onSetsOff = { [weak self] in Task { @MainActor in self?.cursorShapes.used() } }") == 1, "the Mac's own mouse wakes it too")
 used = [(r, l.strip()) for r in rels for l in code[r].split("\n") if "showsTextCursor()" in l and "func showsTextCursor" not in l]
 looks = bodies(READER, r"func look\(")
 check(len(used) == 1 and used[0][0] == READER and len(looks) == 1 and -1 < looks[0].find("dispatchPrecondition(condition: .onQueue(queue))") < looks[0].find("showsTextCursor()"),

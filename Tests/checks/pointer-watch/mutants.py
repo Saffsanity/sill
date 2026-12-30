@@ -11,6 +11,10 @@ MUTANTS = [
     ("a path kept on a real host", "self.path = synthetic ? path : nil", "self.path = path"),
     ("a sample without a geometry reads", "        lock.lock()\n        guard let geometry else { lock.unlock(); return nil }\n",
      "        lock.lock()\n        if !synthetic { _ = readLocation() }\n        guard let geometry else { lock.unlock(); return nil }\n"),
+    # It sets off
+    ("said at every sample that moved", "let sets = moved && !movedLast", "let sets = moved"),
+    ("never said that it sets off", "        if sets { onSetsOff?() }\n", ""),
+    ("once and never again", "        movedLast = moved\n", "        movedLast = movedLast || moved\n"),
     # The report
     ("the driving device is sent the pointer too", "            guard controller != .client(client) else { return nil }\n", ""),
     ("x and y sent while outside", "MacPointer(inside: false, seen: seen)", "MacPointer(x: x, y: y, inside: false, seen: seen)"),

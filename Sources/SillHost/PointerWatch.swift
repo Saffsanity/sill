@@ -77,12 +77,17 @@ final class PointerWatch: @unchecked Sendable {   // every stored var is under `
     private let rereadQueue = DispatchQueue(label: "sill.pointer", qos: .utility)
 
     private let lock = NSLock()
+    /// The pointer moved after a sample in which it had not, whoever moved it. On the sampling queue; set once, before the first sample.
+    var onSetsOff: (() -> Void)?
+
     // Under `lock`:
     private var control = PointerControl()
     private var geometry: Geometry?
     private var fps = 60
     /// The last location read (the real pointer's or the scripted one's), to tell a read that moved.
     private var lastRead: CGPoint?
+    /// Whether the last sample found it moved.
+    private var movedLast = false
     /// A regular-mode window's newest known state, and its re-read: running, when the last one
     /// started, and whether another is owed (the geometry changed while one ran).
     private var window: (id: CGWindowID, state: WindowState)?
@@ -209,6 +214,8 @@ final class PointerWatch: @unchecked Sendable {   // every stored var is under `
         guard let p = read else { lock.unlock(); return nil }
         let moved = lastRead.map { $0 != p } ?? true
         lastRead = p
+        let sets = moved && !movedLast
+        movedLast = moved
         let handedOver = control.read(p, now: now)
         let watched = devices.contains { control.controller != .client($0) }
         var rect: CGRect
@@ -231,6 +238,7 @@ final class PointerWatch: @unchecked Sendable {   // every stored var is under `
         lock.unlock()
         if let reread { dispatchReread(reread) }
         if handedOver { Stats.shared.bump("ptr.mac") }
+        if sets { onSetsOff?() }
         return reading
     }
 

@@ -13,7 +13,8 @@ import StreamProtocol
 /// 280×400) at ~1.4 ms per poll, about as much CPU as the whole streaming pipeline. Now the
 /// fingerprint is the hotspot, the point size and the pixels of the smallest bitmap (a few KB);
 /// the PNG is only made when the shape actually changes, from the representation nearest 2×. And the
-/// cursor is read at that rate only while the Mac is used, twice a second while it is not (CursorPace).
+/// cursor is read at that rate only while the Mac is used, about twice a second while it is not (CursorPace); then, since
+/// 2026-12-30, the timer rests too, and does not wake the main thread twenty times a second to find nothing.
 ///
 /// Each shape also says whether it is one of macOS's standard cursors or an app's own (kind 50,
 /// CursorClass), sent just before it.
@@ -46,9 +47,21 @@ final class CursorShapeWatcher {
     private var timer: DispatchSourceTimer?
     private var lastHash: Int?
     private var pace = CursorPace()
+    /// The timer runs at `CursorPace.restingLook`.
+    private(set) var resting = false
 
-    /// Input from a device: what it does to the cursor shows at once.
-    func used() { pace.used(at: ProcessInfo.processInfo.systemUptime) }
+    /// Input from a device, or the Mac's own pointer on the move again (PointerWatch): what it does to the cursor shows at once.
+    func used() {
+        pace.used(at: ProcessInfo.processInfo.systemUptime)
+        if resting { look(resting: false, from: .now()) }
+    }
+
+    /// The timer at one of its two rates.
+    private func look(resting rests: Bool, from: DispatchTime? = nil) {
+        resting = rests
+        let every = rests ? CursorPace.restingLook : CursorPace.look
+        timer?.schedule(deadline: from ?? .now() + every, repeating: every, leeway: .milliseconds(rests ? 50 : 10))
+    }
 
     init(read: @escaping @Sendable (Int?) -> Shape? = { CursorShapeWatcher.readShape(lastHash: $0) }) {
         self.read = read
@@ -56,10 +69,10 @@ final class CursorShapeWatcher {
 
     private func start() {
         let t = DispatchSource.makeTimerSource(queue: .main)
-        t.schedule(deadline: .now(), repeating: .milliseconds(50), leeway: .milliseconds(10))
         t.setEventHandler { [weak self] in self?.poll() }
-        t.resume()
         timer = t
+        look(resting: false, from: .now())
+        t.resume()
     }
 
     private func stop() {
@@ -78,6 +91,10 @@ final class CursorShapeWatcher {
         // Before the pace, which would take a skipped tick for a read; and counted, so that Sill's log
         // shows a Mac that answers slowly, or not at all.
         guard !reading else { return Stats.shared.bump("cursor.waits") }
+        defer {
+            let rests = pace.rests(at: ProcessInfo.processInfo.systemUptime)
+            if rests != resting { look(resting: rests) }
+        }
         if let any = Self.anyInput,
            !pace.reads(events: CGEventSource.counterForEventType(.combinedSessionState, eventType: any),
                        at: ProcessInfo.processInfo.systemUptime) { return }

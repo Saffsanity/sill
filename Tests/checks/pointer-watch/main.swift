@@ -71,6 +71,24 @@ func watch(synthetic: Bool = false, path: TestPointerPath? = nil, clock: Clock, 
 }
 let screen = CGRect(x: 0, y: 0, width: 1000, height: 500)
 
+// MARK: It sets off (onSetsOff, the cursor's looks)
+
+do {
+    let clock = Clock(), location = Location(), w = watch(clock: clock, location: location)
+    var offs = 0
+    w.onSetsOff = { offs += 1 }
+    func sample(_ x: CGFloat) { location.point = pt(x, 50); clock.now += 0.03; _ = w.sample(devices: both) }
+    _ = w.sample(devices: both)
+    check(offs == 0, "nothing streams: nothing said")
+    w.setGeometry(.rect(screen), fps: 60)
+    sample(10); sample(10); sample(10)
+    check(offs == 1, "the first read, then still: once (\(offs))")
+    for x in 11...40 { sample(CGFloat(x)) }
+    check(offs == 2, "it moves on for a second: once more, not at each sample (\(offs))")
+    sample(40); sample(41)
+    check(offs == 3, "still for a sample, then on: again (\(offs))")
+}
+
 // MARK: No geometry, no read
 
 do {
