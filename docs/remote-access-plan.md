@@ -876,7 +876,9 @@ It runs on StreamServer's queue. It is owned by `RemoteAccess` and hands admitte
     - temporary and deprecated IPv6;
     - LAN ULAs.
   - **Order:** VPN names, VPN IPv4, VPN IPv6, LAN IPv4. With the internet switch on, then the
-    address name (with its port), the router's IPv4 and one stable global IPv6. At most 12.
+    address name (with its port), the router's IPv4 and its steady global IPv6 addresses, at most 3 (one
+    until 2026-12-30, issue #511: a Mac has two where its router gives it one beside its own, and the
+    router's opening may go to either). At most 12.
   - **TEST ONLY:** a host that does not advertise lists `127.0.0.1` first (`kind "lan"`, `via "This
     Mac"`), so the simulator can reach it.
 - **MagicDNS name.** Candidate: `LocalHostName` lowercased, then ".", then the tailnet domain.
@@ -1274,7 +1276,7 @@ An `NSWindowController` hosting a SwiftUI `PairDeviceView`.
   shadow copies stdout into Sill.log.
 - **`-SillUnpairAfter <s>`** removes every paired device.
 - **`-SillRenderPreviews`** adds:
-  - `pane-remote-{off,tailscale,notconnected,novpn,internet,cgnat,doublenat,inuse,keychain}-{light,dark}.png`;
+  - `pane-remote-{off,tailscale,notconnected,novpn,internet,twov6,cgnat,doublenat,noanswer,inuse,keychain}-{light,dark}.png`;
   - `pairing-{waiting,requested,wrong,paired,stopped,expired,remoteoff,novpn,othervpn,longname}-{light,dark}.png`
     (`novpn`: this network's address; `othervpn`: this network's address with a WireGuard tunnel's
     10.8.0.6 under it; `longname`: a long name, 40 characters, on port 17455, on one line. Not the

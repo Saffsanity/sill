@@ -12,8 +12,8 @@ import StreamProtocol
 /// service with no Setup: key, so no name), and the primary Wi‑Fi or Ethernet service's IPv4
 /// (kind "lan"). Hidden: loopback and link-local, peer-to-peer (awdl, llw, nan), unnamed tunnels
 /// (utun0–3, the CoreDevice tunnel's ULA), temporary and deprecated IPv6, LAN ULAs. With the
-/// internet switch on, then: the address name (with its own port), the router's IPv4 and one
-/// stable global IPv6.
+/// internet switch on, then: the address name (with its own port), the router's IPv4 and the Mac's
+/// steady global IPv6 addresses.
 enum AddressList {
     /// An IPv6 address with its interface flags (IN6_IFF_*).
     struct IPv6Entry: Equatable, Sendable {
@@ -80,7 +80,7 @@ enum AddressList {
                 add(MacAddress(host: name.host, port: name.port, kind: MacAddress.internet, via: "Address name"))
             }
             if let r = input.routerIPv4 { add(MacAddress(host: r, kind: MacAddress.internet, via: "Router")) }
-            if let v6 = stableGlobalV6(input) { add(MacAddress(host: v6, kind: MacAddress.internet, via: "IPv6")) }
+            for v6 in steadyGlobalV6(input) { add(MacAddress(host: v6, kind: MacAddress.internet, via: "IPv6")) }
         }
         return out
     }
@@ -156,14 +156,23 @@ enum AddressList {
         IPBytes.parse(a).map { $0.count == 16 && IPBytes.isLinkLocal($0) } ?? false
     }
 
-    /// One stable global IPv6 (2000::/3) on a LAN service, for the internet switch.
-    static func stableGlobalV6(_ input: Input) -> String? {
+    /// The most IPv6 addresses told: a Mac has one or two in each of its network's prefixes, and a device dials each, a
+    /// second apart.
+    static let maxGlobalV6 = 3
+
+    /// The steady global IPv6 addresses (2000::/3) of one LAN service, the primary one's first, as macOS lists them, for
+    /// the internet switch. Every one of them, not only the first: a Mac often has two, one it made itself and one the
+    /// router gave it (DHCPv6), and a router whose IPv6 opening goes by the device's name opens it to one of the two
+    /// without saying which (issue #511). A device that was told only the other never got in.
+    static func steadyGlobalV6(_ input: Input) -> [String] {
         let lans = input.services.filter { isLAN($0.interface) }.sorted { ($0.interface == input.primaryInterface ? 0 : 1, $0.interface) < ($1.interface == input.primaryInterface ? 0 : 1, $1.interface) }
         for s in lans {
-            for e in s.ipv6 where usableV6(e) {
-                if let b = IPBytes.parse(e.address), b.count == 16, b[0] & 0xE0 == 0x20 { return e.address }
+            let steady = s.ipv6.filter { e in
+                guard usableV6(e), let b = IPBytes.parse(e.address), b.count == 16 else { return false }
+                return b[0] & 0xE0 == 0x20
             }
+            if !steady.isEmpty { return steady.prefix(maxGlobalV6).map(\.address) }
         }
-        return nil
+        return []
     }
 }
