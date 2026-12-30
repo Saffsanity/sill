@@ -10,6 +10,8 @@ ISO = "Sources/StreamProtocol/ISOKeys.swift"
 LANG = "Sources/StreamProtocol/LanguageKeys.swift"
 UP = "        } else {\n            down[usage] = nil\n            flags = heldFlags\n        }\n"
 MOD = "            down[usage] = isDown ? device : nil\n            flags = heldFlags\n"
+# The line of `commanded` before the two it shares with its neighbours in KeyChords.swift: its own, so what follows it is too.
+COMMANDED = "let press = began(usage, modifiers: modifiers, typing: .text) else { return [] }\n"
 MUTANTS = [
     # A key's up
     ("a key's up carries the device's modifiers (the Spotlight key's stuck command)", STROKES, UP, UP.replace("flags = heldFlags", "flags = said")),
@@ -222,8 +224,10 @@ MUTANTS = [
     ("the command sends while the press holds the key down", CHORDS,
      "guard !down.contains(usage), let press = began(usage, modifiers: modifiers, typing: .text) else { return [] }",
      "guard let press = began(usage, modifiers: modifiers, typing: .text) else { return [] }"),
-    ("the command's key goes down without its up", CHORDS, "return [press] + (ended(usage).map { [$0] } ?? [])", "return [press]"),
-    ("the command's time forgotten", CHORDS, "        commandedAt[usage] = time\n", ""),
+    ("the command's key goes down without its up", CHORDS,
+     COMMANDED + "        commandedAt[usage] = time\n        return [press] + (ended(usage).map { [$0] } ?? [])",
+     COMMANDED + "        commandedAt[usage] = time\n        return [press]"),
+    ("the command's time forgotten", CHORDS, COMMANDED + "        commandedAt[usage] = time\n", COMMANDED),
     ("a swallowed press not remembered", CHORDS, "            swallowed.insert(usage)\n            return .swallow", "            return .swallow"),
     ("a swallowed press's up to the text system", CHORDS, "        if swallowed.remove(usage) != nil { return .swallow }\n", ""),
     ("a swallowed press's up swallowed for ever", CHORDS, "if swallowed.remove(usage) != nil { return .swallow }",
