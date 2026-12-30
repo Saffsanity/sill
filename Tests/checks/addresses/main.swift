@@ -68,13 +68,27 @@ var input3 = AddressList.Input(services: v6svc, primaryInterface: "en0")
 check("global IPv6 not listed while the internet switch is off", !hosts(AddressList.build(input3)).contains { $0.contains("2001:db8") })
 input3.internet = true
 let l3 = hosts(AddressList.build(input3))
-check("with the switch: one stable global IPv6 (not temporary, not deprecated, not the LAN ULA) (\(l3))",
+check("with the switch: the steady global IPv6 (not temporary, not deprecated, not the LAN ULA) (\(l3))",
       l3 == ["192.168.1.20/lan/Wi-Fi", "2001:db8::20/internet/IPv6"])
 input3.addressName = ParsedAddress(host: "home.example.net", port: 17455, kind: .name)
 input3.routerIPv4 = "203.0.113.9"
 let l4 = hosts(AddressList.build(input3))
 check("with the switch: address name (its port), router IPv4, IPv6, in that order (\(l4))",
       l4 == ["192.168.1.20/lan/Wi-Fi", "home.example.net:17455/internet/Address name", "203.0.113.9/internet/Router", "2001:db8::20/internet/IPv6"])
+// Issue #511: the Mac had two steady IPv6 addresses, the router let connections in to one, the iPhone was told the other.
+// The addresses as macOS lists them: its own (secured, 0x400), the router's (DHCPv6), and a temporary one.
+func v6only(_ ipv6: [V6], more: [S] = [], primary: String = "en0") -> [String] {
+    var i = AddressList.Input(services: more + [S(id: "wifi", name: "Wi-Fi", interface: "en0", ipv4: ["192.168.1.20"], ipv6: ipv6)], primaryInterface: primary)
+    i.internet = true
+    return AddressList.build(i).filter { $0.via == "IPv6" }.map(\.host)
+}
+let own = V6(address: "2a0a:db8:1::1c5b:9a2e", flags: 0x400), given = V6(address: "2a0a:db8:1::1a4", flags: 0)
+let two = v6only([V6(address: "fe80::1", flags: 0x400), own, V6(address: "2a0a:db8:1::beef", flags: 0x80 | 0x400), V6(address: "fd4e::20", flags: 0x400), given])
+check("#511: both steady global IPv6 addresses are told, the first one first (\(two))", two == [own.address, given.address])
+check("#511: at most three of them", v6only((1...6).map { V6(address: "2a0a:db8:\($0)::9", flags: 0) }) == ["2a0a:db8:1::9", "2a0a:db8:2::9", "2a0a:db8:3::9"])
+let wired = S(id: "eth", name: "Ethernet", interface: "en7", ipv4: ["192.168.1.30"], ipv6: [V6(address: "2a0a:db8:1::e7", flags: 0x400)])
+check("#511: of the primary network alone", v6only([own, given], more: [wired], primary: "en7") == ["2a0a:db8:1::e7"] && v6only([own, given], more: [wired]) == [own.address, given.address])
+check("#511: the primary network has none: the other's", v6only([own, given], more: [S(id: "eth", name: "Ethernet", interface: "en7", ipv4: ["192.168.1.30"], ipv6: [])], primary: "en7") == [own.address, given.address])
 input3.internet = false
 check("the switch off hides the address name and router too", hosts(AddressList.build(input3)) == ["192.168.1.20/lan/Wi-Fi"])
 // 100.64/10 only on a tunnel; awdl/llw never; loopback and link-local never

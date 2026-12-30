@@ -236,11 +236,17 @@ struct RemoteAccessPane: View {
                 }
                 routerRow
                 addressNameRow
-                if let v6 = status.addresses.first(where: { $0.kind == MacAddress.internet && $0.via == "IPv6" }) {
+                // Every one the devices are told (AddressList.steadyGlobalV6): the router may let only one of them in.
+                let v6 = status.addresses.filter { $0.kind == MacAddress.internet && $0.via == "IPv6" }.map(\.host)
+                if !v6.isEmpty {
                     LabeledContent {
-                        HStack(spacing: 8) {
-                            Text(v6.host).textSelection(.enabled)
-                            CopyButton(text: v6.host, spoken: String(localized: "Copy the IPv6 address"))
+                        VStack(alignment: .trailing, spacing: 6) {
+                            ForEach(v6, id: \.self) { host in
+                                HStack(spacing: 8) {
+                                    Text(host).textSelection(.enabled)
+                                    CopyButton(text: host, spoken: String(localized: "Copy the IPv6 address") + (v6.count > 1 ? ", \(host)" : ""))
+                                }
+                            }
                         }
                     } label: {
                         Text("IPv6")

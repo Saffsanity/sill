@@ -1778,7 +1778,7 @@ extension DebugHooks {
         var status: RemoteStatus
     }
 
-    /// pane-remote-{off,tailscale,notconnected,novpn,internet,cgnat,doublenat,noanswer,inuse,keychain}.
+    /// pane-remote-{off,tailscale,notconnected,novpn,internet,twov6,cgnat,doublenat,noanswer,inuse,keychain}.
     static func remotePaneSamples() -> [RemotePaneSample] {
         let now = previewNow
         let ipad = PairedDeviceSummary(id: "ipad", keyPrefix: "5KD2Q7", name: "iPad (iPad14,1)", model: "iPad14,1",
@@ -1810,6 +1810,11 @@ extension DebugHooks {
             RemotePaneSample(name: "notconnected", status: on(wifi, vpnDown: ["Tailscale"], paired: [ipad])),
             RemotePaneSample(name: "novpn", status: on(wifi, paired: [])),
             RemotePaneSample(name: "internet", status: internet(.address("203.0.113.9"), internetAddresses)),
+            // Two steady IPv6 addresses (AddressList.steadyGlobalV6, issue #511): both are shown, as both are told.
+            RemotePaneSample(name: "twov6", status: internet(.noAnswer, tailscaleAddresses + [
+                MacAddress(host: "2001:db8:41:7:1c5b:9a2e:77d0:4f13", kind: MacAddress.internet, via: "IPv6"),
+                MacAddress(host: "2001:db8:41:7::1a4", kind: MacAddress.internet, via: "IPv6"),
+            ], name: "")),
             RemotePaneSample(name: "cgnat", status: internet(.carrierNAT("100.72.14.3"), tailscaleAddresses)),
             RemotePaneSample(name: "doublenat", status: internet(.doubleNAT, tailscaleAddresses)),
             // The row under the router's asks for its address (AddressNameEdit.needed, issue #511).
