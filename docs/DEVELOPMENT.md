@@ -1005,7 +1005,10 @@ it streams on the Mac itself, through Accessibility, to the device's panel at
 that scale (a window in full screen is not resized: "Window sizing: ‹app› —
 ‹title› is full screen; not resizing."). Aa starts at Off, its leftmost
 detent, one step below 0.5× (issue #179): the device sends no scale, and no
-window is resized until Aa is set. Off again puts the windows Sill sized back
+window is resized until Aa is set. What it is set to stays on that device
+(`KeptTextSize`, `Sill.textSize`, checked in `Tests/checks/aa-button`): one size for
+every Mac and window, there again after a drop, a disconnect or a new launch
+(issue #788; until 2026-12-30 every connection started at Off). Off again puts the windows Sill sized back
 to their own frames at once, as when they stop streaming, and the stream
 restarts at the window's own size; the `[1s]` lines count it as `win.fitOff`.
 Only the device whose own scale it was ends a fit that way: another device's

@@ -67,3 +67,38 @@ enum AaButton {
         static let summary = String(localized: "the Aa button")
     }
 }
+
+/// The text size a person set with Aa, kept on this device (issue #788). Until 2026-12-30 it was the stream screen's alone,
+/// which is made anew for every connection: a drop, a disconnect or a new launch of Sill put Aa back to Off (1× on the
+/// Mac's virtual display), and the next window came at its own size.
+///
+/// One for this device, whatever the Mac or the window, as Aa is within a session: it goes by the screen and the eyes in
+/// front of it. This device's own; the Mac hears it in the viewport, as before. Nothing is kept until Aa is set, so a
+/// device that never touched it starts at Off as it did, a new one and one that ran an earlier Sill alike.
+///
+/// Pure but for `load` and `keep` (Tests/checks/aa-button).
+enum KeptTextSize {
+    /// The UserDefaults key: `TextScale.scales`' number, or nothing for Off. `-Sill.textSize 1.25` sets it for one run.
+    static let key = "Sill.textSize"
+
+    /// The scale to start a connection at, from what is stored: one of Aa's own (the nearest, should a later Sill have
+    /// kept one between), nil (Off) for nothing, or for anything Aa never sets.
+    static func scale(stored: Any?) -> Double? {
+        guard let value = stored as? Double ?? (stored as? String).flatMap({ Double($0) }),
+              let least = TextScale.scales.first, let most = TextScale.scales.last, (least...most).contains(value) else { return nil }
+        return TextScale.snap(value, offered: false)
+    }
+
+    /// What to keep of a scale Aa was just set to. `offersOff`: the ruler had Off (`TextScale.offersOff`). Without it, on the
+    /// Mac's virtual display, 1× is the way back to an untouched Aa and the same as no scale there, so nothing is kept: kept
+    /// as a scale, it would resize the next window that streams in place, which its owner never asked for.
+    static func toKeep(_ scale: Double?, offersOff: Bool) -> Double? {
+        scale == 1 && !offersOff ? nil : scale
+    }
+
+    static func load(from store: UserDefaults = .standard) -> Double? { scale(stored: store.object(forKey: key)) }
+
+    static func keep(_ scale: Double?, offersOff: Bool, in store: UserDefaults = .standard) {
+        if let kept = toKeep(scale, offersOff: offersOff) { store.set(kept, forKey: key) } else { store.removeObject(forKey: key) }
+    }
+}

@@ -1176,6 +1176,8 @@ Aa is hidden (or dimmed) and the console says the ruler stays closed;
 `-SillScaleScript '<s> <scale|off>[; …]'` sets Aa's value at those seconds as
 the ruler's release does, whatever streams, so a synthetic host's `[1s]` lines
 show `win.fitOff` for a scale then Off;
+a scale these arguments set is not kept for the next run (KeptTextSize), and
+`-Sill.textSize 1.25` starts one run at a kept size, as a device that set it;
 `-SillSmoothingAt '<s> <level>[; …]'` sets Picture Smoothing, `automatic`, `none`,
 `low`, `medium` or `high`, at those seconds as its row in Settings does, and the
 console says `harness: Picture Smoothing Medium at 3.0 s`). The console

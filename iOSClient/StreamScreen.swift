@@ -224,8 +224,9 @@ struct StreamScreen: View {
     @State private var overlay = InputOverlayProxy()
     /// The Aa control's text scale, device points per Mac point; nil means the Mac window has never
     /// been asked to fit (the control shows 1× for it). Up here, like `latched`, so it survives
-    /// rotation and both layouts share it.
-    @State private var textScale: Double? = nil
+    /// rotation and both layouts share it. A stream screen is made anew for every connection, so it
+    /// starts at what this device keeps (KeptTextSize): a drop or a new launch puts nobody's Aa back.
+    @State private var textScale: Double? = KeptTextSize.load()
     /// The Aa slider is unfolded (finger down): the bars fade their other buttons meanwhile.
     @State private var scaleOpen = false
     /// Hide Aa When It Can’t Be Used (AaButton; Settings, Look): on unless turned off, this device's own.
@@ -425,7 +426,7 @@ struct StreamScreen: View {
         _drawerOpen = State(initialValue: drawerOpen)
         _keyboardShown = State(initialValue: keyboardShown)
         _scaleOpen = State(initialValue: scaleOpen)
-        _textScale = State(initialValue: textScale)
+        _textScale = State(initialValue: textScale ?? KeptTextSize.load())
         _settingsOpen = State(initialValue: settingsOpen)
         #if DEBUG
         // Open from the start, in a harness photo: with the offer where `-SillSettingsTour offer` asks for it, as `openSettings` does.
@@ -970,7 +971,7 @@ struct StreamScreen: View {
         .modifier(AaFollows(client: client, held: $aaHeld))
         .onChange(of: keyboardShown) { _, _ in client.noteAction() }
         .onChange(of: scaleOpen) { _, _ in client.noteAction() }
-        .onChange(of: textScale) { _, _ in client.noteAction() }
+        .onChange(of: textScale) { _, scale in client.noteAction(); keepTextSize(scale) }
         .onChange(of: tourCard, initial: true) { _, card in tourCardChanged(card) }
         .onChange(of: tourVoiceOver) { _, _ in carryTour(reason: "VoiceOver") }
         // The session is over: a decision still waiting out its beat must not land in the next
@@ -1087,6 +1088,16 @@ struct StreamScreen: View {
     private var blindLineShows: Bool { client.lockBlind && client.settings.host?.sessionPaired == true }
 
     // MARK: Viewport
+
+    /// Aa set by a finger, or by VoiceOver: this device keeps it for the next connection (KeptTextSize).
+    private func keepTextSize(_ scale: Double?) {
+        #if DEBUG
+        // Set by the harness's own arguments: that run's alone, so no later photo starts at it.
+        let harness = UserDefaults.standard
+        if harness.bool(forKey: "SillScaleOpen") || harness.string(forKey: "SillScaleScript") != nil { return }
+        #endif
+        KeptTextSize.keep(scale, offersOff: client.textScaleOffersOff)
+    }
 
     /// Tells the host the panel size and text scale, now or after `delay` seconds. A newer call
     /// replaces a pending one, so a burst of changes sends only the last. Nothing goes out until the
