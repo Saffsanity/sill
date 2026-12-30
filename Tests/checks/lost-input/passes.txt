@@ -62,6 +62,10 @@ if case .pointer = event { LostInputs.count(.forwardUnlooked, from: device) } | 
 if !staged, isAway(id), let w = catalog.window(id: id) { comesBack(w, at: now); return }  ## comesBack: held until its Space is back, or counted as in.away
 guard notActive || covered else { return }  ## in front already
 if active && onTop { came = true; break }  ## it came forward
+guard self.heldReleases == turn else { return }  ## another source meanwhile, whose select took what was held and counted it
+
+@ StreamCoordinator.swift @ private func bringForward(_ steps: 
+return came ?? AppForward.Came(answered: false)  ## what its app said, to raiseIfInteracting, which counts it
 
 @ StreamCoordinator.swift @ private func queueGesture(
 guard gestureDrain == nil else { return }  ## queued: the drain under way takes it

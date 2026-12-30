@@ -803,6 +803,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `OwnApp` (Sill never works on itself for a device, 2026-12-27: an ask for its own app refused at the door, `refuses`, with
   the Desktop instead where `showsDesktop`; its own process never asked through Accessibility, `element`, `asksFocus`,
   `asksWhatLies`; pure, `Tests/checks/own-app`, whose rules.py holds every host file to it) with
+  `AppForward` (2026-12-30: an app and its window brought forward for a click, a pick or a menu, asked off the main thread; pure,
+  `Tests/checks/app-forward`),
   `AppElement` (the one maker of an app's Accessibility element in the host); the coordinator drives them (StreamCoordinator.swift's "The Virtual
   Desktop": its stop, its make and removal through SillDisplays, its windows, following its device in
   place (`followVirtualDesktopInPlace`, `driveInPlace`; the device it is for kept as devices come and go,

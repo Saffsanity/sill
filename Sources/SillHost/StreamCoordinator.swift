@@ -4248,7 +4248,7 @@ package final class StreamCoordinator {
     private func press(_ cmd: WindowCommand, askedBy device: String) async -> WindowSizer.CommandOutcome {
         if testApps?.app(window: cmd.id) != nil { return await pressSaid(cmd, askedBy: device) }     // TEST ONLY
         if virtualDisplay, let p = stage.placement, p.windowID == cmd.id {
-            return WindowSizer.perform(cmd.action, element: p.element)
+            return await pressed(cmd.action, element: p.element)
         }
         var found = catalog.window(id: cmd.id)
         if found == nil { found = await catalog.resolveWindow(id: cmd.id) }
@@ -4258,9 +4258,11 @@ package final class StreamCoordinator {
         if cmd.action == .fullScreen, inDock(cmd.id), !(await bringOutOfDock(cmd.id)) { return .refused }
         guard !synthetic, isAway(cmd.id) else {
             if cmd.action == .fullScreen, let outcome = await fullScreenOnShown(w, askedBy: device) { return outcome }
-            return sizer.perform(cmd.action, on: w)
+            return await pressed(cmd.action, on: w)
         }
-        if cmd.action != .fullScreen, let element = sizer.element(for: w) { return WindowSizer.perform(cmd.action, element: element) }
+        if cmd.action != .fullScreen, let element = await AppReach.run(on: AppReach.waited, { WindowSizer.Known(w).flatMap { WindowSizer.element(for: $0) } }) {
+            return await pressed(cmd.action, element: element)
+        }
         var watched: SCWindow?
         if cmd.action != .fullScreen, case .window(let id) = active, id != cmd.id, !(virtualDisplay && stage.isStaged),
            WindowCatalog.isOnScreen(id) { watched = catalog.window(id: id) }
@@ -4268,9 +4270,19 @@ package final class StreamCoordinator {
         defer { pressingElsewhere = false }
         _ = await bringSpaceForward(w)      // if it does not come, Accessibility may still have the window
         if cmd.action == .fullScreen, let outcome = await fullScreenOnShown(w, askedBy: device) { return outcome }
-        let outcome = sizer.perform(cmd.action, on: w)
+        let outcome = await pressed(cmd.action, on: w)
         if let watched, active == .window(watched.windowID), !WindowCatalog.isOnScreen(watched.windowID) { _ = await bringSpaceForward(watched) }
         return outcome
+    }
+
+    /// The window's own button, its app asked away from the main thread (AppForward): a close it answers with a question about
+    /// unsaved changes takes the whole second.
+    private func pressed(_ action: WindowCommand.Action, element: AXUIElement) async -> WindowSizer.CommandOutcome {
+        await AppReach.run(on: AppReach.waited) { WindowSizer.perform(action, element: element) }
+    }
+    private func pressed(_ action: WindowCommand.Action, on w: SCWindow) async -> WindowSizer.CommandOutcome {
+        guard let known = WindowSizer.Known(w) else { return .refused }
+        return await AppReach.run(on: AppReach.waited) { WindowSizer.perform(action, on: known) }
     }
 
     /// Full Screen for a window on another display than the one the Desktop shows (FullScreenWhere; Noah, 2026-12-24): moved
@@ -4579,6 +4591,7 @@ package final class StreamCoordinator {
         // Mac is locked, and nobody's gesture goes then (LockPolicy).
         let dropped = heldInput
         heldInput = []; holdUntil = 0; heldReleases += 1
+        forwarding?.end()                   // an app that has not answered yet is not brought forward over the next source
         for item in dropped {
             switch item {
             case .input(let event, _, let device):
@@ -4743,7 +4756,7 @@ package final class StreamCoordinator {
                 // Never taken out of full screen, never moved: nothing of it goes on Sill's display, which goes (a window
                 // staged there went home above). A pick makes it the Mac's front window, as any in regular mode.
                 if virtualDisplay { await stage.releaseHome() }
-                if comeForward, !shuttingDown, lockAllowed.actsOnWindows { activateAndRaise(window: w) }
+                if comeForward, !shuttingDown, lockAllowed.actsOnWindows { _ = await activateAndRaise(window: w) }
                 await catalog.refreshWindows()      // where it is now: Sill's display may have gone meanwhile, and its Space come
                 streamedHandle = nil
                 if lockAllowed.actsOnWindows, let owner, let element = sizer.element(for: w) {
@@ -4820,7 +4833,11 @@ package final class StreamCoordinator {
                 // picked window). A covered window stops repainting, so it would stream frozen, and
                 // keys go to the active app's key window. Done before capture starts, so the first
                 // frames already show it uncovered. The virtual display's fallback lands here too.
-                if comeForward, !shuttingDown, acts { activateAndRaise(window: w) }
+                var answers = true
+                if comeForward, !shuttingDown, acts {
+                    answers = await activateAndRaise(window: w)
+                    if !lockAllowed.windows { await lockedMidSwitch(source); return }       // locked while its app was asked
+                }
                 // Fit the window to the client's panel before capture starts, so the stream comes up
                 // at the new size instead of restarting once the catalog notices. `w` is a snapshot
                 // with the old frame; the window server has the new one.
@@ -4828,7 +4845,8 @@ package final class StreamCoordinator {
                 // here as any window in regular mode is (main's behaviour, kept; PR #497 held it at its
                 // own size until the next turn, a change of what Noah tested, left to his word).
                 size = Self.liveBounds(of: id)?.size ?? size
-                if acts, let resized = fitToViewport(w) {
+                // An app that has just not answered is not asked again: it would hold Sill for its second only to say nothing.
+                if acts, answers, lockAllowed.actsOnWindows, let resized = fitToViewport(w) {
                     size = Self.liveBounds(of: id)?.size ?? resized
                 }
                 describe = "\(w.owningApplication?.applicationName ?? "?") — \(w.title ?? "")\(useSoftwareEncoder ? " (software encoder)" : "")"
@@ -4936,7 +4954,7 @@ package final class StreamCoordinator {
                 print("Capture on the virtual display failed: \(error); retrying with the real window.")
                 status.update { $0.lastStageFailure = "capture on the display failed" }
                 await stage.releaseHome()
-                if comeForward, !shuttingDown, lockAllowed.actsOnWindows { activateAndRaise(window: w) }   // regular mode now: a pick comes forward
+                if comeForward, !shuttingDown, lockAllowed.actsOnWindows { _ = await activateAndRaise(window: w) }   // regular mode now: a pick comes forward
                 let fallback = "\(w.owningApplication?.applicationName ?? "?") — \(w.title ?? "")\(useSoftwareEncoder ? " (software encoder)" : "")"
                 let windowFilter = SCContentFilter(desktopIndependentWindow: w)
                 let windowScale = Self.displayScale(of: windowFilter)
@@ -5723,33 +5741,31 @@ package final class StreamCoordinator {
         if staged, covered { stage.evictForeignWindows() }
         let notActive = needsFocus && Self.activePID(trustAppKit: appKitLoop) != pid
         guard notActive || covered else { return }
-        // A failed activation must not stall every later interaction: one attempt per 2 s.
-        guard now - lastActivationAt > 2 else { LostInputs.count(.forwardSoon, from: device); return }
+        // A failed activation must not stall every later interaction: one attempt per 2 s, and none while its app has
+        // not answered the last.
+        guard now - lastActivationAt > 2, forwarding == nil else { LostInputs.count(.forwardSoon, from: device); return }
         lastActivationAt = now
-        // An app that let the activation run into its timeout gets no more AX calls, each of which
-        // would wait out another second; the hold below still applies.
-        let answered = notActive ? activate(pid: pid) : true
         // The streamed window must also be the app's key window, or its first click only makes it
-        // key (acceptsFirstMouse is false for most controls). Raising lifts it above the cover.
-        // One window lookup serves both.
-        if answered {
-            if staged, let element = stage.placement?.element {
-                if needsFocus { WindowSizer.makeKey(element) }
-                // A cover the stage could not send anywhere (Sill's display the Mac's only one, #426): lift over it.
-                if covered, WindowSizer.raise(element) { Stats.shared.bump("win.raised") }
-            } else if let w = catalog.window(id: id), let element = sizer.element(for: w) {
-                if needsFocus { WindowSizer.makeKey(element) }
-                if covered {
-                    if WindowSizer.raise(element) { Stats.shared.bump("win.raised") } else { LostInputs.count(.forwardCovered, from: device) }
-                }
-            } else if covered {
-                LostInputs.count(.forwardCovered, from: device)
-            }
-        } else if covered, !staged {
-            LostInputs.count(.forwardCovered, from: device)
-        }
-        holdUntil = now + Self.activationTimeout
+        // key (acceptsFirstMouse is false for most controls). Raising lifts it above the cover; on
+        // Sill's display one the stage could not send anywhere (the Mac's only display, #426).
+        let steps: [AppForward.Do] = (needsFocus ? [.key] : []) + (covered ? [.raise] : [])
+        let element = staged ? stage.placement?.element : nil, known = element == nil ? catalog.window(id: id).flatMap { WindowSizer.Known($0) } : nil
+        // Asked away from the main thread: a busy app keeps nothing waiting but what is sent to its window, held until it has
+        // answered (AppForward.longest at most).
+        let wanted = AppForward.Wanted(), turn = heldReleases
+        forwarding = wanted
+        holdUntil = now + AppForward.longest + 0.5
         Task { @MainActor in
+            let did = await self.bringForward(steps, pid: notActive ? pid : nil, wanted: wanted) { element ?? known.flatMap { WindowSizer.element(for: $0) } }
+            if self.forwarding === wanted { self.forwarding = nil }
+            guard self.heldReleases == turn else { return }
+            if covered, !staged, !did.raised { LostInputs.count(.forwardCovered, from: device) }
+            // One that let the question run out its time is not waited for any longer.
+            guard did.answered else {
+                LostInputs.count(.forwardLate, from: device)
+                self.releaseHeldInput()
+                return
+            }
             // Replay as soon as our window is the one under the click (usually 50–200 ms), or at
             // the timeout. On the virtual display nothing can cover it: wait for activation only.
             let deadline = CFAbsoluteTimeGetCurrent() + Self.activationTimeout
@@ -5769,18 +5785,29 @@ package final class StreamCoordinator {
     /// activated, the window raised to the front and made key, so capture starts on an uncovered
     /// window and typed keys go to it. `raiseIfInteracting`'s throttle is left alone: a click
     /// right after a pick that finds the app not up yet still activates and holds as usual.
-    /// Every AX call here is synchronous on the main actor, and a hung app (a beach ball, a
-    /// debugger pause) holds every device's input and the catalog for a second per call: raise
-    /// and key share one window lookup, and none is made once the activation ran into its timeout.
-    private func activateAndRaise(window w: SCWindow) {
-        guard let pid = w.owningApplication?.processID else { return }
-        guard activate(pid: pid) else {
-            print("\(w.owningApplication?.applicationName ?? "?") is not answering Accessibility; its window is not raised.")
-            return
+    /// Every AX call is synchronous, and a hung app (a beach ball, a debugger pause) takes a second
+    /// per call: they are made away from the main actor (AppForward), raise and key share one window
+    /// lookup, and none is made once the activation ran into its timeout.
+    /// False when the app did not answer in time.
+    private func activateAndRaise(window w: SCWindow) async -> Bool {
+        guard let known = WindowSizer.Known(w) else { return true }
+        let came = await bringForward([.raise, .key], pid: known.pid, wanted: AppForward.Wanted()) { WindowSizer.element(for: known) }
+        if !came.answered { print("\(w.owningApplication?.applicationName ?? "?") is not answering Accessibility; its window is not raised.") }
+        return came.answered
+    }
+
+    /// The click or menu whose app is being brought forward and has not answered yet; ended by a change of source (`select`).
+    private var forwarding: AppForward.Wanted?
+
+    /// `pid`'s app made active (nil: it is), then `steps` done with its window, asked away from the main thread and waited for
+    /// at most `AppForward.longest`: no answer by then counts as an app that did not answer.
+    private func bringForward(_ steps: [AppForward.Do], pid: pid_t?, wanted: AppForward.Wanted, window: @escaping () -> AXUIElement?) async -> AppForward.Came {
+        let came = await AppForward.away(wanted: wanted, on: AppReach.waited) {
+            AppForward.run(steps, wanted: wanted, activate: pid.map { pid in { Self.bringForward(pid: pid) } }, window: window,
+                           key: { WindowSizer.makeKey($0) }, raise: { WindowSizer.raise($0) })
         }
-        guard let element = sizer.element(for: w) else { return }
-        if WindowSizer.raise(element) { Stats.shared.bump("win.raised") }
-        WindowSizer.makeKey(element)
+        if came?.raised == true { Stats.shared.bump("win.raised") }
+        return came ?? AppForward.Came(answered: false)
     }
 
     /// Makes `pid` the active app, through Accessibility only: synchronous, and it touches only this
@@ -6823,20 +6850,18 @@ package final class StreamCoordinator {
         if switching { return frontmost }
         // In a Space no screen shows: its menus act on what its app has in front, so it comes back first.
         if !staged, isAway(id), let w = catalog.window(id: id) { return await bringSpaceForward(w) }
-        var answered = true
+        let wanted = AppForward.Wanted()
         if !frontmost {
             let now = CFAbsoluteTimeGetCurrent()
-            guard now - lastActivationAt > 2 else { return false }
+            guard now - lastActivationAt > 2, forwarding == nil else { return false }
             lastActivationAt = now
-            answered = activate(pid: pid)
+            forwarding = wanted
         }
-        // An app that let the activation run into its timeout gets no more AX calls from here.
-        guard answered else { return false }
-        if staged, let element = stage.placement?.element {
-            WindowSizer.makeKey(element)
-        } else if let w = catalog.window(id: id), let element = sizer.element(for: w) {
-            WindowSizer.makeKey(element)
-        }
+        let element = staged ? stage.placement?.element : nil, known = element == nil ? catalog.window(id: id).flatMap { WindowSizer.Known($0) } : nil
+        let came = await bringForward([.key], pid: frontmost ? nil : pid, wanted: wanted) { element ?? known.flatMap { WindowSizer.element(for: $0) } }
+        if forwarding === wanted { forwarding = nil }
+        // An app that let the activation run into its timeout gets no more AX calls from here; nor does one no longer watched.
+        guard came.answered, active == .window(id), !switching else { return false }
         if frontmost { return true }
         let deadline = CFAbsoluteTimeGetCurrent() + Self.activationTimeout
         while CFAbsoluteTimeGetCurrent() < deadline {
