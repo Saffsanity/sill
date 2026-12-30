@@ -789,7 +789,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/virtual-desktop`), `VirtualDesktopApps` (Open Apps on the Virtual Desktop, 2026-11-29: where a launch
   from a device's Apps list goes, `route`; which of the app's windows comes, `choose`; where, `placed`; its way over,
   `bring`, and back where it was as the Virtual Desktop goes, `Homes`, `goHome`, `moveAllOut`; the wait for a first window,
-  `Waits`; the lines; TEST ONLY `TestApps` and `Said`, SILL_TEST_VD_APPS; pure, `Tests/checks/vd-apps`) and
+  `Waits`; the lines; TEST ONLY `TestApps` and `Said`, SILL_TEST_VD_APPS; pure, `Tests/checks/vd-apps`), `LaunchedApp` (2026-12-30: an app a
+  device opened whose first window streams once it shows: for 30 s, until a later pick or the last device's leaving, kept through a change of
+  the picture; pure, `Tests/checks/launched-app`) and
   `DesktopBring` (Bring Windows to the Desktop on the Mac, kind 54, 2026-12-15: when a launch is a plain pick,
   `launchRoute`; which Desktop, `target`; which window, `choose`; where and how it fills, `filled`, `centred`, `spot`,
   and which windows do not, `takesFill`; forward before its place or after, `forwardFirst`; another tap while an app opens,

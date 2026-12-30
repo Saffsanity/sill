@@ -626,7 +626,7 @@ private var pickArrivedWhileSwitching: StreamSource?
     resize the old window, because `active` still names it mid-switch.
 
 Out of scope and unchanged: `windowsChanged`'s launch pick (:1044-1047) is still lost when it
-lands mid-switch.
+lands mid-switch. (Since 2026-12-30 it is kept for the next look: `LaunchedApp`.)
 
 ### 5. iOS client
 
