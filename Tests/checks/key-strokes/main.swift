@@ -1277,12 +1277,12 @@ do {
     h.replay()
     check(whats(h.board.posted, from: mark) == ["left up where the pointer is"] && h.board.leftOwner == nil,
           "removed and gone while its input was held: its button up after the replay: \(whats(h.board.posted, from: mark))")
-    // Not removed: a device that leaves keeps its button down, as before.
+    // Not removed: a device that leaves keeps its button down here; HeldButtons (below) says for how long.
     let F = newDevice(); h.connected.insert(F)
     h.receive(.pointer(.rightDown, x: 0.5, y: 0.5), from: F)
     mark = h.board.posted.count
     h.leave(F)
-    check(whats(h.board.posted, from: mark).isEmpty && h.board.rightOwner == F, "a device that leaves unremoved keeps its button down, as before")
+    check(whats(h.board.posted, from: mark).isEmpty && h.board.rightOwner == F, "RevokedInput lets go of no button of a device that leaves unremoved")
     check(RevokedInput.buttonsLetGo(by: F, revoked: true, leftOwner: F, rightOwner: F) == [.leftUp, .rightUp]
           && RevokedInput.buttonsLetGo(by: F, revoked: true, leftOwner: nil, rightOwner: nil).isEmpty
           && RevokedInput.buttonsLetGo(by: F, revoked: false, leftOwner: F, rightOwner: F).isEmpty
@@ -1535,6 +1535,206 @@ do {
     check(oldLanded > 2000, "as the glue was before, most sessions landed its input after its removal: \(oldLanded) of 3000")
     check(buttonsAtLeaving > 100, "the removed device's buttons let go of as it left in many sessions: \(buttonsAtLeaving)")
     print("revoked: 3000 sessions with a removal and a departure, its input waiting at the decision in \(waited), a second connection of its key admitted while the Mac decided in \(lateAtReview); its own ups at once \(ownUps) times; its buttons let go of as it left \(buttonsAtLeaving) times; without the check at registration such a connection's input landed after the decision in \(lateLanded) of \(lateWithoutCheck); marked by the server alone \(serverMarkLanded) of 3000, before the fix \(oldLanded) of 3000 landed its input after the removal")
+}
+
+// MARK: What a device held as its connection went quiet or ended (HeldButtons: InputInjector)
+//
+// Until 2026-12-30 a drag cut off by a lost connection left the Mac's button down: every later move, any
+// device's, was a drag. The model is InputInjector's glue (a copy, as Board's: `settleHeld`, `releaseKeys`,
+// its timer) with a clock of its own; what is down is read off the events posted.
+struct Desk {
+    var held = HeldButtons()
+    var keys = KeyStrokes()
+    var left: ObjectIdentifier?
+    var now = 100.0
+    var heard: [ObjectIdentifier: Double] = [:]
+    var timers: [(at: Double, device: ObjectIdentifier)] = []
+    var posted: [String] = []
+    /// The rule from before: no HeldButtons at all.
+    var before = false
+
+    mutating func came(_ d: ObjectIdentifier, key: String?) {
+        if held.waits(d) { letGo(d) }
+        held.came(d, key: key.map { Data($0.utf8) }, at: now); heard[d] = now
+    }
+    mutating func send(_ e: InputEvent, from d: ObjectIdentifier) {
+        heard[d] = now
+        if !before {
+            for holder in Set(keys.down.values).union(left.map { [$0] } ?? []) where holder != d {
+                switch held.step(holder, heardAt: heard[holder], e, from: d, now: now) {
+                case .stays: break
+                case .goesOn: if left == holder { left = d }; held.settled(holder)
+                case .letGo: letGo(holder)
+                }
+            }
+        }
+        switch e {
+        case .pointer(.move, _, _): posted.append(left != nil ? "drag" : "move")
+        case .pointer(.leftDown, _, _): left = d; posted.append("down")
+        case .pointer(.leftUp, _, _): left = nil; posted.append("up")
+        case .key(let u, let down, let m):
+            for s in keys.key(usage: u, down: down, modifiers: m, from: d) ?? [] { posted.append("key \(s.virtualKey) \(s.down ? "down" : "up")") }
+        default: posted.append("other")
+        }
+    }
+    mutating func letGo(_ d: ObjectIdentifier) {
+        held.settled(d)
+        for s in keys.release(d) { posted.append("key \(s.virtualKey) up") }
+        if left == d { left = nil; posted.append("up") }
+    }
+    mutating func leave(_ d: ObjectIdentifier) {
+        for s in keys.release(d) { posted.append("key \(s.virtualKey) up") }
+        let heardAt = heard.removeValue(forKey: d) ?? now
+        if before { return }
+        switch held.left(d, holds: left == d, heardAt: heardAt, now: now) {
+        case .letGo: letGo(d)
+        case .goesOn(let next): if left == d { left = next }
+        case .waits(let s): timers.append((now + s, d))
+        }
+    }
+    /// Time passes; the devices in `talking` are heard at its end.
+    mutating func wait(_ s: Double, _ talking: [ObjectIdentifier] = []) {
+        now += s
+        let due = timers.filter { $0.at <= now }
+        timers.removeAll { $0.at <= now }
+        for t in due where held.waits(t.device) { letGo(t.device) }
+        for d in talking { heard[d] = now }
+    }
+}
+let press = InputEvent.pointer(.leftDown, x: 0.5, y: 0.5), lift = InputEvent.pointer(.leftUp, x: 0.5, y: 0.5)
+do {
+    // The finding: the phone drags, its connection goes, the Mac drops it four seconds later, it comes back and moves.
+    for before in [true, false] {
+        var k = Desk(); k.before = before
+        let A = newDevice(), A2 = newDevice()
+        k.came(A, key: "phone"); k.send(press, from: A); k.send(move, from: A)
+        k.wait(4); k.leave(A); k.wait(1); k.came(A2, key: "phone"); k.wait(1); k.send(move, from: A2)
+        check(k.posted == (before ? ["down", "drag", "drag"] : ["down", "drag", "up", "move"]), "a drop mid-drag, \(before ? "before" : "now"): \(k.posted)")
+    }
+    // Back before the Mac noticed: the old connection still stands, quiet for three seconds; its keys too.
+    var k = Desk(); var A = newDevice(), A2 = newDevice()
+    k.came(A, key: "phone"); k.send(key(uLCmd, true, command), from: A); k.send(press, from: A)
+    k.wait(3); k.came(A2, key: "phone"); k.send(move, from: A2)
+    check(k.posted == ["key 55 down", "down", "key 55 up", "up", "move"], "back before the Mac noticed: \(k.posted)")
+    k.leave(A); k.send(move, from: A2)
+    check(k.posted.suffix(2) == ["move", "move"], "and its leaving posts nothing more: \(k.posted)")
+    // Only a key held, by a device gone quiet: another device's click is no ⌘-click.
+    k = Desk(); A = newDevice(); let B = newDevice()
+    k.came(A, key: "phone"); k.came(B, key: "pad"); k.send(key(uLCmd, true, command), from: A)
+    k.wait(1.9, [B]); k.send(move, from: B)
+    check(k.posted == ["key 55 down", "move"], "heard 1.9 s ago: its key stays: \(k.posted)")
+    k.wait(0.1, [B]); k.send(lift, from: B)
+    check(k.posted == ["key 55 down", "move", "up"], "an up of another device asks nothing: \(k.posted)")
+    k.send(press, from: B)
+    check(k.posted.suffix(2) == ["key 55 up", "down"], "quiet for two seconds: its key goes up before the click: \(k.posted)")
+    // It leaves as it talks (Disconnect mid-drag) and nobody else is there: the button goes up two seconds later by itself.
+    k = Desk(); A = newDevice(); k.came(A, key: "phone"); k.send(press, from: A); k.wait(0.5); k.leave(A)
+    k.wait(1.4); check(k.left == A, "it waits for the drag to go on elsewhere")
+    k.wait(0.2); check(k.posted == ["down", "up"] && k.left == nil, "then goes up by itself: \(k.posted)")
+    // Another device's move, or its click, in that wait: the button goes up first.
+    for e in [move, press] {
+        var k = Desk(); let A = newDevice(), B = newDevice()
+        k.came(A, key: "phone"); k.came(B, key: "pad"); k.send(press, from: A); k.leave(A); k.wait(0.5, [B]); k.send(e, from: B)
+        check(k.posted == ["down", "up", e == move ? "move" : "down"], "another device in the wait: \(k.posted)")
+        k.wait(3, [B]); check(k.left == (e == move ? nil : B), "and the wait's end takes nothing of the other's")
+    }
+    // While the holder is there and heard, another device's move drags with it, as before, unpaired or not.
+    for (a, b) in [("phone", "pad"), ("phone", nil), (nil, "pad")] as [(String?, String?)] {
+        var k = Desk(); let A = newDevice(), B = newDevice()
+        k.came(A, key: a); k.came(B, key: b); k.send(press, from: A); k.wait(1, [A, B]); k.send(move, from: B)
+        check(k.posted == ["down", "drag"] && k.left == A, "two devices at once, as before: \(k.posted)")
+    }
+    // A second window of Sill's on the same iPad, there for a minute: it takes nothing over.
+    k = Desk(); A = newDevice(); let W = newDevice()
+    k.came(A, key: "pad"); k.came(W, key: "pad"); k.wait(60, [A, W]); k.send(press, from: A); k.send(move, from: W)
+    check(k.left == A, "another window's move does not take the button over")
+    k.leave(A); k.send(move, from: W); check(k.posted.suffix(2) == ["up", "move"], "its window closed mid-drag: \(k.posted)")
+}
+// A session that moves (to the cable, to Wi-Fi, home) with the finger down: the drag goes on, paired or not.
+for name in ["phone", nil] as [String?] {
+    // Behind the fence: the new connection is there, silent, and the old one closes.
+    var k = Desk(); let A = newDevice(), N = newDevice()
+    k.came(A, key: name); k.wait(100, [A]); k.send(press, from: A); k.send(move, from: A)
+    k.came(N, key: name); k.wait(3.5, [A, N]); k.leave(A); k.wait(5, [N]); k.send(move, from: N); k.send(lift, from: N); k.send(move, from: N)
+    check(k.posted == ["down", "drag", "drag", "up", "move"], "a move behind its fence: \(k.posted)")
+    // The move's connection moves on once more, and then goes: its button is judged as any other's.
+    var m = Desk(); let O = newDevice(), P = newDevice(), Q = newDevice()
+    m.came(O, key: name); m.send(press, from: O); m.came(P, key: name); m.leave(O); m.wait(20, [P])
+    m.came(Q, key: name); m.leave(P); m.send(move, from: Q); m.wait(4); m.leave(Q)
+    check(m.posted == ["down", "drag", "up"], "two moves, then a drop: \(m.posted)")
+    // The cable pulled: the drag's next move comes on Wi-Fi before the Mac knows the old connection is gone, or just after.
+    for known in [false, true] {
+        var c = Desk(); let A = newDevice(), N = newDevice()
+        c.came(A, key: name); c.send(press, from: A); if known { c.wait(0.3); c.leave(A) }
+        c.wait(1); c.came(N, key: name); c.send(move, from: N); c.wait(4, [N]); if !known { c.leave(A) }
+        check(!c.held.waits(A), "the ended connection is forgotten once its button has gone on")
+        c.send(move, from: N); c.send(lift, from: N)
+        check(c.posted == ["down", "drag", "drag", "up"], "a cable pulled mid-drag, \(known ? "known" : "unknown"): \(c.posted)")
+    }
+    // A new press on the new connection: the finger had lifted.
+    var p = Desk(); let R = newDevice(), S = newDevice()
+    p.came(R, key: name); p.send(press, from: R); p.wait(1); p.came(S, key: name); p.send(press, from: S)
+    check(p.posted == ["down", "up", "down"] && p.left == S, "a new press lets go of the old: \(p.posted)")
+}
+do {
+    // The connection a session moved from, still there as the one it moved to drops, takes nothing back.
+    var k = Desk(); let A = newDevice(), N = newDevice()
+    k.came(A, key: "phone"); k.wait(1, [A]); k.came(N, key: "phone"); k.send(press, from: N); k.leave(N); k.wait(2.1, [A])
+    check(k.posted == ["down", "up"], "an older connection takes nothing over: \(k.posted)")
+}
+do {
+    // A connection's number given to a later one: what the ended one held goes up as that one comes.
+    var k = Desk(); let A = newDevice()
+    k.came(A, key: "phone"); k.send(press, from: A); k.leave(A); k.came(A, key: "pad"); k.send(move, from: A)
+    check(k.posted == ["down", "up", "move"], "a number used again: \(k.posted)")
+    k.send(press, from: A); k.wait(5, [A]); check(k.left == A, "and the old wait takes nothing of it")
+}
+// Random sessions: a phone that drags, loses its connection (its finger lifts unheard, the Mac drops it four seconds later or as
+// it hears the end, it comes back two seconds or more after) and moves its session with its finger down; a pad beside it that
+// moves and clicks. A drag is posted only while a finger that is really down is on a connection that lives or just ended, a
+// session's move never lets go, and once all is quiet nothing is down.
+do {
+    var rng = Rng(state: 0x0012_3000)
+    var bad = 0, dropsHeld = 0, movesHeld = 0, oldBad = 0
+    for before in [false, true] {
+        for run in 0..<3000 {
+            var k = Desk(); k.before = before
+            var problem: String?
+            let pad = newDevice(); k.came(pad, key: "pad")
+            var phone = newDevice(); k.came(phone, key: "phone")
+            var finger = false, padFinger = false
+            for _ in 0..<40 {
+                k.wait(Double(1 + rng.below(6)) * 0.1, [phone, pad])
+                let from = k.posted.count
+                switch rng.below(12) {
+                case 0, 1: if !padFinger { finger.toggle(); k.send(finger ? press : lift, from: phone) }
+                case 2: if !finger { padFinger.toggle(); k.send(padFinger ? press : lift, from: pad) }
+                case 3 where rng.chance(40):
+                    if finger { dropsHeld += 1 }
+                    finger = false                                          // lifted, and nobody hears it
+                    if rng.chance(50) { k.wait(4, [pad]); k.leave(phone) } else { k.leave(phone); k.wait(2, [pad]) }
+                    phone = newDevice(); k.came(phone, key: "phone")
+                case 4 where rng.chance(40):
+                    if finger { movesHeld += 1 }
+                    let next = newDevice(); k.came(next, key: "phone"); k.wait(0.2, [phone, next, pad])
+                    k.leave(phone); phone = next
+                    if finger, k.posted.count != from, problem == nil { problem = "a session's move let go of the button" }
+                case 5, 6, 7: k.send(move, from: pad)
+                default: k.send(move, from: phone)
+                }
+                if !finger, !padFinger, k.posted[from...].contains("drag"), problem == nil { problem = "a drag with no finger down" }
+                if finger || padFinger, k.left == nil, problem == nil { problem = "a finger is down and the button is not" }
+            }
+            k.leave(phone); k.leave(pad); k.wait(2.1)
+            if k.left != nil || !k.keys.down.isEmpty, problem == nil { problem = "something down once both left" }
+            if let problem {
+                if before { oldBad += 1 } else { bad += 1; if bad <= 3 { print("FAIL: held run \(run): \(problem)") } }
+            }
+        }
+    }
+    check(bad == 0, "random drops and moves: \(bad) of 3000 sessions dragged with no finger down, or lost a drag")
+    check(oldBad > 1000, "before HeldButtons most sessions did: \(oldBad) of 3000")
+    check(dropsHeld > 500 && movesHeld > 500, "drops and moves with the finger down: \(dropsHeld), \(movesHeld)")
 }
 
 // MARK: Random sessions

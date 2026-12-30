@@ -114,6 +114,7 @@ final class InputInjector {
         // An open menu of Sill's own would take the key, its Quit Sill among them (DeviceKeys, rule 2).
         if heldFromOwnMenu(event) { return }
         if !dryRun { remindAboutAccessibilityIfNeeded() }
+        settleHeld(before: event, from: device)
         switch event {
         case .pointer(let action, let x, let y):
             // Jitter probe: how evenly do pointer moves arrive? A Pencil or trackpad drag should
@@ -897,15 +898,70 @@ final class InputInjector {
         }
     }
 
+    /// Who came, who left with a button down, and what becomes of it (HeldButtons, pure).
+    private var held = HeldButtons()
+
+    /// A device's connection was registered; `key`, the one it showed, says whose it is.
+    func deviceCame(_ device: KeyStrokes.Device, key: Data?) {
+        if held.waits(device) { letGo(of: device) }     // its number was an ended connection's
+        held.came(device, key: key, at: Self.clock())
+    }
+
+    /// Before `event` of `device` lands: what a device gone quiet, or one that has left, still holds goes up
+    /// first, where the pointer is, or its button becomes `device`'s, the same one on its next connection.
+    private func settleHeld(before event: InputEvent, from device: KeyStrokes.Device) {
+        var holders = Set(keys.down.values)
+        for button in [left, right] where button.isDown { if let owner = button.owner { holders.insert(owner) } }
+        holders.remove(device)
+        for holder in holders {
+            switch held.step(holder, heardAt: heardFrom?(holder), event, from: device, now: Self.clock()) {
+            case .stays: break
+            case .goesOn: hand(from: holder, to: device)
+            case .letGo: letGo(of: holder)
+            }
+        }
+    }
+
+    private func hand(from holder: KeyStrokes.Device, to device: KeyStrokes.Device) {
+        if left.isDown, left.owner == holder { left.owner = device }
+        if right.isDown, right.owner == holder { right.owner = device }
+        held.settled(holder)
+    }
+
+    /// Everything `device` holds down goes up, its buttons too, though no up of it came.
+    private func letGo(of device: KeyStrokes.Device) {
+        held.settled(device)
+        if (left.isDown && left.owner == device) || (right.isDown && right.owner == device) { Stats.shared.bump("in.buttonLetGo") }
+        releaseWhatIsDown(of: device, buttons: true)
+    }
+
     /// A device left: every key it still holds down goes up (KeyStrokes.release), so a key or a
     /// modifier whose up it never sent (its connection ended in between) does not stay down on the
     /// Mac and make the next click a ⌘-click. Counted, `in.keyLetGo`, when posted. A device the Mac
     /// no longer served (`revoked`) lets go of a button it holds down too, where the pointer is
-    /// (RevokedInput.buttonsLetGo), or every later move would be a drag.
-    func releaseKeys(of device: KeyStrokes.Device, revoked: Bool = false) {
+    /// (RevokedInput.buttonsLetGo), or every later move would be a drag. Any other device's button goes up
+    /// within two seconds of its last word, `heardAt` (by `clock`), unless the drag goes on over the
+    /// connection its session moved to (HeldButtons).
+    func releaseKeys(of device: KeyStrokes.Device, revoked: Bool = false, heardAt: Double) {
+        releaseWhatIsDown(of: device, buttons: revoked)
+        let holds = (left.isDown && left.owner == device) || (right.isDown && right.owner == device)
+        switch held.left(device, holds: holds, heardAt: heardAt, now: Self.clock()) {
+        case .letGo: if holds { letGo(of: device) }
+        case .goesOn(let next): hand(from: device, to: next)
+        case .waits(let seconds):
+            // Main actor, inherited from this method, as the scroll watchdog's.
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(seconds))
+                guard let self, self.held.waits(device) else { return }
+                self.letGo(of: device)
+            }
+        }
+    }
+
+    private func releaseWhatIsDown(of device: KeyStrokes.Device, buttons: Bool) {
         post(keys.release(device), letGo: true)
         perform(penTablet.deviceLeft(device), in: .null)   // its pen's button up, the pen out of range
-        for action in RevokedInput.buttonsLetGo(by: device, revoked: revoked, leftOwner: left.isDown ? left.owner : nil,
+        for action in RevokedInput.buttonsLetGo(by: device, revoked: buttons, leftOwner: left.isDown ? left.owner : nil,
                                                 rightOwner: right.isDown ? right.owner : nil) {
             pointer(action, at: pointerNow())
         }
