@@ -203,8 +203,11 @@ def stalls(out):
     h.stop()
 
     h = Host(out, "stalls-on", {"SILL_TEST_STALLS": "1", "SILL_TEST_REQUIRE_PAIRING": "0"}, ["--pairing"])
-    silent(h, 6)
-    t, line = h.wait(r"^Home door: 3 more connections never finished")
+    silent(h, 3)
+    # Between the old listener's end and the new one's bind the port refuses: the next three only once it says it listens again.
+    t0, _ = h.wait(r"^Listener: listening on port \d+ again")
+    if t0 is not None: silent(h, 3)
+    t, line = h.wait(r"^Home door: 3 more connections never finished", t0 or 0)
     verdict(t is not None and len(h.all(r"^Home door: 3 connections in a row")) == 1, f"three more after the replacement: it did not help, said once: {line}")
     verdict(len(h.all(r"^Listener: listening on port \d+ again")) == 1, "…and the listener was replaced once")
     h.stop()

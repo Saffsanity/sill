@@ -29,5 +29,9 @@ on a guess.
 **What to read in the next report.** The Mac's "no byte came" beside the device's "hello sent, nothing back": held on the Mac, or lost on the way to it. "This Mac answered it" beside "nothing back": the way back. "This Mac answered it"
 beside "the Mac answered the hello, TLS not finished": the device's own TLS, or its next flight, lost.
 
+**The live test's one failure.** `Scripts/door-check/live.py stalls` failed at "three more after the replacement". The test's fault, older than this branch: it opened its fourth silent connection right
+after the third, which is the moment the Mac closes the listener and binds the new one, and a port with no listener refuses. It passed before by winning that race. It now waits for the log to say that the
+listener is back, as the case before it always did. The host's replacement (`StreamServer.beginSwap`) is untouched here.
+
 **Known.** The status menu's "Devices Can’t Finish Connecting" still names the firewall or a filter, whichever story it is: it says "may", and its words were not touched. A note is lost with the app: a device force quit
 after its failed dials says nothing of them.
