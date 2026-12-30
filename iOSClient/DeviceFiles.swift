@@ -700,7 +700,6 @@ final class DeviceFiles: @unchecked Sendable {
                                      since: now, asked: asked, folder: folder)
         let i = Incoming(serial: serial, connection: connection, receiver: receiver, snapshot: snapshot, folder: folder)
         inn = i
-        inbox.cleanLeftovers()
         startClock()
         if answer == .accept { perform(i.receiver.accept(now: now), i) } else { publish(i, now: now) }
     }
@@ -988,7 +987,6 @@ final class DeviceFiles: @unchecked Sendable {
         i.moving = SyncNotices.Moving(transfer: inSerials, paths: o.files.compactMap { moves[$0.id]?.target },
                                       updates: moves.values.filter { $0.base != nil }.count, total: o.total)
         inn = i
-        inbox.cleanLeftovers()
         startClock()
         syncStatus.running = true
         onSync?(syncStatus)
@@ -1096,7 +1094,8 @@ struct DeviceInbox {
         fileprivate var hash = SHA256()
 
         fileprivate init(url: URL, fd: Int32) { self.url = url; self.fd = fd }
-        deinit { if fd >= 0 { close(fd) } }
+        /// Let go before its end (its window's session went with it): nothing of it stays.
+        deinit { if fd >= 0 { close(fd); unlink(url.path) } }
     }
 
     /// What is at `path`, a link not followed: nil for nothing.
@@ -1189,7 +1188,8 @@ struct DeviceInbox {
         unlink(p.url.path)
     }
 
-    /// Every staging file deleted (no transfer runs: one at a time, and this before each and at launch).
+    /// Every staging file deleted: at launch alone, before any window receives. The folder is every window's, and each has a
+    /// transfer of its own: until 2026-12-30 each new one cleaned it, and the file another window was receiving was lost.
     func cleanLeftovers() {
         guard Self.kind(staging.path) == .typeDirectory else { return }
         for name in (try? FileManager.default.contentsOfDirectory(atPath: staging.path)) ?? [] {
