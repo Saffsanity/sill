@@ -1,4 +1,4 @@
-"""Mutants of CatalogLook.swift (Sources/SillHost): each changes it in one place, is compiled with the check
+"""Mutants of CatalogLook.swift (Sources/SillHost) and of the catalog's thumbnails (WindowCatalog.swift, read as text): each changes it in one place, is compiled with the check
 (main.swift) and must make it fail. A mutant that does not compile is not counted as caught.
 usage: mutants.py"""
 import os, subprocess, sys
@@ -46,6 +46,10 @@ MUTANTS = [
     ("C31 no frame that tells read as still", "        guard let repaintedAt, repaintedAt < takenAt else { return true }\n", "        if let repaintedAt, repaintedAt >= takenAt { return true }\n"),
     ("C32 a changed title waits", "        guard let age, !changed else { return true }\n", "        guard let age else { return true }\n"),
     ("C33 the other windows by the stream's rule", "        guard streamed else { return age >= interval }\n", ""),
+    ("C34 unanswered asks pile up", "{ unansweredFor.map { $0 >= thumbnailQuiet } ?? true }", "{ true }"),
+    ("C35 no thumbnail ever again after one unanswered", "{ unansweredFor.map { $0 >= thumbnailQuiet } ?? true }", "{ unansweredFor == nil }"),
+    ("C36 none asked for at all", "{ unansweredFor.map { $0 >= thumbnailQuiet } ?? true }", "{ unansweredFor.map { $0 >= thumbnailQuiet } ?? false }"),
+    ("C37 waited for a minute", "    static let thumbnailAnswer: TimeInterval = 5\n", "    static let thumbnailAnswer: TimeInterval = 60\n"),
     # The age's words
     ("C19 tenths rounded to nearest", "        if s < 10 { return \"\\((s * 10).rounded(.down) / 10) s\" }\n", "        if s < 10 { return \"\\((s * 10).rounded() / 10) s\" }\n"),
     ("C20 whole seconds under 10 s", "        if s < 10 { return \"\\((s * 10).rounded(.down) / 10) s\" }\n", ""),
@@ -74,5 +78,34 @@ for name, old, new in MUTANTS:
     else:
         print(f"{name}: NOT CAUGHT")
 os.remove(os.path.join(OUT, "CatalogLook.swift"))
+# The catalog's use of it (WindowCatalog.swift, which the check reads as text): changed in place and put back after, one build for all.
+CATALOG = os.path.join(ROOT, "Sources/SillHost/WindowCatalog.swift")
+used = open(CATALOG).read()
+WIRING = [
+    ("T1 a thumbnail awaited without an end", "await thumbnail(filter, config, of: w.windowID)", "try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)"),
+    ("T2 the next asked all the same", "            guard CatalogLook.asksThumbnails(unansweredFor: thumbUnansweredSince.map { CatalogLook.seconds(.now - $0) }) else { return }\n", ""),
+    ("T3 one unanswered not noted", "            thumbUnansweredSince = .now\n            thumbStamps", "            thumbStamps"),
+    ("T4 its window left without", "            thumbUnansweredSince = .now\n            thumbStamps[id] = nil\n", "            thumbUnansweredSince = .now\n"),
+    ("T5 its late answer unheard", "late.\")\n                    self?.thumbUnansweredSince = nil\n", "late.\")\n"),
+    ("T6 waited for as long as a look", "AnswerWithin.wait(seconds: CatalogLook.thumbnailAnswer, what: \"a window's", "AnswerWithin.wait(seconds: Self.lookQuiet, what: \"a window's"),
+]
+exe = os.path.join(OUT, "wiring")
+subprocess.run(["swiftc", "-O", SRC, os.path.join(SP, "main.swift"), "-o", exe], check=True)
+plain = subprocess.run([exe], capture_output=True, text=True, timeout=600, cwd=ROOT)
+for name, old, new in WIRING:
+    if used.count(old) != 1:
+        print(f"{name}: NOT APPLIED (pattern found {used.count(old)} times)"); continue
+    try:
+        open(CATALOG, "w").write(used.replace(old, new, 1))
+        r = subprocess.run([exe], capture_output=True, text=True, timeout=600, cwd=ROOT)
+    finally:
+        open(CATALOG, "w").write(used)
+    if r.returncode != 0 and plain.returncode == 0:
+        caught += 1
+        failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
+        print(f"{name}: caught ({failed[0][:110] if failed else f'exit {r.returncode}'})")
+    else:
+        print(f"{name}: NOT CAUGHT")
+MUTANTS += WIRING
 print(f"{caught} of {len(MUTANTS)} mutants caught")
 sys.exit(0 if caught == len(MUTANTS) else 1)

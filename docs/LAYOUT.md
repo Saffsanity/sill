@@ -389,6 +389,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   synthetic host's stops in place of this Mac's), `CatalogLook` (whether a capture may be built from that
   look or the catalog looks again first: its display no longer active, none, no
   look, or older than two polls; the Desktop's lines and its one more try's;
+  how long a thumbnail is waited for, `asksThumbnails`;
   pure, `Tests/checks/catalog-look`; the black screen of 2026-10-28),
   `CatalogWindows` (which of ScreenCaptureKit's on-screen windows it lists: an
   app's own, by owner, layer, size and process, and no helper's:
