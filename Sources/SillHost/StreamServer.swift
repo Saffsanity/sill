@@ -2662,7 +2662,8 @@ final class StreamServer {
 
     /// Whether a connected device needs the encoder's own keyframes every 4 s of frames (KeyframeRhythm.leans,
     /// HEVCEncoder.leanedOn): one that takes the picture. Looked at as a device says hello or leaves, as its recording
-    /// starts or ends, and at the sweep (one without a hello is met there, never as it joins: it gets a keyframe then). Read from the encoder's queue, written on `queue`.
+    /// starts or ends, and at the sweep (one without a hello is met there, never as it joins: it gets a keyframe then).
+    /// Read from the encoder's queue, written on `queue`.
     private var leanedOn = false   // under restLock
     var keyframesLeanedOn: Bool { restLock.withLock { leanedOn } }
     private func updateKeyframeLean() {
