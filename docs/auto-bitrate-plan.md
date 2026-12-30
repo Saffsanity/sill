@@ -266,13 +266,33 @@ here, as the software encoder's was, but it swings; a fifth at a time stays.
 The check runs the rule against the host's own pacing on made-up links in virtual time. Without the rule the model says what the harness measured with the real server; that is what makes the
 other column worth reading. Pictures a second, and how old the usual one is:
 
-RESULTS
+| The connection | Today | With the rule | The bits, seconds 30 to 59 |
+|---|---|---|---|
+| Balanced at home, 20 Mbit/s | 60, 33 ms | the same, no step | 15 |
+| 10 | 10, 321 ms | 59, 36 ms | 7.4 to 10 |
+| 5 | 11, 822 ms | 60, 35 ms | 4.2 |
+| 3 | 8, 1.7 s | 60, 32 ms | 2.1 |
+| 2 | 5, 2.6 s | 60, 32 ms | 1.4 |
+| 1 | 2, 5.3 s | 56, 0.2 s | 0.75, the least |
+| 20, 2 % lost | 5, 2.9 s | 59, 51 ms | 0.9 to 1.1 |
+| 20, at 120 fps | 12, 175 ms | 119, 28 ms | 15 to 20 |
+| 10, at 120 fps | 12, 440 ms | 118, 28 ms | 7.5 to 10 |
+| Low away, 5 | 60, 34 ms | the same, no step | 4 |
+| 3 | 35, 1.0 s | 60, 32 ms | 2.1 |
+| 2 | 23, 1.7 s | 60, 32 ms | 1.3 |
+| 1 | 11, 4.6 s | 54, 0.4 s | 0.75, the least |
+| 5, 2 % lost | 20, 2.3 s | 60, 40 ms | 0.8 |
+| Balanced at home, 5 and 10 behind something that acknowledges | 6 and 11, 0.6 and 0.3 s | 60, 110 and 36 ms | 4.6 and 8.5 |
+| 100, pauses of 0.1 or 0.25 s, or gone for 3 s three times | 60 (52) | the same, no step | 15 |
+| 50, but 5 for half a minute | 48, 25 ms | 60, 25 ms | 3.6, and 15 again 51 s after it is over |
 
 What is not as the plan had it, each found by a run:
 - **Gone is not slow.** The trial took three steps it should not have on a connection gone for 3 s three times, and with "gone, not slow" as the plan words it still fell to 1.1 Mbit/s:
-  the 3 s in which nothing crossed counted as time the connection was slow. A wait of over 0.3 s in which nothing at all was acknowledged is no part of the reading now, and such a second counts for nothing.
+  the 3 s in which nothing crossed counted as time the connection was slow. A wait of over 0.3 s in which nothing at all was acknowledged is no part of the reading now, and such a second counts for nothing. Nor does one in which the device, which pings four times a second, was not heard.
 - **What failed stays known.** In the trial a try that held opened the way to the next step at once, so it ran into the same wall every half minute. Now what failed is forgotten only once the bits have been
   there and held.
+- **A picture that drags is brought back too.** With a rule that knows only "late" (200 ms) a step could end just under it: 19.6 on a connection of 20, the picture a steady 0.14 s old. Once the rule holds
+  the stream lower, 5 seconds in a row more than 80 ms later than the best bring the next step down, and none of them counts for a step up. At the Quality picked nothing is changed by this.
 - **A page that hardly changes says nothing.** A good second counts towards a step up only where the stream used 0.4 of its bits; else a page read for half a minute brought back the Quality that the next scroll can't have.
 - **The second reading needs nothing of the device.** The plan has the device say how many bytes it got. It says how many pictures came already, and the Mac knows how large they were.
 - **A keyframe's share** is the last one's, made smaller as the root of the bits.

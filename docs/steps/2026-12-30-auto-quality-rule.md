@@ -11,7 +11,10 @@ encoder's bits at what the connection carries, 57 to 60 and about 33 ms. docs/au
 Decisions:
 - **Named for what people read** ("Quality"), typed as what it is (`AutoBitrate`): the plan's switch is "Automatic Quality".
 - **All bits are the whole stream's**, not per 60 fps: what a connection carries does not depend on the frame rate, so another one keeps what was learned.
-- **What failed stays known, gone is not slow, a still page says nothing**: the plan's end has why.
+- **What failed stays known, gone is not slow, a still page says nothing, a picture that drags comes back**: the plan's end has why.
 - **`paceRemote` is copied into the check** (its rule is StreamServer's own, not a type): 20 lines, with its numbers. Moving it out would touch what other drafts change.
+
+Verified: the check, and its 77 fault tests, each caught. Not: anything outside the model; step 2 (`auto-quality-mac`) runs the rule on the real server.
+Untested for Noah: nothing to test. Nothing uses it.
 
 From lie5860's #485: the idea that the running session takes another average, the limits left at the top, down at once and up in small steps, the slowest device decides. Its sensing is not used (the plan says why).
