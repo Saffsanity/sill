@@ -2,6 +2,7 @@ import AudioToolbox
 import AVFAudio
 import CoreAudio
 import Foundation
+import SillAudio
 
 /// Sill.app's MicrophoneOutput (docs/microphone-plan.md §3.2, §5.3): plays a device's microphone into Sill
 /// Microphone's hidden feed device, which the plug-in loops back to the Sill Microphone every app can choose. An
@@ -100,7 +101,11 @@ final class SillMicrophoneFeed: MicrophoneOutput {
             print("Microphone: could not play into Sill Microphone: \(error.localizedDescription).")
             return false
         }
-        player.play()
+        if let failed = PlayerStart.play(player, on: engine) {
+            print("Microphone: could not play into Sill Microphone: \(failed).")
+            engine.stop()
+            return false
+        }
         if let frames = SillMicrophoneDevice.bufferFrames(feed) { ioBuffer = Double(frames) / 48_000 }
         outputLatency = engine.outputNode.presentationLatency
         configObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) {
@@ -145,7 +150,11 @@ final class SillMicrophoneFeed: MicrophoneOutput {
                 rest(changes.startFailed())
                 return
             }
-            player.play()
+            if let failed = PlayerStart.play(player, on: engine) {
+                print("Microphone: Sill Microphone’s sound stopped and did not start again: \(failed).")
+                rest(changes.startFailed())
+                return
+            }
             outputLatency = engine.outputNode.presentationLatency
             onRestart?()
         case .rest(let seconds):

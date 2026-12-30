@@ -16,15 +16,17 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Scripts/make-app.sh` builds it with clang for arm64 and x86_64 into `Sill.app/Contents/Library/Audio/Sill
   Microphone.driver` and signs it before the app; release.sh's `check_signature` checks it;
   `Tests/checks/mic-plugin` runs it against a stand-in Host. Installed only by a person, from Sill's Settings.
-- `Sources/SillAudio/` — the sound's code both apps link (AudioToolbox and Foundation only, public, nothing of
-  the wire; #394): `AudioEncoder` (AAC-ELD, 48 kHz stereo in, a packet a block; mono at 64 kbps for a device's
+- `Sources/SillAudio/` — the sound's code both apps link (AudioToolbox and Foundation only, but for `PlayerStart`'s AVFAudio; public,
+  nothing of the wire; #394): `AudioEncoder` (AAC-ELD, 48 kHz stereo in, a packet a block; mono at 64 kbps for a device's
   microphone, `channels` and `bitrate` at init; `Tests/checks/audio-codec`),
   `AudioDecoder` (AAC-ELD to a buffer per channel, one packet at a time, a mono one's buffer as both; the
   `audio-codec` check and the sound harness's device compile it too), `AudioPacketizer` (`PCMChunk` in,
   `AudioBlock`s out: blocks, stamps and segments; `Tests/checks/audio-packetizer`) and `AudioPlayout` (the
   device's timing of the Mac's sound, and in its `.microphone` mode the Mac's timing of a device's microphone:
   no picture's guard, a 110 ms first cover, a message's ten packets counted whole; pure,
-  `Tests/checks/audio-playout`); SillHostCore depends on it and the iOS project links its product (pbxproj
+  `Tests/checks/audio-playout`), `PlayerStart` (the one place a player node is started: where `play()` would end the app it
+  says so; `Tests/checks/player-start`) and `SoundTries` (when a device tries the Mac's sound again after a start that failed;
+  `Tests/checks/sound-tries`); SillHostCore depends on it and the iOS project links its product (pbxproj
   AA05, DA01).
 - `Sources/StreamProtocol/StreamMessage.swift` — 14-byte header + payload framing,
   message kinds in both directions, HEVC parameter set encoding. Shared by both
