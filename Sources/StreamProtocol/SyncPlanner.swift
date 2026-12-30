@@ -260,11 +260,21 @@ public struct SyncPlan: Equatable, Sendable {
     public var held = 0
     /// Names that are a file on one side and a folder on the other: each left as it is, with all under it, on both.
     public var clashes = 0
+    /// The Mac's files left out of this round because the device could not take them (`SyncUnfit`).
+    public var waiting = 0
 
     public init() {}
 
     /// Nothing to do on either side.
     public var isEmpty: Bool { mac.isEmpty && device.isEmpty && push.isEmpty && pull.isEmpty }
+
+    /// The plan with the Mac's files as `pick` leaves them.
+    public func sending(_ pick: ([SyncMove]) -> [SyncMove]) -> SyncPlan {
+        var p = self
+        p.push = pick(push)
+        p.waiting = push.count - p.push.count
+        return p
+    }
 }
 
 public enum SyncPlanner {
@@ -649,6 +659,63 @@ public enum SyncPolicy {
         var h = Hasher()
         h.combine(p.mac); h.combine(p.device); h.combine(p.push); h.combine(p.pull)
         return h.finalize()
+    }
+}
+
+/// The Mac's files a device could not take on this connection. A round's files go as one transfer, which ends at the first
+/// that fails; the next round had the same files in the same order, so until 2026-12-30 one that did not fit was sent again
+/// for as long as the device was connected (it lists by itself after each), and no file after it ever arrived. Now the one
+/// that failed is known, waits, and goes after the others from then on. Nothing is removed, renamed or replaced by it.
+public struct SyncUnfit: Equatable, Sendable {
+    private struct Wait: Equatable { var size: UInt64; var sha256: String; var until: Double }
+    /// The device was full: no file at least as large goes until then (a smaller one may fit).
+    private var room: Wait?
+    /// How often a file that waited did not fit after all.
+    private var tries = 0
+    /// Files it could not save, by key: not that content again until then.
+    private var unsaved: [String: Wait] = [:]
+    /// Files that ended a transfer, by key: after the others from now on, one that changes while it is read too.
+    private var last: Set<String> = []
+
+    public init() {}
+
+    /// How long a file waits, in seconds: 10 minutes, and an hour once it has waited and still did not fit. A new connection
+    /// tries at once.
+    public static let firstWait = 600.0
+    public static let laterWait = 3_600.0
+
+    /// The transfer of `sent` (in the order they went) ended with `reason`, and this is the device's next listing: the files
+    /// went one after the other, so the first that is not there, and in whose place is still what the plan saw, is the one
+    /// that failed. True: a file waits now.
+    public mutating func stopped(_ reason: String, sent: [SyncMove], device: [SyncEntry], now: Double) -> Bool {
+        let why = FileReason(rawValue: reason)
+        guard why == .noRoom || why == .cantSave || why == .damaged || why == .cantRead else { return false }
+        let there = Dictionary(device.map { (SyncPaths.key($0.name), $0.sha256) }, uniquingKeysWith: { a, _ in a })
+        guard let m = sent.first(where: { let has = there[SyncPaths.key($0.target)]; return has != $0.sha256 && has == $0.base }) else { return false }
+        last.insert(SyncPaths.key(m.target))
+        switch why {
+        case .noRoom?:
+            if let r = room, now < r.until { room?.size = min(r.size, m.size) } else {
+                room = Wait(size: m.size, sha256: m.sha256, until: now + (tries == 0 ? Self.firstWait : Self.laterWait))
+                tries += 1
+            }
+            return true
+        case .cantSave?:
+            unsaved[SyncPaths.key(m.target)] = Wait(size: m.size, sha256: m.sha256, until: now + Self.firstWait)
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// A round's files as they go now: those that wait left out, those that ended a transfer after the others.
+    public func sends(_ moves: [SyncMove], now: Double) -> [SyncMove] {
+        let go = moves.filter { m in
+            if let r = room, now < r.until, m.size >= r.size { return false }
+            if let u = unsaved[SyncPaths.key(m.target)], now < u.until, m.sha256 == u.sha256 { return false }
+            return true
+        }
+        return go.filter { !last.contains(SyncPaths.key($0.target)) } + go.filter { last.contains(SyncPaths.key($0.target)) }
     }
 }
 

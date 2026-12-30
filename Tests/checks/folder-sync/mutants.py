@@ -25,6 +25,18 @@ D = "Sources/StreamProtocol/SyncDisk.swift"
 W = "Sources/StreamProtocol/Files.swift"
 FS = "Sources/SillHost/FileStore.swift"
 M = [
+    # The Mac's files a device could not take (2026-12-30).
+    ("a file that does not fit sent again at once", S, "            if let r = room, now < r.until, m.size >= r.size { return false }\n", ""),
+    ("everything waits for the one that does not fit", S, "now < r.until, m.size >= r.size {", "now < r.until {"),
+    ("a file that cannot be saved sent again at once", S, "now < u.until, m.sha256 == u.sha256 { return false }", "now < u.until, m.sha256 == u.sha256 { return true }"),
+    ("new content of it waits too", S, "now < u.until, m.sha256 == u.sha256 {", "now < u.until {"),
+    ("ten minutes however often it does not fit", S, "tries == 0 ? Self.firstWait : Self.laterWait", "Self.firstWait"),
+    ("the one that failed first again", S, "        return go.filter { !last.contains(SyncPaths.key($0.target)) } + go.filter { last.contains(SyncPaths.key($0.target)) }\n", "        return go\n"),
+    ("any stop read as a file's fault", S, "        guard why == .noRoom || why == .cantSave || why == .damaged || why == .cantRead else { return false }\n", ""),
+    ("one that arrived read as the one that failed", S, "return has != $0.sha256 && has == $0.base })", "return has == $0.sha256 || has == $0.base })"),
+    ("one the device changed read as the one that failed", S, "return has != $0.sha256 && has == $0.base })", "return has != $0.sha256 })"),
+    ("a smaller one that does not fit never known", S, "room?.size = min(r.size, m.size)", "room?.size = r.size"),
+    ("the files left out not counted", S, "        p.waiting = push.count - p.push.count\n", ""),
     # The wire.
     ("the listing's op misnamed", W, "    case syncList\n", "    case syncList = \"synclist\"\n"),
     ("an offer's sync never kept", W, "        t.sync = true\n        return t", "        return t"),

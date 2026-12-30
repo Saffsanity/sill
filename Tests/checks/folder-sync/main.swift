@@ -757,6 +757,55 @@ check(SyncPolicy.deviceTakes(offer([FileTransfer.File(id: 1, name: "a", size: 1,
                              on: true, listed: true) == nil, "two names of one key: refused")
 check(!SyncPolicy.stuck(5, recent: []) && SyncPolicy.stuck(5, recent: [5]) && !SyncPolicy.stuck(5, recent: [4]) && SyncPolicy.stuck(5, recent: [3, 5]),
       "the same plan twice in a row asks for no third")
+// The Mac's files a device could not take (SyncUnfit, 2026-12-30).
+do {
+    func mv(_ n: String, _ size: UInt64, _ content: String = "1", base: String? = nil) -> SyncMove { SyncMove(name: n, target: n, size: size, sha256: h(content), base: base.map(h)) }
+    func has(_ n: String, _ content: String) -> SyncEntry { SyncEntry(name: n, size: 1, sha256: h(content)) }
+    let small = mv("a", 10), big = mv("Big", 1_000), after = mv("c", 20), bigger = mv("d", 2_000)
+    let all = [small, big, after, bigger]
+    var u = SyncUnfit()
+    eq(u.sends(all, now: 0), all, "nothing failed: every file, in its order")
+    check(u.stopped("noRoom", sent: all, device: [has("a", "1")], now: 100), "no room: a file waits")
+    eq(u.sends(Array(all.dropFirst()), now: 100), [after], "the one that did not fit waits, and what is as large; the others go")
+    eq(u.sends([mv("Big", 999, "2")], now: 101), [mv("Big", 999, "2")], "made smaller: it goes")
+    eq(u.sends([mv("Big", 1_000, "2")], now: 101), [], "changed and as large: it waits")
+    eq(u.sends(Array(all.dropFirst()), now: 699), [after], "for ten minutes")
+    eq(u.sends(Array(all.dropFirst()), now: 700), [after, bigger, big], "then it goes again, after the others")
+    check(u.stopped("noRoom", sent: [after, bigger, big], device: [has("a", "1"), has("c", "1"), has("d", "1")], now: 710), "still no room")
+    check(u.sends([big], now: 710 + 3_599).isEmpty && u.sends([big], now: 710 + 3_600) == [big], "then for an hour")
+    // Another that does not fit while the first waits: from the smaller size, no longer than before.
+    u = SyncUnfit()
+    _ = u.stopped("noRoom", sent: [big], device: [], now: 0)
+    _ = u.stopped("noRoom", sent: [after], device: [], now: 10)
+    check(u.sends([after, big], now: 599).isEmpty && u.sends([small], now: 20) == [small] && u.sends([after, big], now: 600).count == 2, "two that do not fit: both wait, ten minutes")
+    // Which one it was: the first that is not there, by the device's own listing.
+    u = SyncUnfit()
+    _ = u.stopped("cantSave", sent: all, device: [has("a", "1"), has("big", "1")], now: 0)
+    eq(u.sends([after, small, big, bigger], now: 1), [small, big, bigger], "could not be saved: that one alone waits, whatever its size")
+    eq(u.sends([mv("c", 20, "2")], now: 1), [mv("c", 20, "2")], "new content of it goes")
+    check(u.sends([after], now: 599).isEmpty && u.sends([after], now: 600) == [after], "the same content ten minutes later")
+    // One the device changed meanwhile is not the one that failed.
+    u = SyncUnfit()
+    _ = u.stopped("noRoom", sent: [mv("a", 10, "2", base: "1"), big], device: [has("a", "X")], now: 0)
+    eq(u.sends([small, big], now: 1), [small], "changed on the device meanwhile: not that one")
+    u = SyncUnfit()
+    _ = u.stopped("noRoom", sent: [mv("a", 10, "2", base: "1"), big], device: [has("a", "1")], now: 0)
+    check(u.sends([small, big], now: 1).isEmpty, "a new version that did not come: that one")
+    // A file that changes while it is read ends the transfer too: it goes after the others, and never waits.
+    for why in ["damaged", "cantRead"] {
+        u = SyncUnfit()
+        check(!u.stopped(why, sent: [small, big, after], device: [], now: 0) && u.sends([small, big, after], now: 1) == [big, after, small], "\(why): after the others")
+    }
+    // A stop that says nothing of a file.
+    for why in ["busy", "locked", "off", "lost", "notPaired", "stalled", "cancelled", "declined", "noAnswer", "?"] {
+        u = SyncUnfit()
+        check(!u.stopped(why, sent: all, device: [], now: 0) && u == SyncUnfit(), "\(why): no file's fault")
+    }
+    check(!u.stopped("noRoom", sent: [small], device: [has("a", "1")], now: 0) && u == SyncUnfit(), "all there after all: none waits")
+    let p = plan([:], [e("a", "1"), e("b", "2")], []).sending { Array($0.prefix(1)) }
+    check(p.push.count == 1 && p.waiting == 1 && !p.isEmpty, "the plan with a file left out, counted")
+    check(plan([:], [e("a", "1")], []).sending { _ in [] }.isEmpty, "with nothing else to do: empty")
+}
 check(SyncPolicy.signature(plan([:], [e("a", "1")], [])) == SyncPolicy.signature(plan([:], [e("a", "1")], []))
       && SyncPolicy.signature(plan([:], [e("a", "1")], [])) != SyncPolicy.signature(plan([:], [e("a", "2")], [])), "a plan's signature")
 

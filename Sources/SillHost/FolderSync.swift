@@ -48,6 +48,8 @@ package final class FolderSync {
         var offered = false
         /// The Mac's files on their way to it.
         var pushing = false
+        /// Those files, in the order they go.
+        var sent: [SyncMove] = []
         let started: Double
         /// The plan did something and was not the same as the last ones: ask for the next round at its end.
         let again: Bool
@@ -59,6 +61,9 @@ package final class FolderSync {
         var askAfter = false
         /// The last plans' signatures (SyncPolicy.stuck).
         var recent: [Int] = []
+        /// The Mac's files it could not take, and the transfer that ended so: which file it was, its next listing says.
+        var unfit = SyncUnfit()
+        var stopped: (reason: String, sent: [SyncMove])?
         /// Its first round on this connection was logged.
         var logged = false
         /// The round's files to it waited for a person's transfer to it: ask once that one ends (`personDone`).
@@ -143,6 +148,12 @@ package final class FolderSync {
         let depth = SyncPolicy.roundDepth(hello: peer.takesFolders ? SyncPolicy.folders : SyncPolicy.generation, listed: t.depth)
         let waited = dev.readFor
         dev.readFor = false
+        if let s = dev.stopped {
+            dev.stopped = nil
+            if dev.unfit.stopped(s.reason, sent: s.sent, device: entries, now: now) {
+                print("Sync: \(SafeText.label(peer.name)) couldn’t take a file (\(FilesCopy.logReason(s.reason))): it waits, the others go.")
+            }
+        }
         // Kept at once: a listing that ends below without a plan (the folder not read now, more items than a listing holds) has
         // used its wait up all the same. Left as it was, every later listing passed the reading ahead over.
         devices[id] = dev
@@ -175,7 +186,7 @@ package final class FolderSync {
         var index = loadIndex(key)
         index.adopt(mac: disk.token(), device: t.folder.flatMap { SyncNames.validToken($0) ? $0 : nil })
         let plan = SyncPlanner.plan(base: index.base, mac: mine.entries, device: entries, device: peer.name,
-                                    macHeld: mine.held, deviceHeld: t.held ?? [], depth: depth)
+                                    macHeld: mine.held, deviceHeld: t.held ?? [], depth: depth).sending { dev.unfit.sends($0, now: now) }
         // The Mac's own steps first, in order (folders made, renames, removals): each only if its item is still what the
         // plan saw.
         var done: [SyncStep] = []
@@ -184,7 +195,7 @@ package final class FolderSync {
         saveIndex(index, key)
         // A name that is a file on one side and a folder on the other is left out on both: counted with the Mac's. What the
         // Mac did itself goes with it: the device's own changes, there (SyncNotices.macSteps).
-        send(.syncPlan(steps: plan.device, skipped: mine.skipped + plan.clashes, unreadable: mine.unreadable, did: done), c)
+        send(.syncPlan(steps: plan.device, skipped: mine.skipped + plan.clashes + plan.waiting, unreadable: mine.unreadable, did: done), c)
         connections[id] = c
         let signature = SyncPolicy.signature(plan)
         let stuck = !plan.isEmpty && SyncPolicy.stuck(signature, recent: dev.recent)
@@ -192,6 +203,7 @@ package final class FolderSync {
         var round = Round(pull: plan.pull, pulling: !plan.pull.isEmpty, started: now, again: !plan.isEmpty && !stuck)
         if !plan.push.isEmpty {
             round.pushing = push(plan.push, c)
+            round.sent = plan.push
             // A person's files to it go first: this round's wait, and the next round is asked for when they are done.
             if !round.pushing, personSending(id) { dev.afterPerson = true }
         }
@@ -263,6 +275,7 @@ package final class FolderSync {
     func ended(_ id: ObjectIdentifier, toDevice: Bool, reason: String?) {
         guard var dev = devices[id], var r = dev.round else { return }
         if toDevice { r.pushing = false } else { r.pulling = false }
+        if toDevice, let reason { dev.stopped = (reason, r.sent) }
         if r.pushing || r.pulling { dev.round = r; devices[id] = dev; return }
         dev.round = nil
         let quiet = reason.map { [FileReason.locked, .off, .lost, .notPaired].map(\.rawValue).contains($0) } ?? false
