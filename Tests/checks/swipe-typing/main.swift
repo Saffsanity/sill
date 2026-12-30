@@ -84,7 +84,7 @@ struct Score { var first = 0, three = 0, n = 0, ms = 0.0, worst = 0.0
     var text: String { String(format: "first %5.1f %%, among three %5.1f %% (%d swipes; %.2f ms each, %.2f at worst)", one, among, n, ms / Double(max(1, n)), worst) }
 }
 let days: Set = ["thursday", "friday"]             // right as Thursday and Friday
-func score(_ test: [String], _ list: SwipeWords, _ hand: Hand, seed: UInt64) -> Score {
+func score(_ test: [String], _ list: SwipeWords, _ hand: Hand, seed: UInt64, by matcher: SwipeMatcher = matcher) -> Score {
     var rng = Rng(s: seed), s = Score()
     for word in test {
         let path = hand.swipe(letters(word), &rng), t = DispatchTime.now().uptimeNanoseconds
@@ -220,6 +220,16 @@ for (hand, one, three) in [(Hand.careful, 94.0, 98.0), (.usual, 87.0, 95.0), (.s
     let s = score(everyday + everyday, listed, hand, seed: 5)
     check(s.one >= one && s.among >= three, "\(hand.name): \(s.text)")
     check(s.ms / Double(s.n) < 20, "\(hand.name): slow, \(s.text)")
+}
+// How common a word is decides between ways that lie close: without it the first guess is right about two points less often
+// (2026-12-30, of 2056 swipes: the usual hand's 91.2 % against 89.4 %, the sloppy one's 79.3 % against 77.3 %; of these 514 it is
+// 12 and 5 swipes, and half of that is asked for). Held against each other, not against a number: the numbers above leave room for tuning, and this
+// one fault hid in that room.
+var deaf = matcher
+deaf.tuning.rarity = 0
+for (hand, more) in [(Hand.usual, 6), (.sloppy, 2)] {
+    let with = score(everyday + everyday, listed, hand, seed: 5), without = score(everyday + everyday, listed, hand, seed: 5, by: deaf)
+    check(with.first >= without.first + more, "\(hand.name): how common a word is counts: \(with.first) of \(with.n) right at first, without it \(without.first)")
 }
 
 // How long the words take where a question takes four times what it did on the Mac (2026-12-27: 7.7 ms for a letter, 3.7 after), a finger
@@ -422,6 +432,10 @@ check(d.text == "there is" && d.swipe.typing.last == nil, "letters go on after t
 let shift = B.Code.modifier(0xE1), cmd = B.Code.modifier(0xE3), alt = B.Code.modifier(0xE2)
 d = desk { $0.tap(code: shift); $0.swipe("there"); $0.swipe("again") }
 check(d.text == "There again " && d.latched.isEmpty, "shift tapped first: one capital: \(d.text)")
+// The landing's capital is on the Mac already, so the word above comes out right whatever the swipe thinks it typed; the other
+// choices are written new, and have their capital only by what the landing typed.
+d = desk { $0.tap(code: shift); $0.swipe("there") }
+check(d.swipe.typing.choices.count == 3 && d.swipe.typing.choices.allSatisfy { $0.first?.isUppercase == true }, "and each of the choices has it: \(d.swipe.typing.choices)")
 d = desk { let s = $0.down(B.keys.first { $0.code == shift }!); $0.swipe("there"); $0.up(s) }
 check(d.text == "There ", "shift held: \(d.text)")
 d = desk { $0.tap(code: .capsLock); $0.swipe("there"); $0.tap(0x36); $0.tap(code: .capsLock); $0.swipe("again") }
