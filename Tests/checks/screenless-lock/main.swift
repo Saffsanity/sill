@@ -559,7 +559,9 @@ let left = body(coord, "        server.onClientDisconnected = { [weak self] conn
 let told = left.range(of: "paired: self.sessionPaired(ObjectIdentifier(connection))"), forgot = left.range(of: "self.routes[id] = nil")
 check(told != nil && forgot != nil && told!.lowerBound < forgot!.lowerBound, "each departure says whether its device was paired, before its route is forgotten")
 // The steps the model copies.
-check(body(coord, "        server.onClientCountChanged = { [weak self] count in", 2_600).contains("if self.catalog.clientCount == 0 { self.releaseHeadlessDisplayIfDone() }"),
+// Since #847 the steps of the last device's leaving are `stopForNobody`'s, for both places that take them.
+check(body(coord, "        server.onClientCountChanged = { [weak self] count in", 2_600).contains("await self.stopForNobody()")
+      && body(coord, "    private func stopForNobody() async {", 400).contains("guard catalog.clientCount > 0 else { releaseHeadlessDisplayIfDone(); return }"),
       "the last device leaves: only the release's rule is asked of Sill's display")
 let released = body(coord, "    private func releaseHeadlessDisplayIfDone() {", 700)
 check(released.contains("switch displayWatch.release(now: CFAbsoluteTimeGetCurrent()) {\n        case .keep:"), "…which keeps it while no screen works")
