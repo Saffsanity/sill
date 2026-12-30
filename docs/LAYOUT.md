@@ -594,7 +594,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   not taken, on every route: when each frame was handed over, `FrameTimes`,
   and who is too far behind and dropped once with one line, 64 MiB queued or
   the oldest frame waiting 10 s at home and 30 s away, beside the drain
-  backstop; pure, `Tests/checks/home-pacing`), `ClientLink`
+  backstop; pure, `Tests/checks/home-pacing`), `RoundTripJumps` (a device whose round trips jump again and again, as beside a radio
+  that leaves its channel: one line in the log as it begins, one as it ends; pure, `Tests/checks/round-trip-jumps`) with
+  `RadioState` (what it reads of the Mac then, `RadioState+Read.swift`), `ClientLink`
   (which route a client came by, from its endpoint's scope or the interface that owns the address it
   came in at, and the menu card's
   word for it: Wired (the USB cable), Ethernet, Wi-Fi, Direct or none; pure, checked on its own with

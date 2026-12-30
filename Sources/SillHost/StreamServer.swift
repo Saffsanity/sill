@@ -81,6 +81,10 @@ final class StreamServer {
         /// them, so a report the rate limit skips still shows its spike. Only newer clients send maxima.
         var worstFrameAgeSincePrint = -1
         var worstRttSincePrint = -1
+        /// Its round trips jump again and again, as beside a radio that leaves its channel (RoundTripJumps), and what awdl0
+        /// had carried as that began.
+        var jumps = RoundTripJumps()
+        var jumpsBegan: Int?
         /// The sound's packets too late to play (ClientStats.audioLate) reported since that line.
         var audioLateSincePrint = 0
         /// Which door and from where: `.home(origin, peer:)` decided at `.ready`, or the remote door's.
@@ -1995,6 +1999,7 @@ final class StreamServer {
         heardLock.lock(); heardAt[id] = nil; inputAt[id] = nil; heardLock.unlock()
         pointerWatch?.clientLeft(id)
         print("Client left: \(client.connection.endpoint)")
+        if let event = client.jumps.leaves(now: ProcessInfo.processInfo.systemUptime) { say(event, of: client) }
         if let link = client.weakLink { print(link.summary) }
         let now = Date().timeIntervalSince1970
         onClientDisconnected?(client.connection, DarkenPolicy.Departure(byMac: client.endedByMac, heardAgo: now - client.lastHeardAt,
@@ -2493,6 +2498,10 @@ final class StreamServer {
                         client.device = name.isEmpty ? nil : name
                         client.worstFrameAgeSincePrint = max(client.worstFrameAgeSincePrint, stats.frameAgeMaxMs ?? -1)
                         client.worstRttSincePrint = max(client.worstRttSincePrint, stats.rttMaxMs ?? -1)
+                        if !client.route.isRemote,
+                           let event = client.jumps.report(median: stats.rttMs, worst: stats.rttMaxMs, now: ProcessInfo.processInfo.systemUptime) {
+                            self.say(event, of: client)
+                        }
                         // The device's own count, added without overflow (ClientStats.lateSince): two
                         // reports of Int.max within a line's 1.5 s trapped here and ended Sill.
                         client.audioLateSincePrint = ClientStats.lateSince(client.audioLateSincePrint, adding: stats.audioLate)
@@ -2705,6 +2714,23 @@ final class StreamServer {
             client.readPaused = false
             if clients[ObjectIdentifier(client.connection)] === client { receiveLoop(client) }
         }
+    }
+
+    /// On `queue`: the log's line as a device's round trips begin to jump, or end, with what the Mac's radio says then.
+    private func say(_ event: RoundTripJumps.Event, of client: Client) {
+        let radio = RadioState.now()
+        let c = client.connection
+        let link: String
+        switch client.link {
+        case .wifi?: link = "Wi-Fi"
+        case .direct?: link = "Direct Wireless"
+        case .ethernet?: link = "Ethernet"
+        case .wired?: link = "the USB cable"
+        case nil: link = "not known"
+        }
+        print(RoundTripJumps.line(event, device: client.device ?? "\(c.endpoint)", link: link + (arrival(of: c).interface.map { " (\($0))" } ?? ""),
+                                  direct: direct.word, radio: radio, then: client.jumpsBegan))
+        if case .began = event { client.jumpsBegan = radio.packets }
     }
 
     /// One number of a client stats line. A current client reports each second's median and max:

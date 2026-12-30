@@ -3428,7 +3428,12 @@ Targets: under 60 ms on 5 GHz Wi-Fi is the v1 bar. Under 40 ms is Mirage-class.
 If the device's round trip climbs in a 5→100→200→300 ms sawtooth while nothing
 is streaming, that is its Wi-Fi radio dozing on a quiet link. The host keeps the
 link lightly busy (`net.tick` in the stats line) whenever a session is live.
-Spikes of up to ~100 ms about twice a second while streaming are AWDL taking
+Spikes of up to ~100 ms every second or two are a radio that leaves its channel. The
+log says so by itself since 2026-12-30: "Round trips to … jump: 60 ms or more in 12 of
+the last 30 stretches of 2 s …" as it begins, with this Mac's end of the link, whether
+awdl0 is up, Sill's own Direct Wireless and whether a Sill runs in another account of the
+Mac, and "… are steady again after … s" as it ends, with the packets that went through
+awdl0 meanwhile (`RoundTripJumps`). One known cause is AWDL taking
 the Mac's radio off the channel: Direct Wireless Connection should be off, and
 AirDrop, Sidecar and Universal Control can hold AWDL on too.
 
