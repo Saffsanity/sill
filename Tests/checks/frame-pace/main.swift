@@ -425,6 +425,56 @@ ios.layer(frames: 140, dropped: 20, at: 57.6)
 check(ios.closedAlone.shown == nil, "more dropped than came: not a count")
 ios.layer(frames: 150, dropped: 21, at: 57.6)
 check(ios.closedAlone.shown == nil, "two readings at one time say nothing")
+// From arriving to the screen with iOS's layer: how long after a frame came its time was, by Sill, and how long after that iOS showed
+// it, by iOS's total (Second.toShownMean). Played with Even Motion on and off: what is said is what the frames took.
+for even in [true, false] {
+    var c = FramePace.Counts(), cushion = FramePace.Cushion(), rng = LCG(s: 3), frames = 0, late = 0.0, took: [Double] = []
+    let g = FramePace.Grid(tick: 0, interval: hz120)
+    for second in 1...3 {
+        for n in 0..<120 {
+            let t = Double(second) + (Double(n) + 0.3 + 0.2 * rng.next()) * hz120
+            let turn = cushion.turn(arrived: t, grid: g, lead: 2 * hz120)
+            let time = even ? turn.at : t, shown = even ? turn.refresh : g.refresh(from: t + 0.0114)
+            c.came(at: t, own: false, clocked: false, ahead: time - t)
+            frames += 1; late += max(0, shown - time)
+            if second == 3 { took.append(shown - t) }
+        }
+        c.layer(frames: 500 + frames, dropped: 7, late: 40 + late, at: Double(second) + 1)
+        let s = c.close(elapsed: 1), mean = Spread.tenth(took.reduce(0, +) / 120 * 1000)
+        if second == 1 { check(s.toShownMean == nil, "one reading says nothing of it either") }
+        if second == 3 {
+            check(s.toShownMean == mean && mean > (even ? 16.7 : 11.4) && s.toShown == nil, "Even Motion \(even ? "on" : "off"): arriving to shown is what the frames took, \(mean) ms: \(s.toShownMean ?? -1)")
+            check(s.line.contains("120 shown in \(mean) ms on average"), "and on the line: \(s.line)")
+        }
+    }
+}
+/// Two readings a second apart round some frames: `ahead` for each, and iOS's dropped and late.
+func arriving(_ ahead: [Double?], dropped: Int = 0, late: Double? = 0.5, before: Double? = 0, last: Int = 0) -> Double? {
+    var c = FramePace.Counts()
+    c.came(at: 9, own: false, clocked: false)       // before the first reading: not among them
+    c.layer(frames: last, dropped: 0, late: before, at: 10)
+    _ = c.close(elapsed: 1)
+    for a in ahead { c.came(at: 10.5, own: false, clocked: false, ahead: a) }
+    c.layer(frames: last + ahead.count, dropped: dropped, late: late, at: 11)
+    return c.close(elapsed: 1).toShownMean
+}
+check(arriving(Array(repeating: 0.01, count: 100)) == 15, "10 ms ahead, 5 ms late: 15: \(String(describing: arriving(Array(repeating: 0.01, count: 100))))")
+check(arriving(Array(repeating: 0.01, count: 100), dropped: 50) == 20, "iOS's lateness is of those it showed")
+check(arriving(Array(repeating: 0.01, count: 99) + [nil]) == nil, "one shown at once, with no time: not known")
+check(arriving(Array(repeating: 0.01, count: 100), dropped: 100) == nil && arriving([]) == nil, "none shown: nothing")
+check(arriving(Array(repeating: 0.01, count: 100), late: nil) == nil && arriving(Array(repeating: 0.01, count: 100), before: nil) == nil && arriving(Array(repeating: 0.01, count: 100), late: 0.5, before: 9) == nil,
+      "iOS does not say, or counts from 0 again: nothing")
+check(arriving(Array(repeating: -0.002, count: 100)) == 5, "never less than iOS's own")
+var asleep = FramePace.Counts()
+asleep.layer(frames: 100, dropped: 0, late: 0, at: 10); asleep.came(at: 10.5, own: false, clocked: false, ahead: 0.01); asleep.layerSilent()
+asleep.layer(frames: 100, dropped: 0, late: 0, at: 11); asleep.came(at: 11.5, own: false, clocked: false, ahead: 0.02); asleep.layer(frames: 101, dropped: 0, late: 0, at: 12)
+check(asleep.close(elapsed: 1).toShownMean == 20, "nothing kept over a reading that did not come")
+var twoSeconds = FramePace.Counts()
+twoSeconds.layer(frames: 0, dropped: 0, late: 0, at: 10); twoSeconds.came(at: 10.5, own: false, clocked: false, ahead: 0.01)
+_ = twoSeconds.close(elapsed: 1)                    // iOS's answer comes after the second's end
+twoSeconds.came(at: 11.05, own: false, clocked: false, ahead: 0.03); twoSeconds.layer(frames: 2, dropped: 0, late: 0, at: 11.1)
+check(twoSeconds.close(elapsed: 1).toShownMean == 20, "from reading to reading, whenever the second ends")
+
 // Beside the screen's refreshes: never more shown than those, however far apart the two readings were.
 var capped = FramePace.Counts()
 capped.layer(frames: 100, dropped: 0, at: 10); capped.layer(frames: 222, dropped: 1, at: 11)

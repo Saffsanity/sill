@@ -270,6 +270,10 @@ enum FramePace {
         var dropped: Int?
         /// From arriving to the screen, the wait for its refresh included (own renderer only).
         var toShown: Spread?
+        /// The same from iOS's layer, on average alone: it adds up how long after the time each frame was given it showed it, and
+        /// Sill knows how long after a frame's arriving that time was. In milliseconds to a tenth; nil where a frame had no time (the
+        /// first after a still picture) or iOS does not say. As `toShown`, to the refresh, not to the light of the screen.
+        var toShownMean: Double?
         /// Frames a newer one overtook: both came before the screen's next refresh, which shows the newer alone. Nil
         /// while the screen's refreshes are not counted.
         var overtaken: Int?
@@ -291,7 +295,7 @@ enum FramePace {
             func time(_ s: Spread?) -> String { s.map { " in \($0.typical) ms (worst \($0.worst))" } ?? "" }
             var parts = ["\(handed) to " + (own ? "Sill's renderer" : "iOS's layer")]
             if let decoded { parts.append("\(decoded) decoded" + time(decode)) }
-            if let shown { parts.append("\(shown) shown" + time(toShown)) }
+            if let shown { parts.append("\(shown) shown" + time(toShown) + (toShownMean.map { " in \($0) ms on average" } ?? "")) }
             if let dropped { parts.append("\(dropped) dropped") }
             if let overtaken { parts.append("\(overtaken) overtaken") }
             if let even {
@@ -328,16 +332,24 @@ enum FramePace {
         private var cushioned = false
         /// iOS's own running totals (frames, dropped) when last read, and what they grew by between the last two
         /// readings: how many a second it showed, and those it dropped.
-        private var layerTotal: (frames: Int, dropped: Int, at: Double)?
+        private var layerTotal: (frames: Int, dropped: Int, late: Double?, at: Double)?
         private var layerGrew: (shown: Int, dropped: Int)?
+        /// The frames for iOS's layer since that reading: how long after their arriving the times they were given were, together,
+        /// and how many had one, or had none. And what comes of it at the next reading (`Second.toShownMean`).
+        private var given = (ahead: 0.0, timed: 0, untimed: 0)
+        private var layerTook: Double?
 
         init() {}
 
         /// A frame handed on at `t`: to Sill's renderer (`own`), else iOS's layer alone. `clocked`: the screen's clock
-        /// runs, so the frame waits for a refresh to be counted against.
-        mutating func came(at t: Double, own: Bool, clocked: Bool) {
+        /// runs, so the frame waits for a refresh to be counted against. `ahead`: how long after it came the time is that iOS's layer
+        /// was given to show it; nil: none.
+        mutating func came(at t: Double, own: Bool, clocked: Bool, ahead: Double? = nil) {
             handed += 1
             self.own = own
+            if !own {
+                if let ahead { given.ahead += max(0, ahead); given.timed += 1 } else { given.untimed += 1 }
+            }
             if clocked { waiting.append(t) } else { waiting.removeAll() }
         }
 
@@ -382,14 +394,18 @@ enum FramePace {
 
         /// iOS's running totals for its video layer, read at `t` (once a second, for the next second's `close`). A layer
         /// that counts again from 0 (flushed, made again) says nothing of the time before.
-        mutating func layer(frames: Int, dropped: Int, at t: Double) {
-            defer { layerTotal = (frames, dropped, t) }
+        /// `late`: how long after their times it showed them, all together.
+        mutating func layer(frames: Int, dropped: Int, late: Double? = nil, at t: Double) {
+            defer { layerTotal = (frames, dropped, late, t); given = (0, 0, 0) }
             layerGrew = nil
+            layerTook = nil
             // Two readings a second apart; further, the picture stood still between them and their mean says nothing.
             guard let last = layerTotal, t > last.at, t - last.at < 1.5 else { return }
             let f = frames - last.frames, d = dropped - last.dropped
             guard f >= 0, d >= 0, d <= f else { return }
             layerGrew = (Int((Double(f - d) / (t - last.at)).rounded()), d)
+            guard let late, let before = last.late, late >= before, f > d, given.timed > 0, given.untimed == 0 else { return }
+            layerTook = Spread.tenth(((late - before) / Double(f - d) + given.ahead / Double(given.timed)) * 1000)
         }
 
         /// iOS said nothing (before iOS 17.4, or no frame yet): the next reading starts afresh.
@@ -412,6 +428,7 @@ enum FramePace {
                 // In a second in which the screen changed its rate, the faster one's.
                 s.shown = min(layer.shown, FramePace.rate(intervals).map { max($0, quicker) } ?? .max)
                 s.dropped = layer.dropped
+                s.toShownMean = layerTook
             }
             let even = evenness.close()
             if !intervals.isEmpty {
@@ -425,6 +442,7 @@ enum FramePace {
             // whole second the clock stands still (Sill in the background), and nothing is kept for it.
             var next = Counts()
             next.layerTotal = layerTotal
+            next.given = given
             next.evenness = evenness
             if !intervals.isEmpty { next.waiting = waiting }
             self = next

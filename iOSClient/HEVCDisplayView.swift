@@ -581,12 +581,12 @@ final class HEVCDisplayView: UIView {
         return waitedCount
     }
 
-    /// What the display layer's renderer says of the frames it showed and dropped since it was made (iOS 17.4 on), for the
+    /// What the display layer's renderer says of the frames it showed, how late, and dropped since it was made (iOS 17.4 on), for the
     /// clock's next second. Main thread.
     func readLayer() {
         guard #available(iOS 17.4, *) else { return }
         displayLayer.sampleBufferRenderer.loadVideoPerformanceMetrics { [clock] metrics in
-            clock.layer(metrics.map { ($0.totalNumberOfFrames, $0.numberOfDroppedFrames) }, at: CACurrentMediaTime())
+            clock.layer(metrics.map { ($0.totalNumberOfFrames, $0.numberOfDroppedFrames, $0.totalAccumulatedFrameDelay) }, at: CACurrentMediaTime())
         }
     }
 
@@ -684,7 +684,7 @@ final class HEVCDisplayView: UIView {
         #endif
         if checkLayer("at a frame", failedToDecode: lost, droppingKeyframe: resuming) { return }
         if resuming { resumedAt = CACurrentMediaTime() }
-        if ownRenderer == nil || hdr.isOn { clock.came(at: arrived, own: false, stamp: stamp, turn: turn) }
+        if ownRenderer == nil || hdr.isOn { clock.came(at: arrived, own: false, stamp: stamp, turn: turn, time: time) }
         displayLayer.enqueue(sample)
         if resuming { systemShowed() }      // a renderer it took over from goes once this frame shows
         if resuming {

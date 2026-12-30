@@ -154,6 +154,8 @@ MUTANTS = [
     ("FP2d the Mac's display never said", " + (f.macDisplay.map { \", its display at \\($0) Hz\" } ?? \"\")", ""),
     ("FP2e nor spoken", " + (f.macDisplay.map { \", its display at \\($0) hertz\" } ?? \"\")", ""),
     ("FP3 the time to the screen never said", "        if let t = f.toShown {\n", "        if let t = f.toShown, t.worst < 0 {\n"),
+    ("FP3b nor its average", "        if let mean = f.toShownMean {", "        if let mean = f.toShownMean, mean < 0 {"),
+    ("FP3c an average not called one", "ms on average\")", "ms\")"),
     ("FP4 the decoding's time never said", "        if let d = f.decode {\n", "        if let d = f.decode, d.worst < 0 {\n"),
     ("FP5 a row that starts small", "            screen[0] = s.prefix(1).uppercased() + s.dropFirst()\n", "            screen[0] = String(s)\n"),
     ("FP6 the overtaken never said", "        if let o = f.overtakenMinute { minute.append(\"\\(o) overtaken\") }\n", ""),

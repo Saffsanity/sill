@@ -170,6 +170,7 @@ final class StatsSampler: ObservableObject {
         f.screenAsked = s?.pace?.asked
         f.screenRaised = s?.pace?.raised == true
         f.toShown = s?.pace?.toShown
+        f.toShownMean = s?.pace?.toShownMean
         f.decode = s?.pace?.decode
         f.even = s?.pace?.even
         f.lead = s?.pace?.lead

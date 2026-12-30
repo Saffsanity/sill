@@ -414,6 +414,9 @@ ninety.macRate = nil
 check(S.sections(ninety)[0].rows[1].text == "17 fps arriving · 13 shown", "nothing of the Mac's display without its rate")
 var timeOnly = f; timeOnly.toShown = .init(typical: 8, worst: 9.5)
 check(rows("Picture", S.sections(timeOnly))[2] == "Arriving to shown 8 ms, worst 9.5", "a row starts with a capital: \(rows("Picture", S.sections(timeOnly)))")
+timeOnly.toShown = nil; timeOnly.toShownMean = 24.1
+check(rows("Picture", S.sections(timeOnly))[2] == "Arriving to shown 24.1 ms on average" && S.sections(timeOnly)[0].rows[2].spoken == "arriving to shown 24.1 milliseconds on average",
+      "with iOS's layer its average, called that: \(rows("Picture", S.sections(timeOnly)))")
 var evenly = paced
 evenly.screenAsked = nil; evenly.toShown = .init(typical: 6.1, worst: 14)
 evenly.even = .init(repeats: 3, macs: 1, unseen: 2, longest: 16.7, held: 40); evenly.repeatedMinute = 21

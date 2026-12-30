@@ -57,7 +57,8 @@ final class ClientStatsReporter: ObservableObject {
             stats.shown = pace.shown
             stats.screenHz = pace.screen
             stats.overtaken = pace.overtaken
-            stats.showMs = pace.toShown.map { Int($0.typical.rounded()) }
+            // With iOS's layer the average, and no worst (FramePace.Second.toShownMean).
+            stats.showMs = (pace.toShown?.typical ?? pace.toShownMean).map { Int($0.rounded()) }
             stats.showMaxMs = pace.toShown.map { Int($0.worst.rounded()) }
             if let even = pace.even, let longest = even.longest {       // the picture ran
                 stats.repeats = even.repeats

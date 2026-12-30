@@ -96,6 +96,8 @@ enum StatsForNerds {
         /// The rate Sill asked the screen for (FramePace.Follow); nil: it asked for nothing.
         var screenAsked: Int?
         var toShown: FramePace.Spread?
+        /// Where iOS's own layer shows the picture: the average alone (FramePace.Second.toShownMean).
+        var toShownMean: Double?
         var decode: FramePace.Spread?
         /// How evenly the frames filled the screen's refreshes this second (FramePace.Even).
         var even: FramePace.Even?
@@ -328,6 +330,10 @@ enum StatsForNerds {
             // Whose screen: "Screen 120 Hz" beside "Mac at 90" was read as the Mac's (Noah, 2026-12-27).
             screen.append("This \(f.deviceKind)’s screen at \(hz) Hz\(asked)")
             screenSpoken.append("This \(f.deviceKind)’s screen at \(hz) hertz\(asked)")
+        }
+        if let mean = f.toShownMean {      // iOS's layer says no worst
+            screen.append("arriving to shown \(number(mean)) ms on average")
+            screenSpoken.append("arriving to shown \(number(mean)) milliseconds on average")
         }
         if let t = f.toShown {
             screen.append("arriving to shown \(number(t.typical)) ms, worst \(number(t.worst))")

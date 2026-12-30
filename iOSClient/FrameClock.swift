@@ -195,14 +195,14 @@ final class FrameClock {
     // MARK: The frames, from any queue
 
     /// A frame handed on, at `t` (CACurrentMediaTime): to Sill's own renderer (`own`), else to iOS's layer.
-    /// `stamp`: when the Mac made it; `turn`: what `turn` said of it.
-    func came(at t: Double, own: Bool, stamp: Double = .nan, turn: FramePace.Cushion.Turn? = nil) {
+    /// `stamp`: when the Mac made it; `turn`: what `turn` said of it; `time`: when iOS's layer is to show it, nil: at once.
+    func came(at t: Double, own: Bool, stamp: Double = .nan, turn: FramePace.Cushion.Turn? = nil, time: Double? = nil) {
         lock.lock()
         let rises = follows.frame(at: t) && hasLink
         if rises, !ticking { ticking = true; tickedAt = t }
         // Counted against the refresh it can be decoded for.
         let ready = t + (pace.decode ?? FramePace.ready)
-        counts.came(at: ready, own: own, clocked: ticking && follows.moves && turn == nil)
+        counts.came(at: ready, own: own, clocked: ticking && follows.moves && turn == nil, ahead: time.map { $0 - t })
         if let grid = running(at: t) {
             if own, Self.saysShown {
                 underway.append((t, stamp, turn?.held ?? false))      // placed when the screen says when it was shown
@@ -294,9 +294,9 @@ final class FrameClock {
     }
 
     /// iOS's own running totals for its video layer (HEVCDisplayView.readLayer), nil where it does not say.
-    func layer(_ totals: (frames: Int, dropped: Int)?, at t: Double) {
+    func layer(_ totals: (frames: Int, dropped: Int, late: Double)?, at t: Double) {
         lock.lock()
-        if let totals { counts.layer(frames: totals.frames, dropped: totals.dropped, at: t) } else { counts.layerSilent() }
+        if let totals { counts.layer(frames: totals.frames, dropped: totals.dropped, late: totals.late, at: t) } else { counts.layerSilent() }
         lock.unlock()
     }
 

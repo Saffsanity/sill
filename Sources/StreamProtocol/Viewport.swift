@@ -230,7 +230,8 @@ public struct ClientStats: Codable, Hashable {
     /// The picture between arriving and the device's screen (docs/frame-pace-plan.md), for the Mac's client line: frames
     /// the screen showed that second (by iOS's count, or with Picture Smoothing by the screen's own word), the screen's
     /// refreshes a second while the picture moved, frames a newer one overtook before the screen's next refresh, and the
-    /// typical and the worst time from arriving to being on the screen, in ms. Each left out where the device does not
+    /// typical and the worst time from arriving to being on the screen, in ms (since 2026-12-30 also where iOS's own layer shows the
+    /// picture, which says only the average: then `showMs` alone). Each left out where the device does not
     /// know it, and nil from every device before them. Display only: the Mac never acts on them. Set after the
     /// initializer.
     public var shown: Int?
