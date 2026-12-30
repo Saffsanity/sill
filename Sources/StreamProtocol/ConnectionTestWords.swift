@@ -422,11 +422,14 @@ public extension ConnectionTest {
             func add(_ s: String) { if !out.contains(s) { out.append(s) } }
             let mac = verdict(.mac, r) ?? .good, device = verdict(.device, r) ?? .good
             let picture = verdict(.picture, r) ?? .good
-            let limit = limit(r), cable = r.device.link == Link.cable.rawValue
+            let limit = limit(r), cable = r.device.link == Link.cable.rawValue, leaves = radioLeavesCosts(r)
+            if leaves { add(radioLeaves(v.mac)) }
             if let s = r.mac, mac > .good {
                 switch cause(.mac, r) {
                 case .firewall?: add(String(localized: "Let Sill through the firewall in System Settings on \(v.macInside.after), under Network."))
                 case .heat?: add(String(localized: "Let \(v.macInside.object) cool down."))
+                // Said already, and moving closer changes nothing of it.
+                case .router? where leaves: break
                 default:
                     add(s.link == Link.wifi.rawValue ? String(localized: "Plug \(v.macInside.object) into the router with a cable, or move it closer.")
                                                      : String(localized: "Check \(v.macInside.after)’s network cable, and restart the router."))
@@ -459,7 +462,7 @@ public extension ConnectionTest {
                     add(cable ? String(localized: "Try another USB cable: \(why)", comment: "What to do, and why, a whole sentence: “Low at 60 fps needs 4 Mbps, and 3 get through.”")
                               : String(localized: "Use the USB cable, or a faster network: \(why)", comment: "What to do, and why, a whole sentence: “Low at 60 fps needs 4 Mbps, and 3 get through.”"))
                 }
-            } else if let t = tripsJudged(r), judge(trips: t, away: r.away) > .good, mac == .good, device == .good {
+            } else if let t = tripsJudged(r), judge(trips: t, away: r.away) > .good, mac == .good, device == .good, !leaves {
                 add(r.away ? String(localized: "Away from home the way is long. The Low and Efficient qualities keep it as short as it gets.")
                     : cable ? String(localized: "Unplug the USB cable and plug it in again.")
                     : r.device.link == Link.direct.rawValue ? String(localized: "Move \(v.deviceInside.object) closer to \(v.macInside.after).")
@@ -502,6 +505,13 @@ public extension ConnectionTest {
                 add(String(localized: "Restart the router, and look at the internet connection of \(r.device.online == false ? v.deviceInside.after : v.macInside.after)."))
             }
             return Array(out.prefix(3))
+        }
+
+        /// The Mac's radio is asked onto other channels by macOS itself (RadioAir): what happens, and what helps. In a Connection Test's
+        /// What to Do and in Sill for Mac's Settings, only while the Mac reads it of itself. `mac`: its name, or "This Mac".
+        public static func radioLeaves(_ mac: String) -> String {
+            String(localized: "\(mac)’s Wi\u{2011}Fi keeps leaving your network for a moment to look for Apple devices nearby, like AirDrop does, so the picture can stutter. Plug the Mac into Ethernet or use the USB cable, and it won’t matter.",
+                   comment: "Shown only while it is so. The name is the Mac’s, or “This Mac”.")
         }
 
         private static func chooseRate(_ fps: Int, _ why: String) -> String {

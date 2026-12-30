@@ -1,4 +1,5 @@
 # When a device's round trips jump again and again, and the log's lines about it, by ../module.py.
 flags: -package-name sill
 Sources/SillHost/RoundTripJumps.swift
+Sources/SillHost/RadioAir.swift
 Sources/SillHost/RadioState+Read.swift

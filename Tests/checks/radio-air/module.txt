@@ -1,0 +1,4 @@
+# What is known of the Mac's radio, by ../module.py; RadioWatch for its reading of this Mac.
+flags: -package-name sill
+Sources/SillHost/RadioAir.swift
+Sources/SillHost/RadioWatch.swift

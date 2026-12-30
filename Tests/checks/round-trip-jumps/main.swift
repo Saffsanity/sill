@@ -103,6 +103,25 @@ check(line(.left(seconds: 104, jumps: 40, windows: 52), mac)
       == "Round trips to iPhone (iPhone19,4) still jumped as it left, after 104 s with a jump in 40 of 52 stretches of 2 s. What went through awdl0 meanwhile is not known.", line(.left(seconds: 104, jumps: 40, windows: 52), mac))
 check(line(.ended(seconds: 1, jumps: 1, windows: 1), mac, then: 2000).hasSuffix("is not known."), "a counter that began again")
 
+// With the Mac's channel, and whether AWDL is on (RadioAir): what the log of 2026-12-30 05:23 lacked
+let air = RadioAir(channel: .init(number: 101, band: .six, width: 160), peersOn: true)
+func with(_ a: RadioAir) -> RadioState { var s = mac; s.air = a; return s }
+let told844 = line(.began(jumps: 14, of: 30, worst: 104, usual: 9), with(air))
+check(told844 == "Round trips to iPhone (iPhone19,4) jump: 60 ms or more in 14 of the last 30 stretches of 2 s, up to 104, with 9 the usual. This Mac's end: Wi-Fi (en0). Peer-to-peer Wi-Fi (awdl0): up, on. This Mac's Wi-Fi: channel 101, 6 GHz, 160 MHz wide, which the radio leaves for peer-to-peer Wi-Fi. Sill's Direct Wireless: off. Sill in another account of this Mac: no.", told844)
+let rests = line(.began(jumps: 14, of: 30, worst: 104, usual: 9), with(RadioAir(channel: air.channel, peersOn: false)))
+check(rests.contains("(awdl0): up, off. This Mac's Wi-Fi: channel 101, 6 GHz, 160 MHz wide. Sill's"), rests)
+let unsure = line(.began(jumps: 14, of: 30, worst: 104, usual: 9), with(RadioAir()))
+check(unsure.contains("(awdl0): up. This Mac's Wi-Fi: no channel. Sill's"), unsure)
+check(line(.ended(seconds: 104, jumps: 40, windows: 52), with(RadioAir(channel: air.channel, peersOn: false)), then: 1200).hasSuffix("300 packets. Peer-to-peer Wi-Fi is off.")
+      && line(.left(seconds: 104, jumps: 40, windows: 52), with(air), then: 1200).hasSuffix("300 packets. Peer-to-peer Wi-Fi is on."), "whether it is on as they end")
+
+// It goes on now, for what is said on a screen
+var now = RoundTripJumps()
+_ = play([Bool](repeating: true, count: 11), rule: &now)
+check(!now.goesOn(now: 1022), "not begun")
+_ = play([true, true], rule: &now, from: 1022)
+check(now.goesOn(now: 1026) && now.goesOn(now: 1035) && !now.goesOn(now: 1036), "begun: while the device still says something")
+
 // The real reading
 let began = Date(), real = RadioState.now(), took = Date().timeIntervalSince(began)
 check(took < 1, "this Mac read in \((took * 1000).rounded()) ms: \(real)")

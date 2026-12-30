@@ -43,6 +43,9 @@ struct RoundTripJumps {
 
     init() {}
 
+    /// It goes on now, by a device that still says something.
+    func goesOn(now: Double) -> Bool { going != nil && now - heard <= Self.silence }
+
     /// The device's second: its round trips' median and worst in ms, below 0 or nil where it had none. `now`: the uptime.
     mutating func report(median: Int, worst: Int?, now: Double) -> Event? {
         guard median >= 0, let worst, worst >= 0 else { return nil }
@@ -86,19 +89,26 @@ struct RoundTripJumps {
         switch event {
         case .began(let jumps, let of, let worst, let usual):
             return "Round trips to \(device) jump: \(jump) ms or more in \(jumps) of the last \(of) stretches of 2 s, up to \(worst), with \(usual) the usual. "
-                + "This Mac's end: \(link). Peer-to-peer Wi-Fi (awdl0): \(radio.peerUp.map { $0 ? "up" : "down" } ?? "not there"). "
+                + "This Mac's end: \(link). Peer-to-peer Wi-Fi (awdl0): \(radio.peers). "
+                + (radio.air.map { $0.words + " " } ?? "")
                 + "Sill's Direct Wireless: \(direct). Sill in another account of this Mac: \(radio.otherAccount.map { $0 ? "running" : "no" } ?? "not known")."
         case .ended(let seconds, let jumps, let windows):
-            return "Round trips to \(device) are steady again after \(seconds) s with a jump in \(jumps) of \(windows) stretches of 2 s. \(carried(radio, then))"
+            return "Round trips to \(device) are steady again after \(seconds) s with a jump in \(jumps) of \(windows) stretches of 2 s. \(carried(radio, then))\(after(radio))"
         case .left(let seconds, let jumps, let windows):
-            return "Round trips to \(device) still jumped as it left, after \(seconds) s with a jump in \(jumps) of \(windows) stretches of 2 s. \(carried(radio, then))"
+            return "Round trips to \(device) still jumped as it left, after \(seconds) s with a jump in \(jumps) of \(windows) stretches of 2 s. \(carried(radio, then))\(after(radio))"
         }
     }
 
-    /// awdl0 is up on every Mac with Wi-Fi, used or not; what went through it says whether something used it.
+    /// awdl0 is up on every Mac with Wi-Fi, used or not; what went through it says how much it was used.
     private static func carried(_ radio: RadioState, _ then: Int?) -> String {
         guard let now = radio.packets, let then, now >= then else { return "What went through awdl0 meanwhile is not known." }
         return "Through awdl0 meanwhile: \(now - then) packets."
+    }
+
+    /// Whether AWDL is on as it ends: the two going off together is what tells.
+    private static func after(_ radio: RadioState) -> String {
+        guard let on = radio.air?.peersOn else { return "" }
+        return on ? " Peer-to-peer Wi-Fi is on." : " Peer-to-peer Wi-Fi is off."
     }
 }
 
@@ -111,4 +121,12 @@ struct RadioState: Equatable {
     var packets: Int?
     /// A Sill runs in another account of this Mac (one that was switched away from): it has a Direct Wireless setting of its own.
     var otherAccount: Bool?
+    /// The channel of the Mac's Wi-Fi and whether AWDL is on (RadioWatch); nil where nobody watches it (the CLI, a test host).
+    var air: RadioAir?
+
+    /// "up, on": the interface's own flag, which is up on every Mac with Wi-Fi, and whether AWDL is on.
+    var peers: String {
+        guard let peerUp else { return "not there" }
+        return (peerUp ? "up" : "down") + (air?.peersOn.map { $0 ? ", on" : ", off" } ?? "")
+    }
 }

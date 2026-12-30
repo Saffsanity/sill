@@ -325,6 +325,9 @@ final class StreamServer {
     /// The name Bonjour actually registered, which differs from the Mac's name after a clash
     /// ("… (2)"); nil when that registration went away. Called on the network queue.
     var onServiceRegistered: ((String?) -> Void)?
+    /// This Mac's radio has to leave the channel of its Wi-Fi for peer-to-peer Wi-Fi, and the round trips of a device connected over
+    /// that Wi-Fi jump (`lookAtRadio`): true as it begins, false as any of it ends. Called on the network queue; Sill.app's alone.
+    var onRadioLeaves: ((Bool) -> Void)?
     /// Every ClientStats report, about once a second per device (the log prints every other one).
     /// Called on the network queue.
     var onClientStats: ((NWConnection, ClientStats) -> Void)?
@@ -607,6 +610,11 @@ final class StreamServer {
     private var wantedPeerToPeer = false             // the newest request: `direct.offered`
     /// Direct Wireless Connection: the setting, and whether it rests (DirectRest).
     private var direct = DirectRest()
+    /// This Mac's Wi-Fi channel and whether AWDL is on (RadioAir); nil in the CLI and a test host, which read none. What of it the
+    /// log's lines say now, and whether `onRadioLeaves` was last told true. On `queue`.
+    private var radio: RadioWatch?
+    private var airSaid: RadioAir?
+    private var radioLeaves = false
     /// DirectRest's wait under way: to rest, or to offer it again.
     private var directItem: DispatchWorkItem?
     /// Direct Wireless rests, or is offered again: shown only. Called on the network queue.
@@ -1355,6 +1363,12 @@ final class StreamServer {
                 if onListenerFailed == nil { exit(1) }   // the CLI, as when its listener fails
                 return
             }
+            if onListenerFailed != nil, !testHost, radio == nil {
+                let watch = RadioWatch()
+                watch.onChange = { [weak self] in self?.queue.async { self?.lookAtRadio() } }
+                watch.start()
+                radio = watch
+            }
             // Set before start (the setting at launch): build the listener with it, nothing to replace.
             if wantedPeerToPeer != peerToPeer {
                 do {
@@ -2000,6 +2014,7 @@ final class StreamServer {
         pointerWatch?.clientLeft(id)
         print("Client left: \(client.connection.endpoint)")
         if let event = client.jumps.leaves(now: ProcessInfo.processInfo.systemUptime) { say(event, of: client) }
+        lookAtRadio()
         if let link = client.weakLink { print(link.summary) }
         let now = Date().timeIntervalSince1970
         onClientDisconnected?(client.connection, DarkenPolicy.Departure(byMac: client.endedByMac, heardAgo: now - client.lastHeardAt,
@@ -2502,6 +2517,7 @@ final class StreamServer {
                            let event = client.jumps.report(median: stats.rttMs, worst: stats.rttMaxMs, now: ProcessInfo.processInfo.systemUptime) {
                             self.say(event, of: client)
                         }
+                        if client.link == .wifi || self.airSaid != nil { self.lookAtRadio() }
                         // The device's own count, added without overflow (ClientStats.lateSince): two
                         // reports of Int.max within a line's 1.5 s trapped here and ended Sill.
                         client.audioLateSincePrint = ClientStats.lateSince(client.audioLateSincePrint, adding: stats.audioLate)
@@ -2718,7 +2734,8 @@ final class StreamServer {
 
     /// On `queue`: the log's line as a device's round trips begin to jump, or end, with what the Mac's radio says then.
     private func say(_ event: RoundTripJumps.Event, of client: Client) {
-        let radio = RadioState.now()
+        var radio = RadioState.now()
+        radio.air = self.radio?.look()
         let c = client.connection
         let link: String
         switch client.link {
@@ -2731,6 +2748,30 @@ final class StreamServer {
         print(RoundTripJumps.line(event, device: client.device ?? "\(c.endpoint)", link: link + (arrival(of: c).interface.map { " (\($0))" } ?? ""),
                                   direct: direct.word, radio: radio, then: client.jumpsBegan))
         if case .began = event { client.jumpsBegan = radio.packets }
+    }
+
+    /// On `queue`: with each report while a device is connected over this Mac's Wi-Fi, as one leaves, and as RadioWatch hears of a
+    /// change. What is read of the radio goes into the second's line, and whether it costs a device something to Settings.
+    private func lookAtRadio() {
+        guard let radio else { return }
+        let over = clients.values.filter { !$0.route.isRemote && $0.link == .wifi }
+        guard !over.isEmpty || airSaid != nil else { return }
+        let air = over.isEmpty ? nil : radio.look()
+        if air != airSaid {
+            airSaid = air
+            Stats.shared.say(air?.counters ?? [:])
+        }
+        let leaves = over.contains { radioLeaves(for: $0, air) }
+        guard leaves != radioLeaves else { return }
+        radioLeaves = leaves
+        onRadioLeaves?(leaves)
+    }
+
+    /// Whether `client`'s round trips jump now while this Mac's radio leaves the channel they come by. Not with Direct Wireless on:
+    /// that is Sill's own, and has a sentence of its own (ConnectionTest.directWirelessCosts).
+    private func radioLeaves(for client: Client, _ air: RadioAir?) -> Bool {
+        air?.leaves == true && !direct.on && !client.route.isRemote && client.link == .wifi
+            && client.jumps.goesOn(now: ProcessInfo.processInfo.systemUptime)
     }
 
     /// One number of a client stats line. A current client reports each second's median and max:
@@ -3333,12 +3374,13 @@ final class StreamServer {
         }
     }
 
-    /// The Mac's end of the test's connection: its interface, kind 58's word for it, its speed, and whether the device is away.
-    func testLink(of connection: NWConnection) async -> (interface: String?, link: String?, speed: Int?, away: Bool)? {
+    /// The Mac's end of the test's connection: its interface, kind 58's word for it, its speed, whether the device is away, and
+    /// whether this Mac's radio leaves it now (`radioLeaves`).
+    func testLink(of connection: NWConnection) async -> (interface: String?, link: String?, speed: Int?, away: Bool, radioLeaves: Bool)? {
         await withCheckedContinuation { done in
             queue.async { [self] in
                 guard let client = clients[ObjectIdentifier(connection)] else { done.resume(returning: nil); return }
-                done.resume(returning: (arrival(of: connection).interface, linkWord(client), client.linkMbps, client.route.isRemote))
+                done.resume(returning: (arrival(of: connection).interface, linkWord(client), client.linkMbps, client.route.isRemote, radioLeaves(for: client, radio?.look())))
             }
         }
     }

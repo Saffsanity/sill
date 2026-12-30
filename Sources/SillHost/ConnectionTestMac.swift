@@ -17,6 +17,8 @@ enum ConnectionTestMac {
         var speed: Int?
         var away = false
         var directWireless: Bool?
+        /// The radio leaves the session's channel for peer-to-peer Wi-Fi now, and its round trips jump (StreamServer.radioLeaves).
+        var radioLeaves = false
         var firewall: FirewallRule.Verdict?
         var app: String?
         /// A test host asks the router and the Wi-Fi nothing.
@@ -32,6 +34,7 @@ enum ConnectionTestMac {
         s.system = StreamCoordinator.macOSVersion
         s.app = k.app
         s.directWireless = k.directWireless
+        s.radioLeaves = k.radioLeaves ? true : nil
         switch k.firewall {
         case .off?: s.firewall = "off"
         case .allows?: s.firewall = "allows"
