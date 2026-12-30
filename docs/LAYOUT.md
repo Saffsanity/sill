@@ -1163,7 +1163,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   VoiceOver; a test host's `FileSigns`), and the look at the pointer every
   0.1 s on a task of its own. Silence this Mac's speakers too (run 9, known
   defect 2, off by default): `DarkenPolicy.Speakers` (the rule and its words,
-  the Permissions row's included, in the darken check) and
+  the Permissions row's included, and `Follow`, an attempt that failed made again
+  while dark, in the darken check) and
   `SpeakerTap.swift` (PrivacyScreen's fourth seam, `SpeakerSeam`: `SpeakerTap`
   in Sill.app on macOS 14.2 and later, a muted process tap of every app's
   sound read and dropped in a private aggregate device; `DrySpeakers`

@@ -1213,6 +1213,55 @@ extension DarkenPolicy {
             on && dark && (access == .allowed || access == .unknown)
         }
 
+        /// Whether the speakers are silent, by what the attempts answered, and when the next one is due: PrivacyScreen
+        /// asks `look` at a raise, a lift, the switch's change and after `again`, and hands `answered` what came of it.
+        /// Until 2026-12-30 an attempt that failed counted as silence, and the Mac played out loud until the next dark.
+        package struct Follow: Sendable {
+            package enum Step: Equatable, Sendable {
+                case nothing
+                /// `saysWhy`: a failure prints its line (the first of this dark alone).
+                case silence(saysWhy: Bool)
+                case play
+                /// Sill may not: its line, once in this dark.
+                case sayNotAllowed
+            }
+            package private(set) var silent = false
+            /// Attempts without silence in this dark, those Sill was not allowed to make among them.
+            private var misses = 0
+            private var notAllowedSaid = false
+            private var failureSaid = false
+
+            package init() {}
+
+            /// `access` is read only when the speakers would be silenced now.
+            package mutating func look(on: Bool, dark: Bool, access: () -> Access) -> Step {
+                guard on, dark else {
+                    let was = silent
+                    self = Follow()
+                    return was ? .play : .nothing
+                }
+                guard !silent else { return .nothing }
+                if silenced(on: on, dark: dark, access: access()) { return .silence(saysWhy: !failureSaid) }
+                misses += 1
+                defer { notAllowedSaid = true }
+                return notAllowedSaid ? .nothing : .sayNotAllowed
+            }
+
+            package mutating func answered(_ worked: Bool) {
+                silent = worked
+                misses = worked ? 0 : misses + 1
+                if !worked { failureSaid = true }
+            }
+
+            /// Seconds until the next look while the speakers should be silent and are not: soon at first, then once a
+            /// minute. Nil: none is due.
+            package var again: Double? {
+                guard misses > 0 else { return nil }
+                return misses <= Self.waits.count ? Self.waits[misses - 1] : 60
+            }
+            private static let waits: [Double] = [1, 3, 10, 30]
+        }
+
         /// Whether the switch and the Permissions row are shown: macOS 14.2 and later.
         package static func offered(_ access: Access) -> Bool { access != .unavailable }
 
