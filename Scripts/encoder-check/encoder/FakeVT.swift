@@ -103,6 +103,8 @@ enum FakeVT {
     static var serialEngine = false
     static var calls: [Call] = []
     static var outputs: [Output] = []
+    /// Every property a session was told, its number (nil: not one), and how many encode calls it had had.
+    static var told: [(session: Int, key: String, value: Int?, calls: Int)] = []
     /// The most frames each session held at once, by session number.
     static var maxHeld: [Int: Int] = [:]
     /// Sessions invalidated: when, and how many frames each still held then.
@@ -119,7 +121,7 @@ enum FakeVT {
     static func reset(plan p: @escaping (_ session: Int, _ call: Int, _ seq: Int, _ software: Bool) -> Behavior = { _, _, _, _ in .returnAfter(0.009) },
                       serial: Bool = false) {
         lock.run {
-            plan = p; serialEngine = serial; calls = []; outputs = []; maxHeld = [:]; invalidated = [:]; createDelay = 0
+            plan = p; serialEngine = serial; calls = []; outputs = []; told = []; maxHeld = [:]; invalidated = [:]; createDelay = 0
             beforeHandler = nil; afterHandler = nil
         }
     }
@@ -265,7 +267,11 @@ func VTCompressionSessionCreate(allocator: CFAllocator?, width: Int32, height: I
     compressionSessionOut.pointee = VTCompressionSession(software: software)
     return noErr
 }
-@discardableResult func VTSessionSetProperty(_ session: VTCompressionSession, key: CFString, value: CFTypeRef?) -> OSStatus { noErr }
+@discardableResult func VTSessionSetProperty(_ session: VTCompressionSession, key: CFString, value: CFTypeRef?) -> OSStatus {
+    let calls = FakeVT.callsOf(session.index).count
+    FakeVT.lock.run { FakeVT.told.append((session.index, key as String, (value as? NSNumber)?.intValue, calls)) }
+    return noErr
+}
 @discardableResult func VTCompressionSessionPrepareToEncodeFrames(_ session: VTCompressionSession) -> OSStatus { noErr }
 func VTCompressionSessionEncodeFrame(_ session: VTCompressionSession, imageBuffer: CVImageBuffer, presentationTimeStamp: CMTime,
                                      duration: CMTime, frameProperties: CFDictionary?,

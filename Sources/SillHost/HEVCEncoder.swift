@@ -131,6 +131,14 @@ final class HEVCEncoder {
     private var slowState: EncoderSlowState?
     /// A new session, made and prepared, that the next frame handed over goes into.
     private var replacement: VTCompressionSession?
+    /// The bits a second the session is to give on average (`setAverage`): `bitrate` unless Automatic Quality holds the stream lower. Until when
+    /// nothing is encoded, and whether a picture came meanwhile that no later one has replaced.
+    private var average: Int
+    private var holdUntil: CFTimeInterval = 0
+    private var heldOne = false
+    /// encodeQueue: the average the session was told last. A new session is made with `bitrate`.
+    private var averageTold: Int
+    private static var averageRefused = false   // under serialLock
 
     private let encodeQueue = DispatchQueue(label: "sill.encode", qos: .userInteractive)
     /// The watchdog must not share `encodeQueue`: when VideoToolbox hangs, it hangs *inside*
@@ -164,6 +172,8 @@ final class HEVCEncoder {
         self.quiet = quiet
         self.fps = fps
         self.bitrate = bitrate
+        average = bitrate
+        averageTold = bitrate
         self.prioritizeSpeed = prioritizeSpeed
         self.hdr = hdr
         self.room = room
@@ -400,10 +410,57 @@ final class HEVCEncoder {
             bump("enc.rest")
             return
         }
+        // Automatic Quality lets what waits cross first (`setAverage`): kept, and the last one goes when that is over.
+        if now < holdUntil, !mailbox.dead, lastFrame != nil {
+            lastFrame = pixelBuffer
+            lastFrameAt = now
+            heldOne = true
+            lock.unlock()
+            bump("enc.hold")
+            return
+        }
+        heldOne = false
         if !mailbox.dead { slowState?.captured(at: now) }
         let admission = admitLocked(Frame(buffer: pixelBuffer, pts: pts), now: now)
         lock.unlock()
         count(admission)
+    }
+
+    /// Automatic Quality (AutoBitrate): the bits a second the session gives on average from the next frame on, at most those it was made with. It
+    /// takes that while it runs, with no keyframe and no restart (measured 2026-12-28 on an M2 Pro: 15 to 5 Mbit/s within half a second). Its data
+    /// rate limits stay as they were made: lowered on a running session they did not come up again. `holdOff`: nothing is encoded for that many
+    /// seconds, so that what waits for a slow connection crosses; a picture that was never made needs no keyframe after it. The last picture
+    /// captured meanwhile goes in when that is over. Any thread. (That the running session takes another average, and that the limits are better left
+    /// alone, is lie5860's, #485.)
+    func setAverage(_ bits: Int, holdOff seconds: TimeInterval = 0) {
+        lock.lock()
+        average = min(bitrate, max(1, bits))
+        if seconds > 0 { holdUntil = CACurrentMediaTime() + seconds }
+        lock.unlock()
+        if seconds > 0 { watchdogQueue.asyncAfter(deadline: .now() + seconds + 0.001) { [weak self] in self?.holdOver() } }
+    }
+
+    /// watchdogQueue, as `holdOff` ends: the last picture captured meanwhile, unless a later one went in, or a longer hold began.
+    private func holdOver() {
+        let resting = rests?() == true
+        lock.lock()
+        let now = CACurrentMediaTime()
+        var admission: Admission?
+        if heldOne, !resting, now >= holdUntil, let last = lastFrame {
+            heldOne = false
+            admission = admitLocked(Frame(buffer: last, pts: reencodePTS(), again: true), now: now)
+        }
+        lock.unlock()
+        if let admission { count(admission) }
+    }
+
+    /// encodeQueue: the session's average as asked by now. One it refuses is not asked again until another is wanted; the log says so once.
+    private func tellAverage(_ session: VTCompressionSession, _ bits: Int) {
+        guard bits != averageTold else { return }
+        averageTold = bits
+        let status = VTSessionSetProperty(session, key: kVTCompressionPropertyKey_AverageBitRate, value: bits as CFNumber)
+        guard status != noErr, !Self.serialLock.withLock({ () -> Bool in defer { Self.averageRefused = true }; return Self.averageRefused }) else { return }
+        print("Encoder: it does not take another bit rate while it runs (\(status)), so Automatic Quality changes nothing.")
     }
 
     private typealias Admission = EncoderMailbox<Frame>.Admission
@@ -447,6 +504,7 @@ final class HEVCEncoder {
         guard var session else { return }
         lock.lock()
         let now = CACurrentMediaTime()
+        let bits = average
         let handOver = mailbox.handOver(id, pts: frame.pts, now: now)
         // A new session is waiting (the slow state): this frame goes into it. The old one holds no
         // frame now, since this one was let in only once the last came back.
@@ -456,6 +514,7 @@ final class HEVCEncoder {
             retired = session
             session = next
             self.session = next
+            averageTold = bitrate
             slowState?.swapped(at: now)
         }
         lock.unlock()
@@ -473,6 +532,7 @@ final class HEVCEncoder {
             VTCompressionSessionCompleteFrames(retired, untilPresentationTimeStamp: .invalid)
             Self.retire(retired)
         }
+        tellAverage(session, bits)
         if handOver.ptsFixed { bump("enc.ptsFixed") }
         // A new session starts with a keyframe anyway; forcing it keeps the retry below for it.
         let forced = handOver.keyframe || retired != nil

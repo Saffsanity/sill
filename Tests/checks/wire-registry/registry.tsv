@@ -809,6 +809,7 @@ key	statsForNerds	HostSettingsPanel.swift, MoveCount.swift, StreamScreen.swift	m
 key	statsForNerdsSize	StatsOverlay.swift	main	main	
 mackey	Sill.NoAnswer	AnswerWithin.swift	0.7.0	main	
 mackey	Sill.app	UpdateInstallPolicy.swift	0.6.2	main	
+mackey	Sill.autoQuality	AutoBitrates.swift	main	main	
 mackey	Sill.connectionTest	HostStatus.swift, StreamCoordinator.swift	main	main	
 mackey	Sill.encoderExpectedRate	HEVCLevel.swift	main	main	
 mackey	Sill.encoderSecondPlace	EncoderSecondPlace.swift	main	main	
