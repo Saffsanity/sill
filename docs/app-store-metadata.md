@@ -8,11 +8,10 @@ App Store Connect. Sill for Mac ships outside it, as a Developer ID download.
 Every text block below was measured against its limit (see "Checked for this
 file" at the end). Paste blocks keep their line breaks.
 
-**0.8.0.** The paste blocks are 0.8.0's, written 2026-12-28 for everything meant for it: the five waves (read at wave-5-check
-3672f8d0e) and the drafts of the sixth. One placeholder is left, `{MAC-DOWNLOAD}` in the review notes, since where the reviewer gets
-the Mac app depends on the day (section 7). `grep -n '{[A-Z-]*}'` finds it. If a part doesn't make it into the build, its words
-come out: "If a part isn't in the build", before section 6. 0.7.0's blocks are in this file's history
-(`git show v0.7.0:docs/app-store-metadata.md`).
+**0.8.0.** The paste blocks are 0.8.0's **as submitted**: what App Store Connect holds, read there on 2026-12-30 (submitted for
+review on 2026-12-29, build 4677, manual release). While Apple reviews it, change a block here only if App Store Connect changes
+too. For the next version, each block is where to start; what to take out with a part that isn't in is under "If a part isn't in the
+build", before section 6. 0.7.0's blocks are in this file's history (`git show v0.7.0:docs/app-store-metadata.md`).
 
 ## Values this file assumes
 
@@ -61,10 +60,10 @@ Mac 0.4.0 with build 0.5 (2)) every device pairs, at home too.
 
 These texts are only true once these are:
 
-- For 0.8.0: Sill for Mac at `{MAC-DOWNLOAD}` has Sill Camera, Sill Microphone and the controllers' permission, which 0.7.0 has not.
+- For 0.8.0: the Sill for Mac the review notes link (the nightly: section 7) has Sill Camera, Sill Microphone and the controllers' permission, which 0.7.0 has not.
   Releases and nightlies are built with them since 2026-12-25 (#648; neither ships with a part missing).
 - Whatever isn't in the build is cut from the blocks ("If a part isn't in the build", before section 6).
-- The site's privacy page is 0.8's (#783) and is published before the submission: App Review opens it. `site/terms.html` says there
+- The site's privacy page is 0.8's (#783), published on 2026-12-29 before the submission: App Review opens it. `site/terms.html` says there
   is nothing to buy; that changes the day tips go on sale (docs/release-checklist.md, "Tip Jar").
 - The paste blocks match the build. They describe the app as shipped since
   0.5, with Remote Access; for a build without it, make every cut in the
@@ -352,7 +351,7 @@ Free, with no account and no servers. Use any window on your Mac, or the whole d
 
 ### Description (4,000 characters at most)
 
-0.8.0's description (3,974 characters). Against 0.7.0's: a new group, "Your device, on your Mac" (camera and microphone,
+0.8.0's description, as submitted (3,974 characters). Against 0.7.0's: a new group, "Your device, on your Mac" (camera and microphone,
 controllers, unlocking); Laptop Keyboard, your own row of keys, HDR, widgets, files both ways; and Apple's two links at the end, which it
 wants wherever a subscription is sold (the monthly tip, #759). To make room, the tour's bullet, the Mac's own pointer, Larger
 Picture's sentence and part of the clipboard's, the menus', the sound's and the Virtual Desktop's went. "Your device, on your Mac"
@@ -474,12 +473,12 @@ company's name.
 |---|---|
 | Support URL | `https://getsill.app/support` |
 | Marketing URL (optional) | `https://getsill.app` |
-| Version | `0.8.0` for the seventh, the same number as its Sill for Mac: replace the description, keywords, What's New and the review notes with this file's. 0.7.0 for the sixth version, the same number as Sill for Mac 0.7.0 (main says it since PR #490, 2026-12-08; the 0.6.3 train was never released). App Store Connect adds it with the + beside iOS App, 0.6.2 being Ready for Distribution, and copies 0.6.2's description, keywords, screenshots and App Review Information into it: replace the description, What's New and the notes with this file's, and delete the "Sharp and smooth" screenshot from both sets (section 9). 0.6.2 was the fifth, the same number as Sill for Mac 0.6.2 (main says it since App Review approved 0.6.1, 2026-11-12, PR #364). App Store Connect adds it with the + beside iOS App, 0.6.1 being Ready for Distribution, and copies 0.6.1's description, keywords, screenshots and App Review Information into it. 0.6.1 was the fourth, the same number as Sill for Mac 0.6.1 (main said it since App Review approved 0.6.0; docs/release-checklist.md, part 2's first item). App Store Connect adds it with the + beside iOS App, 0.6.0 being Ready for Distribution (live since 2026-11-02), and copies 0.6.0's description, keywords, screenshots and App Review Information into it. 0.6.0 (1276) was the third, shipped, the same number as Sill for Mac 0.6.0 (main said it from 2026-10-31; 0.5.5 was its pre-release number, carried by the TestFlight builds and the nightlies before the release), created in App Store Connect on 2026-11-02. 0.5.1 was the second, the same number as Sill for Mac 0.5.1. The first was 0.5 (App Store Connect proposed 1.0 for a new app; the build said 0.5) |
+| Version | 0.8.0 for the seventh, submitted 2026-12-29 with the description, keywords, What's New and review notes of this file; the same number as its Sill for Mac, which is tagged on release day. 0.7.0 for the sixth version, the same number as Sill for Mac 0.7.0 (main says it since PR #490, 2026-12-08; the 0.6.3 train was never released). App Store Connect adds it with the + beside iOS App, 0.6.2 being Ready for Distribution, and copies 0.6.2's description, keywords, screenshots and App Review Information into it: replace the description, What's New and the notes with this file's, and delete the "Sharp and smooth" screenshot from both sets (section 9). 0.6.2 was the fifth, the same number as Sill for Mac 0.6.2 (main says it since App Review approved 0.6.1, 2026-11-12, PR #364). App Store Connect adds it with the + beside iOS App, 0.6.1 being Ready for Distribution, and copies 0.6.1's description, keywords, screenshots and App Review Information into it. 0.6.1 was the fourth, the same number as Sill for Mac 0.6.1 (main said it since App Review approved 0.6.0; docs/release-checklist.md, part 2's first item). App Store Connect adds it with the + beside iOS App, 0.6.0 being Ready for Distribution (live since 2026-11-02), and copies 0.6.0's description, keywords, screenshots and App Review Information into it. 0.6.0 (1276) was the third, shipped, the same number as Sill for Mac 0.6.0 (main said it from 2026-10-31; 0.5.5 was its pre-release number, carried by the TestFlight builds and the nightlies before the release), created in App Store Connect on 2026-11-02. 0.5.1 was the second, the same number as Sill for Mac 0.5.1. The first was 0.5 (App Store Connect proposed 1.0 for a new app; the build said 0.5) |
 | Copyright | `2026 Noah Saffer` (App Store Connect adds the ©) |
 | App Previews | None for the first version. They are optional, and the sizzle reel can't be one: 2.3.4 allows only captures of the app itself, and previews run 15 to 30 seconds. |
 | Screenshots | Section 9 |
 | Version Release | Manually release this version, so an approval can't go live before the Mac download and the site are up |
-| Build | 0.7.0 (2298) for 0.7.0: built from main at 1d4cbe30 (commit count 2298) by the public beta's run of 2026-12-08 (sill-handoff's `next/release-070/RUNBOOK-BETA.md`), on TestFlight's Public Beta. It is the build for App Review as long as only words (this release's pull request and its like) land between 1d4cbe30 and the tag, as 0.6.2 (1607) was for 0.6.2; a code change after it means a new nightly and that commit's build. Never `--bump`. 0.6.2 (the commit count of its tagged commit) for 0.6.2, uploaded by that commit's nightly before the tag (Noah's choice between that and an upload from the tag: docs/steps/2026-11-15-release-0.6.2.md), never `--bump`. 0.6.1 (the commit count of its tagged merge commit, the release pull request's) for 0.6.1, uploaded by that commit's nightly before the tag, or from a clean checkout of it on this Mac with `Scripts/release-ios.sh --build-number "$(git rev-list --count HEAD)" --upload`; never `--bump`. 0.6.0 (1276) for 0.6.0: the commit count of the tagged merge commit a39084f4 (PR #274), uploaded by that commit's nightly (run 41419194155), never `--bump`. 0.5.1 had 0.5.1 (4), 0.5 had 0.5 (3): each the Release archive with the privacy manifest and the export compliance key |
+| Build | 0.8.0 (4677) for 0.8.0: main at 4bb0e6e5e (commit count 4677), uploaded by the nightly started by hand on 2026-12-28, on TestFlight's Public Beta. What main got after it, up to 68619031d (4684), changes Sill for Mac and two checks, nothing in the iPhone and iPad app. Never `--bump`. 0.7.0 (2298) for 0.7.0: built from main at 1d4cbe30 (commit count 2298) by the public beta's run of 2026-12-08 (sill-handoff's `next/release-070/RUNBOOK-BETA.md`), on TestFlight's Public Beta. It is the build for App Review as long as only words (this release's pull request and its like) land between 1d4cbe30 and the tag, as 0.6.2 (1607) was for 0.6.2; a code change after it means a new nightly and that commit's build. Never `--bump`. 0.6.2 (the commit count of its tagged commit) for 0.6.2, uploaded by that commit's nightly before the tag (Noah's choice between that and an upload from the tag: docs/steps/2026-11-15-release-0.6.2.md), never `--bump`. 0.6.1 (the commit count of its tagged merge commit, the release pull request's) for 0.6.1, uploaded by that commit's nightly before the tag, or from a clean checkout of it on this Mac with `Scripts/release-ios.sh --build-number "$(git rev-list --count HEAD)" --upload`; never `--bump`. 0.6.0 (1276) for 0.6.0: the commit count of the tagged merge commit a39084f4 (PR #274), uploaded by that commit's nightly (run 41419194155), never `--bump`. 0.5.1 had 0.5.1 (4), 0.5 had 0.5 (3): each the Release archive with the privacy manifest and the export compliance key |
 
 ### What's New
 
@@ -649,14 +648,18 @@ On your Mac, Sill for Mac 0.7.0 can keep its screens dark while you use it from 
 The tour is shorter, and What’s New shows once after this update.
 ```
 
-0.8.0's (3,498 characters): what changed since 0.7.0 (2298) that a person notices on the device, in Noah's own voice
+0.8.0's, as submitted (3,657 characters): what changed since 0.7.0 (2298) that a person notices on the device, in Noah's own voice
 (sill-handoff's `VOICE.md`; the shape is version A of `next/release-notes-080/APPSTORE.md`, 2026-12-26, with what came since). It says no
-version number, and one line says that most of it needs the newest Sill for Mac. Not in it: what only the Mac shows, and the Tip Jar,
-whose row isn't there for everybody (none in the EU, none while tips are off sale). The sentence on post-quantum cryptography
-is Noah's own (2026-12-28), with what it needs beside it.
+version number, and one line says that most of it needs the newest Sill for Mac. The Tip Jar comes first (Noah, 2026-12-28: "name
+the tip jar first"), with where it isn't offered, since its row isn't there for everybody (none in the EU, none while tips are off
+sale). Not in it: what only the Mac shows. The sentence on post-quantum cryptography is Noah's own (2026-12-28), with what it needs
+beside it. The paragraph "One thing works differently" stays as submitted (Noah, 2026-12-30): in 0.8.0 Bring Windows to the Desktop
+is on for everyone, also for someone who used Sill before.
 
 ```text
-Hello! I am really excited to share this update. It’s a big one, so here’s what I’d try first.
+Hello! I am really excited to share this update. It’s a big one!
+
+• Tip Jar: Sill is free, and every feature is for everyone. If you’d like to support it, you can now leave a tip in Settings › About and Help. It isn’t available in the EU yet. Thank you!
 
 • Camera and microphone (beta): your iPhone or iPad can be your Mac’s camera and microphone. Pick Sill Camera or Sill Microphone in an app on your Mac. They only run while an app is using them.
 
@@ -699,6 +702,61 @@ One thing works differently: a window you pick now comes to the Desktop you’re
 Most of this needs the newest Sill for Mac, free from getsill.app. Thank you so much to everyone who contributed code, tested it and told me what was broken!
 ```
 
+### What to Test (TestFlight, 4,000 characters at most)
+
+0.8.0 (4677)'s, as TestFlight has it since 2026-12-30 (3,508 characters), for the public beta. The third paragraph, on picking a
+window, was added that day; the rest is from 2026-12-28.
+
+```text
+Hello, and thank you so much for testing! This is a really big one, and most of it needs the Mac app that goes with it: https://github.com/Saffsanity/sill/releases/tag/nightly
+
+You don't have to try everything. Pick one or two, and tell me what happened.
+
+One thing works differently: a window you pick now comes to the Desktop you're looking at and fills it. If you liked it the old way, turn off Bring Windows to the Desktop in Settings › Picture and Display.
+
+1. Camera and microphone. In Sill for Mac's Settings › Streaming, turn on both and set them up. On your device, turn on Share Camera and Share Microphone in Settings › Sound, Camera and Microphone. Then pick Sill Camera and Sill Microphone in a call.
+Tell me if there's no picture, the picture freezes, or nobody can hear you.
+
+2. Unlock. Turn on Let devices unlock this Mac in the Mac's Settings › Devices, then Unlock in Settings › Connection and Security. Lock your Mac and tap Unlock.
+Tell me if Face ID works but your Mac stays locked.
+
+3. A game. In the Mac's Settings › Streaming, turn on Use iPhone and iPad controllers. Then connect a controller to your device, or turn on the Touch Controller in Settings › Game Controllers. Steam should work with Steam Input on or off.
+Tell me if the game sees no controller, sees two, or a button stays held down.
+
+4. The Sill Folder. Turn it on in both apps, and change a file on each side. Please only use files you have a copy of.
+Tell me if a change doesn't come over, or a file goes missing.
+
+5. HDR, on an iPhone or iPad with an HDR screen. In Settings › Picture and Display, turn on Virtual Desktop and set Color to HDR. Tap Desktop until you're on the Virtual Desktop, and play an HDR video.
+Tell me if it looks gray or washed out, or nothing gets brighter.
+
+6. Widgets. Add one, set it to an app, and tap it with Sill closed.
+Tell me if you end up on the Desktop instead of in the app.
+
+7. Live Activities, on iOS 26 or later. Send a big file and leave Sill.
+Tell me if there's no card on the Lock Screen, or the file never gets there.
+
+8. Native Touch, with macOS 27.3 or later. Pick it in Settings › Touch and Trackpad, then tap and pinch in a few apps.
+Tell me which apps ignore it, and if taps ever do nothing. I know it can stop after a tap in a window's title bar, so I'd really like to know if it happens anywhere else.
+
+9. The setup. Run it from Settings › About and Help › Set Up Sill Again.
+Tell me if something is cut off, or a choice doesn't stick.
+
+10. The Laptop Keyboard, on an iPhone Duo folded like a laptop or an iPad held upright. Turn it on in Settings › Keyboard and Dictation, and type for a while. Swipe to Type is there, too, only in English for now.
+Tell me if a key is hard to hit, or your palm moves the pointer.
+
+11. Your own key row, in Settings › Bar and Keys. Move a key, pin one, try a preset.
+Tell me if a key does nothing, or isn't where you put it.
+
+12. Your language. If your device is in Japanese, Chinese, German, French, Spanish, Korean or Brazilian Portuguese, Sill is too. Let me know if anything sounds off.
+
+What I already know about:
+• iPhone Duo: letters can flash at the top as the keyboard comes up.
+• The picture can go black when your Mac's sound starts. If ChatGPT for Mac is open, turn off its Audio visualizer.
+• Some words are still in English.
+
+And if something you use every day got worse, I really want to know! Send feedback here in TestFlight or write to support@getsill.app, and tell me which Mac and which iPhone or iPad you have.
+```
+
 ### If a part isn't in the build
 
 The blocks are written for a build with everything. For each part that is left out, take out its words, then measure again
@@ -706,8 +764,8 @@ The blocks are written for a build with everything. For each part that is left o
 
 | Left out | What's New | Description | Review notes | Section 4, the site |
 |---|---|---|---|---|
-| Tip Jar (#759) altogether | nothing | the two links at the end | the TIP JAR paragraph; put "no purchases" after "No account" | the Tip Jar item; site/privacy.html's `Tip Jar` block |
-| Tip Jar in, its products not submitted (agreement not Active) | nothing | the two links at the end | the TIP JAR paragraph becomes the short one below | nothing |
+| Tip Jar (#759) altogether | its paragraph | the two links at the end | the TIP JAR paragraph; put "no purchases" after "No account" | the Tip Jar item; site/privacy.html's `Tip Jar` block |
+| Tip Jar in, its products not submitted (agreement not Active) | its paragraph | the two links at the end | the TIP JAR paragraph becomes the short one below | nothing |
 | Autocorrect and Suggestions (#774) | its paragraph | nothing | nothing | nothing |
 | Laptop Keyboard on an iPad (#780) | "and on an iPad held upright" | the same words | nothing | nothing |
 | The Mac's sound in a call after leaving (#782) | nothing | nothing | ", with the Mac's sound," | nothing |
@@ -776,7 +834,7 @@ Sill is a remote desktop for the user's own Mac: the whole desktop or any window
 No account, no ads, no analytics, no servers: the app talks only to the user's own Mac over TLS 1.3. No Network Extension: "VPN" appears only because a user may reach their Mac through a VPN they already run.
 
 WHAT YOU NEED
-A Mac (macOS 14 or later) on the same Wi-Fi with the free Sill for Mac 0.8.0: {MAC-DOWNLOAD} (Developer ID, notarized).
+A Mac (macOS 14 or later) on the same Wi-Fi with the free Sill for Mac 0.8.0: https://github.com/Saffsanity/sill/releases/tag/nightly (the .dmg there; Developer ID, notarized; public on release day).
 NO MAC? Only the setup and the list of Macs work without one. The attached video, from a physical device, shows the rest.
 
 SET UP
@@ -811,18 +869,16 @@ ALSO NEW: widgets, a Control Center button, own keys, Laptop Keyboard, HDR, nine
 TIP JAR: Device > About and Help. Optional tips to the developer; they unlock nothing. One-time: consumables. Monthly: an auto-renewable subscription for the ongoing updates. An "Are You Sure?" page comes before Apple's sheet. Not offered in the EU: please use an account from another country, such as the US. They may be off sale while you review them; the sandbox returns them all the same.
 ```
 
-0.8.0's notes are 3,715 bytes, all ASCII, with the placeholder in them. Written anew from 0.7.0's: a paragraph for each
+0.8.0's notes, as submitted, are 3,795 bytes, all ASCII. Written anew from 0.7.0's: a paragraph for each
 permission and each thing a reviewer may question, with where to turn it on, in place of the longer PURPOSE, REGIONS, REGULATED and
 REMOTE ACCESS paragraphs, whose answers stay in short. They say what a reviewer without a Mac can see: Settings opens only while a
 Mac is connected, so without one there is the setup and the list of Macs, and the video has to show the rest (section 8).
 
-`{MAC-DOWNLOAD}`, one of two, and room for either:
-
-- `https://getsill.app/download`, if Sill for Mac 0.8.0 is published before the submission, as 0.7.0's was. The simplest, and what these
-  notes say: "Sill for Mac 0.8.0".
-- `https://github.com/Saffsanity/sill/releases/tag/nightly`, if the Mac app should come out on the same day as the App Store's: the
-  nightly of the same commit. The page says of itself that it can break, and it is replaced every night, so pause the nightlies
-  (the variable `SILL_NIGHTLY`) until App Review is done.
+**Where the reviewer gets Sill for Mac.** 0.8.0's notes link the nightly, `https://github.com/Saffsanity/sill/releases/tag/nightly`,
+because Sill for Mac 0.8.0 comes out on release day with the App Store's (Noah, 2026-12-29). That page says of itself that it can
+break, and a new nightly takes its place whenever main has moved: on 2026-12-30 it holds 0.8.0 (4684). So until App Review is done
+nothing goes into main that a reviewer shouldn't meet, or the nightlies are paused (the variable `SILL_NIGHTLY`). The other way, as with
+0.7.0: Sill for Mac published before the submission, and `https://getsill.app/download` in the notes.
 
 **Guideline 2.5.14** ("provide a clear visual and/or audible indication when recording … any use of the
 device camera, microphone"). Sill's own microphone and camera signs were taken out on 2026-12-23 (Noah:
@@ -932,8 +988,8 @@ the Mac; Picture in Picture sends nothing new, it keeps the same connection runn
 
 ## 8. Demo video
 
-For 0.8.0 the attachment has to be filmed again: Settings looks different, and the notes speak
-of things the earlier recording does not show, and promise a reviewer without a Mac that it shows them. On a physical
+For 0.8.0 the attachment was filmed again: Settings looks different, and the notes speak
+of things the earlier recording does not show, and promise a reviewer without a Mac that it shows them. What it was to show, on a physical
 device: launch, the setup, pairing with the camera, a window, Settings and its menus; then Share Camera with Sill Camera chosen in FaceTime on the Mac and iOS's
 green dot in view; Share Microphone and the orange dot; a locked Mac unlocked with Face ID; a controller or
 the Touch Controller in a game; a file from the Mac; Native Touch; the Tip Jar up to Apple's sheet, if its
@@ -1272,7 +1328,12 @@ Safe:
   Settings › Devices (the Mac), and an ask from the Mac itself (the simulator)
   gets no window by itself (`DoorPolicy.ask`).
 
-- For 0.8.0 (2026-12-28), counted by `Scripts/release-rehearsal.sh` (#792) on each block without its last newline: description
+- For 0.8.0 as submitted (2026-12-30): each block compared with what App Store Connect returned. The description, the keywords and the
+  promotional text were the same to the letter. What's New here had another first line ("It’s a big one, so here’s what I’d try
+  first.") and no Tip Jar paragraph; the review notes had `{MAC-DOWNLOAD}` where the nightly's address and "(the .dmg there; …
+  public on release day)" are. Without their last newline: What's New 3,657 of 4,000 characters, review notes 3,795 of 4,000 bytes, all
+  ASCII, What to Test 3,508 of 4,000 characters; description 3,974, keywords 97 and promotional text 164, as before.
+- For 0.8.0 (2026-12-28, before the submission), counted by `Scripts/release-rehearsal.sh` (#792) on each block without its last newline: description
   3,974 of 4,000 characters; What's New 3,498; review notes 3,715 bytes of 4,000 with `{MAC-DOWNLOAD}` in them, all ASCII;
   keywords 97 bytes of 100; promotional text 164. Each claim read against the code at wave-5-check 3672f8d0e and against the
   open drafts named in "If a part isn't in the build". Not tried on a device by anybody: Laptop Keyboard on an iPad, Autocorrect
