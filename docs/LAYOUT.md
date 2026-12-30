@@ -691,7 +691,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   WindowRestore's reads and writes through Accessibility; `perform`, a window's
   lights (kind 15), each element with a timeout, Close's button 1 s, and what
   came of it, `CommandOutcome`: done, refused or no answer in time, its words
-  per action), `WindowRestore` (a
+  per action), `WindowViewports` (2026-12-30: whose panel the streamed window is sized to, and whose once that device leaves; pure,
+  `Tests/checks/window-viewports`), `WindowRestore` (a
   window Sill sized for a device goes back when it stops streaming: each fit's
   record and `movedSince`, the decision at the stop, the sequences that fit a
   window and put it back over `WindowRestore.Access` (`fit`, `stop`,
