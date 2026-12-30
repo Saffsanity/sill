@@ -1,6 +1,7 @@
 """Mutants of StagePlacementWait.swift (Sources/SillHost, PR #497): each changes it in one place, is compiled with the
 check (main.swift) and must make it fail (a precondition stops it). A mutant that does not compile is not counted as
-caught. usage: mutants.py"""
+caught. The wiring's (WIRING) change StreamCoordinator.swift, which the check reads as text, and are put back after.
+usage: mutants.py"""
 import os, subprocess, sys
 SP = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(SP, "..", "..", ".."))   # the repository
@@ -28,16 +29,57 @@ MUTANTS = [
     ("C3 a window already on the stage moved again", "for _ in 0..<2 where !inside(live) {", "for _ in 0..<2 {"),
     # The hold on a window's choice (`StageSelectionHold`)
     ("H1 the owner ignored", "self.window == window && self.owner == owner", "self.window == window"),
-    ("H2 a restored window held off the stage", "        if case .moveRefused = reason { return true }\n        return false\n",
-     "        return true\n"),
+    ("H2 a restored window held off the stage", "        case .restored: return false\n", "        case .restored: return true\n"),
     ("H3 a restored window never fitted again", "case .restored(let fit): return fit.map { StagePlacementWait.sameSize($0, size) } == true",
      "case .restored: return true"),
-    ("H4 a refused move never fitted", "        case .moveRefused: return false\n        case .restored(let fit)",
-     "        case .moveRefused: return true\n        case .restored(let fit)"),
+    ("H4 a refused move never fitted", "        case .moveRefused: return false\n        case .takenBack: return true\n",
+     "        case .moveRefused: return true\n        case .takenBack: return true\n"),
     ("H5 a fit ends a refused move's hold", "var endsWithFit: Bool { !blocksStaging }", "var endsWithFit: Bool { true }"),
     ("H6 a fit never ends a restored window's hold", "var endsWithFit: Bool { !blocksStaging }", "var endsWithFit: Bool { false }"),
+    # A window something else keeps taking back (`StagePull`, #714)
+    ("T1 put back without end", "        return times.count >= Self.most\n", "        return false\n"),
+    ("T2 let go at the second", "    static let most = 3\n", "    static let most = 2\n"),
+    ("T3 let go only at the fourth", "    static let most = 3\n", "    static let most = 4\n"),
+    ("T4 only a quick manager counts", "    static let within: TimeInterval = 60\n", "    static let within: TimeInterval = 10\n"),
+    ("T5 one now and then adds up", "        times = times.filter { now - $0 <= Self.within } + [now]\n", "        times += [now]\n"),
+    ("T6 a minute to the second is too long", "now - $0 <= Self.within", "now - $0 < Self.within"),
+    ("T7 two windows counted as one", "        if window != self.window || owner != self.owner { times = [] }\n", ""),
+    ("T8 a reused window number counted on", "        if window != self.window || owner != self.owner { times = [] }\n",
+     "        if window != self.window { times = [] }\n"),
+    ("T9 let go, and put back on the stage", "        case .moveRefused, .takenBack: return true\n        case .restored: return false\n",
+     "        case .moveRefused: return true\n        case .restored, .takenBack: return false\n"),
+    ("T10 let go, and sized all the same", "        case .takenBack: return true\n        case .restored(let fit)", "        case .takenBack: return false\n        case .restored(let fit)"),
+    ("T11 any new size is a taking back", "        !StagePlacementWait.sameSize(from, fitted) && StagePlacementWait.sameSize(from, now)\n",
+     "        !StagePlacementWait.sameSize(from, fitted) && !StagePlacementWait.sameSize(fitted, now)\n"),
+    ("T12 a fit that changed nothing counts", "        !StagePlacementWait.sameSize(from, fitted) && StagePlacementWait.sameSize(from, now)\n",
+     "        StagePlacementWait.sameSize(from, now)\n"),
+]
+COORD = os.path.join(ROOT, "Sources/SillHost/StreamCoordinator.swift")
+WIRING = [
+    ("C1w off Sill's display, not counted", "if stage.windowLeftDisplay { takenBack(id); await select(active); return }", "if stage.windowLeftDisplay { await select(active); return }"),
+    ("C2w sized back in place, not counted", "?.size ?? scw.frame.size) { takenBack(id) }", "?.size ?? scw.frame.size) {}"),
+    ("C3w the fit's sizes not noted", "        defer { fitFrom = (window.windowID, from, fit.after.size) }\n", ""),
+    ("C4w let go in words only", "        stageHold = StageSelectionHold(window: id, owner: owner, reason: .takenBack)\n", ""),
+    ("C5w a pick does not count anew", "{ stageHold = nil; stagePull = StagePull(); fitFrom = nil }", "{ stageHold = nil }"),
+    ("C6w let go and left on Sill's display", "            if letGo {\n                await stage.releaseHome()\n", "            if letGo {\n"),
+    ("C7w home behind other windows", "if comeForward || letGo, !shuttingDown, acts", "if comeForward, !shuttingDown, acts"),
 ]
 caught = 0
+exe = os.path.join(OUT, "wiring")
+subprocess.run(["swiftc", "-O", SRC, os.path.join(SP, "main.swift"), "-o", exe], check=True)
+if subprocess.run([exe], capture_output=True, cwd=ROOT, timeout=120).returncode != 0:
+    print("the check fails without a mutant, so none is judged"); sys.exit(1)
+coord = open(COORD).read()
+for name, old, new in WIRING:
+    if coord.count(old) != 1:
+        print(f"{name}: NOT APPLIED (pattern found {coord.count(old)} times)"); continue
+    try:
+        open(COORD, "w").write(coord.replace(old, new, 1))
+        code = subprocess.run([exe], capture_output=True, cwd=ROOT, timeout=120).returncode
+    finally:
+        open(COORD, "w").write(coord)
+    caught += code != 0
+    print(f"{name}: {'caught' if code != 0 else 'NOT CAUGHT'}")
 for name, old, new in MUTANTS:
     if orig.count(old) != 1:
         print(f"{name}: NOT APPLIED (pattern found {orig.count(old)} times)"); continue
@@ -49,7 +91,7 @@ for name, old, new in MUTANTS:
     if b.returncode != 0:
         print(f"{name}: did not compile: {b.stderr.strip().splitlines()[0] if b.stderr.strip() else ''}"); continue
     try:
-        r = subprocess.run([exe], capture_output=True, text=True, timeout=120)
+        r = subprocess.run([exe], capture_output=True, text=True, cwd=ROOT, timeout=120)
         code = r.returncode
         why = (r.stderr.strip().splitlines() or [f"exit {code}"])[-1][:120]
     except subprocess.TimeoutExpired:
@@ -60,5 +102,6 @@ for name, old, new in MUTANTS:
     else:
         print(f"{name}: NOT CAUGHT")
 if os.path.exists(os.path.join(OUT, "StagePlacementWait.swift")): os.remove(os.path.join(OUT, "StagePlacementWait.swift"))
-print(f"{caught} of {len(MUTANTS)} mutants caught")
-sys.exit(0 if caught == len(MUTANTS) else 1)
+total = len(MUTANTS) + len(WIRING)
+print(f"{caught} of {total} mutants caught")
+sys.exit(0 if caught == total else 1)
