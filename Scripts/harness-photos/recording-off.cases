@@ -3,7 +3,7 @@
 #   Scripts/harness-photos.sh Scripts/harness-photos/recording-off.cases --device iphone --sheet
 up            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillLinkLine recordingoff
 side          -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillLinkLine recordingoff
-up-de         -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillLinkLine recordingoff -AppleLanguages (de)
-up-ja         -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillLinkLine recordingoff -AppleLanguages (ja)
-up-large      -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillLinkLine recordingoff -AppleLanguages (de) -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
+up-de         -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillLinkLine recordingoff -AppleLanguages '(de)'
+up-ja         -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillLinkLine recordingoff -AppleLanguages '(ja)'
+up-large      -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillLinkLine recordingoff -AppleLanguages '(de)' -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
 up-settings   -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillLinkLine recordingoff -SillSettings 1
