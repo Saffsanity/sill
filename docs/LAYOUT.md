@@ -2590,7 +2590,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   while frames or touches come, the ticks and the counts, one per `HEVCDisplayView`, found by window for a coast's steps;
   A002/F002), `FrameTest` (DEBUG, `-SillFrameTest`: what this device's own screen shows of 120 frames a second, no Mac and
   no network in it; A003/F003),
-  `LatencyMath` (the two clocks, a run's pictures and taps as figures and words; pure, `Tests/checks/latency`; the Connection Test reads
+  `LatencyMath` (the two clocks, the age of a session's frames (`FrameAges`, in every build), a run's pictures and taps as figures and words; pure, `Tests/checks/latency`; the Connection Test reads
   the Mac's clock by it; A006/F006), `PictureLook` (which picture iOS's layer shows at each refresh, and its brightness, for the
   latency test and the Connection Test; A0C7/F0C7), `ConnectionTester` (the device's run of a Connection Test, its last result, what
   the network queue hands it, this device's own link; A0C8/F0C8), `ConnectionTestPage` (its two pages in Settings; A0C9/F0C9), `LatencyTest` (DEBUG, `-SillLatency`: the test in a session, its hooks and its panel; A007/F007),

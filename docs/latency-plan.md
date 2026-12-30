@@ -16,7 +16,7 @@ screen shows. **No figure of a real device is in here yet**: the first run is No
      (`displayedPixelBuffer`, which answered on Noah's Duo on 2026-12-22).
    - **Sill's renderer** (Picture Smoothing's): each drawable's own time on the screen (`presentedTime`), and with it every part:
      which frame a picture came in, when that arrived and when it was decoded.
-3. **The two clocks.** Sill did *not* have their distance: "frame age" takes the two clocks as set alike, and a pong only repeats the
+3. **The two clocks.** Sill did *not* have their distance: "frame age" took the two clocks as set alike (until 2026-12-30), and a pong only repeats the
    device's own time. So: each message carries the Mac's time as it leaves; the quickest of ten seconds' small ones is their distance plus
    the way here, and half the quickest ping's round trip is taken for that way (`LatencyMath.Clock`). No change on the wire or the Mac.
 4. **A tap.** A click in the window counts in the code. The device knows when iOS sampled the finger (`UITouch.timestamp`), the code says how

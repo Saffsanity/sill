@@ -53,7 +53,7 @@ Every figure is measured; one that is not known is left out of its row, never sh
 | | repeated (of them the Mac skipped), longest, held, Even Motion N ms | how evenly the frames filled the screen's refreshes in the second (`FramePace.Even`, docs/frame-pacing-plan.md); left out of a second in which the picture did not run at the screen's rate; the last minute's repeats in its row; with Even Motion on, its lead (`FramePace.Lead`) |
 | | arriving to shown, worst; decoding | with Picture Smoothing alone, whose renderer knows both: from the frame's last byte to the screen's own word that it shows it (`MTLDrawable.presentedTime`), and to its decoding |
 | | Mbps, target | the picture's bytes in the second (a counter on the network queue); kind 16's running stream `mbps`; "(Quality asks 300, the cable carries less)" from kind 58's `askedMbps` |
-| | frame age, worst | `linkStats.frameAge` (as before) |
+| | frame age, worst | `linkStats.frameAge`: from leaving the Mac's encoder to arriving here, the two clocks' distance taken out since 2026-12-30 (`LatencyMath.FrameAges`) |
 | | last minute: dropped, overtaken, waited for a keyframe, keyframes | the renderer's dropped count; frames a newer one overtook before the screen's next refresh (FrameClock); frames the display view threw away waiting for a keyframe (a counter); keyframes that came (a counter); summed over the last 60 seconds |
 | | keyframes asked for | kind 44s this device sent this session (a counter) |
 | | the graph | the last 60 seconds' fps arriving |
