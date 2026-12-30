@@ -183,6 +183,12 @@ extension FramePace {
         static let short = 6
         static let window = 4
         static let raises = 2
+        /// One such half refresh is let go again once so many frames running, each given a refresh of its own, have lost none: 30
+        /// seconds of motion at 120. What lost the frames may have been one bad spell, and until 2026-12-30 its delay stayed for as
+        /// long as the size and the warmth did. Where `needs` frames are lost in `window` seconds before so many more have come, it
+        /// was needed: it is back, and is not let go again before twice as many, then four times.
+        static let calmFrames = 3600
+        static let needs = 3
 
         /// The typical time from a frame's arriving to its being decoded, in seconds; nil: not measured.
         private(set) var decode: Double?
@@ -191,6 +197,10 @@ extension FramePace {
         private var lost = 0
         private var seconds = 0
         private var sharedBefore = 0
+        /// Frames running that lost none, how many it takes, and whether half a refresh was let go that many have not yet proved.
+        private var good = 0
+        private var needed = Self.calmFrames
+        private var tried = false
 
         init() {}
 
@@ -212,11 +222,24 @@ extension FramePace {
 
         /// The end of a second in which the cushion gave the frames their refreshes: iOS never showed `lost` of them, and `shared`
         /// had no refresh of their own (a burst after a stall). iOS's count comes a second late, so the second before's count too.
-        mutating func second(lost n: Int, shared: Int) {
-            lost += max(0, n - shared - sharedBefore)
+        /// `paced`: the frames it held to a refresh; one that went at once says nothing of the lead.
+        mutating func second(lost n: Int, shared: Int, paced: Int) {
+            let own = max(0, n - shared - sharedBefore)
+            lost += own
             sharedBefore = shared
             seconds += 1
-            if lost >= Self.short { extra = min(Self.raises, extra + 1) } else if seconds < Self.window { return }
+            good = own > 0 ? 0 : good + paced
+            if good >= needed {
+                if tried { needed = Self.calmFrames }
+                tried = extra > 0
+                extra = max(0, extra - 1)
+                good = 0
+            }
+            if lost >= (tried ? Self.needs : Self.short) {
+                extra = min(Self.raises, extra + 1)
+                if tried { needed *= 2 }
+                tried = false
+            } else if seconds < Self.window { return }
             lost = 0
             seconds = 0
         }

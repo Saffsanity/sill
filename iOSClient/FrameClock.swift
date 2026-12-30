@@ -39,6 +39,8 @@ final class FrameClock {
     private var period: Double?
     /// The cushion gave out refreshes in this second, and in the one before.
     private var turned = (now: false, before: false)
+    /// The frames of this second it held to a refresh; those that go at once are not among them.
+    private var paced = 0
     /// When this size's decoding was last timed by a decoder of its own (DecodeTimer); nil: not yet, or the device's warmth changed.
     private var timedAt: Double?
     /// Sill's renderer's frames not on the screen yet: when each arrived, the Mac's stamp, and whether it was held.
@@ -223,7 +225,9 @@ final class FrameClock {
         lock.lock(); defer { lock.unlock() }
         guard asking, let grid = running(at: t) else { return nil }
         turned.now = true
-        return cushion.turn(arrived: t, grid: grid, lead: fixedLead ?? pace.value(interval: grid.interval), period: period)
+        let turn = cushion.turn(arrived: t, grid: grid, lead: fixedLead ?? pace.value(interval: grid.interval), period: period)
+        if !turn.once { paced += 1 }
+        return turn
     }
 
     /// The screen's refreshes are known at `t`: iOS's layer is then given each frame's time, with which alone it counts one it
@@ -307,10 +311,11 @@ final class FrameClock {
         if second.own {
             if let decode = second.decode { pace.measured(decode.typical / 1000) }
         } else if turned.now, turned.before, let lost = second.dropped {
-            pace.second(lost: lost, shared: second.even?.unseen ?? 0)
+            pace.second(lost: lost, shared: second.even?.unseen ?? 0, paced: paced)
         }
         if turned.now, let grid { second.lead = FramePace.Spread.tenth((fixedLead ?? pace.value(interval: grid.interval)) * 1000) }
         turned = (false, turned.now)
+        paced = 0
         return second
     }
 
