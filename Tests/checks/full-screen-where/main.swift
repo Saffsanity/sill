@@ -1,7 +1,7 @@
 // Full Screen from a device goes to the display it is shown (Noah, 2026-12-24; the host's FullScreenWhere): which way, the
 // move and the full screen over a stand-in Mac, nothing half done, the Virtual Desktop's home, the lines, a test host's said
 // apps, then 20,000 random windows against the rules' sentences; and the coordinator read as text. Compiled with
-// DesktopBring.swift, VirtualDesktopApps.swift, DesktopWindowLedger.swift and WindowRestore.swift (run.sh).
+// DesktopBring.swift, VirtualDesktopApps.swift, DesktopWindowLedger.swift, WindowPairs.swift and WindowRestore.swift (run.sh).
 import CoreGraphics
 import Foundation
 

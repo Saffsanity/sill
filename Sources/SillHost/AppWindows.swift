@@ -13,11 +13,8 @@ extension WindowSizer {
         let element: AXUIElement?
     }
 
-    /// How far apart the window server's frame and Accessibility's may be and still be one window (WindowSizer's own 4).
-    nonisolated private static let appFrameTolerance: CGFloat = 4
-
     /// The app `pid`'s windows on screen of the normal layer, front to back as the window server orders them, each matched
-    /// once to its Accessibility window by its frame (as the stage finds a stranger), with what that says: the app's main
+    /// to its own Accessibility window by its frame and title (DesktopBring.own), with what that says: the app's main
     /// window, a standard window (AXStandardWindow: not a panel, sheet, dialog or splash), in full screen. A window with no
     /// Accessibility window to match, or none at all without Accessibility, is not standard: Sill cannot move it.
     ///
@@ -36,28 +33,31 @@ extension WindowSizer {
         let candidates = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success
             ? (value as? [AXUIElement] ?? []) : []
         for c in candidates { AXUIElementSetMessagingTimeout(c, 0.5) }
-        let framed = candidates.compactMap { c in frame(of: c).map { (element: c, frame: $0) } }
-        var out: [AppWindow] = []
+        // One in the Dock still says the frame it had: after the others, so no window on a screen is taken for it.
+        let docked = hidden ? [] : candidates.filter { flag($0, kAXMinimizedAttribute) }
+        let theirs = (candidates.filter { !docked.contains($0) } + docked).compactMap { c in
+            frame(of: c).map { (element: c, seen: WindowPairs.Seen(frame: $0, title: text(c, kAXTitleAttribute) ?? "")) }
+        }
+        var listed: [(id: CGWindowID, seen: WindowPairs.Seen)] = []
         for info in list {   // front to back
             guard (info[kCGWindowOwnerPID as String] as? pid_t) == pid, (info[kCGWindowLayer as String] as? Int) == 0,
                   (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
                   let id = info[kCGWindowNumber as String] as? CGWindowID,
                   let b = info[kCGWindowBounds as String] as? NSDictionary,
                   let rect = CGRect(dictionaryRepresentation: b as CFDictionary) else { continue }
-            let element = framed.first { f in
-                abs(f.frame.minX - rect.minX) <= appFrameTolerance && abs(f.frame.minY - rect.minY) <= appFrameTolerance
-                    && abs(f.frame.width - rect.width) <= appFrameTolerance && abs(f.frame.height - rect.height) <= appFrameTolerance
-            }?.element
-            var w = VirtualDesktopApps.Window(id: id, frame: rect, standard: false)
+            listed.append((id, WindowPairs.Seen(frame: rect, title: info[kCGWindowName as String] as? String ?? "")))
+        }
+        return zip(listed, DesktopBring.own(listed.map(\.seen), among: theirs.map(\.seen))).map { l, at in
+            let element = at.map { theirs[$0].element }
+            var w = VirtualDesktopApps.Window(id: l.id, frame: l.seen.frame, standard: false)
             if let element {
                 w.main = flag(element, kAXMainAttribute)
                 w.standard = hidden ? has(element, kAXMinimizeButtonAttribute) && !flag(element, kAXMinimizedAttribute)
                                     : text(element, kAXSubroleAttribute) == kAXStandardWindowSubrole
                 w.fullScreen = isFullScreen(element)
             }
-            out.append(AppWindow(window: w, element: element))
+            return AppWindow(window: w, element: element)
         }
-        return out
     }
 
     /// Bring Windows to the Desktop (DesktopBring): one of the app `pid`'s minimized standard windows back from the Dock, its
