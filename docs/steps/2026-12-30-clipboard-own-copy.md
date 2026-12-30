@@ -20,7 +20,7 @@ In front nothing changes: the newest copy wins.
   the write lands; and where iOS did refuse, Sill noted the count as the Mac's copy and never offered the person's own to the Mac at the
   return (`landed` ends that).
 
-**Verified.** `clipboard`: 4,319 checks, 15 of them new with 3,000 random stays away, and `rules.py`, that the app asks before it writes. The iOS
+**Verified.** `clipboard`: 4,319 checks, 11 of them new with 3,000 random stays away, and `rules.py`, that the app asks before it writes. The iOS
 file type-checks, Debug and release.
 **Not verified.** Nothing ran on a device. To try: Share Clipboard on, a call on the Mac with the phone's microphone, leave Sill, copy a word in
 Notes, copy another on the Mac, paste in Notes.
