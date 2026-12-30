@@ -10,6 +10,8 @@ ISO = "Sources/StreamProtocol/ISOKeys.swift"
 LANG = "Sources/StreamProtocol/LanguageKeys.swift"
 UP = "        } else {\n            down[usage] = nil\n            flags = heldFlags\n        }\n"
 MOD = "            down[usage] = isDown ? device : nil\n            flags = heldFlags\n"
+# The line of `commanded` before the two it shares with its neighbours in KeyChords.swift: its own, so what follows it is too.
+COMMANDED = "let press = began(usage, modifiers: modifiers, typing: .text) else { return [] }\n"
 MUTANTS = [
     # A key's up
     ("a key's up carries the device's modifiers (the Spotlight key's stuck command)", STROKES, UP, UP.replace("flags = heldFlags", "flags = said")),
@@ -222,8 +224,10 @@ MUTANTS = [
     ("the command sends while the press holds the key down", CHORDS,
      "guard !down.contains(usage), let press = began(usage, modifiers: modifiers, typing: .text) else { return [] }",
      "guard let press = began(usage, modifiers: modifiers, typing: .text) else { return [] }"),
-    ("the command's key goes down without its up", CHORDS, "return [press] + (ended(usage).map { [$0] } ?? [])", "return [press]"),
-    ("the command's time forgotten", CHORDS, "        commandedAt[usage] = time\n", ""),
+    ("the command's key goes down without its up", CHORDS,
+     COMMANDED + "        commandedAt[usage] = time\n        return [press] + (ended(usage).map { [$0] } ?? [])",
+     COMMANDED + "        commandedAt[usage] = time\n        return [press]"),
+    ("the command's time forgotten", CHORDS, COMMANDED + "        commandedAt[usage] = time\n", COMMANDED),
     ("a swallowed press not remembered", CHORDS, "            swallowed.insert(usage)\n            return .swallow", "            return .swallow"),
     ("a swallowed press's up to the text system", CHORDS, "        if swallowed.remove(usage) != nil { return .swallow }\n", ""),
     ("a swallowed press's up swallowed for ever", CHORDS, "if swallowed.remove(usage) != nil { return .swallow }",
@@ -427,6 +431,15 @@ MUTANTS = [
      'static let menusTakenOut: [String] = ["com.apple.menu.find"]', 'static let menusTakenOut: [String] = []'),
     ("the wrong menu taken out (Edit, with Copy, Paste and Undo)", CHORDS,
      'static let menusTakenOut: [String] = ["com.apple.menu.find"]', 'static let menusTakenOut: [String] = ["com.apple.menu.edit"]'),
+    # iPadOS's Find actions, which its keyboard makes of ⌘F, ⌥⌘F, ⌘G and ⇧⌘G (#503)
+    ("⌘F left to whoever finds above the picture (as before)", CHORDS, '        "find:": (0x09, .command), "findAndReplace:"', '        "findAndReplace:"'),
+    ("⌥⌘F goes as ⌘F", CHORDS, '"findAndReplace:": (0x09, [.command, .option])', '"findAndReplace:": (0x09, .command)'),
+    ("⌘G left to whoever finds above the picture", CHORDS, '"findNext:": (0x0A, .command), ', ''),
+    ("⇧⌘G goes as ⌘G", CHORDS, '"findPrevious:": (0x0A, [.command, .shift])', '"findPrevious:": (0x0A, .command)'),
+    ("a Find action after its press sends the shortcut again", CHORDS,
+     "guard let usage = Self.findActions[action]?.usage, !down.contains(usage) else", "guard let usage = Self.findActions[action]?.usage else"),
+    ("a press handed over beside its Find action goes too", CHORDS,
+     "        commandedAt[usage] = time\n        return KeyChord.combination(usage, with: modifiers)", "        return KeyChord.combination(usage, with: modifiers)"),
 ]
 caught = 0
 for name, rel, old, new in MUTANTS:

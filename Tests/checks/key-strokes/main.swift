@@ -2660,6 +2660,53 @@ check(KeyTyping.macRepeats(keyRepeat: 3) && ISOKeys.macHasThem(keyRepeat: 3), "k
 // iPadOS's Find menu (#503: ⌘F and ⌥⌘F never reached the Mac from an iPad's hardware keyboard, ⇧⌘F did): taken out of
 // Sill's main menu (SillAppDelegate.buildMenu), and no other, so Edit's Copy, Paste and Undo stay iPadOS's as before.
 check(ForwardedKeys.menusTakenOut == ["com.apple.menu.find"], "iPadOS's Find menu, alone, taken out: \(ForwardedKeys.menusTakenOut)")
+// …and what does take them (#503, still lost in 0.8.0 without that menu). A text input holds the keyboard, and iPadOS's own
+// keyboard asks, from the first responder up, who can do the Find action ⌘F, ⌥⌘F, ⌘G or ⇧⌘G stands for; the one who can
+// gets the action and the press goes nowhere else (iOS 27.1, `_UIKeyboardStateManager handleKeyCommand:repeatOkay:options:`).
+// `finder`: something above the picture can, as on the reporter's iPad. `both`: a device that hands over the press as well.
+do {
+    struct FindKey { let action: String, usage: UInt16, held: [UInt16], flags: UInt64, character: String }
+    let keys = [FindKey(action: "find:", usage: 0x09, held: [uLCmd], flags: command, character: "f"),
+                FindKey(action: "findAndReplace:", usage: 0x09, held: [uLCmd, 0xE2], flags: command | option, character: "f"),
+                FindKey(action: "findNext:", usage: 0x0A, held: [uLCmd], flags: command, character: "g"),
+                FindKey(action: "findPrevious:", usage: 0x0A, held: [uLCmd, 0xE1], flags: command | shift, character: "g")]
+    /// The shortcut pressed and let go as such an iPad hands it over.
+    func strike(_ k: FindKey, finder: Bool, both: Bool = false, typing: KeyTyping = .keys) -> [InputEvent] {
+        var kb = Keyboard(); kb.typing = typing
+        var sent = k.held.flatMap { kb.press($0) }
+        let asked = ForwardedKeys.findActions[k.action]
+        if let asked { sent += kb.forwarded.found(k.action, modifiers: asked.modifiers, at: kb.time + 0.3) }
+        let taken = asked != nil || finder
+        sent += kb.press(k.usage, seen: !taken || both)     // 0.2 s after the last key: before the action was asked for
+        sent += kb.release(k.usage)
+        return sent + k.held.reversed().flatMap { kb.release($0) }
+    }
+    for k in keys {
+        for finder in [false, true] {
+            for both in [false, true] {
+                let events = strike(k, finder: finder, both: both)
+                let whole = events.filter { $0 == .combination(character: k.character, modifiers: k.flags) }
+                let keysDown = events.filter { if case .key(k.usage, true, _) = $0 { return true } else { return false } }
+                check(whole.count == 1 && keysDown.isEmpty, "\(k.action): to the Mac once (another finder \(finder), the press too \(both)): \(events)")
+                var mac = Mac(), old = OldMac(); let a = Conn()
+                mac.send(events + tap, from: a); old.send(events + tap)
+                check(mac.table & modifierBits == 0 && mac.down.isEmpty && old.table & modifierBits == 0 && old.down.isEmpty,
+                      "\(k.action): nothing left held on either Mac: \(mac.log) / \(old.log)")
+            }
+        }
+    }
+    check(Set(ForwardedKeys.findActions.keys) == Set(keys.map(\.action)), "those four actions and no other: \(ForwardedKeys.findActions.keys.sorted())")
+    // The press came first (pressesBegan had it): the action sends nothing, and the up follows its down.
+    var f = ForwardedKeys()
+    _ = f.pressed(uLCmd, modifiers: command, at: 1.0, typing: .keys)
+    let down = f.pressed(0x09, modifiers: command, at: 1.1, typing: .keys)
+    check(down == .send(key(0x09, true, command)) && f.found("find:", modifiers: .command, at: 1.2).isEmpty && f.released(0x09) == .send(key(0x09, false, command)),
+          "⌘F down through pressesBegan: the action sends nothing")
+    check(f.found("copy:", modifiers: .command, at: 1.3).isEmpty && f.found("useSelectionForFind:", modifiers: .command, at: 1.3).isEmpty, "no other action sends a key")
+    // A second ⌘F, through pressesBegan this time, is its own press.
+    _ = f.found("find:", modifiers: .command, at: 2.0)
+    check(f.pressed(0x09, modifiers: command, at: 2.5, typing: .keys) == .send(key(0x09, true, command)), "a later press of F after the action is sent")
+}
 // Who has them: a Mac whose window list says `keyRepeat` 2 or more (ISOKeys.generation); 1 (key repeat, 2026-10-29) and
 // nil (before it) do not. A device from before reads 2 as 1: the Mac repeats keys (KeyTyping.macRepeats).
 check(ISOKeys.generation == 2 && !ISOKeys.macHasThem(keyRepeat: nil) && !ISOKeys.macHasThem(keyRepeat: 0)

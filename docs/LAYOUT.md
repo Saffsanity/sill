@@ -2379,7 +2379,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   decided at the down by `KeyTyping` (`characterUsages`; a letter with Caps Lock
   on carries Shift, `carried`) and, for ⌥ with an ISO keyboard's extra key, by
   whether the Mac has them (`isoTyped`: iPadOS types it for a Mac before them), Kana and Eisu a key while the Mac
-  types and has them (`LanguageKeys`), `menusTakenOut` (iPadOS's Find menu, #503), and Esc's key command sent once beside
+  types and has them (`LanguageKeys`), `menusTakenOut` (iPadOS's Find menu, #503), `findActions` (the Find actions iPadOS makes of ⌘F, ⌥⌘F, ⌘G and ⇧⌘G, sent to the Mac by `found`), and Esc's key command sent once beside
   pressesBegan; `HeldCap`, the portrait key row's esc, tab and arrows down from
   a finger's touch to its release, so the Mac repeats them (#162); pure,
   on carries Shift, `carried`), and Esc's key command sent once beside
