@@ -54,7 +54,7 @@ M = [
     ("gone on both and still agreed on", S, "m[k] == nil { base[k] = nil; continue }", "m[k] == nil { continue }"),
     ("gone on the Mac, still on the device, and forgotten", S, "if fromMac[k] == Self.gone && d[k] == nil || fromDevice[k]", "if fromMac[k] == Self.gone || fromDevice[k]"),
     ("gone on the device, still on the Mac, and forgotten", S, "|| fromDevice[k] == Self.gone && m[k] == nil { base[k] = nil; continue }", "|| fromDevice[k] == Self.gone { base[k] = nil; continue }"),
-    ("a conflict's copy saved again reads as changed on both", S, "        for p in plan.pull { new[SyncPaths.key(p.target)] = p.sha256 }\n", ""),
+    ("a conflict's copy saved again reads as changed on both", S, "        for p in plan.pull { fromDevice[SyncPaths.key(p.target)] = p.sha256 }\n", ""),
     # Names and paths.
     ("a name not cleaned as it is", S, "        return FileNames.clean(n) == n          //", "        return !n.contains(\"/\")          //"),
     ("case twins two keys", S, "public static func key(_ name: String) -> String { name.precomposedStringWithCanonicalMapping.lowercased() }",
