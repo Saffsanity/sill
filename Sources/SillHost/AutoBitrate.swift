@@ -144,8 +144,8 @@ struct AutoBitrate: Equatable {
             good += 1
         }
         if recent.filter({ $0 }).count >= Self.down.bad { return isLate(s, load, ran: ran) }
-        if good >= Self.triedFor {
-            // It holds: what is under it is known to cross.
+        if before != nil, good >= Self.triedFor {
+            // The try holds: what is under it is known to cross.
             before = nil
             if Double(bits) >= carried { carried = .infinity }
             if Double(bits) >= failed { failed = .infinity; wait = Self.firstWait }
@@ -170,12 +170,13 @@ struct AutoBitrate: Equatable {
             if pause < Self.leastPause { pause = 0 }
         }
         defer { unsettled = Self.settles; longer = Self.settlesMore }
-        guard bits > Self.least else {
-            recent = []
-            return pause > 0 ? Move(from: bits, to: bits, why: .least, pause: pause) : nil
-        }
         if let read { carried = Self.fits(carried: read, fill: Self.nearCarried, keyframe: load.keyframe, at: Double(ran)) }
         failed = Double(ran)
+        guard bits > Self.least else {
+            recent = []
+            good = 0
+            return pause > 0 ? Move(from: bits, to: bits, why: .least, pause: pause) : nil
+        }
         var move: Move
         if let was = before {
             wait = min(Self.mostWait, wait * 2)

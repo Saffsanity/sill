@@ -57,6 +57,8 @@ MUTANTS = [
     ("AB51 another frame rate starts at the top", "bits = holds ? min(bits, new) : new", "bits = new"),
     ("AB52 another frame rate stays at the old top", "bits = holds ? min(bits, new) : new", "bits = min(bits, new)"),
     ("AB53 nothing goes first at the least", "return pause > 0 ? Move(from: bits, to: bits, why: .least, pause: pause) : nil", "return nil"),
+    ("AB68 late at the least says nothing of more", "        failed = Double(ran)\n        guard bits > Self.least else {", "        guard bits > Self.least else {"),
+    ("AB69 what failed forgotten without a try", "if before != nil, good >= Self.triedFor {", "if good >= Self.triedFor {"),
     ("AB54 a step says no hold", "        move.pause = pause\n", ""),
     ("AB55 every second a reading of five", "static let over = 5.0, needed = 0.05", "static let over = 9.0, needed = 0.05"),
     ("AB56 a wait of a moment read", "needed = 0.05", "needed = 0.01"),
