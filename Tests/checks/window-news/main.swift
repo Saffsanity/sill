@@ -106,7 +106,7 @@ check(nap.contains("while !Task.isCancelled, !passOwed {") && nap.contains("guar
 check(nap.contains("Task.sleep(for: watches ? min(left, .seconds(WindowNews.every)) : left)"), "a whole sleep while nothing is watched")
 check(nap.contains("news.reads(await Self.onScreenNow(), watched: activeWindowID, held: buttonHeld())"), "by the window that streams, and the buttons held")
 check(catalog.contains("newsQueue.async {\n                let list = CGWindowListCopyWindowInfo("), "read off the main thread")
-check(host.contains("            if Self.changesWindows(event) { catalog.expectsNews() }     // before it lands: what it changes comes after\n            deliver(event, in: rect, from: device)\n"), "a click or a key says so before it lands")
+check(host.contains("            if Self.changesWindows(event) { catalog.expectsNews() }     // before it lands: what it changes comes after\n            cursorShapes.used()\n"), "a click or a key says so before it lands")
 check(changes.contains("case .buttonDown, .buttonUp, .keyDown: return true") && changes.contains("case .text, .pointerMove, .scroll, .keyUp: return false"), "...never typed text, a move or a scroll")
 check(host.contains("            catalog.expectsNews(for: WindowNews.afterLaunch)\n"), "an app opened says so")
 

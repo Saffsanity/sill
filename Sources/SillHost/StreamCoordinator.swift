@@ -1638,9 +1638,6 @@ package final class StreamCoordinator {
             Task { @MainActor in await self.followDesktopDisplay() }
         }
         catalog.streamRepaintedAt = { [weak self] in self?.encoder?.repaintedAt }
-        catalog.buttonHeld = { [weak self] in
-            [PointerAction.leftUp, .rightUp].contains { self?.injector.isUpOfSomethingDown(.pointer($0, x: 0, y: 0)) == true }
-        }
         catalog.onThumbnail = { [weak self] id, jpeg in
             self?.server.broadcast(StreamMessage(kind: .thumbnail, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
                                                  payload: ImageBlob.encodeThumbnail(windowID: id, jpeg: jpeg)))
@@ -1648,6 +1645,9 @@ package final class StreamCoordinator {
         catalog.onNewIcon = { [weak self] id, png in
             self?.server.broadcast(StreamMessage(kind: .appIcon, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
                                                  payload: ImageBlob.encodeIcon(bundleID: id, png: png)))
+        }
+        catalog.buttonHeld = { [weak self] in
+            [PointerAction.leftUp, .rightUp].contains { self?.injector.isUpOfSomethingDown(.pointer($0, x: 0, y: 0)) == true }
         }
         capture.onStopped = { [weak self] error in
             print("Capture stopped: \(error.localizedDescription)")
@@ -3082,8 +3082,8 @@ package final class StreamCoordinator {
             await catalog.refreshWindows()      // show the result now, not at the next poll
         case .launchApp:
             guard let req = Wire.decode(LaunchApp.self, from: message.payload) else { LostInputs.count(.undecodable, from: sender); return }
-            if await refusesItself(req.bundleID, brings: false, asker: ObjectIdentifier(connection)) { return }
             catalog.expectsNews(for: WindowNews.afterLaunch)
+            if await refusesItself(req.bundleID, brings: false, asker: ObjectIdentifier(connection)) { return }
             // Open Apps on the Virtual Desktop: there, and nothing picked (VirtualDesktopApps.route), for a device without
             // Bring Windows to the Desktop alone (DesktopBring.launchRoute); else as before.
             if await launchOnVirtualDesktop(req.bundleID, asker: ObjectIdentifier(connection)) { return }
@@ -3096,6 +3096,7 @@ package final class StreamCoordinator {
         case .input:
             // It does not decode, or a release held back.
             guard let event = passed?.event else { LostInputs.count(input == nil ? .undecodable : .heldRelease, from: sender); return }
+            if Self.changesWindows(event) { catalog.expectsNews() }     // before it lands: what it changes comes after
             cursorShapes.used()
             let device = ObjectIdentifier(connection)
             guard let rect = currentSourceRect() else {
@@ -3123,7 +3124,6 @@ package final class StreamCoordinator {
                 return
             }
             notePress(event, from: device)
-            if Self.changesWindows(event) { catalog.expectsNews() }     // before it lands: what it changes comes after
             deliver(event, in: rect, from: device)
             textFocusInput(event, in: rect, from: device)
             desktopInputMayActivate(event)

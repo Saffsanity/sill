@@ -390,8 +390,6 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   look or the catalog looks again first: its display no longer active, none, no
   look, or older than two polls; the Desktop's lines and its one more try's;
   pure, `Tests/checks/catalog-look`; the black screen of 2026-10-28),
-  `WindowNews` (2026-12-30: a look before its 2 s once a device's click, key or opened app changed a window; pure,
-  `Tests/checks/window-news`),
   `CatalogWindows` (which of ScreenCaptureKit's on-screen windows it lists: an
   app's own, by owner, layer, size and process, and no helper's:
   LayerProbeParent, macOS's own interface (Stage Manager's WindowManager, the
@@ -842,7 +840,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `HostArgument` and Sill.app's `AppArgument`: what is refused, in which order, and `--help`'s text; pure,
   `Tests/checks/cli-arguments`), `VirtualDisplaySelfTest`
   (`--virtual-display-selftest`), `Stats` (1 s lines while active, 30 s
-  heartbeat when idle), `SourceChange` (the log's line each time the streamed
+  heartbeat when idle), `WindowNews` (2026-12-30: a look before its 2 s once a device's click, key or opened app changed a window; pure,
+  `Tests/checks/window-news`),
+  `SourceChange` (the log's line each time the streamed
   source changes, what it was, what it became and why, #532 for #346; written
   from `active`'s didSet with `select`'s `why:`; pure, `Tests/checks/source-change`), `LostInput` (2026-12-26: every way a device's input
   goes nowhere, its counter and its one line a session; docs/BUILD-AND-RUN.md, "Where input goes nowhere") and `LostInputs` (counts
