@@ -1535,7 +1535,9 @@ and types, `isExpensive`). Then, at every browser change and at every due time:
 - **Priority when every attempt failed:** wrong Mac, revoked, refused, VPN off here, name not found,
   not Sill, didn't answer.
 - **Pairing dials** use the link's addresses one at a time (never raced: pairing is single-use), in
-  the same order, each with the 10 s timeout. A typed pairing dials the typed address only.
+  the same order, each with the 10 s timeout and 2 s more to be ready (`RemoteDialPolicy.pairingAttempt`, 2026-12-30:
+  the timeout is TCP's alone, and an address that connects and never answers TLS held the pairing for good). A typed
+  pairing dials the typed address only.
 - **The address that wins** is saved as `lastWorked`, and the session's `lastRoute` is set.
 
 #### 7.6 The session on a remote route (`StreamClient+Remote.swift`)

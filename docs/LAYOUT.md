@@ -2714,7 +2714,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   favorites and the Macs with Direct Wireless go through it, `SavedLists` in `StreamClient+Remote`;
   `Tests/checks/stored-list`; pbxproj A712/F712),
   `RemoteDialPolicy` (pure: the dial order, a remembered address's second group,
-  what a failure means, `failed`, and `RemoteCopy`'s words), `RemoteConnector`,
+  what a failure means, `failed`, and `RemoteCopy`'s words), `RemoteConnector`
+  (a dial of those addresses; a pairing's, live on loopback, in `Tests/checks/pairing-dial`),
   `DialReport` (which way each address of a remote dial went, a VPN's tunnel or this device's own networks,
   how it ended and how long it took, #525: the line under a dial that failed, and Copy's whole report, which
   names no Mac and no address; pure, `Tests/checks/dial-report`; pbxproj A525/F525), `StreamClient+Remote`
