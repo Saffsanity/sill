@@ -184,6 +184,15 @@ if !onlyE7 {
     print("stream whose 50th frame comes back after 2.5 s: hung at \(busy.hungAt.map { String(format: "%.2f s", $0) } ?? "never"), frames kept \(busy.alive)")
     expect(busy.hungAt != nil && busy.alive.isEmpty, "busy: frames kept \(busy.alive) after they came back")
 
+    // Every frame refused at once from the 50th on: none is ever inside, so only the errors in a row tell.
+    FakeVT.reset(plan: { _, call, _, _ in call >= 50 ? .refuse(after: 0) : .returnAfter(0.005) })
+    let broken = streamThenRelease(base: 50_000, seconds: 4, settle: 0.5)
+    print("stream refused from its 50th frame on: given up on at \(broken.hungAt.map { String(format: "%.2f s", $0) } ?? "never"), frames kept \(broken.alive)")
+    expect((broken.hungAt ?? 0) > 2.2 && (broken.hungAt ?? 9) < 3.1 && broken.alive.isEmpty, "refused from its 50th frame on: given up on at \(broken.hungAt ?? -1), frames kept \(broken.alive)")
+    FakeVT.reset(plan: { _, call, _, _ in (50..<100).contains(call) ? .refuse(after: 0) : .returnAfter(0.005) })
+    let spell = streamThenRelease(base: 60_000, seconds: 4, settle: 0.5)
+    expect(spell.hungAt == nil && spell.alive.isEmpty, "a spell of 50 refusals: given up on at \(spell.hungAt ?? -1), frames kept \(spell.alive)")
+
     FakeVT.reset(plan: { _, call, _, _ in call == 1 ? .stuck : .returnAfter(0.005) })
     let stuckBefore = EncoderProbe.stuckProbes
     let wedge = probesThenSettle(8, settle: 0.5)
