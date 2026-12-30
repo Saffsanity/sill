@@ -15,5 +15,5 @@ Decisions:
 - **Nothing is held back beside a second device that looks**: its picture would stand still for the slow one's queue.
 - **A device's share under DevicePace is not reckoned**: one that is sent 60 of 120 frames has the stream softer than it needs.
 
-Verified: the pull request says, with numbers. Not: the hardware encoder with these steps in Sill itself, a device, a real network, HDR, sound beside it, two devices.
+Verified: the pull request (#888) says, with numbers; Scripts/auto-quality-check/live.py 7 of 7 on the real coordinator (Low on 1.2 Mbit/s: 14 pictures a second sent without it, 53 with it). Not: the hardware encoder with these steps in Sill itself, a device, a real network, HDR, sound beside it, two devices.
 Untested for Noah: the pull request's trial.
