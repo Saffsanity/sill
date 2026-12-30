@@ -415,7 +415,9 @@ if !onlyE7 {
     print("told while it ran: \(later(session).map { "\($0.key) \($0.value ?? -1) after \($0.calls)" }.joined(separator: ", "))")
     expect(later(session).map(\.key).allSatisfy { $0 == "AverageBitRate" }, "told something else than the average")
     expect(later(session).map { $0.value ?? -1 } == [400_000, 1_000_000, 400_000], "averages \(later(session).map { $0.value ?? -1 })")
-    expect(later(session).map(\.calls) == [10, 20, 25], "told after \(later(session).map(\.calls)) frames, not 10, 20 and 25")
+    // (A frame that finds the place taken may be replaced by the next: one fewer.)
+    let at = later(session).map(\.calls)
+    expect(at.count == 3 && zip(at, [10, 20, 25]).allSatisfy { ($1 - 2...$1).contains($0) }, "told after \(at) frames, not about 10, 20 and 25")
     expect(FakeVT.callsOf(session).dropFirst().allSatisfy { !$0.forced }, "a keyframe was asked for")
 
     // Held for 0.2 s of motion that goes on: a gap of that long, then on, no keyframe.
