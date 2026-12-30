@@ -357,7 +357,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (`judgedAfresh`); pure, `Tests/checks/link-judge`),
   `AutoBitrate` (Automatic Quality's rule for one device, and `LinkReading`, what its connection carries: down after 2 bad seconds of 3
   to what was carried, up a fifth when there is room, never over the Quality picked nor under 0.75 Mbit/s; docs/auto-bitrate-plan.md, 2026-12-30;
-  pure, `Tests/checks/auto-bitrate`, which runs it against HomePacing on made-up links),
+  pure, `Tests/checks/auto-bitrate`, which runs it against HomePacing on made-up links), `AutoBitrates` (that rule for each device of the one
+  stream, the slowest that looks deciding, and whether it runs at all: off but for a hidden setting; pure, the same check. StreamServer reads
+  the connections (`readLinks`, `onLinkSecond`), the coordinator tells the running encoder (`qualitySecond`, `HEVCEncoder.setAverage`)),
   `HostStatus` (the snapshot the app shows, pushed on events; `onChange`
   publishes the devices' settings state; `firewall`, the macOS firewall's
   verdict), `FirewallRule` (what the macOS firewall's read-only answers mean
@@ -1849,7 +1851,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `run.sh` runs `gate.py`, one synthetic test host on loopback (under a minute) and four sillclient.py devices at once:
   one that says `stats` and asks gets kind 58 about once a second (software encoder, macOS, model, no capture counted,
   only MacStats' fields), one that stops gets none a second after, one that asks without saying it and one with no hello
-  get none. `Scripts/speed-record/` (docs/steps/2026-12-28-speed-record.md): the nightly speed record on the software encoder.
+  get none. `Scripts/auto-quality-check/live.py`: Automatic Quality in the real coordinator on loopback hosts. `Scripts/speed-record/` (docs/steps/2026-12-28-speed-record.md): the nightly speed record on the software encoder.
   `run.py` measures with a synthetic test host for each quality and sillclient.py; `record.py`, pure, is its rules: what the
   output says, the table, when a number has changed, the page; `Tests/checks/speed-record`. `Scripts/connection-check/` (docs/connection-test-plan.md): `run.sh` runs `gate.py`, two synthetic test hosts on loopback,
   each under a minute, with a small device of its own: a whole Connection Test, then its rules (a device that never said it, padding

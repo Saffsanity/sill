@@ -294,6 +294,10 @@ do {
     eq(r.close(reached: 0, now: 0), 800, "the size is the last 120 pictures'")
 }
 
+// MARK: The devices of one Mac
+
+checkDevices()
+
 // MARK: On a connection: today, and with the rule
 
 struct Row { var today: (fps: Double, age: Int); var rule: (fps: Double, age: Int); var steps: [(t: Double, move: Rule.Move)]; var run: Run }

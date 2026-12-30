@@ -1,8 +1,8 @@
-"""Mutants of Sources/SillHost/AutoBitrate.swift: each changes one rule or number, is compiled with the check by build.sh and must make it fail.
+"""Mutants of Sources/SillHost/AutoBitrate.swift and AutoBitrates.swift: each changes one rule or number, is compiled with the check by build.sh and must make it fail.
 usage: mutants.py ROOT"""
 import os, subprocess, sys, tempfile
 ROOT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
-F = os.path.join(ROOT, "Sources/SillHost/AutoBitrate.swift")
+RULE, MANY = "AutoBitrate.swift", "AutoBitrates.swift"
 MUTANTS = [
     ("AB1 a least of 1 Mbit/s", "static let least = 750_000", "static let least = 1_000_000"),
     ("AB2 the device's clock believed", "return ageMs == 0 ? rttMs : min(ageMs, rttMs)", "return ageMs == 0 ? rttMs : ageMs"),
@@ -70,18 +70,36 @@ MUTANTS = [
     ("AB64 the least of the last reports", "came.compactMap { $0 }.max()]", "came.compactMap { $0 }.min()]"),
     ("AB65 a wait begins again with each message", "guard waiting <= 0 else { return }", "guard waiting <= 0 else { open = (now, reached); return }"),
 ]
+DEVICES = [
+    ("AD1 one that nobody looks at decides", "looks(id) ? rule?.bits : nil", "rule?.bits"),
+    ("AD2 the last one decides", ".reduce(top) { min($0, $1) }", ".reduce(top) { $1 }"),
+    ("AD3 the seconds of one that nobody looks at", "guard let known = rules[id], looks(id) else", "guard let known = rules[id] else"),
+    ("AD4 another Quality is the same", "$0.bitrate != new.bitrate || $0", "$0"),
+    ("AD5 another Resolution is the same", "$0.bitrate != new.bitrate || $0.captureScale != new.captureScale", "$0.bitrate != new.bitrate"),
+    ("AD6 another frame rate is another Quality", "$0.bitrate != new.bitrate || $0.captureScale != new.captureScale", "$0 != new"),
+    ("AD7 a start's seconds count", "; rules[id]??.restarted()", ""),
+    ("AD8 over what another frame rate asks for", "rules[id]??.follow(top: top); ", ""),
+    ("AD9 held back beside another device", "{ move?.pause = 0 }", "{}"),
+    ("AD10 alone, nothing is held back", "$0 != id && looks($0)", "looks($0)"),
+    ("AD11 a device that left stays", "mutating func left(_ id: ID) { rules[id] = nil }", "mutating func left(_ id: ID) { rules[id] = .some(nil) }"),
+    ("AD12 nothing streaming forgets", "guard let new else { return }", "guard let new else { quality = nil; return }"),
+    ("AD13 on for everyone", "(app && stored) ||", "app ||"),
+    ("AD14 the test's variable anywhere", "(testHost && environment[variable] == \"1\")", "environment[variable] == \"1\""),
+    ("AD15 on for every test host", "(testHost && environment[variable] == \"1\")", "testHost"),
+    ("AD16 the hidden setting for any host", "(app && stored)", "stored"),
+]
 
 
 def main():
-    src = open(F, encoding="utf-8").read()
     caught = 0
-    for name, old, new in MUTANTS:
+    for file, name, old, new in [(RULE, *m) for m in MUTANTS] + [(MANY, *m) for m in DEVICES]:
+        src = open(os.path.join(ROOT, "Sources/SillHost", file), encoding="utf-8").read()
         if src.count(old) != 1:
             print(f"BAD PATTERN {name}: found {src.count(old)} times"); continue
         with tempfile.TemporaryDirectory() as t:
-            m = os.path.join(t, "AutoBitrate.swift"); out = os.path.join(t, "check")
+            m = os.path.join(t, file); out = os.path.join(t, "check")
             open(m, "w", encoding="utf-8").write(src.replace(old, new))
-            subprocess.run([os.path.join(HERE, "build.sh"), ROOT, out, m], capture_output=True)
+            subprocess.run([os.path.join(HERE, "build.sh"), ROOT, out, t], capture_output=True)
             if not os.path.exists(out):
                 print(f"did not compile {name}"); continue
             try: r = subprocess.run([out], capture_output=True, text=True, timeout=120)
@@ -90,8 +108,8 @@ def main():
             ok = r is None or r.returncode != 0
             caught += ok
             print(f"{'caught' if ok else 'MISSED'} {name}" + (f": {fails[0][:110]}" if ok and fails else ""), flush=True)
-    print(f"{caught} of {len(MUTANTS)} mutants caught")
-    sys.exit(0 if caught == len(MUTANTS) else 1)
+    print(f"{caught} of {len(MUTANTS) + len(DEVICES)} mutants caught")
+    sys.exit(0 if caught == len(MUTANTS) + len(DEVICES) else 1)
 
 
 if __name__ == "__main__":
