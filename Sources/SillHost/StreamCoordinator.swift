@@ -4426,6 +4426,29 @@ package final class StreamCoordinator {
         return false
     }
 
+    /// A pick while the Mac changes to another source (PickMeanwhile): true when that rule has dealt with it, false while what
+    /// streams only starts again (`handlePick`'s own). Each counts as a pick, so a minimized window picked before it, still on
+    /// its way out of the Dock, gives way. `asked`: a person asked for certain, the Desktop too.
+    private func keptMeanwhile(_ source: StreamSource, why: SourceChange.Why?, asked: Bool = false) -> Bool {
+        guard switching else { return false }
+        guard restartOf == nil, startingAgain == nil, let going = selecting?.target else {
+            if source != .desktop { picks += 1 }
+            return false
+        }
+        switch PickMeanwhile.does(desktop: source == .desktop, asked: asked, going: source == going) {
+        case .waits:
+            picks += 1
+            pickArrivedWhileSwitching = source; pickArrivedWhy = why
+            Stats.shared.bump("pick.waited")
+        case .clears:
+            picks += 1
+            pickArrivedWhileSwitching = nil; pickArrivedWhy = nil
+        case .dropped:
+            break
+        }
+        return true
+    }
+
     // MARK: Source switching
 
     /// A pick from a device's switcher, and one that waited out a restart (select's defer): one
@@ -4467,29 +4490,6 @@ package final class StreamCoordinator {
         if case .window(let id) = source, catalog.window(id: id) != nil { catalog.tabSwaps[id] = nil }
         screenRefused = nil
         await select(source, bringForward: true, why: why, caller: caller)
-    }
-
-    /// A pick while the Mac changes to another source (PickMeanwhile): true when that rule has dealt with it, false while what
-    /// streams only starts again (`handlePick`'s own). Each counts as a pick, so a minimized window picked before it, still on
-    /// its way out of the Dock, gives way. `asked`: a person asked for certain, the Desktop too.
-    private func keptMeanwhile(_ source: StreamSource, why: SourceChange.Why?, asked: Bool = false) -> Bool {
-        guard switching else { return false }
-        guard restartOf == nil, startingAgain == nil, let going = selecting?.target else {
-            if source != .desktop { picks += 1 }
-            return false
-        }
-        switch PickMeanwhile.does(desktop: source == .desktop, asked: asked, going: source == going) {
-        case .waits:
-            picks += 1
-            pickArrivedWhileSwitching = source; pickArrivedWhy = why
-            Stats.shared.bump("pick.waited")
-        case .clears:
-            picks += 1
-            pickArrivedWhileSwitching = nil; pickArrivedWhy = nil
-        case .dropped:
-            break
-        }
-        return true
     }
 
     /// Streams `source` in place of whatever streams now. Also how the host restarts the current
