@@ -21,6 +21,9 @@
 #   Tests/touchrig/compare.py --edge BASE.log NEW.log   their verdict: shown, every stroke as main's; hidden, a swipe in
 #                                              from the band brings the controls and sends nothing, anything else goes
 #                                              on whole, in order (where the sources have RevealEdgePan.swift)
+#   RIG_ONLY=aim Tests/touchrig/run.sh NAME    the pad's clicks alone (StillTap): a tap, a press and hold, and strokes that
+#                                              move the pointer or scroll, which click nothing as they lift
+#   Tests/touchrig/compare.py --aim NEW.log    its verdict, within the one log
 #   RIG_ONLY=pad Tests/touchrig/run.sh NAME    Trackpad mode (TouchMode, #178): the trackpad laid over the overlay as the
 #                                              app lays it over the picture, at the left edge, the swipe in listening and not
 #   Tests/touchrig/compare.py --pad NEW.log    its verdict, within the one log: a swipe in sends nothing; every other stroke
