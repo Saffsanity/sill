@@ -61,7 +61,7 @@ case .specialKey(let name, _): guard SpecialKey(rawValue: name).map(SpecialKeys.
 if case .pointer = event { LostInputs.count(.forwardUnlooked, from: device) } | return  ## a burst’s later keys and scroll ticks, which go on; a click is counted there, win.forwardUnlooked
 if !staged, isAway(id), let w = catalog.window(id: id) { comesBack(w, at: now); return }  ## comesBack: held until its Space is back, or counted as in.away
 guard notActive || covered else { return }  ## in front already
-if active && onTop { came = true; break }  ## it came forward
+onTop: point.flatMap { Self.topmostWindow(at: $0) }?.pid == pid) { came = true; break }  ## it came forward
 
 @ StreamCoordinator.swift @ private func queueGesture(
 guard gestureDrain == nil else { return }  ## queued: the drain under way takes it
