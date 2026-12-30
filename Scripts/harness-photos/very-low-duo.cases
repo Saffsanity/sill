@@ -1,0 +1,11 @@
+# Very Low (docs/steps/2026-12-28-very-low.md) on the agents' Duo (iOS 27.1): the Quality row with it chosen, its sentence and the
+# header's figures, and the link's notice that offers it at Low; then the notice at Very Low itself, and the line over the picture.
+#   Scripts/harness-photos.sh Scripts/harness-photos/very-low-duo.cases
+flat-chosen       -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSettings 1 -SillSettingsCase verylow
+flat-offered      -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSettings 1 -SillSettingsCase linklow
+flat-least        -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSettings 1 -SillSettingsCase linkleast
+flat-line         -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSettingsCase linklow
+flat-chosen-de    -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSettings 1 -SillSettingsCase verylow -AppleLanguages '(de)' -AppleLocale de_DE
+cover-chosen      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsCase verylow
+cover-offered     -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsCase linklow
+cover-offered-ja  -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsCase linklow -AppleLanguages '(ja)' -AppleLocale ja_JP

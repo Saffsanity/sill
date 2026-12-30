@@ -235,7 +235,7 @@ struct SettingsSearch {
 
     /// Words people type for a setting that its name does not have.
     static let everyday: [Setting: String] = [
-        .quality: "bitrate bandwidth data mbps sharp blurry compression", .resolution: "sharp blurry pixels size 4k",
+        .quality: "bitrate bandwidth data mbps sharp blurry compression slow weak", .resolution: "sharp blurry pixels size 4k",
         .frameRate: "fps hz hertz refresh smooth 120 60", .fullScreen: "fullscreen hide controls bar",
         .virtualDisplay: "screen monitor covered window", .fillPicture: "window size", .virtualDesktop: "screen monitor space",
         .virtualDesktopApps: "launch window screen monitor", .hdr: "colour hdr brightness highlights",

@@ -611,9 +611,19 @@ package struct HostConfig: Equatable, Sendable {
         away ? (awayBitrate, awayCaptureScale) : (bitrate, captureScale)
     }
 
-    /// "15", or "8.5" for a bitrate that is not whole megabits.
+    /// What the pipeline makes of that pair and the Frame Rate: Very Low streams at Standard and at most 30 fps, whatever is
+    /// chosen beside it (QualityPreset); every other quality as chosen. What is chosen stays saved, and is what devices are
+    /// told (`streamSettings`).
+    package func runs(away: Bool) -> (bitrate: Int, captureScale: CGFloat, maxFPS: Int) {
+        let pair = effective(away: away)
+        return (pair.bitrate, CGFloat(QualityPreset.captureScale(Double(pair.captureScale), bitrate: pair.bitrate)),
+                QualityPreset.maxFPS(maxFPS, bitrate: pair.bitrate))
+    }
+
+    /// "15", "8.5" for a bitrate that is not whole megabits, or "0.75" for one under 1 megabit.
     package static func mbps(_ bitsPerSecond: Int) -> String {
-        bitsPerSecond % 1_000_000 == 0 ? "\(bitsPerSecond / 1_000_000)"
+        if bitsPerSecond < 1_000_000 { return String(format: "%.2g", Double(bitsPerSecond) / 1_000_000) }
+        return bitsPerSecond % 1_000_000 == 0 ? "\(bitsPerSecond / 1_000_000)"
                                        : String(format: "%.1f", Double(bitsPerSecond) / 1_000_000)
     }
 }

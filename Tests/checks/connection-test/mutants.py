@@ -42,7 +42,7 @@ MUTANTS = [
     ("what suffers is blamed", R, "var weak = bad.first", "var weak = bad.last"),
     ("always the device of the two", R, "? .mac : .device\n        } else if", "? .device : .device\n        } else if"),
     ("a skipped part called whole", R, "r.speedSkip != nil || r.pictureSkip != nil || r.mac == nil", "r.mac == nil"),
-    ("a quality that does not fit", R, "Double(max(fps, 1)) / 60 <= down * 1_000_000 * LimitsOfFit.most", "Double(max(fps, 1)) / 60 <= down * 1_000_000"),
+    ("a quality that does not fit", R, "Double(frames) / 60 <= down * 1_000_000 * LimitsOfFit.most", "Double(frames) / 60 <= down * 1_000_000"),
     ("a higher quality advised", R, "$0.rawValue < bitrate && ", ""),
     ("Direct Wireless blamed on Ethernet", R, "guard r.mac?.directWireless == true, r.mac?.link == Link.wifi.rawValue else", "guard r.mac?.directWireless == true else"),
     # How much.
@@ -63,7 +63,11 @@ MUTANTS = [
     ("a cellular kind of any words", R, "if ![\"5G\", \"LTE\", \"3G\"].contains(cellular) { s.cellular = nil }", ""),
     ("a picture for hours", M, ".map { min($0, ConnectionTest.Limits.picture) }", ""),
     ("more lost than sent", R, " && (0...sent).contains(lost)", ""),
-    ("the copy with the screen's names", W, "let v = Viewer.nobody(Viewer.kind(ofModel: clean.device.model), frameRates: frameRates)", "let v = Viewer.device(Viewer.kind(ofModel: clean.device.model), mac: \"Mac mini\")"),
+    ("Very Low from a fast stream, before its rate", R, " && ($0 != .veryLow || fps <= 60)", ""),
+    ("Very Low counted at the stream's own rate", R, "let frames = QualityPreset.maxFPS(max(fps, 1), bitrate: $0.rawValue)", "let frames = max(fps, 1)"),
+    ("a quality the Mac does not take", W, "fits(r, of: v.qualities)", "fits(r, of: QualityPreset.allCases)"),
+    ("the copy's qualities another Mac's", W, "            v.qualities = qualities\n", ""),
+    ("the copy with the screen's names", W, "var v = Viewer.nobody(Viewer.kind(ofModel: clean.device.model), frameRates: frameRates)", "var v = Viewer.device(Viewer.kind(ofModel: clean.device.model), mac: \"Mac mini\")"),
     # The words.
     ("a skipped part looks judged", W, "case (nil, _): return skipped", "case (nil, _): return \"Good\""),
     ("a part's word taken for another's verdict", W, "case (.poor?, .picture?): return String(localized: \"Poor (the picture)\", defaultValue: \"Poor\"", "case (.poor?, .picture?): return String(localized: \"Poor (the picture)\", defaultValue: \"Fair\""),

@@ -70,6 +70,7 @@ MUTANTS = [
     ("D11 every device's note left off", L, "return (parts + [applies]).joined(separator: sentenceGap)", "return parts.joined(separator: sentenceGap)"),
     ("D30 80 fps said to take twice", L, "fps == 120 ? String(", "fps >= 80 ? String("),
     ("D12 the rate said where this device does not show it", L, "if fps > 60, showsNote == nil {", "if fps > 60 {"),
+    ("D31 Very Low's sentence left out", L, "        if let veryLowNote { return [veryLowNote, applies].joined(separator: sentenceGap) }\n", ""),
     ("D13 the cable's note always", L, "if fastLink { parts.append(fastLinkNote) }", "parts.append(fastLinkNote)"),
     ("D14 a line where there is nothing to say", L, "        guard !items.isEmpty else { return [] }\n        switch self {\n        case .current", "        if items.isEmpty { return [\"\"] }\n        switch self {\n        case .current"),
     ("D15 Full Screen's one line in every look", L, "{ self == .c ? Self.fullScreenLine : whole }", "{ Self.fullScreenLine }"),

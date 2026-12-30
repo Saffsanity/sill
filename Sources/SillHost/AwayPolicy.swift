@@ -32,7 +32,7 @@ enum AwayPolicy {
     /// Retina."
     static func awayLine(_ c: HostConfig) -> String {
         "Away from home: every connected device is away; streaming at \(title(c.awayBitrate, c.awayCaptureScale)) "
-            + "(\(HostConfig.mbps(c.awayBitrate)) Mbps per 60 fps, \(scaleWord(c.awayCaptureScale))). "
+            + "(\(HostConfig.mbps(c.awayBitrate)) Mbps per 60 fps, \(scaleWord(c.runs(away: true).captureScale))). "
             + "The home quality stays \(title(c.bitrate, c.captureScale))."
     }
 

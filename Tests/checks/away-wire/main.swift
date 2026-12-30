@@ -135,7 +135,7 @@ do {
 
 do {
     let names = QualityPreset.allCases.map { QualityPreset.name(forBitrate: $0.rawValue) }
-    check(names == ["Low", "Efficient", "Balanced", "High", "Pro", "Ultra", "Extreme"], "every preset by its name: \(names)")
+    check(names == ["Very Low", "Low", "Efficient", "Balanced", "High", "Pro", "Ultra", "Extreme"], "every preset by its name: \(names)")
     check(QualityPreset.name(forBitrate: 12_000_000) == "12 Mbps", "a hand-set bitrate reads \"12 Mbps\"")
     check(QualityPreset.name(forBitrate: 8_500_000) == "8.5 Mbps", "…and \"8.5 Mbps\"")
     check(QualityPreset.name(forBitrate: 2_000_000) == "2 Mbps", "…and \"2 Mbps\" under Low")
@@ -144,6 +144,19 @@ do {
     check(QualityPreset.shortTitle(bitrate: 12_000_000, captureScale: 2) == "12 Mbps · Retina", "12 Mbps · Retina")
     check(QualityPreset.shortTitle(bitrate: 150_000_000, captureScale: 1.5) == "Extreme · Retina", "1.5 counts as Retina (validated()'s rule)")
     check(QualityPreset.shortTitle(bitrate: 15_000_000, captureScale: 1.49) == "Balanced · Standard", "1.49 counts as Standard")
+    // Very Low (2026-12-28): its resolution and its most frames a second are its own.
+    check(QualityPreset.shortTitle(bitrate: 1_500_000, captureScale: 2) == "Very Low · Standard", "Very Low is Standard with Retina chosen")
+    check(QualityPreset.veryLowNote == "Very Low is for weak connections: always Standard resolution, at most 30 fps.", QualityPreset.veryLowNote)
+    for q in QualityPreset.allCases {
+        check([24, 30, 60, 120].map { QualityPreset.maxFPS($0, bitrate: q.rawValue) } == (q == .veryLow ? [24, 30, 30, 30] : [24, 30, 60, 120]), "\(q.name): its most frames a second")
+        check([1.0, 2.0].map { QualityPreset.captureScale($0, bitrate: q.rawValue) } == (q == .veryLow ? [1, 1] : [1, 2]), "\(q.name): its resolution")
+    }
+    check([750_000, 800_000, 1_000_000, 1_500_000, 8_500_000, 15_000_000].map(QualityPreset.mbps) == ["0.75", "0.8", "1", "1.5", "8.5", "15"], "figures of megabits")
+    // What runs, under 1 Mbps: a field an older device skips, beside a whole figure it reads.
+    var runs = RunningStream(width: 1440, height: 900, fps: 30, mbps: 1, onVirtualDisplay: false)
+    check(runs.rate == "1" && !String(decoding: try! JSONEncoder().encode(runs), as: UTF8.self).contains("kbps"), "without kbps: the whole figure, no key")
+    runs.kbps = 750
+    check(runs.rate == "0.75" && decode(RunningStream.self, encode(runs)) == runs, "750 kbps reads 0.75 and round-trips")
 }
 
 print(failures == 0 ? "away-wire: all passed" : "away-wire: \(failures) FAILED")

@@ -669,6 +669,7 @@ private struct StreamingPane: View {
                     Text("Standard").tag(CGFloat(1))
                 }
             } footer: {
+                if settings.config.bitrate == QualityPreset.veryLow.rawValue { Footnote(QualityPreset.veryLowNote) }
                 Footnote(String(localized: "Each device asks for its own screen’s rate, up to this limit. Quality is per 60 fps; a 120 fps stream gets twice as much. \(QualityPreset.fastLinkNote) Changes apply at once: the current stream restarts for a moment."))
             }
             // Away from home (docs/remote-bundle-plan.md §5): its own quality, which a device away
@@ -687,6 +688,7 @@ private struct StreamingPane: View {
             } header: {
                 Text("Away from home")
             } footer: {
+                if settings.config.awayBitrate == QualityPreset.veryLow.rawValue { Footnote(QualityPreset.veryLowNote) }
                 Footnote(model.coordinator?.status.snapshot.away == true
                          ? String(localized: "Sill streams at these while every connected device is away from home, through a VPN or over the internet, so a slow connection never starts at your home quality. A device away from home changes these, and never your Quality and Resolution above. Streaming at these now.")
                          : String(localized: "Sill streams at these while every connected device is away from home, through a VPN or over the internet, so a slow connection never starts at your home quality. A device away from home changes these, and never your Quality and Resolution above."))

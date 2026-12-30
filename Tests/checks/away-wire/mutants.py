@@ -17,11 +17,19 @@ MUTANTS = {
                                                   'QualityPreset(rawValue: bitrate)?.name ?? title(forBitrate: bitrate)')],
     "W6 a preset named by its title": [('QualityPreset(rawValue: bitrate)?.name ?? String(localized: "\\(mbps(bitrate)) Mbps")',
                                         'QualityPreset(rawValue: bitrate)?.title ?? String(localized: "\\(mbps(bitrate)) Mbps")')],
-    "W7 Retina only above 1.5": [('captureScale >= 1.5 ? "Retina" : String(localized: "Standard")', 'captureScale > 1.5 ? "Retina" : String(localized: "Standard")')],
+    "W7 Retina only above 1.5": [('bitrate: bitrate) >= 1.5 ? "Retina" : String(localized: "Standard")', 'bitrate: bitrate) > 1.5 ? "Retina" : String(localized: "Standard")')],
     "W8 carried under another name on the wire": [("    /// What the link carried in the seconds it was the limit, kilobits per second; nil until three\n",
         "    enum CodingKeys: String, CodingKey { case state, withheldPerSecond, bitrate, carriedKbps = \"carried\", suggestedBitrate, suggestedCaptureScale }\n    /// What the link carried in the seconds it was the limit, kilobits per second; nil until three\n")],
     "W9 thisConnectionAway under another name on the wire": [("    /// The Mac counts this connection as away: its Quality and Resolution picks set the away\n",
         "    enum CodingKeys: String, CodingKey { case homeBitrate, homeCaptureScale, awayBitrate, awayCaptureScale, thisConnectionAway = \"away\", awayRunning }\n    /// The Mac counts this connection as away: its Quality and Resolution picks set the away\n")],
+    # Very Low (2026-12-28).
+    "W10 Very Low at the chosen resolution": [("bitrate == veryLow.rawValue ? min(chosen, 1) : chosen", "chosen")],
+    "W11 Very Low at the chosen rate": [("bitrate == veryLow.rawValue ? min(limit, veryLowFPS) : limit", "limit")],
+    "W12 Very Low at 60": [("public static let veryLowFPS = 30", "public static let veryLowFPS = 60")],
+    "W13 every quality at 30": [("bitrate == veryLow.rawValue ? min(limit, veryLowFPS) : limit", "min(limit, veryLowFPS)")],
+    "W14 its title without Standard": [("Self.captureScale(captureScale, bitrate: bitrate) >= 1.5", "captureScale >= 1.5")],
+    "W15 under a megabit rounded": [('String(format: "%.2g"', 'String(format: "%.1f"')],
+    "W16 kbps not said": [("    public var kbps: Int?\n", "    public var kbps: Int? { get { nil } set {} }\n")],
 }
 caught = 0
 for name, edits in MUTANTS.items():

@@ -117,6 +117,8 @@ package struct HostStatusSnapshot: Equatable {
         package var height: Int
         package var fps: Int
         package var mbps: Int
+        /// In kilobits a second, where that is under 1 Mbps (Very Low), as kind 16 says it (`RunningStream.kbps`).
+        package var kbps: Int?
         /// Captured from the virtual display (the window was staged there).
         package var onVirtualDisplay: Bool
         package var softwareEncoder: Bool
@@ -326,8 +328,10 @@ package struct HostStatusSnapshot: Equatable {
 
 extension HostStatusSnapshot.Stream {
     /// The running pipeline as a device sees it (kind 16's `stream`).
-    var wire: RunningStream {
-        RunningStream(width: width, height: height, fps: fps, mbps: mbps, onVirtualDisplay: onVirtualDisplay)
+    package var wire: RunningStream {
+        var s = RunningStream(width: width, height: height, fps: fps, mbps: mbps, onVirtualDisplay: onVirtualDisplay)
+        s.kbps = kbps
+        return s
     }
 }
 

@@ -86,7 +86,8 @@ enum StreamFrameRate {
     /// figures are the most the picture takes in an hour, and a still picture takes far less.
     static func awayWarning(bitrate: Int?) -> String {
         var data = String(localized: "Uses up to twice the data, which counts toward a phone plan.")
-        if let bitrate, bitrate > 0 {
+        // Very Low keeps to 30 fps, so its hour is the same with the switch on: no figures.
+        if let bitrate, bitrate > 0, bitrate != QualityPreset.veryLow.rawValue {
             let quality = QualityPreset(rawValue: bitrate).map { String(localized: "\($0.name) quality") } ?? QualityPreset.name(forBitrate: bitrate)
             data = String(localized: "Uses up to twice the data, which counts toward a phone plan: \(gigabytesAnHour(bitrate, fps: 120)) GB an hour instead of \(gigabytesAnHour(bitrate, fps: 60)) at \(quality).")
         }

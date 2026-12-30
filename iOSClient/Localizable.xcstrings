@@ -5774,6 +5774,60 @@
         }
       }
     },
+    "%@ is for weak connections: always Standard resolution, at most 30 fps." : {
+      "comment" : "The name of a Quality, “Very Low”",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "„%@“ ist für schwache Verbindungen: immer Auflösung „Standard“, höchstens 30 fps."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ es para conexiones débiles: siempre con resolución Estándar y 30 fps como máximo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ convient aux liaisons faibles : toujours en résolution Standard, à 30 i/s au plus."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "「%@」は弱い回線向けです。解像度は常に「標準」、フレームレートは最大30 fpsになります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "‘%@’은(는) 약한 연결을 위한 품질입니다. 항상 ‘표준’ 해상도와 최대 30 fps를 사용합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ é para conexões fracas: sempre resolução Padrão, no máximo 30 fps."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "“%@”适合较弱的连接：始终使用“标准”分辨率，最高 30 fps。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "「%@」適合較弱的連線：一律使用「標準」解析度，最高 30 fps。"
+          }
+        }
+      }
+    },
     "%@ is hot, which slows it down." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10251,6 +10305,66 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%1$@ × %2$@，%3$@ Hz"
+          }
+        }
+      }
+    },
+    "%@ — %@ Mbps" : {
+      "comment" : "A Quality and its rate: “Very Low — 0.75 Mbps”",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ — %2$@ Mbit/s"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ — %2$@ Mbps"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ — %2$@ Mb/s"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ — %2$@ Mbit/s"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ — %2$@ Mbps"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ — %2$@Mbps"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ — %2$@ Mb/s"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ — %2$@ Mbps"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ — %2$@ Mbps"
           }
         }
       }
@@ -80959,118 +81073,118 @@
         }
       }
     },
-    "Streaming %@ by %@, %lld frames per second, %lld megabits per second" : {
+    "Streaming %@ by %@, %lld frames per second, %@ megabits per second" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Streamt %1$@ mal %2$@, %3$lld Bilder pro Sekunde, %4$lld Megabit pro Sekunde"
+            "value" : "Streamt %1$@ mal %2$@, %3$lld Bilder pro Sekunde, %4$@ Megabit pro Sekunde"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Streaming %1$@ by %2$@, %3$lld frames per second, %4$lld megabits per second"
+            "value" : "Streaming %1$@ by %2$@, %3$lld frames per second, %4$@ megabits per second"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Transmitiendo a %1$@ por %2$@, %3$lld fotogramas por segundo, %4$lld megabits por segundo"
+            "value" : "Transmitiendo a %1$@ por %2$@, %3$lld fotogramas por segundo, %4$@ megabits por segundo"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Diffusion en %1$@ par %2$@, %3$lld images par seconde, %4$lld mégabits par seconde"
+            "value" : "Diffusion en %1$@ par %2$@, %3$lld images par seconde, %4$@ mégabits par seconde"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@×%2$@、毎秒%3$lldフレーム、毎秒%4$lldメガビットでストリーミング中"
+            "value" : "%1$@×%2$@、毎秒%3$lldフレーム、毎秒%4$@メガビットでストリーミング中"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$@ × %2$@, 초당 %3$lld프레임, 초당 %4$lld메가비트로 스트리밍 중"
+            "value" : "%1$@ × %2$@, 초당 %3$lld프레임, 초당 %4$@메가비트로 스트리밍 중"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Transmitindo %1$@ por %2$@, %3$lld quadros por segundo, %4$lld megabits por segundo"
+            "value" : "Transmitindo %1$@ por %2$@, %3$lld quadros por segundo, %4$@ megabits por segundo"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在串流 %1$@×%2$@，每秒 %3$lld 帧，%4$lld 兆比特每秒"
+            "value" : "正在串流 %1$@×%2$@，每秒 %3$lld 帧，%4$@ 兆比特每秒"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "正在以 %1$@ × %2$@、每秒 %3$lld 影格、每秒 %4$lld 百萬位元串流"
+            "value" : "正在以 %1$@ × %2$@、每秒 %3$lld 影格、每秒 %4$@ 百萬位元串流"
           }
         }
       }
     },
-    "Streaming %@ by %@, %lld frames per second, %lld megabits per second, on the virtual display" : {
+    "Streaming %@ by %@, %lld frames per second, %@ megabits per second, on the virtual display" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Streamt %1$@ mal %2$@, %3$lld Bilder pro Sekunde, %4$lld Megabit pro Sekunde, auf dem virtuellen Display"
+            "value" : "Streamt %1$@ mal %2$@, %3$lld Bilder pro Sekunde, %4$@ Megabit pro Sekunde, auf dem virtuellen Display"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Streaming %1$@ by %2$@, %3$lld frames per second, %4$lld megabits per second, on the virtual display"
+            "value" : "Streaming %1$@ by %2$@, %3$lld frames per second, %4$@ megabits per second, on the virtual display"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Transmitiendo a %1$@ por %2$@, %3$lld fotogramas por segundo, %4$lld megabits por segundo, en la pantalla virtual"
+            "value" : "Transmitiendo a %1$@ por %2$@, %3$lld fotogramas por segundo, %4$@ megabits por segundo, en la pantalla virtual"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Diffusion en %1$@ par %2$@, %3$lld images par seconde, %4$lld mégabits par seconde, sur l’écran virtuel"
+            "value" : "Diffusion en %1$@ par %2$@, %3$lld images par seconde, %4$@ mégabits par seconde, sur l’écran virtuel"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@×%2$@、毎秒%3$lldフレーム、毎秒%4$lldメガビットでストリーミング中、仮想ディスプレイ上"
+            "value" : "%1$@×%2$@、毎秒%3$lldフレーム、毎秒%4$@メガビットでストリーミング中、仮想ディスプレイ上"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$@ × %2$@, 초당 %3$lld프레임, 초당 %4$lld메가비트로 스트리밍 중, 가상 디스플레이에서"
+            "value" : "%1$@ × %2$@, 초당 %3$lld프레임, 초당 %4$@메가비트로 스트리밍 중, 가상 디스플레이에서"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Transmitindo %1$@ por %2$@, %3$lld quadros por segundo, %4$lld megabits por segundo, na tela virtual"
+            "value" : "Transmitindo %1$@ por %2$@, %3$lld quadros por segundo, %4$@ megabits por segundo, na tela virtual"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在串流 %1$@×%2$@，每秒 %3$lld 帧，%4$lld 兆比特每秒，在虚拟显示器上"
+            "value" : "正在串流 %1$@×%2$@，每秒 %3$lld 帧，%4$@ 兆比特每秒，在虚拟显示器上"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "正在以 %1$@ × %2$@、每秒 %3$lld 影格、每秒 %4$lld 百萬位元串流，位於虛擬顯示器上"
+            "value" : "正在以 %1$@ × %2$@、每秒 %3$lld 影格、每秒 %4$@ 百萬位元串流，位於虛擬顯示器上"
           }
         }
       }
@@ -88160,6 +88274,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "到 %@ 的連線太慢，即使用「低」畫質畫面也不穩定。"
+          }
+        }
+      }
+    },
+    "The link to %@ is too slow for a steady picture, even at Very Low." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Die Verbindung zu %@ ist für ein ruhiges Bild zu langsam, selbst mit „Sehr niedrig“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "La conexión con %@ es demasiado lenta para una imagen estable, incluso en Muy baja."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "La liaison vers %@ est trop lente pour une image stable, même en Très faible."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@への回線が遅すぎて、「最低」でも映像が安定しません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@(으)로의 연결이 너무 느려 ‘매우 낮음’에서도 화면이 안정적이지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "A conexão com %@ é lenta demais para uma imagem estável, mesmo em Muito Baixa."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "到 %@ 的连接太慢，即使用“极低”画质画面也不稳定。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "到 %@ 的連線太慢，即使用「極低」畫質畫面也不穩定。"
           }
         }
       }
@@ -99159,6 +99325,60 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "直線"
+          }
+        }
+      }
+    },
+    "Very Low" : {
+      "comment" : "The name of a Quality of the stream, the one under Low, for weak connections",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sehr niedrig"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Muy baja"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Très faible"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "最低"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "매우 낮음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Muito Baixa"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "极低"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "極低"
           }
         }
       }

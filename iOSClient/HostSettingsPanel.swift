@@ -1329,7 +1329,7 @@ struct HostSettingsPanel: View {
     private var figuresRest: some View { testRows(.figuresRest) }
     private func testRows(_ group: ConnectionTestRows.Group) -> some View {
         ConnectionTestRows(group: group, tester: client.connectionTester, device: device, mac: mac, macSymbol: client.sessionMacSymbol,
-                           frameRates: client.frameRates,
+                           frameRates: client.frameRates, qualities: client.qualities,
                            openFigures: openFigures, figuresOpen: deep.contains(.figures),
                            // From beside All Figures, which has none while it runs: back to the test, which shows it.
                            starts: { if deep.last == .figures { goBack() } })
@@ -3007,7 +3007,7 @@ struct HostSettingsPanel: View {
     /// What it can be set to, where that is more than on and off.
     private func choices(_ setting: SettingsMenus.Setting) -> [String] {
         switch setting {
-        case .quality: return QualityPreset.allCases.map(\.name)
+        case .quality: return client.qualities.map(\.name)
         case .resolution: return [String(localized: "Retina"), String(localized: "Standard")]
         case .frameRate: return client.frameRates.map { "\($0) fps" }
         case .hdr: return HDRChoice.offered(by: client.settings.host?.hdr?.choices).map(HDRWords.name)
@@ -3121,7 +3121,8 @@ struct HostSettingsPanel: View {
         case .quality, .frameRate:
             // One note under the three first rows: what it says of frames is Frame Rate's.
             guard let now = client.settings.displayed else { return [] }
-            return SettingsSearch.sentences(qualityNow(now)).filter { $0.contains(" fps") == (setting == .frameRate) }
+            // Very Low's own sentence is Quality's, whatever it says of frames.
+            return SettingsSearch.sentences(qualityNow(now)).filter { ($0 != QualityPreset.veryLowNote && $0.contains(" fps")) == (setting == .frameRate) }
         case .fullScreen: return fullScreen.map { [$0.note] } ?? []
         case .virtualDisplay: return [virtualDisplayNote]
         case .fillPicture: return [FillPictureWords.footnote(on: client.settings.displayed?.fillPicture == true)]
@@ -3524,8 +3525,8 @@ struct HostSettingsPanel: View {
     }
 
     @ViewBuilder private func qualityChoices(_ shown: StreamSettings) -> some View {
-        ForEach(QualityPreset.allCases) { Text($0.title).tag($0.rawValue) }
-        if QualityPreset(rawValue: shown.bitrate) == nil {
+        ForEach(client.qualities) { Text($0.title).tag($0.rawValue) }
+        if !client.qualities.contains(where: { $0.rawValue == shown.bitrate }) {
             // Set by hand on the Mac: shown, never offered (the Mac's menu does the same).
             Text(QualityPreset.title(forBitrate: shown.bitrate)).tag(shown.bitrate)
         }
@@ -4562,7 +4563,7 @@ struct HostSettingsPanel: View {
     /// own (see `header`). A no-break space before each "·" keeps it with the value before it, so a
     /// wrap at larger text never starts a line with one.
     static func readout(_ stream: RunningStream?, route: DiscoveryPolicy.Method? = nil) -> String {
-        let values = stream.map { ["\($0.width)×\($0.height)", "\($0.fps)\u{00A0}fps", "\($0.mbps)\u{00A0}Mbps"] } ?? [String(localized: "Not streaming")]
+        let values = stream.map { ["\($0.width)×\($0.height)", "\($0.fps)\u{00A0}fps", "\($0.rate)\u{00A0}Mbps"] } ?? [String(localized: "Not streaming")]
         return (values + [route?.word].compactMap { $0 }).joined(separator: "\u{00A0}· ")
     }
 
@@ -4583,8 +4584,8 @@ struct HostSettingsPanel: View {
         }
         guard let s = stream else { return String(localized: "Not streaming") + link }
         return (s.onVirtualDisplay
-                ? String(localized: "Streaming \(String(s.width)) by \(String(s.height)), \(s.fps) frames per second, \(s.mbps) megabits per second, on the virtual display")
-                : String(localized: "Streaming \(String(s.width)) by \(String(s.height)), \(s.fps) frames per second, \(s.mbps) megabits per second"))
+                ? String(localized: "Streaming \(String(s.width)) by \(String(s.height)), \(s.fps) frames per second, \(s.rate) megabits per second, on the virtual display")
+                : String(localized: "Streaming \(String(s.width)) by \(String(s.height)), \(s.fps) frames per second, \(s.rate) megabits per second"))
             + link
     }
 
@@ -4634,9 +4635,13 @@ struct HostSettingsPanel: View {
 
     /// Under the stream rows, describe the device's request separately from the Mac's limit.
     private var streamFooter: String {
-        String(localized: "Quality is per 60 fps; a 120 fps stream gets twice as much.") + sentenceGap + QualityPreset.fastLinkNote
+        if veryLowChosen { return QualityPreset.veryLowNote }
+        return String(localized: "Quality is per 60 fps; a 120 fps stream gets twice as much.") + sentenceGap + QualityPreset.fastLinkNote
             + (rateNote(under: 120).map { sentenceGap + $0 } ?? "")
     }
+
+    /// Very Low is the quality these rows show: Resolution and Frame Rate do nothing then (QualityPreset.veryLowNote).
+    private var veryLowChosen: Bool { client.settings.displayed?.bitrate == QualityPreset.veryLow.rawValue }
 
     /// What this device asks for where that is less than `fps`, and why; nil where it is not.
     private func rateNote(under fps: Int) -> String? {
@@ -4655,6 +4660,7 @@ struct HostSettingsPanel: View {
     private func qualityNow(_ shown: StreamSettings) -> String {
         SettingsLook.qualityNow(fps: rateShown(shown), fastLink: shown.bitrate >= QualityPreset.ultra.rawValue,
                                 fastLinkNote: QualityPreset.fastLinkNote, showsNote: rateNote(under: rateShown(shown)),
+                                veryLowNote: shown.bitrate == QualityPreset.veryLow.rawValue ? QualityPreset.veryLowNote : nil,
                                 applies: appliesToEveryDevice)
     }
 }

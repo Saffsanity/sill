@@ -165,18 +165,27 @@ struct LinkJudge {
     /// whose rate at `fps` is at most 70 % of what the link carried, Low when none fits, one step
     /// down without a measure; with Standard when that is Low and the stream runs at Retina. With no
     /// preset below the running bitrate (Low, or a hand-set rate under it), the same bitrate at
-    /// Standard from Retina, and nothing (nil) from Standard. Never a higher bitrate. A nil capture
-    /// scale keeps the resolution.
+    /// Standard from Retina, then Very Low, and nothing (nil) at Very Low. Very Low is never gone to straight from above Low: a
+    /// first measure reads low as often as high, and Low is a picture for text and video both. Never a higher bitrate. A nil
+    /// capture scale keeps the resolution.
     static func suggestion(carriedKbps: Int?, bitrate: Int, fps: Int, captureScale: Double) -> (bitrate: Int, captureScale: Double?)? {
         let retina = captureScale >= 1.5
-        let lower = QualityPreset.allCases.map(\.rawValue).filter { $0 < bitrate }.sorted()
-        guard let oneDown = lower.last else { return retina ? (bitrate, 1) : nil }
+        let least = QualityPreset.veryLow.rawValue
+        let lower = QualityPreset.allCases.map(\.rawValue).filter { $0 < bitrate && $0 != least }.sorted()
+        guard let oneDown = lower.last else { return retina ? (bitrate, 1) : bitrate > least ? (least, nil) : nil }
         var pick = oneDown
         if let carried = carriedKbps {
             let budget = Double(carried) * 1000 * headroom
             pick = lower.last { Double($0) * Double(max(fps, 1)) / 60 <= budget } ?? lower[0]
         }
         return (pick, pick == QualityPreset.low.rawValue && retina ? 1 : nil)
+    }
+
+    /// The report's three fields of a suggestion: Very Low goes in one of its own, `belowLow`, so that a device that does not know
+    /// it is told what it always was at Low, that nothing lower is left (LinkReport).
+    static func fields(_ s: (bitrate: Int, captureScale: Double?)?) -> (bitrate: Int?, captureScale: Double?, belowLow: Int?) {
+        guard let s else { return (nil, nil, nil) }
+        return s.bitrate == QualityPreset.veryLow.rawValue ? (nil, nil, s.bitrate) : (s.bitrate, s.captureScale, nil)
     }
 
     // MARK: The host's lines (docs/remote-bundle-plan.md §6.8)

@@ -19,7 +19,7 @@ enum AwayCopy {
     /// The same for VoiceOver: "Low, Standard", "12 megabits per second, Retina".
     static func spoken(_ bitrate: Int, _ captureScale: Double) -> String {
         let name = QualityPreset(rawValue: bitrate)?.name ?? String(localized: "\(QualityPreset.mbps(bitrate)) megabits per second")
-        return String(localized: "\(name), \(captureScale >= 1.5 ? "Retina" : String(localized: "Standard"))")
+        return String(localized: "\(name), \(QualityPreset.captureScale(captureScale, bitrate: bitrate) >= 1.5 ? "Retina" : String(localized: "Standard"))")
     }
 
     /// A title kept whole on its line ("Low · Standard", "12 Mbps · Retina"): no-break spaces.
@@ -64,9 +64,10 @@ enum AwayCopy {
     // MARK: The link
 
     /// A suggestion as the device names it: "Low · Standard" when it changes the resolution, else the
-    /// preset's name alone ("Balanced"); and spoken ("Low, Standard", "Balanced").
+    /// preset's name alone ("Balanced"); and spoken ("Low, Standard", "Balanced"). At Low, Very Low, from a Mac that knows it
+    /// (`belowLow`): any other of that field's values is a later Mac's, and nothing this device offers.
     static func suggestion(_ link: LinkReport) -> (title: String, spoken: String, change: HostSettingsChange)? {
-        guard let bitrate = link.suggestedBitrate else { return nil }
+        guard let bitrate = link.suggestedBitrate ?? link.belowLow.flatMap({ $0 == QualityPreset.veryLow.rawValue ? $0 : nil }) else { return nil }
         let change = HostSettingsChange(bitrate: bitrate, captureScale: link.suggestedCaptureScale)
         if let scale = link.suggestedCaptureScale {
             return (title(bitrate, scale), spoken(bitrate, scale), change)
@@ -107,6 +108,9 @@ enum AwayCopy {
         if let s = suggestion(link) {
             return Callout(text: String(localized: "The link can’t carry \(quality). \(whole(s.title)) is recommended."),
                            button: Callout.Button(title: String(localized: "Use \(whole(s.title))"), spoken: String(localized: "Use \(s.spoken)"), change: s.change))
+        }
+        if link.bitrate == QualityPreset.veryLow.rawValue {
+            return Callout(text: String(localized: "The link to \(mac) is too slow for a steady picture, even at Very Low."), button: nil)
         }
         return Callout(text: String(localized: "The link to \(mac) is too slow for a steady picture, even at Low."), button: nil)
     }

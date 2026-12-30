@@ -637,7 +637,9 @@ enum MockCatalog {
         case awayhome        // at home over Wi‑Fi, Remote Access on: the footnote says what runs away from home
         case linkbehind      // away at Pro · Retina on a link that cannot carry it: the callout and "Use Low · Standard"
         case linkmixed       // behind while a device at home keeps Pro: the callout without a button
-        case linklow         // behind at Low · Standard: "even at Low", no button
+        case linklow         // behind at Low · Standard: "Use Very Low"
+        case linkleast       // behind at Very Low: "even at Very Low", no button
+        case verylow         // away at Very Low: the Quality row, its sentence, and 30 fps at 0.75 Mbps in the header
         case linkstalled     // stalled: the Mac's alone, so no callout
         // The Mac's sound (docs/audio-plan.md §7.8; Send Audio and Mute, the panel's two switches):
         case sound           // the Mac sends its sound: the Send Audio row on, and Mute under it
@@ -669,6 +671,7 @@ enum MockCatalog {
         let home = (bitrate: 40_000_000, scale: 2.0)
         var awayPair = (bitrate: 4_000_000, scale: 1.0)
         if c == .linkbehind || c == .linkstalled { awayPair = (40_000_000, 2) }
+        if c == .linkleast || c == .verylow { awayPair = (QualityPreset.veryLow.rawValue, 2) }
         let atHome = c == .awayhome
         let running = !(c == .awaymixed || c == .linkmixed || atHome)
         state.away = AwayQuality(homeBitrate: home.bitrate, homeCaptureScale: home.scale, awayBitrate: awayPair.bitrate,
@@ -680,17 +683,18 @@ enum MockCatalog {
         // What runs: the away pair while every device is away, else the home one; at the rate this device then asks
         // for away: 60, or 120 with `-SillScreenFPS 120 -Sill.highFrameRateAway 1` (High Frame Rate Away).
         let runs = running ? awayPair : home
-        let fps = running ? StreamClient.wantedFPS(route: .vpn("Tailscale"), highFrameRateAway: StreamClient.highFrameRateAwayOn) : 60
-        let mbps = StreamRate.bitrate(per60: runs.bitrate, fps: fps) / 1_000_000
-        state.stream = runs.scale >= 1.5 ? RunningStream(width: 2880, height: 1800, fps: fps, mbps: mbps, onVirtualDisplay: false)
+        let fps = QualityPreset.maxFPS(running ? StreamClient.wantedFPS(route: .vpn("Tailscale"), highFrameRateAway: StreamClient.highFrameRateAwayOn) : 60, bitrate: runs.bitrate)
+        let bits = StreamRate.bitrate(per60: runs.bitrate, fps: fps), mbps = max(1, bits / 1_000_000)
+        state.stream = QualityPreset.captureScale(runs.scale, bitrate: runs.bitrate) >= 1.5 ? RunningStream(width: 2880, height: 1800, fps: fps, mbps: mbps, onVirtualDisplay: false)
                                          : RunningStream(width: 1440, height: 900, fps: fps, mbps: mbps, onVirtualDisplay: false)
+        if bits < 1_000_000 { state.stream?.kbps = bits / 1000 }
         client.macInfo = macInfo()
         client.macInfoSaved = true
         // At home a saved Mac's session speaks TLS since pairing at home, as `paired`'s does.
         if atHome { client.mockHomeTLS = true }
         if !atHome {
             client.remoteRoute = .vpn("Tailscale")
-            client.showMockLinkStats(linkStats(rtt: c == .linkbehind || c == .linkmixed || c == .linklow || c == .linkstalled ? 180 : 48))
+            client.showMockLinkStats(linkStats(rtt: c == .linkbehind || c == .linkmixed || c == .linklow || c == .linkleast || c == .linkstalled ? 180 : 48))
         }
         switch c {
         case .linkbehind:
@@ -701,6 +705,9 @@ enum MockCatalog {
                                     suggestedBitrate: 4_000_000, suggestedCaptureScale: 1)
         case .linklow:
             state.link = LinkReport(state: LinkReport.behind, withheldPerSecond: 20, bitrate: 4_000_000, carriedKbps: 2_100)
+            state.link?.belowLow = QualityPreset.veryLow.rawValue
+        case .linkleast:
+            state.link = LinkReport(state: LinkReport.behind, withheldPerSecond: 9, bitrate: QualityPreset.veryLow.rawValue, carriedKbps: 500)
         case .linkstalled:
             state.link = LinkReport(state: LinkReport.stalled, withheldPerSecond: 60, bitrate: 40_000_000)
         default:
@@ -755,7 +762,7 @@ enum MockCatalog {
         switch c {
         case .directlink: client.route = .direct
         case .wired: client.route = .wired
-        case .noroute, .remote, .remoteinternet, .remoteslow, .away, .awaymixed, .linkbehind, .linkmixed, .linklow, .linkstalled:
+        case .noroute, .remote, .remoteinternet, .remoteslow, .away, .awaymixed, .linkbehind, .linkmixed, .linklow, .linkleast, .verylow, .linkstalled:
             client.route = nil
         default: client.route = .wifi
         }
@@ -814,6 +821,7 @@ enum MockCatalog {
         // `-SillFrameRate <fps>`: the Mac's Frame Rate is that one, for photos of the row.
         if let fps = UserDefaults.standard.string(forKey: "SillFrameRate").flatMap(Int.init) { state.settings.maxFPS = fps }
         // A Mac from 0.7.1 on takes 30 fps (#489), and 80 (2026-12-27); `nodirect` and `nosound` are older Macs, which say nothing.
+        state.qualities = c == .nodirect || c == .nosound ? nil : SettingsChoices.bitrate   // an older Mac: no Very Low
         state.frameRates = c == .nodirect || c == .nosound ? nil : SettingsChoices.maxFPS
         // Fill the Picture (issue #518), on as a Mac has it; none from an older Mac (`nodirect`, `nosound`).
         state.settings.fillPicture = true
@@ -871,7 +879,7 @@ enum MockCatalog {
             client.macInfo = macInfo(remoteAccess: false)
             client.mockHomeTLS = true
             state.sessionPaired = false
-        case .away, .awaymixed, .awayhome, .linkbehind, .linkmixed, .linklow, .linkstalled:
+        case .away, .awaymixed, .awayhome, .linkbehind, .linkmixed, .linklow, .linkleast, .verylow, .linkstalled:
             seedAway(client, &state, c)
         case .sound:
             state.settings.sendAudio = true
@@ -940,12 +948,13 @@ enum MockCatalog {
         // `-SillLinkLine behind`: the Mac reports the link behind on this connection, whatever the
         // case, so the stream screen shows its line (with the panel closed). Its suggestion is the
         // host's for a slow link (LinkJudge.suggestion): Low, with Standard from Retina; at Low, the
-        // same bitrate at Standard from Retina, and nothing from Low · Standard.
+        // same bitrate at Standard from Retina, and Very Low from Low · Standard.
         if UserDefaults.standard.string(forKey: "SillLinkLine") == "behind", state.link == nil {
             let bitrate = state.settings.bitrate, retina = state.settings.captureScale >= 1.5, low = QualityPreset.low.rawValue
             let suggestion: (bitrate: Int, captureScale: Double?)? = bitrate > low ? (low, retina ? 1 : nil) : (retina ? (bitrate, 1) : nil)
             state.link = LinkReport(state: LinkReport.behind, withheldPerSecond: 52, bitrate: bitrate, carriedKbps: 2_100,
                                     suggestedBitrate: suggestion?.bitrate, suggestedCaptureScale: suggestion?.captureScale)
+            if suggestion == nil, bitrate == low { state.link?.belowLow = QualityPreset.veryLow.rawValue }
         }
         if client.macInfo != nil { client.macInfoAt = Date().addingTimeInterval(-59) }
         var ledger = SettingsLedger()

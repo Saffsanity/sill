@@ -113,7 +113,7 @@ MUTANTS = [
     ("H4 the keyboard over the menu that opens", P, "        seeking = false\n        searchKeyboard.putAway()\n", "        searchKeyboard.putAway()\n"),
     ("G11 the pane by the keyboard's frame wherever it floats", V, "        return SettingsFavorites.keyboardTop(here, in: window.bounds)\n", "        return here.height > 0 && here.minY < window.bounds.maxY - 1 ? here.minY : nil\n"),
     ("G7 a link that never rests", V, "guard next != page.contentOffset.y else { stop(); return }", ""),
-    ("G10 Quality found by the frames its note names", P, "filter { $0.contains(\" fps\") == (setting == .frameRate) }", "filter { _ in setting == .quality }"),
+    ("G10 Quality found by the frames its note names", P, "filter { ($0 != QualityPreset.veryLowNote && $0.contains(\" fps\")) == (setting == .frameRate) }", "filter { _ in setting == .quality }"),
     ("G9 Add a Favorite half under the keyboard", P, "if addingFavorites, top != nil { DispatchQueue.main.async", "if false { DispatchQueue.main.async"),
     ("G8 every word found marked in a cut line", W, ".prefix(once ? 1 : .max)", ""),
 ]

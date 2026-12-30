@@ -174,10 +174,11 @@ final class StatsSampler: ObservableObject {
         f.even = s?.pace?.even
         f.lead = s?.pace?.lead
         // The Mac's own word on what holds the rate, while it is this second's.
+        let runs = host.map { h in h.away.map { $0.awayRunning ? $0.awayBitrate : $0.homeBitrate } ?? h.settings.bitrate }
         let heldBy = client.macStats.flatMap { ProcessInfo.processInfo.systemUptime - $0.at < 3 ? $0.figures.heldBy : nil }
         f.rateReason = FramePace.reason(stream: host?.stream?.fps, screen: StreamClient.screenMaximumFPS(client.displayView.window?.windowScene?.screen),
                                         limit: host.map { StreamFrameRate.shown(own: client.ownFrameRate, limit: $0.settings.maxFPS) }, lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled,
-                                        away: client.awayCapsFrameRate, softwareEncoder: host?.softwareEncoder == true, heldBy: heldBy)
+                                        away: client.awayCapsFrameRate, softwareEncoder: host?.softwareEncoder == true, heldBy: heldBy, veryLow: runs == QualityPreset.veryLow.rawValue)
         if client.videoSize.width > 0, client.videoSize.height > 0 {
             f.pixelWidth = Int(client.videoSize.width)
             f.pixelHeight = Int(client.videoSize.height)
@@ -193,6 +194,7 @@ final class StatsSampler: ObservableObject {
         f.scale = host?.settings.captureScale
         f.macRate = host?.stream?.fps
         f.targetMbps = host?.stream?.mbps
+        f.targetUnder1 = host?.stream.flatMap { $0.kbps == nil ? nil : $0.rate }
         f.mbps = Double(s?.videoBytes ?? 0) * 8 / 1_000_000
         f.frameAge = s?.frameAge.map { StatsForNerds.Spread(typical: $0.median, worst: $0.max) }
         f.droppedMinute = minute.contains { $0.dropped != nil } ? minute.compactMap(\.dropped).reduce(0, +) : nil

@@ -131,14 +131,20 @@ public struct RunningStream: Codable, Hashable, Sendable {
     public var width: Int
     public var height: Int
     public var fps: Int
-    /// The encoder's target (per-60 bitrate × fps / 60), whole Mbps.
+    /// The encoder's target (per-60 bitrate × fps / 60), whole Mbps; 1 for less, which `kbps` then says.
     public var mbps: Int
     public var onVirtualDisplay: Bool
+    /// The target in kilobits a second where it is under 1 Mbps (750 at Very Low); nil from every other stream and from Macs
+    /// before Very Low. An older device skips it and shows 1. Set after the initializer.
+    public var kbps: Int?
 
     public init(width: Int, height: Int, fps: Int, mbps: Int, onVirtualDisplay: Bool) {
         self.width = width; self.height = height; self.fps = fps; self.mbps = mbps
         self.onVirtualDisplay = onVirtualDisplay
     }
+
+    /// The target as a figure of megabits: "15", "0.75".
+    public var rate: String { kbps.map { QualityPreset.mbps($0 * 1000) } ?? "\(mbps)" }
 }
 
 /// Away from home (docs/remote-bundle-plan.md §5): the Mac's two qualities, which one runs, and
@@ -194,6 +200,9 @@ public struct LinkReport: Codable, Hashable, Sendable {
     /// capture scale keeps the resolution.
     public var suggestedBitrate: Int?
     public var suggestedCaptureScale: Double?
+    /// What to go down to where `suggestedBitrate` has nothing: Very Low's bitrate, from Low at Standard. A field of its own,
+    /// so that a device that does not know Very Low skips it and says what it always said there. Set after the initializer.
+    public var belowLow: Int?
 
     public init(state: String, withheldPerSecond: Int, bitrate: Int, carriedKbps: Int? = nil,
                 suggestedBitrate: Int? = nil, suggestedCaptureScale: Double? = nil) {
@@ -362,6 +371,11 @@ public struct HostSettingsState: Codable, Hashable, Sendable {
     /// segment selected. Set after the initializer, as
     /// `virtualDesktopState`.
     public var frameRates: [Int]?
+    /// The Quality choices this Mac takes from a device, by their bitrates (`SettingsChoices.bitrate`): from Macs with Very Low
+    /// on; nil from Macs before, which take every other and refuse Very Low ("bitrate 1500000"). A device offers exactly those
+    /// it knows of these (`SettingsChoices.qualities(offered:)`), as `frameRates`; an older device skips the key, offers no Very
+    /// Low, and names one this Mac holds by its bitrate, as any it does not know. Set after the initializer.
+    public var qualities: [Int]?
     /// This connection's microphone (`MicrophoneState`, Microphone.swift): whether the Mac wants its sound
     /// now, and why not. From a host whose window list says `microphone`, at connect and on every change;
     /// nil from every other and while the list leaves `microphone` out. The connection's own, like
@@ -561,6 +575,15 @@ public enum SettingsChoices {
     }
     public static let captureScale: [Double] = [2, 1]
     public static var bitrate: [Int] { QualityPreset.allCases.map(\.rawValue) }
+    /// What a Mac took before it said (`HostSettingsState.qualities` nil): every quality but Very Low.
+    public static let qualitiesBeforeVeryLow: [QualityPreset] = [.low, .efficient, .balanced, .high, .pro, .ultra, .extreme]
+
+    /// The qualities a device offers a Mac: those it said it takes (`offered`), else the seven every Mac has taken, and of
+    /// either only those this device knows, ascending.
+    public static func qualities(offered: [Int]?) -> [QualityPreset] {
+        guard let offered else { return qualitiesBeforeVeryLow }
+        return QualityPreset.allCases.filter { offered.contains($0.rawValue) }
+    }
 }
 
 /// Bitrate presets, per 60 fps (a 120 fps stream gets twice as much). Balanced is the CLI's value.
@@ -569,8 +592,12 @@ public enum SettingsChoices {
 /// defaults and kinds 16/17 carry, so a rename (Maximum became Pro) changes nothing stored or sent.
 /// A new raw value is new to `SettingsChoices` too: an older host refuses it and an older device
 /// shows it as "Custom — N Mbps". All stay within `HostConfig.validated()`'s 200 Mbps. Low is for a
-/// slow link away from home (docs/remote-access-plan.md §7.11), so it comes first.
+/// slow link away from home (docs/remote-access-plan.md §7.11). Very Low, under it, is for a weak one (Noah, 2026-12-28:
+/// "0.75 Mb sounds good to me!"): chosen by hand alone, never a default and never gone to by itself. It holds more than its
+/// bits: Standard resolution and at most 30 fps (`captureScale(_:bitrate:)`, `maxFPS(_:bitrate:)`), which is 0.75 Mbps. A Mac
+/// says it takes it in `HostSettingsState.qualities`.
 public enum QualityPreset: Int, CaseIterable, Identifiable, Sendable {
+    case veryLow = 1_500_000
     case low = 4_000_000, efficient = 8_000_000, balanced = 15_000_000, high = 25_000_000, pro = 40_000_000
     /// For the USB cable or very fast Wi-Fi (`fastLinkNote`).
     case ultra = 80_000_000, extreme = 150_000_000
@@ -579,6 +606,7 @@ public enum QualityPreset: Int, CaseIterable, Identifiable, Sendable {
 
     public var name: String {
         switch self {
+        case .veryLow: String(localized: "Very Low", comment: "The name of a Quality of the stream, the one under Low, for weak connections")
         case .low: String(localized: "Low", comment: "The name of a Quality of the stream")
         case .efficient: String(localized: "Efficient")
         case .balanced: String(localized: "Balanced")
@@ -589,8 +617,29 @@ public enum QualityPreset: Int, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// "Balanced — 15 Mbps".
-    public var title: String { String(localized: "\(name) — \(rawValue / 1_000_000) Mbps") }
+    /// "Balanced — 15 Mbps"; "Very Low — 0.75 Mbps", what it takes at the 30 fps it keeps to.
+    public var title: String {
+        guard self != .veryLow else {
+            return String(localized: "\(name) — \(Self.mbps(rawValue * Self.veryLowFPS / 60)) Mbps", comment: "A Quality and its rate: “Very Low — 0.75 Mbps”")
+        }
+        return String(localized: "\(name) — \(rawValue / 1_000_000) Mbps")
+    }
+
+    /// The most frames a second at Very Low.
+    public static let veryLowFPS = 30
+
+    /// The resolution a quality streams at with `chosen` in Resolution: Very Low's is always Standard. What is chosen is kept, and
+    /// is back with the next quality.
+    public static func captureScale(_ chosen: Double, bitrate: Int) -> Double { bitrate == veryLow.rawValue ? min(chosen, 1) : chosen }
+
+    /// The most frames a second a quality streams at under a Frame Rate of `limit`: at most 30 at Very Low.
+    public static func maxFPS(_ limit: Int, bitrate: Int) -> Int { bitrate == veryLow.rawValue ? min(limit, veryLowFPS) : limit }
+
+    /// Under the rows while Very Low is chosen, on the device and in the Mac's Settings › Streaming: why Resolution and Frame
+    /// Rate do nothing then.
+    public static var veryLowNote: String {
+        String(localized: "\(veryLow.name) is for weak connections: always Standard resolution, at most 30 fps.", comment: "The name of a Quality, “Very Low”")
+    }
 
     /// The one sentence, in the Mac's Settings › Streaming footer and the device's Quality footer,
     /// on what the top presets need.
@@ -613,13 +662,14 @@ public enum QualityPreset: Int, CaseIterable, Identifiable, Sendable {
     /// A quality with its resolution: "Low · Standard", "Pro · Retina", "12 Mbps · Retina". Plain
     /// spaces: a view that must keep it whole on one line spells them no-break itself.
     public static func shortTitle(bitrate: Int, captureScale: Double) -> String {
-        "\(name(forBitrate: bitrate)) · \(captureScale >= 1.5 ? "Retina" : String(localized: "Standard"))"
+        "\(name(forBitrate: bitrate)) · \(Self.captureScale(captureScale, bitrate: bitrate) >= 1.5 ? "Retina" : String(localized: "Standard"))"
     }
 
-    /// "15", or "8.5" for a bitrate that is not whole megabits. The same text as `HostConfig.mbps`
-    /// in the host, which this module cannot see.
+    /// "15", "8.5" for a bitrate that is not whole megabits, or "0.75" for one under 1 megabit. The same text as
+    /// `HostConfig.mbps` in the host, which this module cannot see.
     public static func mbps(_ bitsPerSecond: Int) -> String {
-        bitsPerSecond % 1_000_000 == 0 ? "\(bitsPerSecond / 1_000_000)"
+        if bitsPerSecond < 1_000_000 { return String(format: "%.2g", Double(bitsPerSecond) / 1_000_000) }
+        return bitsPerSecond % 1_000_000 == 0 ? "\(bitsPerSecond / 1_000_000)"
                                        : String(format: "%.1f", Double(bitsPerSecond) / 1_000_000)
     }
 }

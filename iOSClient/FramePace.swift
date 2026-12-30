@@ -449,6 +449,8 @@ enum FramePace {
     // MARK: Why the Mac streams at fewer frames than this screen shows
 
     enum Reason: Equatable {
+        /// Very Low, whose most is 30 (QualityPreset.maxFPS): the Mac says "limit" of it, as an older device reads that.
+        case veryLow
         /// The Mac's Frame Rate setting, which any device's Settings show and change.
         case setting
         /// This device's Low Power Mode, which holds its screen to 60: it asks for no more.
@@ -467,8 +469,10 @@ enum FramePace {
     /// it to 60 exactly; any other rate is the display's. `heldBy`: the Mac's own word (MacStats.heldBy, from a Mac that
     /// says it), which knows better; none where it runs what its devices ask, or a later word: then as without it.
     static func reason(stream: Int?, screen: Int, limit: Int?, lowPower: Bool, away: Bool, softwareEncoder: Bool,
-                       heldBy: String? = nil) -> Reason? {
+                       heldBy: String? = nil, veryLow: Bool = false) -> Reason? {
         guard let stream, stream > 0, stream < screen else { return nil }
+        // Very Low runs (`veryLow`), unless the Mac's Frame Rate or this device's own is as low, or the display holds it.
+        if veryLow, heldBy != "display", limit.map({ $0 > stream }) ?? true { return .veryLow }
         switch heldBy {
         case "limit": return .setting
         case "display": return .display

@@ -372,7 +372,7 @@ struct ContentView: View {
 ///   away from home and the link (docs/remote-bundle-plan.md): `away` (the away quality runs:
 ///   "Away: Low · Standard"), `awaymixed` (a device at home keeps the home quality), `awayhome` (at
 ///   home: the footnote says what runs away), `linkbehind` (the callout and its button), `linkmixed`
-///   (the callout without one), `linklow` ("even at Low") and `linkstalled` (no callout: stalled is
+///   (the callout without one), `linklow` ("Use Very Low"), `linkleast` ("even at Very Low"), `verylow` (chosen) and `linkstalled` (no callout: stalled is
 ///   the Mac's alone) (see `MockCatalog.SettingsCase`). The mock answers a pick after 0.35 s. The
 ///   session's route, the readout's last word: Wi-Fi, except `directlink` (Direct), `wired`
 ///   (Wired), `noroute` (none, as a connection whose path says nothing), and `remote`,

@@ -10,6 +10,10 @@ orig = open(SRC).read()
 SRC2 = os.path.join(ROOT, "iOSClient/FrameCushion.swift")
 orig2 = open(SRC2).read()
 MUTANTS = [
+    # Very Low (2026-12-28)
+    ("V1 Very Low never the reason", "        if veryLow, heldBy != \"display\", limit.map({ $0 > stream }) ?? true { return .veryLow }\n", ""),
+    ("V2 Very Low before a Frame Rate as low", "if veryLow, heldBy != \"display\", limit.map({ $0 > stream }) ?? true {", "if veryLow, heldBy != \"display\" {"),
+    ("V3 Very Low where the display holds it", "if veryLow, heldBy != \"display\", limit", "if veryLow, limit"),
     # What Sill asks the screen for, and for how long
     ("A1 no slower rate, always the fastest", "return step.map(Ask.only) ?? full\n", "_ = step; return full\n"),
     ("A2 a screen of 60 asked", "screen > unasked ? Ask(minimum", "screen >= unasked ? Ask(minimum"),

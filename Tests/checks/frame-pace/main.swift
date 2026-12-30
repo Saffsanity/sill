@@ -486,8 +486,8 @@ check(full1.line == "4 to Sill's renderer, 4 decoded in 2.0 ms (worst 5.0), 2 sh
 // MARK: Why the Mac streams at fewer frames than the screen shows
 
 typealias R = FramePace.Reason
-func why(_ stream: Int?, _ screen: Int = 120, limit: Int? = 120, low: Bool = false, away: Bool = false, soft: Bool = false, held: String? = nil) -> R? {
-    FramePace.reason(stream: stream, screen: screen, limit: limit, lowPower: low, away: away, softwareEncoder: soft, heldBy: held)
+func why(_ stream: Int?, _ screen: Int = 120, limit: Int? = 120, low: Bool = false, away: Bool = false, soft: Bool = false, held: String? = nil, veryLow: Bool = false) -> R? {
+    FramePace.reason(stream: stream, screen: screen, limit: limit, lowPower: low, away: away, softwareEncoder: soft, heldBy: held, veryLow: veryLow)
 }
 check(why(120) == nil && why(60, 60) == nil && why(nil) == nil && why(0) == nil, "nothing to explain")
 check(why(60, limit: 60) == .setting && why(30, limit: 30) == .setting, "the Mac's Frame Rate setting")
@@ -504,6 +504,10 @@ check(why(60, limit: 60, held: "display") == .display && why(75, held: "limit") 
       "the Mac's word before the device's guess")
 check(why(60, low: true, held: "a later word") == .lowPower && why(60, away: true, held: nil) == .away, "a later word, or none: as without it")
 check(why(120, held: "limit") == nil, "nothing to explain, whatever it says")
+// Very Low keeps to 30 (QualityPreset.maxFPS), and the Mac says "limit" of it.
+check(why(30, held: "limit", veryLow: true) == .veryLow && why(30, low: true, away: true, veryLow: true) == .veryLow && why(30, limit: nil, veryLow: true) == .veryLow, "Very Low")
+check(why(30, limit: 30, held: "limit", veryLow: true) == .setting && why(24, held: "display", veryLow: true) == .display && why(30, 30, veryLow: true) == nil,
+      "…not where a Frame Rate or the display holds it as low")
 
 // MARK: The screen's refreshes (FrameCushion.swift)
 

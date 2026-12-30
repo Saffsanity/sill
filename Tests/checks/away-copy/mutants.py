@@ -24,6 +24,11 @@ MUTANTS = {
     "AC14 the running footnote names the away quality as home": [("let home = whole(title(a.homeBitrate, a.homeCaptureScale))", "let home = whole(title(a.awayBitrate, a.awayCaptureScale))")],
     "AC16 the footnote's qualities that may wrap": [("let home = whole(title(a.homeBitrate, a.homeCaptureScale))", "let home = title(a.homeBitrate, a.homeCaptureScale)")],
     "AC15 titles that may wrap": [('text.replacingOccurrences(of: " ", with: "\\u{00A0}")', "text")],
+    # Very Low (2026-12-28).
+    "AC24 Very Low's suggestion not read": [("link.suggestedBitrate ?? link.belowLow.flatMap({ $0 == QualityPreset.veryLow.rawValue ? $0 : nil })", "link.suggestedBitrate")],
+    "AC25 any quality of a later Mac's offered": [("link.belowLow.flatMap({ $0 == QualityPreset.veryLow.rawValue ? $0 : nil })", "link.belowLow")],
+    "AC26 even at Low, said at Very Low": [("        if link.bitrate == QualityPreset.veryLow.rawValue {\n", "        if false {\n")],
+    "AC27 Very Low spoken as Retina": [("QualityPreset.captureScale(captureScale, bitrate: bitrate) >= 1.5 ? \"Retina\"", "captureScale >= 1.5 ? \"Retina\"")],
     # High Frame Rate Away (#561): 60 fps offered first where this device's own switch made the stream fast.
     "AC18 a lower quality offered although the switch made it fast": [("        if let fps = rateFromSwitch {\n", "        if let fps = rateFromSwitch, link.suggestedBitrate == nil {\n")],
     "AC19 60 fps offered while a device at home is connected": [("        if let a = away, a.thisConnectionAway, !a.awayRunning {\n            return Callout(", "        if let a = away, a.thisConnectionAway, !a.awayRunning, rateFromSwitch == nil {\n            return Callout(")],

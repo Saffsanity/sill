@@ -21,6 +21,8 @@ public extension ConnectionTest {
         public var system: String
         /// The Frame Rates the device's row has, so that no other is advised (SettingsChoices.even).
         public var frameRates = SettingsChoices.maxFPSBefore080
+        /// The qualities the device's row has, the same way (SettingsChoices.qualities). Set after the initializer.
+        public var qualities = SettingsChoices.qualitiesBeforeVeryLow
 
         /// A name as it stands inside a sentence, by what it does there: another language changes the words round it
         /// ("dieser Mac", "diesen Mac", "auf diesem Mac"), and a name as such stays the same everywhere.
@@ -450,7 +452,7 @@ public extension ConnectionTest {
             // The link carries too little for the Quality, and it cost frames, or no picture was measured (`speedJudged`).
             let share = need(r) ?? 0
             if (speedJudged(r) ?? .good) > .good, let why = tooLittle(r) {
-                if let fits = fits(r) {
+                if let fits = fits(r, of: v.qualities) {
                     add(out.isEmpty ? String(localized: "Choose \(fits.name): \(why)", comment: "What to do, and why. The first name is a Quality (“Balanced”), the second a whole sentence: “Pro at 120 fps needs 80 Mbps, and 61 get through.”")
                                     : String(localized: "Until then, choose \(fits.name): \(why)", comment: "After another thing to do. The first name is a Quality (“Balanced”), the second a whole sentence: “Pro at 120 fps needs 80 Mbps, and 61 get through.”"))
                 } else if (r.picture.fps ?? 0) > 60 {
@@ -490,7 +492,7 @@ public extension ConnectionTest {
                     }
                     if r.mac?.lowPower == true { add(String(localized: "Turn off Low Power Mode on \(v.macInside.after).")) }
                 case .way:
-                    if share < 0.5, let bitrate = r.picture.bitrate, QualityPreset.allCases.contains(where: { $0.rawValue < bitrate }) {
+                    if share < 0.5, let bitrate = r.picture.bitrate, v.qualities.contains(where: { $0.rawValue < bitrate }) {
                         add(String(localized: "Choose a lower Quality: \(whole(arrived)) of \(whole(encoded)) frames a second arrive."))
                     }
                 case .device:
@@ -620,10 +622,12 @@ public extension ConnectionTest {
         // MARK: Copy Results
 
         /// Every figure as text, for a bug report: no name of a person, a machine or a network, and no address. `when` is the
-        /// test's time as the caller writes it, `frameRates` the viewer's.
-        public static func copyText(_ r: Report, when: String, frameRates: [Int] = SettingsChoices.maxFPSBefore080) -> String {
+        /// test's time as the caller writes it, `frameRates` and `qualities` the viewer's.
+        public static func copyText(_ r: Report, when: String, frameRates: [Int] = SettingsChoices.maxFPSBefore080,
+                                    qualities: [QualityPreset] = SettingsChoices.qualitiesBeforeVeryLow) -> String {
             let clean = r.cleaned()
-            let v = Viewer.nobody(Viewer.kind(ofModel: clean.device.model), frameRates: frameRates)
+            var v = Viewer.nobody(Viewer.kind(ofModel: clean.device.model), frameRates: frameRates)
+            v.qualities = qualities
             var lines = ["Sill Connection Test", when, "Overall: \(headline(clean)). \(answer(clean, v))"]
             for s in figures(clean, v) {
                 lines += ["", "\(s.title): \(word(s.verdict, of: s.part))"] + s.rows.map { "\($0.name): \($0.value)" }

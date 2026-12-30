@@ -1215,7 +1215,7 @@ def describe(d):
     st = d.get("settings", {})
     b = lambda x: 1 if x else 0
     stream = d.get("stream")
-    running = (f"{stream['width']}x{stream['height']}@{stream['fps']}/{stream['mbps']}Mbps" + (" vd" if stream.get("onVirtualDisplay") else "")
+    running = (f"{stream['width']}x{stream['height']}@{stream['fps']}/{stream['kbps'] / 1000 if stream.get('kbps') else stream['mbps']}Mbps" + (" vd" if stream.get("onVirtualDisplay") else "")
                if stream else "none")
     note = d.get("virtualDisplayNote")
     dw = "-" if st.get("directWireless") is None else b(st.get("directWireless"))   # "-": an older host
@@ -1234,7 +1234,7 @@ def describe(d):
     if isinstance(link, dict):
         suggested = "-" if link.get("suggestedBitrate") is None else f"{link.get('suggestedBitrate')}/{dash(link.get('suggestedCaptureScale'))}"
         extra += (f" link={link.get('state')},withheld={link.get('withheldPerSecond')},bitrate={link.get('bitrate')},"
-                  f"carried={dash(link.get('carriedKbps'))},suggested={suggested}")
+                  f"carried={dash(link.get('carriedKbps'))},suggested={suggested}" + (f",belowLow={link['belowLow']}" if link.get("belowLow") else ""))
     if st.get("hdr") is not None:
         h = d.get("hdr") or {}
         extra += f" hdr={st.get('hdr')},running:{h.get('running') or '-'},without:{h.get('without')!r},keepsUpAt:{dash(h.get('keepsUpAt'))}"
@@ -1248,6 +1248,7 @@ def describe(d):
         extra += f" mic={mic.get('state')}" + (f",device={mic.get('device')}" if mic.get("device") else "") + (f",codecs={','.join(mic.get('codecs') or [])}" if mic.get("codecs") else "")
     else:
         extra += " mic=-"
+    if d.get("qualities") is not None: extra += f" least={min(d['qualities'], default='-')}"      # the lowest quality this Mac takes (Very Low: 1500000)
     if d.get("cameInOn") is not None: extra += f" in={d['cameInOn']}"       # which of the Mac's links this connection came in on (2026-12-22)
     return (f"maxFPS={st.get('maxFPS')} bitrate={st.get('bitrate')} scale={st.get('captureScale')} speed={b(st.get('prioritizeSpeed'))} "
             f"vd={b(st.get('virtualDisplay'))} dw={dw} paired={sp} audio={au} persistent={b(d.get('persistent'))} vdAvail={b(d.get('virtualDisplayAvailable'))} "
