@@ -30,6 +30,11 @@ check("dial due: never while a row lists the Mac", !due(103, listed: true).0 && 
 check("dial due: a remembered Direct Mac waits 6 s", due(105.9, direct: true) == (false, 106) && due(106, direct: true).0)
 check("dial due: the network listed it 1 s before the loss: not until 10 s after that", due(103, left: 99) == (false, 109) && due(109, left: 99).0)
 check("dial due: the path changed since the loss: the grace is skipped", due(103, left: 99, changed: true).0)
+// Back in Sill away from home, the session ended out of sight (StreamClient.resumeHeldReconnect; held-reconnect's rules hold the
+// source to it): the kept row goes 3 s after the return. Compared with the network the session ended on, the dial goes then; with
+// the return's own (0.8.0's, whenever iOS told of the new network first), 13 s after it.
+check("dial due: back away from home: as the kept row goes, not ten seconds later",
+      due(103, left: 103, changed: true).0 && due(103, left: 103, changed: false) == (false, 113))
 check("dial due: a network sighting long ago changes nothing", due(103, left: 50).0)
 check("dial due: stops 120 s after the loss", !due(219.9 + 0.2).0 && due(220.1).1 == nil && due(219.9).0)
 check("retry delays 2, 4, 8, then 10 s", (1...6).map { P.remoteRetryDelay(afterFailures: $0) } == [2, 4, 8, 10, 10, 10])
