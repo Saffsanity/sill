@@ -105,7 +105,7 @@ final class TrialsBoard: ObservableObject {
         }
         guard let first = sources.first else { return }
         going = (first.name, counts)
-        watch = client.$fileOut.sink { [weak self] out in self?.heard(out) }
+        watch = client.$fileOut.$value.sink { [weak self] out in self?.heard(out) }
         client.sendFiles(sources)
         print("trials: sending \(sources.count) \(sources.count == 1 ? "file" : "files") of answers")
     }

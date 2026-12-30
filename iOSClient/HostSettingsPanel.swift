@@ -3678,7 +3678,10 @@ struct HostSettingsPanel: View {
     /// light's words under it ("Recording · 1:42 · 230 MB"); after a recording ends, its note in its place while
     /// the note lasts (Stop tapped here: its "Saved…" right where it was tapped; a Start refused for space: why).
     @ViewBuilder private var recordingTopRow: some View {
-        let r = client.recording
+        Follows(client.$recording) { recordingTopRow($0) }
+    }
+
+    @ViewBuilder private func recordingTopRow(_ r: RecordingStatus) -> some View {
         switch r.phase {
         case .counting, .starting, .recording:
             let counting: Bool = { if case .counting = r.phase { return true } else { return false } }()
@@ -4278,10 +4281,12 @@ struct HostSettingsPanel: View {
                     filesButton(DeviceFilesCopy.stopSending, systemImage: "xmark.circle", enabled: true) { client.cancelFiles() }
                 }
             }
-            if let out = client.fileOut {
-                Footnote(text: DeviceFilesCopy.panelLine(out, mac: mac, device: device), warning: DeviceFilesCopy.warns(out), top: 6)
-                    .padding(.bottom, -6)
-                    .accessibilityHidden(true)      // announced as it starts and ends
+            Follows(client.$fileOut) { out in
+                if let out {
+                    Footnote(text: DeviceFilesCopy.panelLine(out, mac: mac, device: device), warning: DeviceFilesCopy.warns(out), top: 6)
+                        .padding(.bottom, -6)
+                        .accessibilityHidden(true)      // announced as it starts and ends
+                }
             }
             if let note = DeviceFilesCopy.footnote(offering, mac: mac, device: device) {
                 Footnote(text: note)
@@ -4304,11 +4309,13 @@ struct HostSettingsPanel: View {
                 RowDivider()
                 one(.savePhotos)
             }
-            if let i = client.fileIn, DeviceFilesCopy.incomingEndShown(i) {
-                Footnote(text: DeviceFilesCopy.incomingTitle(i, mac: mac, device: device) + (DeviceFilesCopy.incomingDetail(i).map { " · " + $0 } ?? ""),
-                         warning: DeviceFilesCopy.incomingWarns(i), top: 6)
-                    .padding(.bottom, -6)
-                    .accessibilityHidden(true)      // announced as it starts and ends
+            Follows(client.$fileIn) { i in
+                if let i, DeviceFilesCopy.incomingEndShown(i) {
+                    Footnote(text: DeviceFilesCopy.incomingTitle(i, mac: mac, device: device) + (DeviceFilesCopy.incomingDetail(i).map { " · " + $0 } ?? ""),
+                             warning: DeviceFilesCopy.incomingWarns(i), top: 6)
+                        .padding(.bottom, -6)
+                        .accessibilityHidden(true)      // announced as it starts and ends
+                }
             }
             if photosDenied {
                 Footnote(text: DeviceFilesCopy.photosLine(.denied), warning: true, top: 6)

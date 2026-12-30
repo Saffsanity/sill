@@ -2580,6 +2580,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `ScreenPace`, whether the screen runs fast now and at what; pbxproj A6B4/F6B4), `FullRatePolicy` (when it is asked, and `ClockWatch`, when SwiftUI's clock is started again; pure; A6B5/F6B5),
   `FullRateAnimation` (SwiftUI's curves and `withAnimation` declared under their own names, each watched; `Settling`, Settings' motion; `FastClock`, what has SwiftUI run at 120; `Moves`; A6B6/F6B6),
   `MoveCount` (DEBUG, the frames a second of each move, at the screen's foot while `DebugMode`, its switch in Settings under Stats for Nerds, is on; A6B7/F6B7), all in `Tests/checks/full-rate`,
+  `ScreenNews` (what only a chip, a light or the window strip shows, kept off the stream screen: `News`, `@Told`, which part of a transfer or a recording
+  the screen goes by, and `Burst`, a session's first icons told together; AC7E01/FC7E01) and `Follows` (the view that draws such news alone; AC7E02/FC7E02), both in `Tests/checks/screen-news`,
   `FramePace` (how the picture's frames meet the screen, docs/frame-pace-plan.md: what Sill asks the screen for and for how
   long, `ask` for the stream, `full` for a touch, `Follow`, the screen after the pictures that arrive; the steps a flick coasts in; a pointer move's turn, `MovePace`; one second's count of what became of its frames, `Counts` and
   `Second`; why the Mac streams at fewer than the screen shows, `reason`; pure, `Tests/checks/frame-pace`; pbxproj

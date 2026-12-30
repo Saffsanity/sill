@@ -32,20 +32,24 @@ struct FileChip: View {
     }
 
     var body: some View {
-        let which = DeviceFilesCopy.chip(out: client.fileOut, incoming: client.fileIn)
-        ZStack(alignment: .trailing) {
-            if which == .incoming, let i = client.fileIn, i.phase == .asking || i.phase == .picking {
+        Follows(client.$fileOut) { out in Follows(client.$fileIn) { chip(out: out, incoming: $0) } }
+    }
+
+    private func chip(out fileOut: OutgoingFiles?, incoming fileIn: IncomingFiles?) -> some View {
+        let which = DeviceFilesCopy.chip(out: fileOut, incoming: fileIn)
+        return ZStack(alignment: .trailing) {
+            if which == .incoming, let i = fileIn, i.phase == .asking || i.phase == .picking {
                 incoming(i).transition(.opacity.lettingGo)
-            } else if let shared = client.filesShared, client.filesOffering == .yes, !OutgoingFiles.holdsMoves(client.fileOut) {
+            } else if let shared = client.filesShared, client.filesOffering == .yes, !OutgoingFiles.holdsMoves(fileOut) {
                 question(shared)
                     .transition(.opacity.lettingGo)
             } else if let shared = client.filesShared, [.older, .off, .notPaired].contains(client.filesOffering),
                       let why = DeviceFilesCopy.footnote(client.filesOffering, mac: mac, device: StreamClient.deviceWord) {
                 blocked(shared, why)
                     .transition(.opacity.lettingGo)
-            } else if which == .incoming, let i = client.fileIn {
+            } else if which == .incoming, let i = fileIn {
                 incoming(i).transition(.opacity.lettingGo)
-            } else if which == .outgoing, let out = client.fileOut {
+            } else if which == .outgoing, let out = fileOut {
                 if out.isOver { result(out).transition(.opacity.lettingGo) } else { running(out).transition(.opacity.lettingGo) }
             } else if Self.syncShows(client), let n = client.syncNotice {
                 syncNote(n).transition(.opacity.lettingGo)
@@ -53,10 +57,10 @@ struct FileChip: View {
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .statsKeepOff()     // Stats for Nerds never covers it (StatsOverlay)
-        .animation(.easeOut(duration: 0.2), value: client.fileOut?.serial)
-        .animation(.easeOut(duration: 0.2), value: client.fileOut?.isOver)
-        .animation(.easeOut(duration: 0.2), value: client.fileIn?.serial)
-        .animation(.easeOut(duration: 0.2), value: client.fileIn?.isOver)
+        .animation(.easeOut(duration: 0.2), value: fileOut?.serial)
+        .animation(.easeOut(duration: 0.2), value: fileOut?.isOver)
+        .animation(.easeOut(duration: 0.2), value: fileIn?.serial)
+        .animation(.easeOut(duration: 0.2), value: fileIn?.isOver)
         .animation(.easeOut(duration: 0.2), value: client.filesShared)
         .animation(.easeOut(duration: 0.2), value: client.syncNotice?.id)
     }

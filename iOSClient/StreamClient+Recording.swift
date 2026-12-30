@@ -5,18 +5,6 @@ import UIKit
 
 // MARK: - Recording the stream (#284, docs/recording-plan.md)
 
-/// A window's recording as its views read it: the phase, the light's numbers, space's word.
-struct RecordingStatus: Equatable {
-    var phase: RecordingPolicy.Phase = .idle
-    /// The movie's time so far; nil before the light and while "Starting…".
-    var seconds: Double?
-    var bytes: Int64 = 0
-    /// Space is low: about this many minutes are left (RecordingPolicy.space).
-    var minutesLeft: Int?
-    /// The light is in its corner of the picture (RecordingLight): from "Starting…" until the stop.
-    var lit: Bool { phase == .starting || phase == .recording }
-}
-
 /// The note after a recording: over the stream in the clipboard chip's corner, on the connect screen after a
 /// session ended, in Settings' top row when Stop was tapped there.
 struct RecordingNote: Equatable {
