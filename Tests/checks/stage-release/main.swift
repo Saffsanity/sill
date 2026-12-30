@@ -423,6 +423,35 @@ check(stageSource.contains("if saidNowhereToEvict != d.displayID { print(StageRe
 check(stageSource.contains("WindowSizer.homeFrame(size: (known?.frame ?? rect).size, on: target)"), "a stranger goes to that display")
 check(stageSource.contains("if case .onto = p.home {\n            let home = p.originalFrame\n") && stageSource.contains("p = p.homed(at: home)\n        }"),
       "a picked window's home on the stage moves only when StageRelease.home says so (else its frame stays, for the stand-in)")
+// #714: a window that reaches over Sill's display from another one is that one's, and stays; one an earlier run left there is
+// a stranger, and goes. The reporter's MacBook (1512x982) with Sill's display beside its right edge.
+let book = CGRect(x: 0, y: 0, width: 1512, height: 982), beside = CGRect(x: 1512, y: 0, width: 1748, height: 1792)
+func hangs(_ w: CGRect, _ others: [CGRect]) -> Bool { StageRelease.hangsOver(w, stage: beside, others: others) }
+check(hangs(CGRect(x: 1511, y: 32, width: 1512, height: 950), [book]), "#714: hidden by a window manager, a point of it left inside the screen's edge")
+check(hangs(CGRect(x: 1511, y: 981, width: 935, height: 567), [book]), "…or at the corner")
+check(hangs(CGRect(x: 1200, y: 100, width: 900, height: 600), [book]), "a person's window past the edge")
+check(!hangs(CGRect(x: 1512, y: 34, width: 1200, height: 800), [book]), "left on Sill's display by an earlier run: a stranger")
+check(!hangs(CGRect(x: 1600, y: 200, width: 700, height: 500), [book]), "…anywhere on it")
+check(!hangs(CGRect(x: 100, y: 100, width: 1412, height: 800), [book]), "up to the edge and not past it: nothing on Sill's display")
+check(!hangs(CGRect(x: 1511, y: 32, width: 1512, height: 950), []), "Sill's display the Mac's only one (#426): nothing to hang over from")
+check(hangs(CGRect(x: 3259, y: 40, width: 800, height: 600), [book, CGRect(x: 3260, y: 0, width: 2560, height: 1440)]), "from a monitor on its far side")
+// What the picked window is lifted over: those before it, from another display, that lie on its rectangle.
+let pickedAt = CGRect(x: 1512, y: 34, width: 402, height: 874), parked = CGRect(x: 1511, y: 32, width: 1512, height: 950)
+func lifted(_ front: [(id: CGWindowID, frame: CGRect)]) -> [CGWindowID] { StageRelease.over(7, in: front, stage: beside, others: [book]) }
+check(lifted([(1, parked), (2, parked), (7, pickedAt), (3, parked)]) == [1, 2], "two hidden windows in front of it, one behind")
+check(lifted([(7, pickedAt), (1, parked)]) == [], "in front already: nothing to do, nothing raised")
+check(lifted([(1, parked)]) == [], "not listed (another tab shows): nothing")
+check(lifted([(1, CGRect(x: 1500, y: 950, width: 600, height: 400)), (7, pickedAt)]) == [], "one that lies beside it")
+check(lifted([(4, CGRect(x: 1520, y: 40, width: 300, height: 200)), (7, pickedAt)]) == [], "its own sheet, wholly on Sill's display")
+check(StageRelease.liftWait == 0.3, "a third of a second to come over them")
+check(stageSource.contains("rect.width >= 100, rect.height >= 100, rect.intersects(bounds),\n                  !StageRelease.hangsOver(rect, stage: bounds, others: others) else { continue }"),
+      "the eviction leaves them where they are")
+check(stageSource.contains("        Stats.shared.bump(\"vd.placed\")\n        await liftOver()\n") && coordinator.contains("if staged, covered { stage.evictForeignWindows(); Task { await stage.liftOver() } }"),
+      "the picked window comes over them as it is placed, and at a covered click")
+check(stageSource.contains("        guard !over().isEmpty else { return }\n        _ = WindowSizer.raise(p.element)\n"), "raised only then")
+check(stageSource.contains("            asideGoesBack(id)\n") && stageSource.contains("        asideGoesBack(kCGNullDirectDisplay)\n"), "one moved aside goes back as Sill's display goes, or was lost")
+check(stageSource.contains("guard let self, self.display == nil else { return }\n            let back = self.aside\n"), "…not while another display of Sill's stands there")
+check(stageSource.contains("StageRelease.same(live, w.put) else { continue }\n                let ok = self.sizer.restore(w.home)\n"), "…nor once someone moved it since")
 // The home follows its screen (StageRelease.home): every read of it goes through the displays as they are.
 check(sizer.contains("            switch home {\n            case .at(let frame): return frame\n            case .onto(let display): return WindowSizer.homeFrame(size: readFrame.size, on: display)\n"),
       "a placement's original frame is where its home is now")

@@ -73,6 +73,26 @@ MUTANTS = [
     (RULE, "S22 never another display", "        return online.first { $0 != stage }\n", "        return nil\n"),
     (RULE, "S23 another display before the main one", "        if main != stage { return main }\n", "        if main != stage { return online.first { $0 != stage } }\n"),
     (RULE, "S24 the stage itself a home", "        return online.first { $0 != stage }\n", "        return online.first\n"),
+    # #714: a window that hangs over from another display
+    (RULE, "A1 every window over Sill's display a stranger", "        return meets(stage) && others.contains(where: meets)\n", "        return false\n"),
+    (RULE, "A2 a window left on Sill's display stays", "        return meets(stage) && others.contains(where: meets)\n", "        return meets(stage)\n"),
+    (RULE, "A3 one not over Sill's display counted", "        return meets(stage) && others.contains(where: meets)\n", "        return others.contains(where: meets)\n"),
+    (RULE, "A4 a point inside the edge is not enough", "            return !i.isNull && i.width > 0 && i.height > 0\n        }\n        return meets(stage)",
+     "            return !i.isNull && i.width > 1 && i.height > 1\n        }\n        return meets(stage)"),
+    (RULE, "A5 an edge touching is enough", "            return !i.isNull && i.width > 0 && i.height > 0\n        }\n        return meets(stage)",
+     "            return !i.isNull\n        }\n        return meets(stage)"),
+    (RULE, "A6 lifted over what lies behind it", "        return front[..<at].filter { w in", "        return front.filter { w in"),
+    (RULE, "A7 lifted over what lies beside it", "            return !i.isNull && i.width > 0 && i.height > 0 && hangsOver(", "            return hangsOver("),
+    (RULE, "A8 its own sheet pushed aside", " && hangsOver(w.frame, stage: stage, others: others)\n", "\n"),
+    (RULE, "A9 a second's wait", "    static let liftWait: Double = 0.3\n", "    static let liftWait: Double = 1\n"),
+    (STAGE, "A10 hidden windows moved to the middle of the screen (0.7.0)", "rect.intersects(bounds),\n                  !StageRelease.hangsOver(rect, stage: bounds, others: others) else { continue }",
+     "rect.intersects(bounds) else { continue }"),
+    (STAGE, "A11 the picked window left under them", "        await liftOver()\n", ""),
+    (COORD, "A12 a covered click leaves it under them", "stage.evictForeignWindows(); Task { await stage.liftOver() } }", "stage.evictForeignWindows() }"),
+    (STAGE, "A13 raised at every placement", "        guard !over().isEmpty else { return }\n        _ = WindowSizer.raise", "        _ = WindowSizer.raise"),
+    (STAGE, "A14 moved aside for good", "            asideGoesBack(id)\n", ""),
+    (STAGE, "A15 put back over Sill's next display", "guard let self, self.display == nil else { return }\n            let back", "guard let self else { return }\n            let back"),
+    (STAGE, "A16 put back though someone moved it since", ", StageRelease.same(live, w.put) else { continue }", ", !live.isEmpty else { continue }"),
     # The wait for another pick (#333)
     (WAIT, "P1 thirty seconds", "    static let seconds: Double = 10\n", "    static let seconds: Double = 30\n"),
     (WAIT, "P2 five seconds", "    static let seconds: Double = 10\n", "    static let seconds: Double = 5\n"),
@@ -109,7 +129,7 @@ MUTANTS = [
      "            } else if"),
     (SIZER, "W10 the frame as it was read, wherever the displays are", "            case .at(let frame): return frame\n", "            case .at: return readFrame\n"),
     (SIZER, "W11 the displays not read with the window's frame", ",\n                         displays: Self.displaysNow())", ")"),
-    (SIZER, "W12 another home without its displays", ",\n                      displays: displays.isEmpty ? [] : StageRelease.others(WindowSizer.displaysNow(), than: gone ?? kCGNullDirectDisplay))", ")"),
+    (SIZER, "W12 another home without its displays", ",\n                                  displays: displays.isEmpty ? [] : StageRelease.others(WindowSizer.displaysNow(), than: gone ?? kCGNullDirectDisplay))", ")"),
     (STAGE, "W13 a picked window found on Sill's display goes back to it", "            p = p.homed(at: home)\n", ""),
     (STAGE, "W14 where it came to rest kept as bare points", "settled = listed.map { w.placement.homed(at: $0, off: d.displayID) }", "settled = w.placement"),
     (STAGE, "W17 where it came to rest noted with Sill's display", "w.placement.homed(at: $0, off: d.displayID)", "w.placement.homed(at: $0)"),
@@ -118,7 +138,7 @@ MUTANTS = [
 ]
 if sys.argv[1:]: MUTANTS = [m for m in MUTANTS if m[1].split()[0] in sys.argv[1:]]
 plain = os.path.join(OUT, "unmutated")
-subprocess.run(["swiftc", "-O", os.path.join(ROOT, RULE), os.path.join(SP, "main.swift"), "-o", plain], check=True)
+subprocess.run(["swiftc", "-O", os.path.join(ROOT, RULE), os.path.join(ROOT, WAIT), os.path.join(SP, "main.swift"), "-o", plain], check=True)
 r = subprocess.run([plain], capture_output=True, text=True, timeout=600)
 if r.returncode != 0:
     print("the check fails without a mutant, so none is judged:\n" + "\n".join(r.stdout.splitlines()[-5:])); sys.exit(1)
