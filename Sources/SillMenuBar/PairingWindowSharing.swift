@@ -50,8 +50,8 @@ enum PairingWindowSharing: Equatable {
     /// (PairDeviceWindowController's `notice`): whoever is at the Mac sees the code over it, and whoever looks from afar sees
     /// this where the code would be. It carries no code. Said so that it holds whatever the pairing window shows: a code, an
     /// outcome, a pairing that has run out.
-    static let noticeTitle = "Sill’s pairing window is here"
-    static let noticeLine = "It shows on this Mac’s own screen. Screen sharing leaves it out, so its code stays with whoever is at the Mac. To see it from where you are, turn on “Show the pairing window to screen sharing” in Sill’s Settings › Devices."
+    static let noticeTitle = String(localized: "Sill’s pairing window is here")
+    static let noticeLine = String(localized: "It shows on this Mac’s own screen. Screen sharing leaves it out, so its code stays with whoever is at the Mac. To see it from where you are, turn on “Show the pairing window to screen sharing” in Sill’s Settings › Devices.")
 
     /// Whether it is there: while the pairing window is up and hidden from screen sharing.
     static func noticeShows(windowUp: Bool, sharing: PairingWindowSharing) -> Bool { windowUp && sharing == .hidden }

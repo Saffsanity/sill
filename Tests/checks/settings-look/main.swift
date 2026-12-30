@@ -382,6 +382,11 @@ check("every menu in one subject", Look.subjects.flatMap { $0 } == everyMenu)
 let applies = Look.applies(device: "iPhone", mac: "Mac mini")
 check("Frame Rate is this device's own, the rest every device's",
       applies == "Frame Rate is for this iPhone. The others apply to every device streaming from Mac mini. The stream restarts for a moment.")
+check("a rate this row offers over the Mac's limit: it raises that for every device",
+      Look.applies(device: "iPhone", mac: "Mac mini", limit: 60)
+      == "Frame Rate is for this iPhone, but one above Mac mini’s limit, 60 fps, raises that limit for every device. The others apply to every device streaming from Mac mini. The stream restarts for a moment.")
+check("Picture and Display has no Frame Rate, and its note names none",
+      Look.appliesAbove(mac: "Mac mini") == "The settings above apply to every device streaming from Mac mini. The stream restarts for a moment.")
 let fast = "Ultra and Extreme need the USB cable or very fast Wi-Fi; if the picture lags, step down."
 func now(_ fps: Int, _ fastLink: Bool, _ shows: String?) -> String {
     Look.qualityNow(fps: fps, fastLink: fastLink, fastLinkNote: fast, showsNote: shows, applies: applies)
@@ -475,6 +480,12 @@ check("nor made twice to see whether they fit, once they are known to scroll",
 check("a menu's place noted as it opens, the page's own begun afresh", panel.contains("firstPlace.opens(p)\n        pagePlace.forget()\n")
       && panel.contains("        jump = 1\n        withAnimation(pageMotion) { page = p }"))
 check("the first screen's place kept for as long as this device stays connected", pager.contains("kept.connected == client.connectedAt { return kept.keeper }"))
+check("the page's note is the page's own, and the first screen's says a limit only where the row has a rate over it",
+      part(panel, "    @ViewBuilder private var appliesNote: some View {", to: "\n    }\n").contains("SettingsLook.appliesAbove(mac: mac)")
+      && panel.contains("limit: limit.flatMap { l in client.frameRates.contains { $0 > l } ? l : nil })"))
+check("Fill the Picture says when windows come to the Desktop instead, under its row and in the search",
+      part(panel, "    private func fillPictureNote(on: Bool) -> String {", to: "\n    }\n").contains("client.bringsToDesktop ? sentenceGap + String(localized: \"\\(DesktopPick.row) is on, so windows come to the Desktop and this changes nothing.\")")
+      && panel.contains("Footnote(text: fillPictureNote(on: fills), top: 0)") && panel.contains("return [fillPictureNote(on: "))
 check("the looks asked in one place each", panel.contains("let look = SettingsLook.shown") && panel.contains("let notes = SettingsLook.shown.notes")
       && panel.contains("SettingsLook.shown.fullScreenNote(whole: FullScreenPolicy.Copy.footnote)"))
 check("a menu's line the first that fits here, measured again as the text grows, and read whole",

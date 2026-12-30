@@ -8,4 +8,4 @@ When it fails, it says what to do. Most often: new words went into the source, s
 the catalogs with the change. `SHOWN=999` in the environment prints every line of a long failure.
 
 What it can't see: a sentence for people outside a type or file named `Copy`, `Words` or `Notices` and outside the titles,
-hints and lines it knows (`SHOWN_BY`, `ASSIGNED` in `check.py`). Stats for Nerds' figures are such.
+hints and lines it knows (`SHOWN_BY`, `ASSIGNED`, `NAMED` and `SAID` in `check.py`). Stats for Nerds' figures are such.

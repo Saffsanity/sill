@@ -1491,13 +1491,16 @@ struct HostSettingsPanel: View {
         }
     }
 
-    /// Under the Mac's rows that every device shares: the card on the first screen, and on Picture and Display.
-    private var appliesToEveryDevice: String { SettingsLook.applies(device: device, mac: mac) }
+    /// Under the first screen's card: what every device shares, and what a rate over the Mac's limit does where this row has one.
+    private var appliesToEveryDevice: String {
+        let limit = client.settings.displayed?.maxFPS
+        return SettingsLook.applies(device: device, mac: mac, limit: limit.flatMap { l in client.frameRates.contains { $0 > l } ? l : nil })
+    }
 
     /// Picture and Display's note after the Mac's rows (SettingsMenus.Row.appliesNote).
     @ViewBuilder private var appliesNote: some View {
         if client.settings.host != nil {
-            Footnote(text: appliesToEveryDevice)
+            Footnote(text: SettingsLook.appliesAbove(mac: mac))
         }
     }
 
@@ -1528,7 +1531,7 @@ struct HostSettingsPanel: View {
                 Footnote(text: virtualDisplayNote)
             }
             if let fills = shown.fillPicture {
-                Footnote(text: FillPictureWords.footnote(on: fills), top: 0)
+                Footnote(text: fillPictureNote(on: fills), top: 0)
             }
         }
     }
@@ -3124,7 +3127,7 @@ struct HostSettingsPanel: View {
             return SettingsSearch.sentences(qualityNow(now)).filter { $0.contains(" fps") == (setting == .frameRate) }
         case .fullScreen: return fullScreen.map { [$0.note] } ?? []
         case .virtualDisplay: return [virtualDisplayNote]
-        case .fillPicture: return [FillPictureWords.footnote(on: client.settings.displayed?.fillPicture == true)]
+        case .fillPicture: return [fillPictureNote(on: client.settings.displayed?.fillPicture == true)]
         case .virtualDesktop: return [VirtualDesktopWords.panelFootnote(on: client.settings.displayed?.virtualDesktop == true, mac: mac, size: nil, hz: nil)]
         case .virtualDesktopApps: return [VirtualDesktopWords.appsPanelFootnote(virtualDesktopOn: client.settings.displayed?.virtualDesktop == true)]
         case .hdr: return [HDRWords.footnote(mac: mac)]
@@ -3220,6 +3223,13 @@ struct HostSettingsPanel: View {
     private var virtualDisplayNote: String {
         String(localized: "The window you pick moves onto an invisible display on \(mac) while it streams, so it keeps updating when covered.")
             + (client.bringsToDesktop ? sentenceGap + String(localized: "\(DesktopPick.row) is on, so the windows you pick here come to the Desktop instead.") : "")
+    }
+
+    /// Fill the Picture is for a window that streams by itself (the host's StageFill): with windows brought to the Desktop it changes nothing,
+    /// which it says in Larger Picture's words.
+    private func fillPictureNote(on: Bool) -> String {
+        FillPictureWords.footnote(on: on)
+            + (client.bringsToDesktop ? sentenceGap + String(localized: "\(DesktopPick.row) is on, so windows come to the Desktop and this changes nothing.") : "")
     }
 
     /// "More Settings" and its card (Noah, 2026-12-21): each menu that shows here (SettingsMenus.menus), its name, what

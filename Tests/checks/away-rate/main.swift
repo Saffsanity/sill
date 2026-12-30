@@ -129,7 +129,7 @@ eq(reason(.address, true, 120, 120), nil, "by address: as at home")
 
 eq(F.awayTitle, "High Frame Rate Away", "the title")
 eq(F.awayFootnote(device: "iPhone"),
-   "Away from home, this iPhone asks for up to 120 fps instead of 60. Your Mac’s Frame Rate and Low Power Mode still hold it.", "the footnote")
+   "Away from home, this iPhone asks for up to 120 fps instead of 60. This iPhone’s Frame Rate, your Mac’s and Low Power Mode still hold it.", "the footnote")
 let steady = " On a slow or unsteady connection, the picture can stutter or lag more than at 60 fps."
 eq(F.awayWarning(bitrate: 4_000_000),
    "Uses up to twice the data, which counts toward a phone plan: 3.6 GB an hour instead of 1.8 at Low quality." + steady, "the warning at Low, the quality away from home unless changed")

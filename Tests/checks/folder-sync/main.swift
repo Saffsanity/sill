@@ -768,10 +768,10 @@ let wordsPlan = plan([k("n.txt"): h("N"), k("gone"): h("G"), k("old"): h("R")], 
 eq(SyncCopy.roundLine(device: "iPhone", plan: wordsPlan),
    "Sync: iPhone: 2 files to the device, 2 files from it, 1 file to the Trash, 1 rename, 1 file changed on both sides, both kept.", "a round's counts")
 check(!SyncCopy.roundLine(device: "iPhone", plan: wordsPlan).contains("new.txt"), "never a name in the log")
-eq(SyncCopy.refusedLine(device: "iPad", .off), "Sync: iPad’s folder was not synced (Sync the Sill Folder with Devices is off).", "refused: the switch")
+eq(SyncCopy.refusedLine(device: "iPad", .off), "Sync: iPad’s folder was not synced (Sync the Sill Folder with devices is off).", "refused: the switch")
 eq(SyncCopy.refusedLine(device: "iPad", .busy), "Sync: iPad’s folder was not synced (a round was still running).", "refused: busy")
 eq(SyncCopy.deviceLine(.older, mac: "Mac mini"), "Update Sill on Mac mini to sync a folder.", "an older Mac")
-eq(SyncCopy.deviceLine(.macOff, mac: "Mac mini"), "Turn on Sync the Sill Folder with Devices in Sill’s Settings on Mac mini.", "the Mac's switch off")
+eq(SyncCopy.deviceLine(.macOff, mac: "Mac mini"), "Turn on Sync the Sill Folder with devices in Sill’s Settings on Mac mini.", "the Mac's switch off")
 eq(SyncCopy.deviceLine(.inSync(skipped: 0), mac: "Mac mini"), "In sync with Mac mini.", "in sync")
 eq(SyncCopy.deviceLine(.inSync(skipped: 2), mac: "Mac mini"),
    "In sync with Mac mini. 2 items are left out: folders, links, aliases, hidden files and files over 2 GB aren’t synced.", "in sync, two left out")

@@ -4662,7 +4662,7 @@ struct DrawerRow<Leading: View>: View {
                         .font(.system(size: 17))
                         .foregroundStyle(star ? Palette.accent : Palette.muted)
                         .frame(width: 28)
-                        .accessibilityLabel(star ? AppsList.Copy.mark : "Not a favorite")
+                        .accessibilityLabel(star ? AppsList.Copy.mark : String(localized: "Not a favorite"))
                 }
                 if let trailing {
                     // Whole, on one line, whatever the title's length: the title truncates instead

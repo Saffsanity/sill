@@ -67,9 +67,16 @@ enum SettingsLook: String, CaseIterable, Sendable {
         return (parts + [applies]).joined(separator: sentenceGap)
     }
 
-    /// Under the Mac's rows: which every device shares. Frame Rate is each device's own since 2026-12-27.
-    static func applies(device: String, mac: String) -> String {
-        String(localized: "Frame Rate is for this \(device). The others apply to every device streaming from \(mac). The stream restarts for a moment.")
+    /// Under the first screen's three rows: which every device shares. Frame Rate is each device's own since 2026-12-27, but a rate over the
+    /// Mac's limit raises that for every device (StreamFrameRate.picked). `limit`: the Mac's, where this device's row offers a rate over it.
+    static func applies(device: String, mac: String, limit: Int? = nil) -> String {
+        guard let limit else { return String(localized: "Frame Rate is for this \(device). The others apply to every device streaming from \(mac). The stream restarts for a moment.") }
+        return String(localized: "Frame Rate is for this \(device), but one above \(mac)’s limit, \(limit) fps, raises that limit for every device. The others apply to every device streaming from \(mac). The stream restarts for a moment.")
+    }
+
+    /// Under the Mac's rows on Picture and Display, which has no Frame Rate: every row above the note is every device's, those under it this device's.
+    static func appliesAbove(mac: String) -> String {
+        String(localized: "The settings above apply to every device streaming from \(mac). The stream restarts for a moment.")
     }
 
     /// How much of Quality's rate, which is per 60 fps, a faster stream gets (StreamRate.bitrate).

@@ -1254,7 +1254,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   without CoreMediaIO: from a buffer that came through the sink to the sample that goes out; the extension and
   `CameraTestApp` run it), `CameraSamples` (a picture as a sample, described as itself; `CameraWords`, Sill's words as
   a small picture), `CameraFit` and `CameraFitPolicy` (a device's picture into the app's frame: an upright one cropped
-  to fill it, or whole with black at its sides; the switch's words) and `Placeholder` (Sill Camera's still, grey,
+  to fill it, or whole with black at its sides; the switch's words are CameraExtensionPolicy's) and `Placeholder` (Sill Camera's still, grey,
   drawn with CoreGraphics into the luma plane of an IOSurface-backed NV12 buffer, once per words and size, never
   mirrored), all of them in `Tests/checks/camera-picture`; `CameraFeedLook` (the look
   itself, docs/camera-plan.md §23: the client's running code by its audit token, held to Sill's requirement with

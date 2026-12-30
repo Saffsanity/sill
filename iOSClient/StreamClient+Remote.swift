@@ -83,7 +83,7 @@ enum PairingProblem: Equatable {
             return String(localized: "Pairing didn’t finish: the Mac at \(host) couldn’t show it knows the code. Pair from the same network as your Mac, or scan the code instead.")
         case .nothingAnswered(let host): return String(localized: "Nothing answered at \(host). Check the address, and that Sill is open on your Mac.")
         case .notSill(let host): return String(localized: "Something answered at \(host), but it isn’t Sill, or its Sill is too old to pair.")
-        case .localNetwork(let host): return String(localized: "To reach \(host), allow Local Network for Sill in Settings.")
+        case .localNetwork(let host): return String(localized: "To reach \(host), allow Local Network for Sill in the Settings app.")
         case .notALink: return String(localized: "That’s not a Sill code.")
         case .noKey(let reason): return String(localized: "This \(StreamClient.deviceWord) couldn’t make its key (\(reason)).")
         case .homeStopped(let mac): return DiscoveryPolicy.HomeCopy.stopped(mac: mac)

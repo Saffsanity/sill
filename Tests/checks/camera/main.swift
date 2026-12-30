@@ -409,7 +409,7 @@ check(note(st("notReady")) == "Sill Camera isn’t ready on Mac mini. In Sill’
 check(note(st("notReady"), row: .disabled) == note(st("notReady")),
       "not ready with the list's 0, which disables the row: kind 16's words, never the switch's")
 check(note(st("unpaired")) == "Pair this iPad with Mac mini to share its camera.", "unpaired")
-check(note(on: false) == "Lets apps on Mac mini, such as FaceTime or Zoom, use this iPad’s camera as “Sill Camera”. The camera turns on only while one of them uses it, and a green dot shows when it’s on.",
+check(note(on: false) == "Lets apps on Mac mini, such as FaceTime or Zoom, use this iPad’s camera as “Sill Camera”. The camera turns on only while one of them uses it, and a green dot shows when it’s on. Share Camera turns off when Sill closes or connects to another Mac.",
       "the switch off: what it does")
 check(note(st("idle")) == "Apps on Mac mini can choose “Sill Camera”. The camera turns on only while one of them uses it.", "on, nothing using it")
 check(note(inUse) == "FaceTime on Mac mini is using this iPad’s camera." && note(st("inUse")) == "An app on Mac mini is using this iPad’s camera.", "in use, named or not")
@@ -417,7 +417,7 @@ check(note(st("another", holder: "iPhone")) == "iPhone is Mac mini’s camera no
 check(note(st("another")) == "Another device is Mac mini’s camera now. Turn Share Camera off and on to use this iPad instead.", "another, unnamed")
 check(note(st("another", holder: "")) == "Another device is Mac mini’s camera now. Turn Share Camera off and on to use this iPad instead.",
       "another, its name empty (a name SafeText left nothing of)")
-check(note(pause: "denied") == "Sill isn’t allowed to use the camera. Open Settings and turn on Camera for Sill." && C.showsOpenSettings(pause: "denied")
+check(note(pause: "denied") == "Sill isn’t allowed to use the camera. Open the Settings app and turn on Camera for Sill." && C.showsOpenSettings(pause: "denied")
       && !C.showsOpenSettings(pause: "busy") && C.openSettings == "Open Settings", "denied: the words and Open Settings")
 check(note(pause: "unavailable") == "This iPad has no camera Sill can use.", "no camera")
 check(note(inUse, pause: "thermal") == "The camera is paused while this iPad cools down.", "too warm")

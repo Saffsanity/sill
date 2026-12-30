@@ -134,7 +134,7 @@ enum HDRPolicy {
     static func noScreenLine(_ s: Seen) -> String? {
         guard s.displayHDR == false, remakes(s) else { return nil }
         return "HDR: Sill's display for this Mac, which has no screen, was made without HDR, and it is the only one: the picture stays SDR until "
-            + "it is made again (its switch in Settings › Virtual Display off and on, or Sill opened again)."
+            + "it is made again (its switch in Settings › Displays off and on, or Sill opened again)."
     }
 
     // MARK: White

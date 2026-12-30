@@ -737,7 +737,7 @@ public enum ClipboardPolicy {
         /// device's Include Images is the one opt-in; off, the lists say `clipboard` 1 and no image goes
         /// either way (`hostGeneration`).
         public static var macImagesTitle: String { String(localized: "Include images") }
-        public static var macImagesFootnote: String { String(localized: "Images copied here go to iPhones and iPads that take them, up to 8 MB each, or 2 MB away from home (a bigger one is made smaller), and an image a device sends with Paste becomes this Mac’s.") }
+        public static var macImagesFootnote: String { String(localized: "Images copied here go to iPhones and iPads with Include Images on in their own Settings, up to 8 MB each, or 2 MB away from home (a bigger one is made smaller), and an image a device sends with Paste becomes this Mac’s.") }
         /// Under it while macOS does not allow every read (MacAccess): why what is copied here stays.
         public static func macAccessWarning(_ access: MacAccess) -> String? {
             switch access {

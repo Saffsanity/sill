@@ -87,6 +87,10 @@ DRAWN = [
     ("native touch: the switch without its badge", "{ NativeTouchName() }", "{ Text(NativeTouchPermission.title) }"),
     ("native touch: Permissions' row without its badge", "            NativeTouchName()\n            Text(", "            Text(NativeTouchPermission.title)\n            Text("),
     ("native touch: a name alone", "            Text(NativeTouchPermission.badge)\n", "            Text(NativeTouchPermission.title)\n"),
+    ("the panes: Virtual Display by another name", 'Toggle("Virtual Display", isOn', 'Toggle("Stream from a virtual display", isOn'),
+    ("the panes: the heading over the camera alone", "        } footer: {\n            VStack(alignment: .leading, spacing: 8) {\n                Footnote(CameraExtensionPolicy.Copy.footnote)",
+     "        } header: {\n            Text(CameraExtensionPolicy.Copy.header)\n        } footer: {\n            VStack(alignment: .leading, spacing: 8) {\n                Footnote(CameraExtensionPolicy.Copy.footnote)"),
+    ("the panes: nothing recorded anywhere", "Nothing is recorded or saved on this Mac; ", "Nothing is recorded or saved; "),
     ("native touch: no way out under the switch", "                if macOSTakesIt { Footnote(NativeTouchPermission.whenTouchesStop) }\n", ""),
 ]
 caught = 0

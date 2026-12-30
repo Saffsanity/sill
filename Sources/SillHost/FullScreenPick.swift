@@ -235,7 +235,7 @@ package enum FullScreenPick {
 
         static func staysLine(app: String, from first: String, why: Why) -> String {
             let reason = switch why {
-            case .off: "\(macSwitch) is off"
+            case .off: "Follow apps in full screen is off"
             case .noInput(nil): "no device sent a tap, a key or a button"
             case .noInput(let ago?): "a device's last tap, key or button was \(tenths(ago)) s before, not within \(AnswerWithin.words(within))"
             }
@@ -245,8 +245,8 @@ package enum FullScreenPick {
         private static func tenths(_ s: Double) -> String { String(format: "%.1f", s) }
 
         /// The switch in Sill for Mac's Settings › Displays, and the sentence under it.
-        package static let macSwitch = "Follow apps in full screen"
-        package static let macNote = "When you tap, type or press a button in a full-screen app and another full-screen app comes forward, your device shows that app."
+        package static let macSwitch = String(localized: "Follow apps in full screen")
+        package static let macNote = String(localized: "When you tap, type or press a button in a full-screen app and another full-screen app comes forward, your device shows that app.")
     }
 
     // MARK: The lines (Sill.log: an app's name, never a window's title)

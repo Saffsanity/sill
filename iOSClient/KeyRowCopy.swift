@@ -113,7 +113,7 @@ enum KeyRowCopy {
     static func addsIt(_ name: String, _ does: String) -> String { String(localized: "Add \(name). \(does)") }
 
     /// Under More Keys, and under the row where it has one: the Mac's switch is off (MacKeyWords.shortcutsToggle).
-    static let shortcutsOff = String(localized: "Shortcut isn’t here because devices can’t run your Mac’s shortcuts right now. Turn on Devices Can Run Your Shortcuts in Sill’s settings on your Mac, under Devices.")
+    static let shortcutsOff = String(localized: "Shortcut isn’t here because devices can’t run your Mac’s shortcuts right now. Turn on Devices can run your shortcuts in Sill’s Settings on your Mac, under Devices.")
 
     // Setting up Shortcut and Open.
     static let pickShortcut = String(localized: "Pick a Shortcut"), findShortcut = String(localized: "Search")

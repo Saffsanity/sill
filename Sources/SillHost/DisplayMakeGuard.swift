@@ -72,14 +72,14 @@ enum DisplayMakeGuard {
         let which = parse(marker).map { "its \($0.role == "stage" ? "window" : "Desktop") display, \(iso.string(from: $0.at))" }
         if holds(stops: stops) {
             return "Sill stopped while making a display last time (\(stops) runs in a row\(which.map { ": " + $0 } ?? "")); "
-                + "it makes none by itself until you choose Try Again in Settings › Virtual Display."
+                + "it makes none by itself until you choose Try Again in Settings › Displays."
         }
         return "Sill stopped while making a display last time\(which.map { " (" + $0 + ")" } ?? ""); "
             + "after \(tripAt) runs in a row it makes none by itself."
     }
 
     /// While the guard holds and the Desktop would have had Sill's display (no real screen works), once a run.
-    static let headlessHeldLine = "Headless display: no real screen, but Sill stopped while making its displays \(tripAt) runs in a row; it makes none by itself until you choose Try Again in Settings › Virtual Display."
+    static let headlessHeldLine = "Headless display: no real screen, but Sill stopped while making its displays \(tripAt) runs in a row; it makes none by itself until you choose Try Again in Settings › Displays."
 
     /// Try Again chosen.
     static let tryAgainLine = "Displays: Try Again chosen; Sill makes its displays again."

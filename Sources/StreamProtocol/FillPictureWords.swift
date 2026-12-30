@@ -6,7 +6,7 @@ import Foundation
 public enum FillPictureWords {
     /// The switch in a device's Settings, under Virtual Display.
     public static let row = String(localized: "Fill the Picture")
-    /// The switch in Sill for Mac's Settings › Displays, under Stream from a virtual display.
+    /// The switch in Sill for Mac's Settings › Displays, under Virtual Display.
     public static let macSwitch = String(localized: "Fill the picture")
 
     /// Under a device's switch.

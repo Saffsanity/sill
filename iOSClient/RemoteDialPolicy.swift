@@ -341,7 +341,7 @@ enum RemoteCopy {
             return RemoteDialPolicy.isTailscaleName(host) ? String(localized: "This \(device) can’t look up \(host). Is Tailscale on, here and on \(mac)?")
                                                         : String(localized: "This \(device) can’t look up \(host).")
         case .localNetwork:
-            return String(localized: "To reach \(at), allow Local Network for Sill in Settings.")
+            return String(localized: "To reach \(at), allow Local Network for Sill in the Settings app.")
         case .notSill:
             return String(localized: "Something answered at \(at), but it isn’t Sill. Your home’s internet address may have changed.")
         case .noAnswer:

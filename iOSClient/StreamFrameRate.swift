@@ -77,7 +77,7 @@ enum StreamFrameRate {
 
     /// Under the switch: what it asks for, and what still holds it.
     static func awayFootnote(device: String) -> String {
-        String(localized: "Away from home, this \(device) asks for up to 120 fps instead of 60. Your Mac’s Frame Rate and Low Power Mode still hold it.")
+        String(localized: "Away from home, this \(device) asks for up to 120 fps instead of 60. This \(device)’s Frame Rate, your Mac’s and Low Power Mode still hold it.")
     }
 
     /// Under that, the warning: what it costs in data and in steadiness. Orange with its sign while the switch is on (the
