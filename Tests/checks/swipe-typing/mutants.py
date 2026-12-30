@@ -112,6 +112,7 @@ MUTANTS = [
     ("nothing says it was undone", R, "        last?.undone = true\n", ""),
     ("the time of day in it", R, "(($0 - start) * 1000)", "($0 * 1000)"),
     ("in every build", R, "#if DEBUG\nimport CoreGraphics", "#if true\nimport CoreGraphics"),
+    ("a device's swipes not under its lock", R, "Data.WritingOptions = .completeFileProtection", "Data.WritingOptions = []"),
 ]
 if len(sys.argv) > 2: MUTANTS = [m for m in MUTANTS if " ".join(sys.argv[2:]) in m[0]]
 sys.exit(0 if module.mutate("swipe-typing", MUTANTS, sys.argv[1]) else 1)

@@ -652,7 +652,10 @@ for scene in 0..<400 {
 
 let scratch = URL(fileURLWithPath: ProcessInfo.processInfo.environment["SILL_CHECK_SCRATCH"] ?? NSTemporaryDirectory() + "swipe-typing-\(getpid())")
 try? FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
-let kept = scratch.appendingPathComponent("swipes.jsonl"), recorder = SwipeRecorder(file: kept)
+// A Mac writes no file under complete protection while its screen is locked (Cocoa's 513 over EPERM, seen 2026-12-30 as
+// the checks ran by night), so this recorder takes none; what a device's own takes is said apart.
+check(SwipeRecorder.protection == .completeFileProtection, "a device's swipes are kept under its lock")
+let kept = scratch.appendingPathComponent("swipes.jsonl"), recorder = SwipeRecorder(file: kept, options: [])
 recorder.meant("nobody"); recorder.undone(); recorder.over()
 for n in 0..<3 {
     recorder.swiped([CGPoint(x: 1.234, y: 2), CGPoint(x: 30, y: 40)], [77.5, 77.7501], centers: centers)
