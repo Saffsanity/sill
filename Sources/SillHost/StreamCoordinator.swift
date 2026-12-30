@@ -8287,7 +8287,7 @@ package final class StreamCoordinator {
 
     /// The windows on the Virtual Desktop now, to the main display (DesktopWindowLedger.moveAllOut): each app's window of
     /// layer 0 on screen, not Sill's own, more of it there than on any other display (`isOn`), matched to its Accessibility
-    /// window by its app and frame (as the stage finds a stranger on its display), moved to the same share of the main
+    /// window (`windowsOn`), moved to the same share of the main
     /// display's visible area, its size kept, and kept in the book to come back. Synchronous, so Quit and the signals run
     /// it. Without Accessibility none moves: macOS moves them as the display goes. The main display while the Virtual
     /// Desktop is it (the never-main rule): the first real screen. A window brought over for an app picked from a device's
@@ -8313,7 +8313,7 @@ package final class StreamCoordinator {
         if waitsForFullScreen, !full.isEmpty {
             for f in full { _ = access.leaveFullScreen(f.w) }
             access.fullScreenWait = 0
-            windows = VirtualDesktopApps.uncovered(full, then: windowsOn(bounds) ?? [])
+            windows = VirtualDesktopApps.uncovered(full, then: windowsOn(bounds, besides: full) ?? [])
         }
         let n = VirtualDesktopApps.moveAllOut(windows, homes: &desktopHomes, area: area, mainArea: mainArea, on: &access, into: &desktopBook,
                                               full: Set(full.map { $0.id }))
@@ -8322,25 +8322,34 @@ package final class StreamCoordinator {
     }
 
     /// The windows on the display with these `bounds`, each with what moves it: each app's of layer 0 on screen, not Sill's own, more of
-    /// it there than on any other display (`isOn`), matched to its Accessibility window by its app and frame. Nil: no answer.
-    private func windowsOn(_ bounds: CGRect) -> [(id: CGWindowID, w: WindowSizer.Placement)]? {
+    /// it there than on any other display (`isOn`), matched to its Accessibility window by its app, frame and title, one to one
+    /// (WindowPairs: two that both fill the display are two). `known`: left out, matched already. Nil: no answer.
+    private func windowsOn(_ bounds: CGRect, besides known: [(id: CGWindowID, w: WindowSizer.Placement)] = []) -> [(id: CGWindowID, w: WindowSizer.Placement)]? {
         let screens = WindowSizer.displayFrames()
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return nil }
-        var windows: [(id: CGWindowID, w: WindowSizer.Placement)] = []
+        var listed: [(id: CGWindowID, pid: pid_t, app: String, seen: WindowPairs.Seen)] = []
         for info in list {
             guard (info[kCGWindowLayer as String] as? Int) == 0, (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
-                  let id = info[kCGWindowNumber as String] as? CGWindowID,
+                  let id = info[kCGWindowNumber as String] as? CGWindowID, !known.contains(where: { $0.id == id }),
                   let pid = info[kCGWindowOwnerPID as String] as? pid_t, pid != getpid(),
                   let b = info[kCGWindowBounds as String] as? NSDictionary,
                   let rect = CGRect(dictionaryRepresentation: b as CFDictionary),
-                  DesktopWindowLedger.isOn(rect, bounds, among: screens),
-                  let ax = WindowSizer.axWindow(pid: pid, frame: rect) else { continue }
-            AXUIElementSetMessagingTimeout(ax, 1.0)
-            // No title: Sill.log names no window (the plan's privacy rule); the app's name alone.
-            windows.append((id, WindowSizer.Placement(windowID: id, pid: pid, element: ax, originalFrame: rect,
-                                                      appName: (info[kCGWindowOwnerName as String] as? String) ?? "?", title: "")))
+                  DesktopWindowLedger.isOn(rect, bounds, among: screens) else { continue }
+            listed.append((id, pid, (info[kCGWindowOwnerName as String] as? String) ?? "?",
+                           WindowPairs.Seen(frame: rect, title: (info[kCGWindowName as String] as? String) ?? "")))
         }
-        return windows
+        var elements = [AXUIElement?](repeating: nil, count: listed.count)
+        for pid in Set(listed.map(\.pid)) {
+            let its = listed.indices.filter { listed[$0].pid == pid }
+            let windows = WindowSizer.axWindows(pid: pid).filter { a in !known.contains { CFEqual($0.w.element, a.element) } }
+            for (i, at) in zip(its, WindowPairs.match(its.map { listed[$0].seen }, to: windows.map(\.seen))) { elements[i] = at.map { windows[$0].element } }
+        }
+        return zip(listed, elements).compactMap { l, element in
+            guard let element else { return nil }
+            AXUIElementSetMessagingTimeout(element, 1.0)
+            // No title: Sill.log names no window (the plan's privacy rule); the app's name alone.
+            return (l.id, WindowSizer.Placement(windowID: l.id, pid: l.pid, element: element, originalFrame: l.seen.frame, appName: l.app, title: ""))
+        }
     }
 
     /// The windows Sill moved off the Virtual Desktop, back now that it returned (DesktopWindowLedger.bringBack): each still

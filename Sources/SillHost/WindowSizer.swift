@@ -196,6 +196,22 @@ final class WindowSizer {
         }
     }
 
+    /// The windows of `pid` as Accessibility lists them, front to back, each with what WindowPairs matches it by; none that is
+    /// in the Dock, which still says the frame it had on screen. The app is asked once, whatever windows it has.
+    static func axWindows(pid: pid_t) -> [(element: AXUIElement, seen: WindowPairs.Seen)] {
+        guard let app = AppElement.of(pid, timeout: 0.5) else { return [] }
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success,
+              let candidates = value as? [AXUIElement] else { return [] }
+        return candidates.compactMap { c in
+            AXUIElementSetMessagingTimeout(c, 0.5)
+            guard let f = frame(of: c) else { return nil }
+            var minimized: CFTypeRef?
+            if AXUIElementCopyAttributeValue(c, kAXMinimizedAttribute as CFString, &minimized) == .success, minimized as? Bool == true { return nil }
+            return (element: c, seen: WindowPairs.Seen(frame: f, title: string(of: c, kAXTitleAttribute) ?? ""))
+        }
+    }
+
     /// The window of `pid` that has the keyboard, else its main one: a standard window or a dialog, never a sheet, a panel or
     /// a menu. For a key that moves "the window" while the Desktop streams.
     nonisolated static func focusedWindow(of pid: pid_t) -> AXUIElement? {
