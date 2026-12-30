@@ -85,6 +85,9 @@ struct StageSelectionHold {
         /// Not set by the coordinator in the 0.7.1 integration (fix-071-community): a window that came
         /// home as Virtual Display was turned off is fitted as main fits it, until Noah says otherwise.
         case restored(fit: CGSize?)
+        /// Something else on this Mac kept taking it back from Sill (StagePull): it streams from its own place, at the size it
+        /// has there, until it is picked again. Not fitted either: what takes a window back sizes it back too.
+        case takenBack
     }
 
     let window: CGWindowID
@@ -96,8 +99,10 @@ struct StageSelectionHold {
     }
 
     var blocksStaging: Bool {
-        if case .moveRefused = reason { return true }
-        return false
+        switch reason {
+        case .moveRefused, .takenBack: return true
+        case .restored: return false
+        }
     }
 
     /// Whether a fit that goes ahead ends the hold: not the refused move's, which lasts until the window is picked again.
@@ -106,7 +111,47 @@ struct StageSelectionHold {
     func blocksFitting(to size: CGSize) -> Bool {
         switch reason {
         case .moveRefused: return false
+        case .takenBack: return true
         case .restored(let fit): return fit.map { StagePlacementWait.sameSize($0, size) } == true
         }
     }
+}
+
+/// A window that something else on this Mac, a window manager say, takes back each time Sill moves or sizes it. Sill put it
+/// where it streams from again each time, and the picture started again with it: every five seconds or so, without end
+/// (issue #714: placed on Sill's display, five seconds later back at its tile, placed again). Two put back, as after a
+/// drag off by hand or in Mission Control; the third within `within` is let go: the window streams where that keeps it
+/// (`StageSelectionHold.takenBack`) until it is picked again, which counts anew. Whatever takes it, and however it is
+/// called: Sill goes by the window alone.
+struct StagePull {
+    static let most = 3
+    /// Seconds from the first of them to the last. A manager answers within seconds, or at its next change of a window.
+    static let within: TimeInterval = 60
+
+    private var window: CGWindowID?
+    private var owner: pid_t?
+    private var times: [TimeInterval] = []
+
+    /// `window` was found taken back at `now` (seconds, a clock that only goes forward); true: Sill lets it go.
+    mutating func taken(_ window: CGWindowID, owner: pid_t?, at now: TimeInterval) -> Bool {
+        if window != self.window || owner != self.owner { times = [] }
+        self.window = window
+        self.owner = owner
+        times = times.filter { now - $0 <= Self.within } + [now]
+        return times.count >= Self.most
+    }
+
+    /// Whether a window Sill fitted where it is has been sized back: from the size it was given (`fitted`) to the one it had
+    /// just before (`from`). Any other size is a person's drag or the app's own, and is no one's taking back.
+    static func sizedBack(from: CGSize, fitted: CGSize, now: CGSize) -> Bool {
+        !StagePlacementWait.sameSize(from, fitted) && StagePlacementWait.sameSize(from, now)
+    }
+
+    /// The log's line as Sill lets it go.
+    static func line(app: String) -> String {
+        "\(app)'s window was taken back \(most) times in a minute (by a window manager on this Mac?); Sill leaves it where it is and streams it there until it is picked again."
+    }
+
+    /// The menu's and Settings' word for it, after "real window (virtual display: …)" and "Streamed where it is: …".
+    static var summary: String { String(localized: "another app keeps moving it back") }
 }

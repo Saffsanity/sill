@@ -674,6 +674,10 @@ package final class StreamCoordinator {
     private var viewportArrivedWhileSwitching = false
     private var viewportSizeChangedWhileSwitching = false
     private var stageHold: StageSelectionHold?
+    /// How often the streaming window was taken back from where Sill put it (StagePull), and the size its last fit found it
+    /// at and gave it.
+    private var stagePull = StagePull()
+    private var fitFrom: (window: CGWindowID, from: CGSize, fitted: CGSize)?
     /// The last client left mid-switch, when `select(.none)` would have been refused (or `active`
     /// still named the old source): applied once the switch settles, if the room is still empty.
     /// Matters most with `--virtual-display`, where a switch can take seconds and would otherwise
@@ -3911,6 +3915,8 @@ package final class StreamCoordinator {
            StageFill.same(left.size, current) { return nil }
         guard var fit = sizer.resize(window: window, to: target) else { return nil }
         fits.fitted(window.windowID, handle: fit.placement, before: fit.before, after: fit.after, asked: target)
+        let from = fit.before.size
+        defer { fitFrom = (window.windowID, from, fit.after.size) }
         if config.fillPicture {
             var fill = StageFill(picture: target), had = fit.before.size
             while !fit.timedOut, let room = WindowSizer.visibleArea(around: fit.after)?.size,
@@ -4500,7 +4506,7 @@ package final class StreamCoordinator {
         switching = true
         // A window in the Desktop's place while a pick's panel is in it: no picture shows the panel any more, so the pick ends.
         if case .window = source, let show = pickShow, let c = connections[show.device] { files.endPick(c, transfer: show.transfer, .nothingChosen) }
-        if source != active || bringForward { stageHold = nil }
+        if source != active || bringForward { stageHold = nil; stagePull = StagePull(); fitFrom = nil }
         selecting = (source, why)
         if source != active { missingPolls = 0 }    // a window's looks off the list are its own
         restartOf = (source == active && source != .none) ? source : nil
@@ -4739,6 +4745,16 @@ package final class StreamCoordinator {
             let holdsStage = stageHold.map { $0.matches(id, owner: owner) && $0.blocksStaging } == true
             let way = FullScreenPick.way(fullScreen: catalog.fullScreen[id] != nil, onSills: onSills,
                                          stages: virtualDisplay && stage.disabledReason == nil && lockAllowed.virtualDisplay && !holdsStage)
+            // Let go (StagePull) while on Sill's display: home as ever, the display gone, and forward as any window that comes
+            // home streaming, since it can be covered from now on.
+            let letGo = holdsStage && onSills
+            if letGo {
+                await stage.releaseHome()
+                await catalog.refreshWindows()
+                w = catalog.window(id: id) ?? w
+                picked = w
+                status.update { $0.lastStageFailure = StagePull.summary }
+            }
             if way == .asItIs {
                 // Never taken out of full screen, never moved: nothing of it goes on Sill's display, which goes (a window
                 // staged there went home above). A pick makes it the Mac's front window, as any in regular mode.
@@ -4820,7 +4836,7 @@ package final class StreamCoordinator {
                 // picked window). A covered window stops repainting, so it would stream frozen, and
                 // keys go to the active app's key window. Done before capture starts, so the first
                 // frames already show it uncovered. The virtual display's fallback lands here too.
-                if comeForward, !shuttingDown, acts { activateAndRaise(window: w) }
+                if comeForward || letGo, !shuttingDown, acts { activateAndRaise(window: w) }
                 // Fit the window to the client's panel before capture starts, so the stream comes up
                 // at the new size instead of restarting once the catalog notices. `w` is a snapshot
                 // with the old frame; the window server has the new one.
@@ -9762,7 +9778,8 @@ package final class StreamCoordinator {
                 }
                 // The crop differs from the window's frame, so the encoder-size check below would
                 // restart every poll; compare against the display instead.
-                if stage.windowLeftDisplay { await select(active); return }   // dragged off (Mission Control): re-place it
+                // Dragged off (Mission Control): re-place it, but not without end where something keeps taking it (StagePull).
+                if stage.windowLeftDisplay { takenBack(id); await select(active); return }
                 if let live = stage.liveCaptureRect(),
                    abs(live.width - stage.captureRect.width) > 2 || abs(live.height - stage.captureRect.height) > 2 {
                     await select(active); return                              // the app resized itself: same display, new crop
@@ -9779,12 +9796,24 @@ package final class StreamCoordinator {
                 if CaptureScale.windowNeedsRestart(encoder: encoderAsked, points: scw.frame.size,
                                                    knob: captureScale, displayScale: Self.displayScale(of: scw)) {
                     _ = w
+                    if let f = fitFrom, f.window == id,
+                       StagePull.sizedBack(from: f.from, fitted: f.fitted, now: Self.liveBounds(of: id)?.size ?? scw.frame.size) { takenBack(id) }
                     await select(active)
                     return
                 }
             }
         }
         broadcastList()
+    }
+
+    /// The streaming window was taken back from where Sill put it. Once too often (StagePull), the select that follows leaves
+    /// it where it is.
+    private func takenBack(_ id: CGWindowID) {
+        let owner = catalog.window(id: id)?.owningApplication?.processID ?? stage.placement?.pid
+        guard stagePull.taken(id, owner: owner, at: ProcessInfo.processInfo.systemUptime) else { return }
+        stageHold = StageSelectionHold(window: id, owner: owner, reason: .takenBack)
+        print(StagePull.line(app: catalog.window(id: id)?.owningApplication?.applicationName ?? "?"))
+        Stats.shared.bump("win.letGo")
     }
 
     /// Re-targets the stream when the active window (`id`) was replaced in place by another native tab

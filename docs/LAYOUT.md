@@ -716,7 +716,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   hidden), `StagePlacementWait` (PR #497: a move onto the stage seen in the window list before
   any size is written, one more try, `cross`; the wait for the window server to show a placement
   or a refit after a turn, `wait`; `StageSelectionHold`, a window whose move was refused streams
-  in place until it is picked again; pure, `Tests/checks/stage-placement`, with mutants), `StageFill` (Fill the
+  in place until it is picked again, and so does one that something else on the Mac took back three times in a minute, `StagePull`,
+  #714; pure, `Tests/checks/stage-placement`, with mutants), `StageFill` (Fill the
   Picture, issue #518, on #385: what a window whose app will not make it as small as the device's picture is asked for
   next, so it fills the picture in its shape instead of coming with black bars; `Hold`, an app that does not keep the
   size left alone after two losses; `room`, what Sill's display leaves for it; used by `VirtualStage.prepare` and, for a

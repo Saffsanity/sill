@@ -83,3 +83,63 @@ func checkCrossings() async throws {
 }
 
 try await checkCrossings()
+
+// MARK: A window something else keeps taking back (StagePull, issue #714)
+
+/// A window manager that takes the window back `after` seconds from each time Sill puts it on its display, and Sill's looks
+/// every two seconds: how many times the picture starts again in ten minutes, and whether the window is let go.
+func tugOfWar(after: Double, rule: Bool, times: Int = .max) -> (restarts: Int, letGo: Bool) {
+    var pull = StagePull(), restarts = 0, letGo = false, placed: Double? = 0, tooks = 0
+    var t = 0.0
+    while t < 600 {
+        t += 2
+        guard let p = placed, t - p >= after, tooks < times else { continue }
+        tooks += 1
+        restarts += 1
+        if rule, pull.taken(11, owner: 7, at: t) { letGo = true; placed = nil } else { placed = t }
+    }
+    return (restarts, letGo)
+}
+
+func checkPulls() {
+    // The report's own times: placed, back at its tile about five seconds later, placed again.
+    precondition(tugOfWar(after: 5, rule: false).restarts == 100, "without the rule: a restart every six seconds for as long as it streams")
+    let end = tugOfWar(after: 5, rule: true)
+    precondition(end.restarts == 3 && end.letGo, "the third one ends it")
+    precondition(tugOfWar(after: 0.1, rule: true).restarts == 3 && tugOfWar(after: 25, rule: true).letGo, "a quick manager and a slow one")
+    let twice = tugOfWar(after: 5, rule: true, times: 2)
+    precondition(twice.restarts == 2 && !twice.letGo, "dragged off by hand twice: put back both times, as before")
+    var pull = StagePull()
+    precondition(!pull.taken(11, owner: 7, at: 0) && !pull.taken(11, owner: 7, at: 50) && !pull.taken(11, owner: 7, at: 100)
+                 && !pull.taken(11, owner: 7, at: 150), "one now and then is never the end of it")
+    pull = StagePull()
+    precondition(!pull.taken(11, owner: 7, at: 0) && !pull.taken(11, owner: 7, at: 30) && pull.taken(11, owner: 7, at: 60), "three in a minute to the second")
+    pull = StagePull()
+    precondition(!pull.taken(11, owner: 7, at: 0) && !pull.taken(11, owner: 7, at: 5) && !pull.taken(12, owner: 7, at: 10)
+                 && !pull.taken(12, owner: 7, at: 15) && !pull.taken(12, owner: 8, at: 16) && !pull.taken(12, owner: 8, at: 17), "each window for itself, and its owner")
+    // Let go: neither moved nor sized, until it is picked again.
+    let hold = StageSelectionHold(window: 11, owner: 7, reason: .takenBack)
+    precondition(hold.blocksStaging && !hold.endsWithFit && hold.blocksFitting(to: target.size) && hold.blocksFitting(to: old.size), "left where it is, at its size")
+    // In place: sized back to what it had before the fit, and nothing else, is taken back.
+    let tile = CGSize(width: 1512, height: 950), phone = CGSize(width: 402, height: 874)
+    precondition(StagePull.sizedBack(from: tile, fitted: phone, now: tile) && StagePull.sizedBack(from: tile, fitted: phone, now: CGSize(width: 1511, height: 949)), "back at its tile")
+    precondition(!StagePull.sizedBack(from: tile, fitted: phone, now: CGSize(width: 900, height: 950)), "a person's drag to another size")
+    precondition(!StagePull.sizedBack(from: tile, fitted: phone, now: phone), "the fit itself, seen late")
+    precondition(!StagePull.sizedBack(from: phone, fitted: phone, now: phone), "a fit that changed nothing")
+    precondition(StagePull.line(app: "Safari") == "Safari's window was taken back 3 times in a minute (by a window manager on this Mac?); Sill leaves it where it is and streams it there until it is picked again.")
+    precondition(StagePull.summary == "another app keeps moving it back")
+    // The coordinator's side, read as text.
+    let coordinator = (try? String(contentsOfFile: "Sources/SillHost/StreamCoordinator.swift", encoding: .utf8)) ?? ""
+    func has(_ text: String, _ why: String) { precondition(coordinator.contains(text), why) }
+    has("if stage.windowLeftDisplay { takenBack(id); await select(active); return }", "a window off Sill's display is counted before it is put back")
+    has("now: Self.liveBounds(of: id)?.size ?? scw.frame.size) { takenBack(id) }\n                    await select(active)\n", "so is one sized back in place")
+    has("        defer { fitFrom = (window.windowID, from, fit.after.size) }\n", "a fit notes the size it found and the one it gave")
+    has("        stageHold = StageSelectionHold(window: id, owner: owner, reason: .takenBack)\n", "let go: held off the stage")
+    has("{ stageHold = nil; stagePull = StagePull(); fitFrom = nil }", "a pick, or another source, counts anew")
+    has("            let letGo = holdsStage && onSills\n            if letGo {\n                await stage.releaseHome()\n                await catalog.refreshWindows()\n                w = catalog.window(id: id) ?? w\n",
+        "home, and Sill's display gone, before it is captured where it is")
+    has("                if comeForward || letGo, !shuttingDown, acts { activateAndRaise(window: w) }\n", "in front, where it can be covered from now on")
+    print("PASS a window taken back again and again: \(end.restarts) restarts, not one every few seconds; a drag off by hand is still put back")
+}
+
+checkPulls()
