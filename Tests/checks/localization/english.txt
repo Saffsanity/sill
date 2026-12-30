@@ -134,6 +134,7 @@ Sources/StreamProtocol/Viewport.swift	" (◦ this Mac skipped)"
 Sources/StreamProtocol/Viewport.swift	", ◦ repeated"
 Sources/StreamProtocol/Viewport.swift	", longest ◦ ms"
 Sources/StreamProtocol/Viewport.swift	", ◦ held"
+Sources/StreamProtocol/Viewport.swift	", cpu "
 iOSClient/FullScreenPolicy.swift	"something is open over the picture"
 
 # Names, compared or saved as they are

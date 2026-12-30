@@ -29,3 +29,9 @@ Decisions:
 
 Not done here: with iOS's own video layer (the default) the device does not know when a frame came on the screen, so `on screen in` is
 still missing from its line there; it needs the time Even Motion set for the frame, less its arrival (perf-numbers-2 of that night).
+
+## The localization check (2026-12-30, afternoon)
+
+A sweep of every cross-cutting check over this branch found one red: `localization` took `", cpu "` (Viewport.swift, the client
+line's new piece) for words a person reads. It is a piece of the Mac's one-second line in the log, English like its eight
+neighbours, and now stands with them in `Tests/checks/localization/english.txt`. After: 23 of 23 rules hold.
