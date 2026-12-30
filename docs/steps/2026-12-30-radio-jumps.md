@@ -28,3 +28,10 @@ Decisions:
 
 To find the cause: macOS's own log of that hour ("abling AWDL", docs/steps/2026-09-24-direct-wireless.md has the words), before macOS throws it
 away, beside the times of these two lines.
+
+Mended 2026-12-30 after the whole mutant run (22 of 25): three of the check's own mutants were caught by nothing.
+Three cases, each written from the rule, and all 25 are caught:
+- a jump in a window's second second counts (every case had it in the first);
+- a second with a worst round trip and no usual one is no sample (the case there had neither);
+- it went on, the device paused over ten seconds, then quiet: not said to be over before a full minute has said so,
+  and then once, with the right count (160 s, 39 of 69).
