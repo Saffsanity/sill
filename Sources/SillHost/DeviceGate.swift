@@ -41,6 +41,15 @@ package enum DeviceGate {
         hello?.appVersion.flatMap { SillVersion($0) } ?? .zero
     }
 
+    /// The first Sill for iPhone and iPad that asks for a keyframe when its picture is interrupted (kind 44, 2026-10-14).
+    /// One from before it waits for the encoder's own (KeyframeRhythm).
+    package static let firstToAskForKeyframes = "0.6"
+
+    /// Whether the device asks for a keyframe itself when it needs one. No hello, or no version in it: it does not.
+    package static func asksForKeyframes(_ hello: Hello?) -> Bool {
+        SillVersion(firstToAskForKeyframes).map { version(hello) >= $0 } ?? false
+    }
+
     package static func admits(_ hello: Hello?, floor: SillVersion) -> Bool {
         version(hello) >= floor
     }

@@ -75,6 +75,12 @@ final class StreamServer {
         /// When it was admitted (registered), which is when the dead-peer grace starts.
         var connectedAt = Date().timeIntervalSince1970
         var needsKeyframe = true
+        /// What it needs of the encoder's own keyframes (KeyframeRhythm): its hello says it can ask for one itself; its last
+        /// report says it records the stream; and since when the sweep has found it waiting for one, none sent to it since
+        /// (the clock of system uptime).
+        var asksForKeyframes = false
+        var recording = false
+        var waitsSince: TimeInterval?
         var lastStatsPrint = 0.0  // CFAbsoluteTime of the last clientStats line, to rate-limit the log
         var lastNotePrint = 0.0   // and of the last line of the device's own (ClientStats.note)
         /// The worst frame age and rtt reported since that line, -1 for none. The next line prints
@@ -1797,6 +1803,8 @@ final class StreamServer {
     /// `queue`.
     private func took(_ hello: Hello, from client: Client) {
         client.helloSeen = true
+        client.asksForKeyframes = DeviceGate.asksForKeyframes(hello)
+        updateKeyframeLean()
         let c = client.connection
         let name = SafeText.label(hello.device ?? "")
         if client.device == nil, !name.isEmpty { client.device = name }
@@ -1952,6 +1960,8 @@ final class StreamServer {
             ask = true
         }
         if ask { onKeyframeNeeded?() }
+        for client in clients.values { client.waitsSince = client.needsKeyframe ? client.waitsSince ?? uptime : nil }
+        updateKeyframeLean()
     }
 
     /// When each registered client was last heard from (the header of any message, a ping included),
@@ -2004,6 +2014,7 @@ final class StreamServer {
         updateTicking()
         updateSweep()
         updatePictureRests()
+        updateKeyframeLean()
         if client.audioCodec != nil { updateAudioListeners() }
         if client.statsOn { statsSubscribersChanged() }
         if test.owner == id { endTest(told: nil) }
@@ -2491,6 +2502,10 @@ final class StreamServer {
                         // its raw text (a newline would forge a log line).
                         let name = SafeText.label(stats.device)
                         client.device = name.isEmpty ? nil : name
+                        if client.recording != (stats.recording == true) {
+                            client.recording.toggle()
+                            self.updateKeyframeLean()
+                        }
                         client.worstFrameAgeSincePrint = max(client.worstFrameAgeSincePrint, stats.frameAgeMaxMs ?? -1)
                         client.worstRttSincePrint = max(client.worstRttSincePrint, stats.rttMaxMs ?? -1)
                         // The device's own count, added without overflow (ClientStats.lateSince): two
@@ -2643,6 +2658,21 @@ final class StreamServer {
     private func updatePictureRests() {
         let now = !clients.isEmpty && !clients.values.contains { $0.takes.takesPicture }
         restLock.withLock { rests = now }
+    }
+
+    /// Whether a connected device needs the encoder's own keyframes every 4 s of frames (KeyframeRhythm.leans,
+    /// HEVCEncoder.leanedOn): one that takes the picture. Looked at as a device says hello or leaves, as its recording
+    /// starts or ends, and at the sweep (one without a hello is met there, never as it joins: it gets a keyframe then).
+    /// Read from the encoder's queue, written on `queue`.
+    private var leanedOn = false   // under restLock
+    var keyframesLeanedOn: Bool { restLock.withLock { leanedOn } }
+    private func updateKeyframeLean() {
+        let uptime = ProcessInfo.processInfo.systemUptime
+        let now = clients.values.contains {
+            !$0.evicted && $0.takes.takesPicture && KeyframeRhythm.leans(asks: $0.asksForKeyframes, recording: $0.recording,
+                                                                       waitsSince: $0.waitsSince, now: uptime)
+        }
+        restLock.withLock { leanedOn = now }
     }
 
     /// One line of what a device takes, once a second at most for each.
@@ -3166,16 +3196,15 @@ final class StreamServer {
     /// When the last keyframe went out, of any kind (the encoder's own, or one asked for).
     private var lastKeyframeAt: TimeInterval = 0
     static let remoteKeyframeSpacing: TimeInterval = 2
-    /// The encoder's own keyframe interval: HEVCEncoder's `fps * 4` frames.
+    /// As HomePacing.calmSpacing: a device that keeps losing frames costs one that keeps up no more than this.
     static let remoteKeyframeSpacingBesideHome: TimeInterval = 4
 
     /// Whether a keyframe may be asked for on a remote client's behalf now: alone, 2 s after the
     /// last such request. It is encoded once and goes to every client, though, so while a home
     /// client is connected the request also waits until 4 s have passed since the last keyframe of
-    /// any kind. The encoder's own is due by then, so a slow remote link gives a device on the LAN
-    /// no more keyframes than the encoder's interval would, where each one showed as a 50–100 ms
-    /// hitch (the trackpad stutter's cause 2); it only brings one forward when frames come slower
-    /// than the stream's rate. The remote device waits longer after a drop in exchange. On `queue`.
+    /// any kind. So a slow remote link gives a device on the LAN at most one keyframe every 4 s, as
+    /// many as the encoder made by itself until 2026-12-30 (KeyframeRhythm), where each one showed as
+    /// a 50–100 ms hitch (the trackpad stutter's cause 2). The remote device waits longer after a drop in exchange. On `queue`.
     private func remoteKeyframeDue(_ now: TimeInterval) -> Bool {
         guard clients.values.contains(where: { !$0.route.isRemote }) else {
             return now - lastRemoteKeyframeRequest >= Self.remoteKeyframeSpacing
@@ -3397,6 +3426,7 @@ final class StreamServer {
                       now: TimeInterval = Date().timeIntervalSince1970) {
         guard !client.evicted else { return }
         let remote = client.route.isRemote
+        if isKeyframe { client.waitsSince = nil }
         client.inflight += 1
         client.lastSentAt = now
         if client.pendingBytes == 0 { client.lastProgressAt = now }

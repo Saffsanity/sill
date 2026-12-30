@@ -43,7 +43,7 @@ import Foundation
 ///   device whose wait began after `calmAfter` without a loss (`oneOff`) asks as soon as its queue
 ///   has drained; a device that keeps losing frames asks at most every `repeatSpacing`, and beside a
 ///   home device that has lost nothing for `calmAfter` (`calm`) only once `calmSpacing` has passed
-///   since the last request and since the last keyframe of any kind, the encoder's own interval.
+///   since the last request and since the last keyframe of any kind.
 ///   Since 2026-12-07 a one-off also brings `quickRepeats` (docs/steps/2026-11-29-home-pacing.md, "The
 ///   quick repeat"): the keyframe asked for right after a pause can be lost behind what the path still
 ///   holds from it (its followers dropped past `holdCap` while the kernel takes it), and a device that
@@ -69,8 +69,9 @@ package struct HomePacing: Equatable {
     package static let calmAfter: TimeInterval = 2.0
     /// A device that keeps losing frames: its requests at least this far apart.
     package static let repeatSpacing: TimeInterval = 2.0
-    /// The same beside a calm device, and as long since the last keyframe of any kind: the
-    /// encoder's own interval (HEVCEncoder's `fps * 4` frames), as away beside a home device
+    /// The same beside a calm device, and as long since the last keyframe of any kind: as many as
+    /// the encoder made by itself until 2026-12-30 (KeyframeRhythm, now one in 30 s), so what a
+    /// device that keeps up pays for one that does not has not grown; as away beside a home device
     /// since PR #34.
     package static let calmSpacing: TimeInterval = 4.0
     /// A one-off's requests after its first that may still go at `keyframeSpacing` (`asksSoon`), until it

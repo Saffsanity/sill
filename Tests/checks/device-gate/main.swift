@@ -14,6 +14,11 @@ let zero = SillVersion.zero, f12 = SillVersion("1.2")!, f01 = SillVersion("0.1")
 // The shipped constant parses, and is "0" in this build: nobody is refused.
 check(SillVersion(DeviceGate.minimumDeviceVersion) != nil, "the shipped floor parses")
 check(DeviceGate.floor == zero, "this build's floor is 0")
+// Which device asks for a keyframe itself (kind 44, first in 0.6.0): any other waits for the encoder's own (KeyframeRhythm).
+for v in ["0.6", "0.6.0", "0.6.1", "0.7.0", "0.8.0", "0.10", "1.0"] { check(DeviceGate.asksForKeyframes(h(v)), "\(v) asks for keyframes") }
+for hello in [nil, h(nil), h(""), h("junk"), h("0.5.1"), h("0.5.9"), h("0.4"), h("0")] as [Hello?] {
+    check(!DeviceGate.asksForKeyframes(hello), "\(String(describing: hello?.appVersion)) does not ask for keyframes")
+}
 // Floor 0 admits everyone, those without a hello included.
 for hello in [nil, h(nil), h(""), h("junk"), h("0"), h("0.1"), h("1.0"), h("99.9.9"), h("v2")] as [Hello?] {
     check(DeviceGate.admits(hello, floor: zero), "floor 0 admits \(String(describing: hello?.appVersion))")

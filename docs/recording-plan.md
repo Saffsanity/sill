@@ -347,7 +347,7 @@ or a full disk loses at most the last seconds, not the recording.
 
 | Where | Field | Who sends it, and to whom |
 |---|---|---|
-| `ClientStats` (kind 12, device → host, once a second) | `recording: Bool?` | true while this device records the stream, left out otherwise. Every host may get it: an older one ignores the key (`Wire.decode` is a plain JSONDecoder). Display only: a host shows it and acts on nothing. |
+| `ClientStats` (kind 12, device → host, once a second) | `recording: Bool?` | true while this device records the stream, left out otherwise. Every host may get it: an older one ignores the key (`Wire.decode` is a plain JSONDecoder). A host shows it; since 2026-12-30 it also makes a keyframe every 4 s of frames while it is said (`KeyframeRhythm`), as it did for every stream before, so the video can be moved through. |
 | `WindowList` (kind 2, host → device) | `recordings: Int?` | 1 (`RecordingNotice.generation`): this host shows in its menu and its log when a device records. Set after the initializer, as `keyRepeat`, in every list, locked ones too. Nil from every host before; an older device ignores it. |
 
 - **No new kind.**

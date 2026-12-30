@@ -5,6 +5,7 @@
 // look on the watchdog's queue, a new session for the slow state (E7).
 //
 //   Scripts/encoder-check/run.sh encoder
+// E8: the keyframes nobody asked for (KeyframeRhythm), as the encoder forces them and tells the session.
 // E7 checks whatever `HEVCEncoder.replacingSlowSessions` is for the run: run.sh runs the check with
 // SILL_TEST_ENCODER_RECYCLE=1 (E1–E7) and =0 (E7 alone, `encoder-check E7`).
 import Foundation
@@ -612,6 +613,39 @@ do {
             expect(lines(printed, "returned nothing").isEmpty, "held \(Int(hold * 1000)) ms: a hang line")
         }
     }
+}
+
+// E8: the keyframes nobody asked for (KeyframeRhythm), at 10 frames a second told and 100 fed: none in the 200 frames after the first (30 s
+// of frames is 300); every 40 frames while a device leans on them, from the frame at which it begins; one asked for starts the count again;
+// 300 frames after the last the encoder's own.
+if !onlyE7 {
+    FakeVT.reset(plan: { _, _, _, _ in .returnAfter(0.001) })
+    let enc = try! HEVCEncoder(width: 16, height: 16, fps: 10, bitrate: 1_000_000, prioritizeSpeed: false)
+    let session = FakeVT.lastSession
+    final class Lean { private let lock = UnfairLock(); private var on = false; var value: Bool { get { lock.run { on } } set { lock.run { on = newValue } } } }
+    final class Keys { private let lock = UnfairLock(); private var calls: [Int] = []; func add(_ n: Int) { lock.run { calls.append(n) } }; var all: [Int] { lock.run { calls } } }
+    let lean = Lean(), keys = Keys()
+    enc.leanedOn = { lean.value }
+    enc.onEncoded = { data, key, _, _ in if key, let o = FakeVT.origin(data) { keys.add(o.call) } }
+    let capture = DispatchQueue(label: "capture.e8", qos: .userInteractive)
+    feed(enc, count: 200, fps: 100, capture: capture)
+    lean.value = true
+    feed(enc, count: 100, fps: 100, from: 200, capture: capture)
+    enc.requestKeyframe()
+    lean.value = false
+    feed(enc, count: 330, fps: 100, from: 300, capture: capture)
+    Thread.sleep(forTimeInterval: 0.2)
+    let got = keys.all
+    let calls = FakeVT.callsOf(session)
+    print("keyframes nobody asked for: told \(FakeVT.lock.run { FakeVT.keyframeInterval }) frames; keyframes at calls \(got) of \(calls.count)")
+    expect(FakeVT.lock.run { FakeVT.keyframeInterval } == 300, "the session was not told 30 s of frames")
+    // A busy Mac may put two captured frames in one call, so by calls, with a little room.
+    expect(got.count == 6 && got.first == 1 && !got.contains { $0 > 1 && $0 < 185 }, "keyframes at calls \(got): not one at first, three while leaned on, one asked for and the encoder's own")
+    if got.count == 6 {
+        expect(got[2] - got[1] == 40 && got[3] - got[2] == 40, "leaned on, not every 40 frames: \(got)")
+        expect(got[5] - got[4] == 300, "the encoder's own not 300 frames after the last: \(got)")
+    }
+    withExtendedLifetime(enc) {}
 }
 
 print(failures == 0 ? "PASS: \(checks) checks" : "FAIL: \(failures) of \(checks) checks")
