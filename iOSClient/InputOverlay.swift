@@ -1429,8 +1429,10 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         }
         // Whatever else the row's modifiers make a key of (RowTyping): with its shift a digit, a mark or a
         // space, and with its ⌘, ⌃ or ⌥ a mark that is typed with Shift itself (⌘+, ⌘?). Nothing dictated: that is
-        // words, and so is the space iOS types before them (what dictation took back is still waiting).
-        if !composition.isComposing, !dictated, softNewlinesGate.takenBackAt == nil, let events = RowTyping.events(for: text, row: latchedModifiers) {
+        // words, and so is the space iOS types before them (what dictation took back is still waiting). And with ⌘, ⌃ or ⌥ a
+        // letter of another alphabet, by the keyboard it is typed on: ⌘ and с is ⌘C, never с over what is selected.
+        if !composition.isComposing, !dictated, softNewlinesGate.takenBackAt == nil,
+           let events = RowTyping.events(for: text, row: latchedModifiers, language: textInputMode?.primaryLanguage) {
             sendLatched(events)
             return
         }

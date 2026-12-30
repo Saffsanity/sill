@@ -163,6 +163,50 @@ eq(pressed(RowTyping.events(for: "z", row: cmd)!, "French"), "⌘13", "a latched
 eq(pressed(RowTyping.events(for: "?", row: cmd)!, "German"), "⇧⌘27", "and ? is Help on a German one")
 for (character, usage) in KeyCombination.usKeys { eq(HIDKey.usage(for: character), usage, "one table of the US keyboard: \(character)") }
 
+// MARK: A letter of another alphabet (bug-ios-input-2): ⌘ on the row and с on a Russian keyboard is ⌘C, on every Mac
+
+let alphabets = try! JSONDecoder().decode([String: [String: [String?]]].self, from: Data(contentsOf: URL(fileURLWithPath: "Tests/checks/combination-keys/alphabets.json")))
+    .mapValues { rows in Fixture(rows: Dictionary(uniqueKeysWithValues: rows.map { (UInt16($0.key)!, $0.value) })) }
+    .merging(["Russian": fixtures["Russian"]!]) { $1 }
+let everyLayout = layouts.merging(alphabets.mapValues { K.Layout(translate: $0.types) }) { $1 }
+eq(RowTyping.onLatinKeys.keys.sorted(), ["ar", "el", "he", "ru"], "the four alphabets with a table")
+for (language, name) in [("ru", "Russian"), ("el", "Greek"), ("he", "Hebrew"), ("ar", "Arabic")] {
+    let table = Array(RowTyping.onLatinKeys[language]!.unicodeScalars)
+    eq(table.count, 26, "\(name): a letter for each of A to Z")
+    for (at, latin) in "abcdefghijklmnopqrstuvwxyz".enumerated() {
+        // The key macOS has the Latin letter on while ⌘ is down, and what it types without.
+        let key = alphabets[name]!.rows.first { $0.value[4] == String(latin) }!
+        let typed = key.value[0]!.first!
+        eq(Character(table[at]), typed.isLetter ? typed : " ", "\(name)'s \(latin)")
+        guard typed.isLetter else { continue }
+        for capital in [String(typed), typed.uppercased()] where capital.count == 1 && capital.lowercased() == String(typed) {
+            for tag in [language, language + "-XX", language + "_XX"] {
+                eq(RowTyping.events(for: capital, row: cmd, language: tag), [.combination(character: String(latin), modifiers: cmd.rawValue)], "⌘ \(capital) on \(tag)")
+            }
+        }
+        // On a Mac with that layout it is the very key, and on every other the one that has the Latin letter.
+        guard let events = RowTyping.events(for: String(typed), row: cmd, language: language) else { check(false, "none"); continue }
+        eq(events.map { event in if case .combination(let c, let m) = event { return said(K.press(KeyCombination.read(c)!, modifiers: m, layout: everyLayout[name]!)) } else { return "?" } }, ["⌘\(key.key)"], "\(name) \(typed)")
+        for layout in layouts.keys { eq(pressed(events, layout), pressed(by(latin, cmd), layout), "\(name) \(typed) on \(layout)") }
+    }
+}
+eq(RowTyping.events(for: "я", row: [ctrl, opt], language: "ru-RU"), [.combination(character: "z", modifiers: KeyModifiers([ctrl, opt]).rawValue)], "⌃⌥ as well")
+// A letter with no place in the table, and a keyboard with none: by itself. A Mac that has it presses its key, any other nothing, and none is typed.
+eq(RowTyping.events(for: "Б", row: cmd, language: "ru-RU"), [.combination(character: "б", modifiers: cmd.rawValue)], "⌘Б by itself")
+eq(pressed(RowTyping.events(for: "Б", row: cmd, language: "ru-RU")!, "Russian"), "⌘43", "…the comma's key on a Russian Mac")
+eq(pressed(RowTyping.events(for: "Б", row: cmd, language: "ru-RU")!, "US"), "none", "…and none on a US one")
+eq(RowTyping.events(for: "с", row: cmd, language: "bg-BG"), [.combination(character: "с", modifiers: cmd.rawValue)], "a Bulgarian keyboard has с on another key: by itself")
+eq(RowTyping.events(for: "с", row: cmd), [.combination(character: "с", modifiers: cmd.rawValue)], "a keyboard iOS does not name")
+for one in ["ї", "ა", "ह", "ำ", "٣"] { check(RowTyping.events(for: one, row: cmd, language: "xx") != nil, "never typed over what is selected: \(one)") }
+eq(KeyChord.usPress("б", with: cmd), [], "an older Mac is sent nothing for one")
+eq(KeyChord.usPress("c", with: cmd), KeyChord.press(0x06, with: cmd), "and ⌘C for the one that is C's")
+// As text, as ever: Shift alone, nothing latched, a word, an accent, an emoji, what an input method writes.
+for (text, row) in [("с", shift), ("с", []), ("со", cmd), ("é", cmd), ("😀", cmd), ("你", cmd), ("か", cmd), ("한", cmd), ("ㄱ", cmd)] as [(String, KeyModifiers)] {
+    check(RowTyping.events(for: text, row: row, language: "ru-RU") == nil, "as text: \(text)")
+}
+check(source("iOSClient/InputOverlay.swift").contains("let events = RowTyping.events(for: text, row: latchedModifiers, language: textInputMode?.primaryLanguage) {\n            sendLatched(events)"),
+      "the input view says which keyboard typed it")
+
 // MARK: An older peer, on each side
 
 /// `InputEvent` as a Mac before combinations reads it: the case is none of its own.

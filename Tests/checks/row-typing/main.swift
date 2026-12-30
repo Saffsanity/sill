@@ -30,7 +30,7 @@ struct Device {
            ForwardedKeys.shiftedKeyUsages.contains(usage) {
             sent += KeyChord.press(usage, with: latched); used(); return
         }
-        if !composing, !dictated, let events = RowTyping.events(for: text, row: latched) {
+        if !composing, !dictated, let events = RowTyping.events(for: text, row: latched, language: language) {
             sent += events; used(); return
         }
         var capitals = RowTyping.capitals(latched: latched, locked: locked)
@@ -118,6 +118,11 @@ row("⌘2e", "⌘=", locked: .command) { $0.eachKey("=") }
 row("⇧⌘1d ⇧⌘1e ⇧⌘2e", "⌘ and shift locked", locked: [.command, .shift]) { $0.eachKey("z1+") }
 row("⌥1a ⌥1e ⌃6", "⌥w, ⌥1, ⌃c", locked: .option) { $0.eachKey("w1"); ($0.latched, $0.locked) = (.control, .control); $0.types("c") }
 row("\"é\" \"😀\"", "⌘ and a character with no key: as text", locked: .command) { $0.eachKey("é😀") }
+row("⌘6 \"с\"", "⌘ tapped, с on a Russian keyboard: ⌘C, then с", latched: .command, language: "ru-RU") { $0.eachKey("сс") }
+row("⌘4 ⌃1d", "⌘ф is ⌘A, ⌃я ⌃Z", locked: .command, language: "ru-RU") { $0.types("Ф"); ($0.latched, $0.locked) = (.control, .control); $0.types("я") }
+row("", "⌘ї, on an older Mac with no key for it: nothing, and no letter typed", latched: .command, language: "uk-UA") { $0.types("ї") }
+row("\"с\" \"со\"", "dictated, or a word: text", locked: .command, language: "ru-RU") { $0.types("с", dictated: true); $0.types("со") }
+row("\"с\"", "while an input method composes, its own", locked: .command, language: "ru-RU") { $0.composing = true; $0.types("с") }
 check(RowTyping.shifted.count == 21 && RowTyping.shifted.values.allSatisfy { HIDKey.usage(for: $0) != nil }
       && RowTyping.shifted.keys.allSatisfy { HIDKey.usage(for: $0) == nil }, "the 21 marks a US keyboard types with Shift, each on a key of its own")
 row("\"1\" \"-\" \" \"", "nothing latched: a digit, a mark and a space are text") { $0.eachKey("1- ") }

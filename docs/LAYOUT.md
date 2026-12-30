@@ -2273,7 +2273,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/dictated-lines`, a model of iOS's dictation; pbxproj AC1223/FC1223),
   `RowTyping` (the key row's latched or locked modifiers on what is typed: `chord`, a
   character that goes as a key, `Capitals`, what its shift makes of text, `carrying`,
-  on a hardware key; and `HIDKey`, a US keyboard's keys by character; pure,
+  on a hardware key, `onLatinKeys`, the shortcut of a Russian, Greek, Hebrew or Arabic letter's key; and `HIDKey`, a US keyboard's keys by character; pure,
   `Tests/checks/row-typing`; pbxproj AC1222/FC1222),
   `DictationRecord` (DEBUG builds only, the whole file: while Dictated Line Breaks
   is on, the shape of each text system call, never a character of it, copied from

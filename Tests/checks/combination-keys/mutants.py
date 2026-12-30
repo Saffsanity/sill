@@ -41,6 +41,17 @@ M = [
     ("a combination leaves the latch", C, "case .key(_, true, _), .combination: return true", "case .key(_, true, _): return true"),
     ("a latched cmd in the US place", R, "return KeyChord.combination(typed: character, with: row) ?? KeyChord.press", "return KeyChord.press"),
     ("a mark typed with Shift by its key", R, "KeyChord.combination(typed: character, with: row)", "KeyChord.combination(typed: Self.shifted[character] ?? character, with: chord.modifiers)"),
+    ("before: ⌘ and a Russian с typed over the selection", R, "else { return ofItsKey(text, row: row, language: language) }", "else { return nil }"),
+    ("by itself alone: nothing on a US Mac", R, "if let place = letters.unicodeScalars.firstIndex(of: scalar),", "if false, let place = letters.unicodeScalars.firstIndex(of: scalar),"),
+    ("a keyboard's region not told from its language", R, "$0.prefix { $0 != \"-\" && $0 != \"_\" }", "$0"),
+    ("ы and ф changed places", R, "\"фисвуапршолдьтщзйкыегмцчня\"", "\"ыисвуапршолдьтщзйкфегмцчня\""),
+    ("Hebrew's w one key off", R, "\"שנבגקכעיןחלךצמםפ רדאוה סטז\"", "\"שנבגקכעיןחלךצמםפ רדאוהסטז\""),
+    ("a letter without a table is text", R, "        return [.combination(character: String(small), modifiers: row.rawValue)]\n", "        return nil\n"),
+    ("Shift alone a shortcut", R, "guard !row.isDisjoint(with: .shortcutMakers), text.count == 1, let small", "guard !row.isEmpty, text.count == 1, let small"),
+    ("a word by its first letter", R, "guard !row.isDisjoint(with: .shortcutMakers), text.count == 1, let small = KeyCombination.read(text),", "guard !row.isDisjoint(with: .shortcutMakers), let small = KeyCombination.read(String(text.prefix(1))),"),
+    ("an accent no longer text", R, "0x370..<0x1100", "0x80..<0x1100"),
+    ("Korean's letters no longer text", R, "0x370..<0x1100", "0x370..<0xFFFF"),
+    ("Cyrillic left out", R, "0x370..<0x1100", "0x530..<0x1100"),
     ("the list's word not on the wire", "Sources/StreamProtocol/Switcher.swift", "    public var combinations: Int?\n", "    public var combinations: Int? { get { nil } set {} }\n"),
 ]
 sys.exit(0 if module.mutate("combination-keys", M, sys.argv[1]) else 1)
