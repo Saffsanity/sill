@@ -235,8 +235,9 @@ jobs:
           fi
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
 
-      - name: Pure checks (Tests/checks/run-all.sh)
-        run: Tests/checks/run-all.sh
+      # With the optimiser on in every one: a push's checks compile most of them without it, which is quicker (run-all.sh).
+      - name: Pure checks (Tests/checks/run-all.sh --optimized)
+        run: Tests/checks/run-all.sh --optimized
 
       - name: Build Sill.app signed ad hoc, zip it and make the disk image
         id: adhoc

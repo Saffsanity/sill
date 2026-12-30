@@ -191,6 +191,12 @@ try:
     check(wrong[0] == 1 and "error: no such name" in wrong[1], "what the compiler says and how it ends come through the clock", wrong)
     check(most(beside("--jobs", "3", "a", "b", "c", sills="x \u00b7 0 clients\nx \u00b7 1 client\n")[4]) == 1, "one at a time while a device is connected to this Mac's Sill")
     check(most(beside("--jobs", "3", "a", "b", "c", MEET="3", sills="x \u00b7 1 client\n", age=600)[4]) == 3, "a log nobody has written to for ten minutes counts for nothing")
+    flags = os.path.join(T, "side/flags")
+    open(os.path.join(bin_, "swiftc"), "a").write('echo "$*" > "%s"\n' % flags)
+    open(os.path.join(side, "module/module.txt"), "a").write("flags: -Onone -two words\n")
+    words = [(beside(*how, "module")[0], open(flags).read().split()) for how in ((), ("--optimized",))]
+    check([w[0] for w in words] == [0, 0] and "-Onone" in words[0][1] and "-Onone" not in words[1][1] and [w for w in words[1][1] if w[0] == "-"] == ["-O", "-wmo", "-one", "-O", "-two", "-o"],
+          "--optimized turns the optimiser on for a check that compiles without it, and changes no other word", words)
     stand_in("killed", 'say begins killed; kill -9 $PPID')
     gone = beside("--jobs", "2", "killed", "a", "lone")
     check(gone[0] == 1 and [l.split() for l in gone[3][:3]] == ["FAILED s killed exit status 137".split(), "passed s a ok a".split(), "passed s lone ok lone".split()], "a check that is killed has failed, and the others go on", gone)

@@ -9,6 +9,7 @@
 #   Tests/checks/run-all.sh -v [...]          show every check's whole output as it runs
 #   Tests/checks/run-all.sh --shard 1/3       the first of three parts that take about as long (shards.py), as CI runs them
 #   Tests/checks/run-all.sh --jobs 4 [...]    four at a time instead of one (a Mac with a device connected to Sill: one)
+#   Tests/checks/run-all.sh --optimized [...] every check compiled with the optimiser on, as the nightly runs them
 #   Tests/checks/run-all.sh --list [...]      only print the names of the checks it would run
 #
 # With --jobs, what a check says and what is printed at the end are the same, in the same order. A check that waits on real
@@ -18,6 +19,9 @@
 # After each check stands how long it compiled (every `swiftc` it called) and how long all the rest took, its own run above
 # all; .build/checks/times.tsv has them all, with the processor's seconds.
 #
+# A check compiles whichever way it is quicker in all, with the optimiser (-O) or without (-Onone): most take their time
+# compiling. --optimized turns it on for every one, so what only the optimiser breaks is seen once a night.
+#
 # Each check's output goes to .build/checks/<name>/run.log (and mutants-run.log). A failing check's FAIL
 # lines and last lines are printed here. The exit status is the number of checks that failed. Every
 # folder with a run.sh is a check: one whose run.sh is not executable fails rather than being
@@ -25,7 +29,7 @@
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
-mutants=0 verbose=0 list=0 shard="" jobs=1
+mutants=0 verbose=0 list=0 shard="" jobs=1 optimized=0
 names=()
 while [ $# -gt 0 ]; do
     arg="$1"; shift
@@ -33,10 +37,11 @@ while [ $# -gt 0 ]; do
         --mutants) mutants=1 ;;
         -v|--verbose) verbose=1 ;;
         --list) list=1 ;;
+        --optimized) optimized=1 ;;
         --shard) shard="${1:-none}"; if [ $# -gt 0 ]; then shift; fi ;;
         --jobs) jobs="${1:-none}"; if [ $# -gt 0 ]; then shift; fi ;;
         -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 0 ;;
-        -*) echo "usage: Tests/checks/run-all.sh [--mutants] [-v] [--list] [--jobs N] [--shard I/N | check ...]" >&2; exit 2 ;;
+        -*) echo "usage: Tests/checks/run-all.sh [--mutants] [-v] [--list] [--optimized] [--jobs N] [--shard I/N | check ...]" >&2; exit 2 ;;
         *) names+=("$arg") ;;
     esac
 done
@@ -75,6 +80,10 @@ if swiftc="$(command -v swiftc)"; then
     mkdir "$work/bin"
     cat > "$work/bin/swiftc" <<EOF
 #!/bin/bash
+if [ $optimized = 1 ]; then
+    given=("\$@"); set --
+    for word in \${given[@]+"\${given[@]}"}; do if [ "\$word" = -Onone ]; then word=-O; fi; set -- "\$@" "\$word"; done
+fi
 TIMEFORMAT=%R
 exec 8>> "\${SILL_COMPILE_TIMES:-/dev/null}"
 { time "$swiftc" "\$@" 2>&7 7>&- 8>&-; } 7>&2 2>&8

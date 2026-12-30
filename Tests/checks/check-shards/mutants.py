@@ -55,6 +55,8 @@ MUTANTS = [
     ("a killed check passes", R, 'echo "137 0 0 0 0"', 'echo "0 0 0 0 0"'),
     ("a compile not timed", R, '{ time "$swiftc"', '{ "$swiftc"'),
     ("the compiler's words lost", R, '"\\$@" 2>&7', '"\\$@" 2>/dev/null'),
+    ("the optimiser not turned on", R, "then word=-O; fi", "then :; fi"),
+    ("the optimiser always on", R, "if [ $optimized = 1 ]; then\n    given", "if true; then\n    given"),
     ("times not kept", R, '"$cpu" >> "$times"', '"$cpu" > /dev/null'),
     ("a script's turn not waited for", O, '    if [ -z "$turn" ]; then return 0; fi\n', "    return 0\n"),
     ("module.py's turn not waited for", M, "    alone(check)\n", ""),
