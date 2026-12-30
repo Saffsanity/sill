@@ -12,6 +12,7 @@ file; the one that did not, a transfer let go with its window, does now (`Device
 the Mac's transfer number is random and in it, and a name that exists is refused (`O_EXCL`), as before.
 
 **Verified.** `device-files`: 197 checks, with two new scenes: two windows and a third's Sill Folder on one staging folder, over loopback against the Mac's
-real `FileHub`. With main's two lines back the same check fails.
+real `FileHub`. The two scenes alone, with main's `DeviceFiles.swift`: 5 of 17 checks fail, the
+first window's file ending in `cantSave`; with this one 17 of 17.
 **Not verified.** Nothing ran on a device. To try: two windows of Sill on an iPad, each with a Mac; a video of some hundred MB to one, a small file to
 the other while it runs.
