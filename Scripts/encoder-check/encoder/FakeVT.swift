@@ -279,6 +279,7 @@ func VTCompressionSessionCompleteFrames(_ session: VTCompressionSession, untilPr
 }
 func VTCompressionSessionInvalidate(_ session: VTCompressionSession) { session.invalidate() }
 
+let kVTInvalidSessionErr: OSStatus = -12903
 let kVTCompressionPropertyKey_RealTime = "RealTime" as CFString
 let kVTCompressionPropertyKey_BaseLayerFrameRateFraction = "BaseLayerFrameRateFraction" as CFString
 let kVTCompressionPropertyKey_BaseLayerFrameRate = "BaseLayerFrameRate" as CFString
