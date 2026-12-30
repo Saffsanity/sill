@@ -433,6 +433,7 @@ MUTANTS = [
     ("a refusal forgotten", "life", "        if !took { handBackRefused = true }\n", ""),
     ("a hand-back leaves its start", "life", "        if !took { handBackRefused = true }\n        mainSince = nil\n", "        if !took { handBackRefused = true }\n"),
     ("the next display inherits the count", "life", "        handBacks = 0               // another display: what was counted of the last one's main place is over\n", ""),
+    ("the next display inherits the main place's start", "life", "        mainSince = nil             // …and since when it was the main one: a swap (HDR) has no look with none between the two\n", ""),
     ("the next display inherits the refusal", "life", "        handBackRefused = false\n        record(now)\n", "        record(now)\n"),
     ("never stays instead of the headless release", "life", "    func staysInstead(_ s: Seen) -> Bool { role == .headless &&", "    func staysInstead(_ s: Seen) -> Bool { false && role == .headless &&"),
     ("stays instead though it is beside the screen", "life", "shownBesideAScreen(s) && s.isMain && mayHandBack }", "shownBesideAScreen(s) && mayHandBack }"),

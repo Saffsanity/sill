@@ -21,6 +21,24 @@ func check(_ ok: Bool, _ what: @autoclosure () -> String) {
     if failures <= 30 { print("FAIL: \(what())") }      // a broken rule fails thousands of random cases: the first say why
 }
 
+/// Random numbers that one number begins, so that a run can be played again.
+struct Seeded: RandomNumberGenerator {
+    var state: UInt64
+    mutating func next() -> UInt64 {
+        state &+= 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        return z ^ (z >> 31)
+    }
+}
+/// This run's: another at each run, said first and at a failure; SILL_CHECK_SEED=<it> plays the same run again, and
+/// SILL_CHECK_SESSION=<n> then prints every look of that one of the 5,000 random sessions.
+let environment = ProcessInfo.processInfo.environment
+let seed = environment["SILL_CHECK_SEED"].flatMap { UInt64($0) } ?? UInt64.random(in: 1...999_999_999)
+let traced = environment["SILL_CHECK_SESSION"].flatMap { Int($0) }
+print("virtual-desktop: seed \(seed)")
+
 typealias VDS = VirtualDesktopSize
 func size(_ w: Int, _ h: Int) -> VDS.Size { VDS.Size(widthPt: w, heightPt: h, scale: 2) }
 func panel(_ w: Double, _ h: Double) -> VDS.Size? { VDS.device(space: CGSize(width: w, height: h)) }
@@ -92,7 +110,7 @@ check(VDS.minSide == 800 && VDS.maxSide == 4096 && VDS.scale == 2, "800 to 4096 
 // 20,000 random panels within what a host takes (ViewportBounds: 1 to 16384 points a side): every side 800 to 4096 and
 // whole, at 2x; a device whose rounded sides are both within 800…4096 gets them exactly; a shape within 800:4096 is kept
 // within two points (the shorter side against the longer's factor); never smaller than the device in both sides.
-var rng = SystemRandomNumberGenerator()
+var rng = Seeded(state: seed)
 var shapeChecked = 0
 for i in 0..<20_000 {
     let w = i % 4 == 0 ? Double(Int.random(in: 1...16384, using: &rng)) : Double.random(in: 1...16384, using: &rng)
@@ -1392,17 +1410,7 @@ check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "make-refused"], on: tru
 // and what they ask, a device coming and going, the Mac locked and unlocked, a change under way), each lower rate in place against the said display, some
 // refusing (remade) or never landing (late, remade), each higher one made again: once nothing is locked or under way, the
 // display is at the rate it should have, never raised in place, each change asked once, never at a size other than its own.
-struct RateMix: RandomNumberGenerator {           // seeded, so a failure is the same at each run
-    var state: UInt64
-    mutating func next() -> UInt64 {
-        state &+= 0x9E3779B97F4A7C15
-        var z = state
-        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
-        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
-        return z ^ (z >> 31)
-    }
-}
-var rateRng = RateMix(state: 20261220)
+var rateRng = Seeded(state: 20261220)              // the same lives at each run
 var rateUp = 0, rateNotTold = 0, rateLooks = 0
 var rateLives = 0, rateWrong = 0, rateInPlace = 0, rateRemade = 0, rateLater = 0, rateRaised = 0
 var rateFirst: [String] = []
@@ -1969,6 +1977,17 @@ check(given.handsBackAtMake(gs) && given.handBacks == 0, "another display: its o
 given.handedBack(took: false)
 check(given.handBackRefused && !given.handsBackAtMake(gs) && given.look(gs, at: 720) == .keep(until: nil),
       "macOS did not take it: never asked again in this display's life, and kept while shown")
+// HDR turned on then: another takes its place with no look between the two, and its 2 s as the main display are its own
+// (2026-12-29: it had the old one's start, and its main place was given back at once; the random sessions met it in some runs).
+gs.remakes = true
+check(given.look(gs, at: 725) == .swap(.hdr) && given.mainSince == 720, "left the main display, HDR turned on: another in its place")
+var another = given, as2 = gs
+another.made(.virtualDesktop, at: 725)
+another.swapped(at: 725)
+as2.remakes = false
+check(another.mainSince == nil && !another.handBackRefused && another.look(as2, at: 740) == .keep(until: 742) && another.look(as2, at: 742) == .handBack,
+      "the main display later: 2 s of it first, whatever the one before it was")
+gs.remakes = false
 gs.switchOn = false
 check(given.look(gs, at: 730) == .remove(.switchedOff), "…switched off: gone, the main display or not")
 var soon = Life(grace: 30)
@@ -2641,7 +2660,9 @@ func before(_ s: Life.Seen) -> LifeBefore.Seen {
 let invariants = ["as before 2026-12-24", "stays while held", "never two", "made only when asked", "made when asked", "spacing", "headless is Watch's", "off console at once",
                   "never main", "none for nobody", "switched off goes", "locked keeps", "removal reasons", "answers",
                   "never from under a device", "given back when due", "given back only when due", "given back at the make", "shared goes", "swapped under a device"]
+var sessionSeeds = Seeded(state: seed)
 for session in 0..<5_000 {
+    rng = Seeded(state: sessionSeeds.next())        // its own numbers, whatever the checks and the sessions before it took
     // Settings' two waits, half the sessions each (2026-11-29: 5 s by default), and in a seventh of them the person
     // changing it now and then while the session runs (the coordinator sets it at once).
     var grace = session % 2 == 0 ? 5.0 : 30.0
@@ -2710,7 +2731,7 @@ for session in 0..<5_000 {
         } else { s.isMain = false }
         if !exists || s.realScreens == 0 { s.shares = false } else if docked, happens(0.03) { s.shares = true }
         if !exists || s.realScreens == 0 { s.unread = false } else if docked, happens(0.01) { s.unread = true }        // its number was another's for a moment
-        if !exists || s.realScreens == 0 { s.remakes = false } else if docked, happens(0.01) { s.remakes = true }      // HDR turned on or off
+        if !exists || s.realScreens == 0 { s.remakes = false } else if docked, happens(0.03) { s.remakes = true }      // HDR turned on or off
         s.inPlace = s.remakes && canInPlace
         prevReal = s.realScreens
         // The check's own records, in the plan's words.
@@ -2743,6 +2764,9 @@ for session in 0..<5_000 {
         let free = allowed()
         s.exists = exists
         let d = l.look(s, at: t)
+        if session == traced {
+            print("t=\(String(format: "%.3f", t)) \(d) as \(role.map { "\($0)" } ?? "none"), given \(given), refused \(refused), main since \(mainSeen.map { String(format: "%.3f", $0) } ?? "never") (Life's: \(l.mainSince.map { String(format: "%.3f", $0) } ?? "never")): \(s)")
+        }
         if asBefore {
             let was = now(old.look(before(s), at: t))
             if d != was, !s.unread { v("as before 2026-12-24", "\(d), it was \(was): \(s)") }
@@ -3620,5 +3644,6 @@ for run in 0..<2_000 {
     check(DWL.bringBack(&moved, area: a, on: &m2) == DWL.BackCount(of: 1, moved: 1), "random \(run): moved on the Mac: left")
 }
 
-print("virtual-desktop: \(checks) checks, \(failures) failed")
+if failures > 0 { print("The same run again: SILL_CHECK_SEED=\(seed) Tests/checks/virtual-desktop/run.sh (and SILL_CHECK_SESSION=<n>: every look of that session)") }
+print("virtual-desktop: \(checks) checks, \(failures) failed (seed \(seed))")
 exit(failures == 0 ? 0 : 1)

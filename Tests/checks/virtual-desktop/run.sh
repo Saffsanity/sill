@@ -16,6 +16,8 @@
 # stays while a device that showed it is connected (Holders, Refit), and only-while-shown.swift is the rule before, frozen,
 # which the switch brings back: the same sessions, every answer the same.
 # Color changed in place (2026-12-25: VirtualDesktopColor against a display that does what the five measured ways did, 3,000 random ones).
+# Its random cases are new at each run. It says its seed first, and a failure what to run again:
+#   SILL_CHECK_SEED=<seed> [SILL_CHECK_SESSION=<n>] Tests/checks/virtual-desktop/run.sh   the same run; every look of session n
 #   Tests/checks/virtual-desktop/run.sh             compile and run the check
 #   Tests/checks/virtual-desktop/run.sh --mutants   one-line mutants of its files; each must fail it
 here="$(cd "$(dirname "$0")" && pwd)"
