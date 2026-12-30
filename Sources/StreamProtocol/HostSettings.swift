@@ -385,6 +385,11 @@ public struct HostSettingsState: Codable, Hashable, Sendable {
     /// chosen. Nil from Sill for Mac before 0.8 and from a host that saves nothing (the CLI), which are sent no such answer. The
     /// same for every connection. Set after the initializer.
     public var unchosen: [String]?
+    /// True while macOS doesn't let Sill record this Mac's screen (its Screen Recording permission is off, or macOS refused the
+    /// last capture for it), so no picture can come: a device says so where the picture would be, in its own language (#505).
+    /// Left out otherwise and by every Mac before it; an older device skips it. The Mac's, the same for every connection. Set
+    /// after the initializer.
+    public var screenRecordingOff: Bool?
 
     /// `cameInOn`'s words.
     public enum CameIn {

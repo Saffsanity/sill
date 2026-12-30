@@ -178,6 +178,19 @@ struct CaptureRestart {
     /// The plan's number, new at every event that plans or ends one: a try due from an older plan is not made (`due`).
     private(set) var plan = 0
 
+    /// macOS refused the last capture for want of the permission (`.permission`): until one starts. A pick doesn't end it, as it
+    /// ends the plan and its words: a device asks for the Desktop by itself every ten seconds while nothing streams, and each
+    /// ask fails the same way (#505).
+    private(set) var refused = false
+
+    /// Whether macOS keeps Sill from recording the screen: what the last capture met, or its answer when asked (`allowed`,
+    /// CGPreflightScreenCaptureAccess), which can still be yes in a process that was refused. Never while something streams,
+    /// which says more than either.
+    static func recordingOff(refused: Bool, allowed: Bool, streams: Bool) -> Bool { !streams && (refused || !allowed) }
+
+    /// A capture asked for by a pick, a settings change, anything but the rule's own tries did not start.
+    mutating func startFailed(_ cause: Cause) { if cause == .permission { refused = true } }
+
     /// The host looks at the displays every `displayLook` while this says so, and tells `displaysChanged`.
     var watchesDisplays: Bool { wanted != nil && (phase == .waitingForDisplay || phase == .gaveUp) }
 
@@ -198,6 +211,7 @@ struct CaptureRestart {
         }
         if countFrom == nil { countFrom = now }
         lastCause = cause
+        startFailed(cause)
         self.wanted = wanted
         self.what = what
         guard wanted != nil, !context.quitting else { phase = .idle; return Decision(deselect: !context.quitting) }
@@ -272,6 +286,7 @@ struct CaptureRestart {
             return started(at: now)
         case .failed(let cause, let code):
             lastCause = cause
+            startFailed(cause)
             lastTryStarted = false
             plan += 1
             guard Self.retried(cause) else {
@@ -296,6 +311,7 @@ struct CaptureRestart {
     /// A capture's stream started: the rule's own try, a device's pick, anything. Ends the plan; after tries, says so.
     mutating func started(at now: TimeInterval) -> Decision {
         startedAt = now
+        refused = false
         let was = phase
         phase = .idle
         plan += 1

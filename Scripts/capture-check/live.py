@@ -7,7 +7,7 @@ client (Scripts/sillclient.py) that streams its Desktop and saves what arrives w
 (SILL_TEST_LOCK_IGNORE_MAC); the cases `locked` and `away` lock the test host alone (SILL_TEST_LOCKED_FILE). Nothing here captures,
 posts input, wakes or sleeps a display. Each host lives under 60 s.
 
-    Scripts/capture-check/live.py OUT [system|person|stopping|hang|recovers|wake|locked|away|all]
+    Scripts/capture-check/live.py OUT [system|person|refused|stopping|hang|recovers|wake|locked|away|all]
 
 Prints one verdict per rule and exits 1 when one fails. Needs .build/release/SillHost."""
 import os, re, signal, subprocess, sys, threading, time
@@ -173,6 +173,20 @@ def case_person(out):
     verdict(client.frames_between(9.5, 12) > 20, "person: frames after the pick")
 
 
+def case_refused(out):
+    """−3801 (macOS withdraws Screen Recording, #505): the device is told so once nothing streams, and still after an ask of its
+    own that macOS refuses the same way; a capture that starts takes it back."""
+    host, client = run_case(out, "refused", "3:-3801,start:-3801,ok", 12, client_extra=("--pick=desktop@5", "--pick=desktop@8"))
+    stop = host.first(STOPPED)
+    said = [(client.t0 + float(t), "screenRecordingOff" in rest) for t, rest in re.findall(r"^  settings at ([\d.]+)s (.*)$", client.out, re.M)]
+    verdict(stop is not None and bool(said) and not any(off for t, off in said if t < stop - SKEW), f"refused: nothing said while the picture came (stopped at {stop})")
+    told = [t for t, off in said if off]
+    verdict(stop is not None and bool(told) and told[0] - stop < 1, f"refused: the device told within a second ({told[:1]})")
+    verdict(len(starts(host)) >= 2 and not any(not off for t, off in said if told and told[0] < t < 7.5), "refused: still so after the ask macOS refused")
+    verdict(bool(said) and not said[-1][1], f"refused: taken back once a capture starts ({said[-1:]})")
+    verdict(client.frames_between(9.5, 12) > 20, "refused: frames after it")
+
+
 def case_stopping(out):
     """A capture macOS stops 1 s after every start: six tries spaced 0.25, 1, 2, 4, 8 and 15 s, then giving up, said."""
     host, client = run_case(out, "stopping", "1:-3821*7", 46)
@@ -270,7 +284,7 @@ def case_away(out):
     verdict(not host.all(r"\(try 4 of 6\)"), "away: no fourth try")
 
 
-CASES = {"system": case_system, "person": case_person, "stopping": case_stopping, "hang": case_hang,
+CASES = {"system": case_system, "person": case_person, "refused": case_refused, "stopping": case_stopping, "hang": case_hang,
          "recovers": case_recovers, "wake": case_wake, "locked": case_locked, "away": case_away}
 
 if __name__ == "__main__":

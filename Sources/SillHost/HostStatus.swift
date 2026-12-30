@@ -156,6 +156,9 @@ package struct HostStatusSnapshot: Equatable {
     /// A capture macOS stopped (CaptureRestart): what the host does about it while nothing streams ("macOS stopped the
     /// capture. Starting it again…", "… Quit and reopen Sill to stream again."); nil while there is nothing to say.
     package var captureNote: String?
+    /// macOS doesn't let Sill record the screen now (CaptureRestart.recordingOff): the devices are told (kind 16's
+    /// `screenRecordingOff`), and Settings › Permissions and the menu say Screen Recording is off.
+    package var screenRecordingOff = false
     /// The virtual display setting as the host runs it.
     package var virtualDisplayOn = false
     /// Why the virtual display is off for this run: the private API is missing, or the system took

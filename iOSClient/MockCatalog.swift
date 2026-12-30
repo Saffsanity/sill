@@ -947,6 +947,12 @@ enum MockCatalog {
             state.link = LinkReport(state: LinkReport.behind, withheldPerSecond: 52, bitrate: bitrate, carriedKbps: 2_100,
                                     suggestedBitrate: suggestion?.bitrate, suggestedCaptureScale: suggestion?.captureScale)
         }
+        // `-SillLinkLine recordingoff`: macOS doesn't let the mock Mac's Sill record the screen: nothing streams, and the line says why.
+        if UserDefaults.standard.string(forKey: "SillLinkLine") == "recordingoff" {
+            state.screenRecordingOff = true
+            state.stream = nil
+            client.active = .none
+        }
         if client.macInfo != nil { client.macInfoAt = Date().addingTimeInterval(-59) }
         var ledger = SettingsLedger()
         _ = ledger.receive(state)

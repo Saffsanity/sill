@@ -326,6 +326,14 @@ check(Wire.decode(HostSettingsState.self, from: Wire.encode(noted))?.audioNote =
       "kind 16's audio note round-trips")
 check(!json(HostSettingsState(settings: withSound, persistent: true, virtualDisplayAvailable: true, softwareEncoder: false)).contains("audioNote"),
       "no note, no key")
+// Kind 16's screenRecordingOff (#505): said only while it is so, kept by a device that knows it, skipped by one that doesn't.
+var recordingOff = HostSettingsState(settings: withSound, persistent: true, virtualDisplayAvailable: true, softwareEncoder: false)
+check(!json(recordingOff).contains("screenRecordingOff"), "a Mac that may record its screen says nothing of it")
+recordingOff.screenRecordingOff = true
+check(json(recordingOff).contains("\"screenRecordingOff\":true") && Wire.decode(HostSettingsState.self, from: Wire.encode(recordingOff))?.screenRecordingOff == true,
+      "kind 16 says macOS doesn't let Sill record the screen")
+check(Wire.decode(SkipsRecordingOff.self, from: Wire.encode(recordingOff)) == SkipsRecordingOff(persistent: true, softwareEncoder: false), "an older device skips it")
+struct SkipsRecordingOff: Codable, Equatable { var persistent: Bool; var softwareEncoder: Bool }
 // Kind 16's sessionPaired (2026-10-29, the security scan's finding 8): whether this session's key is on
 // the Mac's trust list, the one kind of session a host takes Direct Wireless from. Optional both ways:
 // an older host leaves it out (nil: the device's switch works as before), an older device skips it.

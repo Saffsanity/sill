@@ -764,5 +764,44 @@ check(CaptureRestart.lockStops(nil, locked: true, lockScreenStreams: true), "not
 check(!CaptureRestart.lockStops(.window(3), locked: false, lockScreenStreams: false) && !CaptureRestart.lockStops(.desktop, locked: false, lockScreenStreams: false),
       "unlocked: nothing stopped")
 
+// macOS refuses the screen (#505): said until a capture starts, whatever a device asks for meanwhile. A device asks for the
+// Desktop by itself every ten seconds while nothing streams, and that ask used to clear the only words there were.
+var off = R()
+_ = off.started(at: 0)
+check(!off.refused, "a capture that runs: not refused")
+_ = off.stopped(.permission, code: "SCStreamErrorDomain -3801", wanted: .desktop, what: "the whole desktop", context: ctx(), at: 100)
+check(off.refused && off.note != nil, "macOS withdrew Screen Recording: refused")
+off.picked(.desktop)
+check(off.note == nil && off.refused, "the device's own ask ends the plan's words, not the refusal")
+off.startFailed(.permission)
+off.startFailed(.noAnswer)
+check(off.refused, "each ask fails, and a failure of another kind says nothing of it")
+_ = off.started(at: 130)
+check(!off.refused, "a capture starts: allowed again")
+off.startFailed(.gone)
+check(!off.refused, "a window that is gone is no refusal")
+off.startFailed(.permission)
+check(off.refused, "a pick macOS refuses is one, with no stop before it")
+var trying = R()
+_ = trying.stopped(.system, code: nil, wanted: .desktop, what: "the whole desktop", context: ctx(), at: 0)
+_ = trying.due(plan: trying.plan, context: ctx(), at: 1)
+_ = trying.tried(.failed(.permission, code: nil), context: ctx(), at: 1)
+check(trying.refused, "so is the rule's own try")
+check(R.recordingOff(refused: true, allowed: true, streams: false), "refused, though macOS still answers this process yes: off")
+check(R.recordingOff(refused: false, allowed: false, streams: false), "never allowed: off")
+check(!R.recordingOff(refused: false, allowed: true, streams: false), "allowed and nothing picked: on")
+check(!R.recordingOff(refused: false, allowed: false, streams: true) && !R.recordingOff(refused: true, allowed: true, streams: true), "something streams: on, whatever macOS answers")
+// Where the host, Sill for Mac and the device read it, as text.
+func text(_ path: String) -> String { (try? String(contentsOfFile: path, encoding: .utf8)) ?? "" }
+let host = text("Sources/SillHost/StreamCoordinator.swift")
+check(host.contains("restoreFits(keeping: nil); captureDidNotStart(source) }\n"), "a switch that ended with nothing streaming looks at why")
+check(host.contains("captureRestart.startFailed(CaptureRestart.cause(domain: e.domain, code: e.code))"), "…by the capture's own error")
+check(host.contains("            await select(.none, why: .captureStopped)\n            showCaptureNote() "), "…and so does a stop, once nothing streams")
+check(host.contains("        if s.screenRecordingOff { state.screenRecordingOff = true }\n"), "the devices are told only while it is so")
+check(text("Sources/SillMenuBar/Permissions.swift").contains("let sr = CGPreflightScreenCaptureAccess() && !captureRefused(), ax")
+      && text("Sources/SillMenuBar/AppModel.swift").contains("permissions.captureRefused = { [weak self] in self?.coordinator?.status.snapshot.screenRecordingOff == true }"),
+      "Settings › Permissions' row says Screen Recording is off then, and so does the menu")
+check(text("iOSClient/StreamScreen.swift").contains("        if recordingOffShows { return linkLineAllowed ? ScreenRecordingOff.line : nil }\n"), "the device's line")
+
 print("\(passes) ok, \(failures) FAIL")
 exit(failures == 0 ? 0 : 1)
