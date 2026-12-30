@@ -655,6 +655,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   keys the devices hold down, so a key's up leaves only what is held;
   `KeyUpCheck`, whether an up took its modifiers out of the HID state table;
   `DroppedInput`, what of input with nowhere to land still goes;
+  `ForwardWait` (2026-12-30), what input waits for while the streamed app comes to the front, a key its app alone; pure,
+  `Tests/checks/forward-wait`;
   `RevokedInput`, what still goes of a device the Mac no longer serves, or of
   one that left while its input was held: the up of what it holds down, and
   the buttons a cut-off device holds as it leaves (`buttonsLetGo`); pure,

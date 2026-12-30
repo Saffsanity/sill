@@ -5751,13 +5751,14 @@ package final class StreamCoordinator {
         holdUntil = now + Self.activationTimeout
         Task { @MainActor in
             // Replay as soon as our window is the one under the click (usually 50–200 ms), or at
-            // the timeout. On the virtual display nothing can cover it: wait for activation only.
+            // the timeout. On the virtual display nothing can cover it, and a key lands on no point:
+            // both wait for activation only (ForwardWait).
             let deadline = CFAbsoluteTimeGetCurrent() + Self.activationTimeout
             var came = false
             while CFAbsoluteTimeGetCurrent() < deadline {
                 let active = Self.activePID(trustAppKit: self.appKitLoop) == pid
-                let onTop = staged || point.flatMap { Self.topmostWindow(at: $0) }?.pid == pid
-                if active && onTop { came = true; break }
+                if ForwardWait.over(front: active, staged: staged, pointed: point != nil,
+                                    onTop: point.flatMap { Self.topmostWindow(at: $0) }?.pid == pid) { came = true; break }
                 try? await Task.sleep(for: .milliseconds(20))
             }
             if !came { LostInputs.count(.forwardLate, from: device) }
