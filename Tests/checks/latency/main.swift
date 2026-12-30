@@ -290,6 +290,16 @@ do {
     a.frame(stamp: 200, at: 42, bytes: 100_000); a.frame(stamp: -1e300, at: 42, bytes: 100_000)
     check(a.close(ping: nil, at: 42.5, alike: -90) == [0, FrameAges.most], "nonsense counts for nothing, none is below 0 and none endless")
     check(a.close(ping: nil, at: 43.5, alike: -90).isEmpty, "each second its own")
+    // Two seconds running with a ping and only a large frame, each 50 ms in the sending. A large frame is no small message: the
+    // clocks are not compared by it, the second time either (one second that contradicts is not believed, two would be).
+    var c = FrameAges()
+    c.heard(stamp: 100, at: 10.002, bytes: 0); c.frame(stamp: 100, at: 10.002, bytes: 100)
+    _ = c.close(ping: 0.004, at: 11, alike: 0)
+    c.frame(stamp: 101, at: 11.052, bytes: 200_000)
+    let once = c.close(ping: 0.004, at: 12, alike: 0)
+    c.frame(stamp: 102, at: 12.052, bytes: 200_000)
+    let twice = c.close(ping: 0.004, at: 13, alike: 0)
+    check(near(once.first, 52, 0.01) && near(twice.first, 52, 0.01), "large frames alone, two seconds running: no clock is set by them: \(once) \(twice)")
 }
 
 // MARK: Many as one

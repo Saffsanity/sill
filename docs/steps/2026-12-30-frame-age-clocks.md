@@ -24,3 +24,8 @@ Compared by the device's media clock, not its wall clock: setting the device's t
 Cost on the device: a subtraction and two comparisons a frame or tick, and a dozen sums a second. Nothing is kept but one comparison.
 
 Left: Stats for Nerds does not say how far off the age can be (half the round trip in the row beside it); it would be a new word on a screen.
+
+Mended 2026-12-30 after the whole mutant run: "A10 a large frame taken for a quick one" was caught by nothing (72 of
+73). The case with a large frame alone had no ping, so no clocks were compared in it either way; and one second that
+contradicts is not believed, so one such second would not have shown it. A case with two seconds running, a ping each
+and only a large frame 50 ms in the sending: the age stays 52 ms both times (with the fault the second says 2 ms).
