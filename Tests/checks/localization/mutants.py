@@ -78,6 +78,8 @@ MUTANTS = [     # (what is broken, how, a piece of the rule that must fail)
     ("a title as a plain String", text(AA, 'String(localized: "Hide Aa When It Can’t Be Used")', '"Hide Aa When It Can’t Be Used"'), "can be translated"),
     ("a new sentence in a Copy as a plain String", text("Sources/SillHost/StallRun.swift", "package static func subtitle(firewallOff: Bool) -> String {",
                                                        "enum Copy { static let more = \"Turn the firewall off.\" }\n    package static func subtitle(firewallOff: Bool) -> String {"), "can be translated"),
+    ("a switch's name as a plain String, in no Copy", text("Sources/SillHost/FullScreenPick.swift", 'macSwitch = String(localized: "Follow apps in full screen")', 'macSwitch = "Follow apps in full screen"'), "can be translated"),
+    ("a line under a typed size as a plain String", text("Sources/SillHost/VirtualDesktopBudget.swift", 'String(localized: "Type a width and a height in pixels.")', '"Type a width and a height in pixels."'), "can be translated"),
     ("english.txt keeps a line for what went", text("Tests/checks/localization/english.txt", "\n\n# Sill.log", "\nSources/SillHost/StallRun.swift\t\"Gone\"\n\n# Sill.log"), "english.txt holds nothing"),
     ("the English reworded in the catalog", entry(IOS, "Hide Aa When It Can’t Be Used", says("en", "Hide the Aa Button")), "byte for byte"),
     ("a keyed word's English reworded in the catalog", entry(IOS, "Home (controller button)", says("en", "House")), "byte for byte"),

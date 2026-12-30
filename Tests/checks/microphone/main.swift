@@ -357,9 +357,9 @@ check(row({ $0.list = nil }, version: nil) == .hidden, "the CLI: no row")
 check(row({ $0.list = nil }) == .shown(enabled: false, footnote: "Update Sill on Studio to use this."), "an older Sill.app: update")
 check(row({ $0.locked = true }) == .hidden, "locked: no row (the header says why)")
 check(row({ $0.connected = false }) == .hidden, "not connected: no row")
-check(row({ $0.list = 0; $0.state = S(state: S.off) }) == .shown(enabled: false, footnote: "Turn on Use iPhone and iPad microphones in Sill’s settings on Studio to use this."),
+check(row({ $0.list = 0; $0.state = S(state: S.off) }) == .shown(enabled: false, footnote: "Turn on Use iPhone and iPad microphones in Sill’s Settings on Studio to use this."),
       "the Mac's switch off")
-check(row({ $0.list = 0; $0.state = S(state: S.notReady) }) == .shown(enabled: false, footnote: "Set up Sill Microphone in Sill’s settings on Studio to use this."),
+check(row({ $0.list = 0; $0.state = S(state: S.notReady) }) == .shown(enabled: false, footnote: "Set up Sill Microphone in Sill’s Settings on Studio to use this."),
       "Sill Microphone not set up")
 check(row({ $0.state = S(state: S.unpaired) }) == .shown(enabled: false, footnote: "Pair this iPad with Studio to use its microphone there."), "unpaired")
 check(row({ $0.state = S(state: S.refused) }) == .shown(enabled: true, footnote: "Studio stopped taking this iPad’s microphone because it kept starting over. It tries again within a minute. To try now, disconnect and connect again."), "refused")
@@ -375,8 +375,8 @@ check(row({ $0.switchOn = true; $0.state = S(state: S.another, codecs: ["aac-eld
 check(row({ $0.switchOn = true; $0.interrupted = true }) == .shown(enabled: true, footnote: "Paused during the call on this iPad."), "a call")
 check(row({ $0.switchOn = true; $0.inputAvailable = false }) == .shown(enabled: true, footnote: "This iPad has no microphone to use right now."), "no input")
 check(row({ $0.switchOn = true }, other: true) == .shown(enabled: true, footnote: "Your other Sill window sends the microphone."), "another window")
-check(row({ $0.permission = .denied }) == .shown(enabled: true, footnote: "Sill isn’t allowed to use the microphone. You can allow it in Settings."), "refused permission")
-check(row({ $0.switchOn = true; $0.state = S(state: "later", codecs: ["aac-eld"]) }) == .shown(enabled: false, footnote: "Turn on Use iPhone and iPad microphones in Sill’s settings on Studio to use this."),
+check(row({ $0.permission = .denied }) == .shown(enabled: true, footnote: "Sill isn’t allowed to use the microphone. You can allow it in the Settings app."), "refused permission")
+check(row({ $0.switchOn = true; $0.state = S(state: "later", codecs: ["aac-eld"]) }) == .shown(enabled: false, footnote: "Turn on Use iPhone and iPad microphones in Sill’s Settings on Studio to use this."),
       "an unknown state reads as off")
 check(P.Copy.rowTitle == "Share Microphone" && P.Copy.rowSpoken(mac: "Studio", device: "iPad") == "Send this iPad’s microphone to Studio", "the row's title and VoiceOver")
 check(P.Copy.openSettings == "Open Settings", "the button")

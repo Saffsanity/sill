@@ -38,7 +38,7 @@ enum NativeTouchPermission {
 
     // Settings › Streaming
 
-    static let footnote = String(localized: "Apps on this Mac feel your fingers on an iPhone or iPad as touches, not as a mouse. Some apps don’t act on touches: for those, choose Direct Touch under Touch Mode in Sill’s settings on the device. Needs macOS 27.3 or later.")
+    static let footnote = String(localized: "Apps on this Mac feel your fingers on an iPhone or iPad as touches, not as a mouse. Some apps don’t act on touches: for those, choose Direct Touch under Touch Mode in Sill’s Settings on the device. Needs macOS 27.3 or later.")
 
     /// After the footnote: the way out of the drag macOS can begin by itself after a tap at a window's top, which takes every touch
     /// away until a mouse button goes down outside that app (docs/steps/2026-12-27-touch-experimental.md).

@@ -70,6 +70,6 @@ M = [
     ("D7 figures for no quality", D, "        if let bitrate, bitrate > 0 {\n", "        if let bitrate {\n"),
     ("D8 the steadiness left out", D, '        return data + sentenceGap + String(localized: "On a slow or unsteady connection, the picture can stutter or lag more than at 60 fps.")\n', '        return data\n'),
     ("D9 the data left out", D, 'var data = String(localized: "Uses up to twice the data, which counts toward a phone plan.")', 'var data = "Smoother."'),
-    ("D10 the footnote without what holds it", D, " Your Mac’s Frame Rate and Low Power Mode still hold it.\"", "\""),
+    ("D10 the footnote without what holds it", D, " This \\(device)’s Frame Rate, your Mac’s and Low Power Mode still hold it.\"", "\""),
 ]
 sys.exit(0 if module.mutate("away-rate", M, sys.argv[1]) else 1)

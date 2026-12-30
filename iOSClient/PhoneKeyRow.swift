@@ -418,8 +418,8 @@ enum PhoneKeyRow {
         /// The group's heading in Settings: the key row's switches.
         static let group = String(localized: "Keys")
         static let title = String(localized: "Arrow Keys")
-        /// Under the switch.
-        static let footnote = String(localized: "Adds ← ↓ ↑ → after shift in the key row. Swipe the row to reach them.")
+        /// Under the switch. Not where in the row: after shift in Sill's own, at the end of a row of one's own (KeyRowLayout.with).
+        static let footnote = String(localized: "Adds ← ↓ ↑ → to the key row. Swipe the row to reach them.")
         /// The word on a toggle's cap, under its symbol. VoiceOver says the switch's own name (Share Microphone, Share Camera),
         /// and Flip's camera to come (CameraPolicy.Copy.flip).
         static func word(_ toggle: Toggle) -> String {

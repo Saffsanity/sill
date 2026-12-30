@@ -112,7 +112,7 @@ same(N.badge, "Experimental", "native touch: the badge, in the device's word (To
 same(N.spoken, "Native Touch, Experimental", "native touch: its name and badge to VoiceOver")
 same(N.whenTouchesStop, "If your touches ever stop working, just switch Touch Mode to Trackpad on your iPhone or iPad, click once in this Mac’s menu bar, and then switch back.",
      "native touch: what to do when touches stop")
-same(N.footnote, "Apps on this Mac feel your fingers on an iPhone or iPad as touches, not as a mouse. Some apps don’t act on touches: for those, choose Direct Touch under Touch Mode in Sill’s settings on the device. Needs macOS 27.3 or later.",
+same(N.footnote, "Apps on this Mac feel your fingers on an iPhone or iPad as touches, not as a mouse. Some apps don’t act on touches: for those, choose Direct Touch under Touch Mode in Sill’s Settings on the device. Needs macOS 27.3 or later.",
      "native touch: the footnote")
 check(N.switchOn(true, macOSTakesIt: true) && !N.switchOn(false, macOSTakesIt: true) && !N.switchOn(true, macOSTakesIt: false), "native touch: before macOS 27.3 the switch reads off, whatever is saved")
 func touchLine(_ on: Bool, _ mac: Bool = true, _ can: Bool = true, _ ax: Bool = true) -> String? {
@@ -127,6 +127,10 @@ same(touchLine(true, true, false, false), "! This version of Sill can’t make a
 // Both rows as SettingsPanes.swift draws them: the name with its badge, and the way out under the switch where macOS has it.
 if CommandLine.arguments.count > 1, let panes = try? String(contentsOfFile: CommandLine.arguments[1], encoding: .utf8) {
     check(panes.contains("set: { on = $0 })) { NativeTouchName() }\n"), "native touch: the switch has the badge")
+    // The panes' other words (2026-12-30): one name for one thing, and nothing said that is not so.
+    check(panes.contains("Toggle(\"Virtual Display\", isOn: $settings.config.virtualDisplay)"), "Virtual Display is called that in Settings too, as in the menu and on a device")
+    check(!panes.contains("Text(CameraExtensionPolicy.Copy.header)"), "\"Camera and Microphone\" stands over the microphone's section, which is first, not over the camera's alone")
+    check(!panes.contains("Nothing is recorded or saved; ") && !panes.contains("Nothing is recorded.\""), "a device can save the picture as a video: nothing is recorded on this Mac alone")
     check(panes.contains("            NativeTouchName()\n            Text(NativeTouchPermission.explanation("), "native touch: Permissions' row has the badge")
     check(panes.contains("            Text(NativeTouchPermission.badge)\n") && panes.contains(".accessibilityLabel(NativeTouchPermission.spoken)"), "native touch: the badge is drawn and read")
     check(panes.contains("                Footnote(NativeTouchPermission.footnote)\n                if macOSTakesIt { Footnote(NativeTouchPermission.whenTouchesStop) }\n"),

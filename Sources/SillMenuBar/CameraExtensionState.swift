@@ -487,6 +487,9 @@ enum CameraExtensionPolicy {
         static let header = String(localized: "Camera and Microphone (beta)")
         static let toggle = String(localized: "Use iPhone and iPad cameras")
         static let footnote = String(localized: "Apps on this Mac, such as FaceTime and Zoom, can choose “Sill Camera” to use the camera of a connected iPhone or iPad that has Share Camera on. Its camera turns on only while an app here uses it. Sill installs Sill Camera once, and an administrator allows it in System Settings.")
+        /// The section's second switch, shown while the first is on, and its footnote (what they do: CameraFitPolicy).
+        static let cropToggle = String(localized: "Crop an upright picture to fill the frame")
+        static let cropFootnote = String(localized: "An iPhone or iPad held upright sends a tall picture, and apps take wide ones. On, the middle of the picture fills the frame, as with Continuity Camera. Off, the whole picture shows, with black at its sides. Held sideways, the whole picture fills the frame either way.")
         static let openSettings = String(localized: "Open System Settings…")
         static let tryAgain = String(localized: "Try Again")
         static let remove = String(localized: "Remove Sill Camera…")

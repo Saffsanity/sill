@@ -93,7 +93,8 @@ package enum VirtualDesktopBudget {
         guard d.name.hasSuffix(")"), let cut = d.name.range(of: " ("), cut.lowerBound > d.name.startIndex else { return d.name }
         let kind = String(d.name[..<cut.lowerBound])
         let twin = known.contains { $0.name != d.name && $0.name.hasPrefix(kind + " (") }
-        return (start ? "Your " : "your ") + (twin ? d.name : kind)
+        let own = twin ? d.name : kind
+        return start ? String(localized: "Your \(own)") : String(localized: "your \(own)")
     }
 
     // MARK: What may be typed (VirtualDesktopSize.custom holds what can be a display; this, what a device takes)
@@ -181,16 +182,16 @@ package enum VirtualDesktopBudget {
     /// it is (`shownName` among `known`) and its size at 120 Hz, the longer side first ("5504 × 4128").
     package static func sentence(_ r: Refusal, known: [Device] = []) -> String {
         switch r {
-        case .missing: return "Type a width and a height in pixels."
-        case .small: return "Each side needs at least \(minSide) pixels."
-        case .large: return "Each side can be at most \(maxSide) pixels."
-        case .odd: return "A Retina desktop needs an even number of pixels each way."
+        case .missing: return String(localized: "Type a width and a height in pixels.")
+        case .small: return String(localized: "Each side needs at least \(String(minSide)) pixels.")
+        case .large: return String(localized: "Each side can be at most \(String(maxSide)) pixels.")
+        case .odd: return String(localized: "A Retina desktop needs an even number of pixels each way.")
         case .retinaSmall:
-            return "A Retina desktop needs at least \(retinaLong) pixels on one side and \(retinaShort) on the other: macOS shows a smaller one at standard resolution."
-        case .rate: return "The refresh rate can be \(rates.lowerBound) to \(rates.upperBound) Hz."
+            return String(localized: "A Retina desktop needs at least \(String(retinaLong)) pixels on one side and \(String(retinaShort)) on the other: macOS shows a smaller one at standard resolution.")
+        case .rate: return String(localized: "The refresh rate can be \(String(rates.lowerBound)) to \(String(rates.upperBound)) Hz.")
         case .ceiling(let d):
             let long = 2 * max(d.pixelWidth, d.pixelHeight), short = 2 * min(d.pixelWidth, d.pixelHeight)
-            return "That’s more than Sill sends to \(shownName(d, among: known)): up to \(long) × \(short) at 120 Hz, or as many pixels a second at a lower rate."
+            return String(localized: "That’s more than Sill sends to \(shownName(d, among: known)): up to \(String(long)) × \(String(short)) at 120 Hz, or as many pixels a second at a lower rate.")
         }
     }
 
@@ -199,9 +200,9 @@ package enum VirtualDesktopBudget {
     /// none known, "No device has connected yet: up to …, the largest current iPad's, …".
     package static func upTo(_ d: Device, known: [Device]) -> String {
         let long = 2 * max(d.pixelWidth, d.pixelHeight), short = 2 * min(d.pixelWidth, d.pixelHeight)
-        let size = "\(long) × \(short) at 120 Hz"
-        return !known.isEmpty ? "Up to \(size) for \(shownName(d, among: known)), or as many pixels a second at a lower rate."
-                              : "No device has connected yet: up to \(size), the largest current iPad’s, or as many pixels a second at a lower rate."
+        let size = "\(long) × \(short)"
+        return !known.isEmpty ? String(localized: "Up to \(size) at 120 Hz for \(shownName(d, among: known)), or as many pixels a second at a lower rate.")
+                              : String(localized: "No device has connected yet: up to \(size) at 120 Hz, the largest current iPad’s, or as many pixels a second at a lower rate.")
     }
 
     // MARK: What a device gets
@@ -240,8 +241,8 @@ package enum VirtualDesktopBudget {
     package static func deviceLine(width: Int, height: Int, hz: Int, device: Device, among known: [Device] = []) -> String {
         let v = view(width: width, height: height, hz: hz == 0 ? device.fps : hz, device: device)
         let name = shownName(device, among: known, start: true)
-        return v.scaled ? "\(name) shows it scaled down to \(v.width) × \(v.height), \(v.hz) Hz."
-                        : "\(name) shows it at full size, \(v.hz) Hz."
+        return v.scaled ? String(localized: "\(name) shows it scaled down to \("\(v.width) × \(v.height)"), \(String(v.hz)) Hz.")
+                        : String(localized: "\(name) shows it at full size, \(String(v.hz)) Hz.")
     }
 
     // MARK: What this Mac can carry (Noah's agreed point 2: "Sill says what this Mac can carry")
@@ -282,19 +283,37 @@ package enum VirtualDesktopBudget {
     /// The one line beside a typed size and rate that this Mac cannot run at full size or full rate, nil when it can (or
     /// nothing is known): "This Mac’s video encoder takes at most 4096 pixels a side: Sill streams this scaled down to
     /// 4096 × 3072.", "This Mac streams this at about 48 frames a second.", or both in one sentence.
+    /// In English, for Sill.log; Settings shows `encoderLine`, the same in the person's language.
     package static func encoderNote(width: Int, height: Int, hz: Int, encoder e: Encoder) -> String? {
         if e.software { return "This Mac streams on its software encoder for now: at most 60 frames a second, at standard resolution." }
+        switch encoderHold(width: width, height: height, hz: hz, encoder: e) {
+        case let (h?, s?): return "This Mac’s video encoder takes at most \(e.widest ?? EncoderLimit.side) pixels a side: Sill streams this scaled down to \(h.width) × \(h.height), at about \(s) frames a second."
+        case let (h?, nil): return "This Mac’s video encoder takes at most \(e.widest ?? EncoderLimit.side) pixels a side: Sill streams this scaled down to \(h.width) × \(h.height)."
+        case let (nil, s?): return "This Mac streams this at about \(s) frames a second."
+        default: return nil
+        }
+    }
+
+    /// `encoderNote` as Settings shows it: the same words, translated.
+    package static func encoderLine(width: Int, height: Int, hz: Int, encoder e: Encoder) -> String? {
+        if e.software { return String(localized: "This Mac streams on its software encoder for now: at most 60 frames a second, at standard resolution.") }
+        let side = String(e.widest ?? EncoderLimit.side)
+        switch encoderHold(width: width, height: height, hz: hz, encoder: e) {
+        case let (h?, s?): return String(localized: "This Mac’s video encoder takes at most \(side) pixels a side: Sill streams this scaled down to \("\(h.width) × \(h.height)"), at about \(String(s)) frames a second.")
+        case let (h?, nil): return String(localized: "This Mac’s video encoder takes at most \(side) pixels a side: Sill streams this scaled down to \("\(h.width) × \(h.height)").")
+        case let (nil, s?): return String(localized: "This Mac streams this at about \(String(s)) frames a second.")
+        default: return nil
+        }
+    }
+
+    /// The size this Mac's encoder holds it to, and the rate it carries it at, each nil where it takes what is asked.
+    private static func encoderHold(width: Int, height: Int, hz: Int, encoder e: Encoder) -> ((width: Int, height: Int)?, Int?) {
         var held: (width: Int, height: Int)?
         if let widest = e.widest, max(width, height) > widest { held = EncoderLimit.held(width: width, height: height, side: widest) }
         let slow = e.fps.flatMap { fps -> Int? in
             let shown = Int(fps.rounded(.down))
             return shown < min(hz == 0 ? 120 : hz, 120) - 2 ? shown : nil
         }
-        switch (held, slow) {
-        case let (h?, s?): return "This Mac’s video encoder takes at most \(e.widest ?? EncoderLimit.side) pixels a side: Sill streams this scaled down to \(h.width) × \(h.height), at about \(s) frames a second."
-        case let (h?, nil): return "This Mac’s video encoder takes at most \(e.widest ?? EncoderLimit.side) pixels a side: Sill streams this scaled down to \(h.width) × \(h.height)."
-        case let (nil, s?): return "This Mac streams this at about \(s) frames a second."
-        default: return nil
-        }
+        return (held, slow)
     }
 }

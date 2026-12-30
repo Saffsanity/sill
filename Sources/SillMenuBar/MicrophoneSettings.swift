@@ -130,6 +130,9 @@ struct MicrophoneSection: View {
                 .disabled(busy != nil)
             }
             if let failure { Warning(failure) }
+        } header: {
+            // Over the camera's too, the section right after this one (CameraSection).
+            Text(CameraExtensionPolicy.Copy.header)
         } footer: {
             Footnote(MicrophoneSetup.Copy.footnote)
         }

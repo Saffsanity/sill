@@ -669,7 +669,7 @@ private struct StreamingPane: View {
                     Text("Standard").tag(CGFloat(1))
                 }
             } footer: {
-                Footnote(String(localized: "Each device asks for its own screen’s rate, up to this limit. Quality is per 60 fps; a 120 fps stream gets twice as much. \(QualityPreset.fastLinkNote) Changes apply at once: the current stream restarts for a moment."))
+                Footnote(String(localized: "Each device has its own Frame Rate, up to this limit. Picking a higher one on a device raises the limit. Quality is per 60 fps; a 120 fps stream gets twice as much. \(QualityPreset.fastLinkNote) Changes apply at once: the current stream restarts for a moment."))
             }
             // Away from home (docs/remote-bundle-plan.md §5): its own quality, which a device away
             // sets too; the menu's Quality and Resolution stay the home ones.
@@ -705,7 +705,7 @@ private struct StreamingPane: View {
                     Warning(sound.leftOff ? String(localized: "Sill couldn’t get the sound: macOS didn’t answer. It’s off until a device connects again.") : String(localized: "Sill \(problem). The picture is unaffected."))
                 }
             } footer: {
-                Footnote(String(localized: "Beta. Devices play the sound of what you stream: all of the streamed window’s app, or every app for the Desktop. The Mac keeps playing it too. A connected iPhone or iPad can also turn this on or off from Sill’s settings there, and mute it for itself alone. Nothing is recorded."))
+                Footnote(String(localized: "Beta. Devices play the sound of what you stream: all of the streamed window’s app, or every app for the Desktop. The Mac keeps playing it too. A connected iPhone or iPad can also turn this on or off from Sill’s Settings there, and mute it for itself alone. Nothing is recorded on this Mac. An iPhone or iPad can save what it shows as a video, with this sound."))
             }
             // Devices' fingers as touches (NativeTouchHub): at once, no restart; off removes the touchscreen.
             NativeTouchSection(on: $settings.config.nativeTouch, macOSTakesIt: NativeTouchSettings.macOSTakesIt,
@@ -744,7 +744,8 @@ private struct StreamingPane: View {
 
 // MARK: Camera
 
-/// Settings › Streaming's "Camera and Microphone (beta)" section (docs/camera-plan.md §10, §11): Use iPhone and iPad
+/// The second of the two sections under Settings › Streaming's "Camera and Microphone (beta)", whose heading stands over the first,
+/// the microphone's (docs/camera-plan.md §10, §11): Use iPhone and iPad
 /// cameras, Sill Camera's line in the state it is in (CameraExtensionPolicy.words), its button and Remove Sill
 /// Camera…. Plain values in, so the previews draw every state (DebugHooks); the buttons only call back.
 struct CameraSection: View {
@@ -789,13 +790,11 @@ struct CameraSection: View {
                     }
                 }
             }
-            if on { Toggle(CameraFitPolicy.Copy.toggle, isOn: $fills) }
-        } header: {
-            Text(CameraExtensionPolicy.Copy.header)
+            if on { Toggle(CameraExtensionPolicy.Copy.cropToggle, isOn: $fills) }
         } footer: {
             VStack(alignment: .leading, spacing: 8) {
                 Footnote(CameraExtensionPolicy.Copy.footnote)
-                if on { Footnote(CameraFitPolicy.Copy.footnote) }
+                if on { Footnote(CameraExtensionPolicy.Copy.cropFootnote) }
             }
         }
     }
@@ -814,7 +813,7 @@ private struct VirtualDisplayPane: View {
         let snapshot = previewStatus ?? model.coordinator?.status.snapshot ?? HostStatusSnapshot()
         Form {
             Section {
-                Toggle("Stream from a virtual display", isOn: $settings.config.virtualDisplay)
+                Toggle("Virtual Display", isOn: $settings.config.virtualDisplay)
                 // Whichever way a window streams (issue #518): on the virtual display, or sized where it is.
                 Toggle(isOn: $settings.config.fillPicture) {
                     Text(FillPictureWords.macSwitch)
@@ -825,7 +824,7 @@ private struct VirtualDisplayPane: View {
                     Text(FullScreenPick.Handover.macNote)
                 }
             } footer: {
-                Footnote(String(localized: "Sill moves the window you pick onto an invisible display made for your device, so it keeps updating when other windows cover it and text is drawn at your device’s scale. The window leaves this screen while it streams and comes back when you stop streaming or quit Sill."))
+                Footnote(String(localized: "Sill moves the window you pick onto an invisible display made for your device, so it keeps updating when other windows cover it and text is drawn at your device’s scale. The window leaves this screen while it streams and comes back when you stop streaming or quit Sill. A device with Bring Windows to the Desktop on, in its own Settings, brings windows to its Desktop instead."))
             }
             Section {
                 LabeledContent("Status") {
@@ -868,7 +867,7 @@ private struct VirtualDisplayPane: View {
                                   known: settings.knownDevices, hdr: $settings.config.hdr)
             // A Mac with no working screen (PR #200, #61, #298): Sill's own display, on by default (Noah on #61), with a
             // switch of its own (Noah, 2026-11-18: "Anything that it would make sense to add a toggle to you should add a
-            // toggle"), apart from "Stream from a virtual display", which is the windows'. A row while the display exists.
+            // toggle"), apart from Virtual Display, which is the windows'. A row while the display exists.
             Section {
                 Toggle("Make a display when this Mac has no screen", isOn: $settings.config.headlessDisplay)
                 if let line = StatusText.sillDisplayLine(snapshot.sillDisplay, showing: snapshot.stream?.onSillDisplay == true) {
@@ -983,9 +982,9 @@ struct VirtualDesktopSection: View {
             if customOpen {
                 customEntry
             } else {
-                Picker("Refresh Rate", selection: $hz) {
+                Picker("Refresh rate", selection: $hz) {
                     ForEach(Self.rates(including: hz), id: \.self) { hz in
-                        Text(VirtualDesktopSize.rateWords(hz)).tag(hz)
+                        Text(Self.rateTitle(hz)).tag(hz)
                     }
                 }
             }
@@ -1045,7 +1044,7 @@ struct VirtualDesktopSection: View {
             }
         }
         Toggle("Retina (half as many points each way)", isOn: $retina)
-        LabeledContent("Refresh Rate") {
+        LabeledContent("Refresh rate") {
             HStack(spacing: 6) {
                 TextField(Self.automaticRate, text: $rateText, prompt: Text(Self.automaticRate)).labelsHidden().frame(width: 84).multilineTextAlignment(.trailing)
                 Text("Hz")
@@ -1099,7 +1098,7 @@ struct VirtualDesktopSection: View {
                                     : known.map { VirtualDesktopBudget.deviceLine(width: w, height: h, hz: e.hz, device: $0, among: known) }
             let key = VirtualDesktopSize.id(e.size) + ":\(e.hz)"
             if snapshot.virtualDesktop.encoderFor == key, let enc = snapshot.virtualDesktop.encoder,
-               let note = VirtualDesktopBudget.encoderNote(width: w, height: h, hz: e.hz, encoder: enc) {
+               let note = VirtualDesktopBudget.encoderLine(width: w, height: h, hz: e.hz, encoder: enc) {
                 out.append(note)
             }
             return out
@@ -1122,13 +1121,25 @@ struct VirtualDesktopSection: View {
         String(localized: "Automatic (Refresh Rate)", defaultValue: "Automatic", comment: "Refresh Rate: the device’s own")
     }
 
-    /// "Match the device", "Same as main display (1512 × 982)", "1920 × 1080 (Retina)".
+    /// A choice of Refresh rate, as it reads in the menu (VirtualDesktopSize.rateWords is the log's, in English).
+    private static func rateTitle(_ hz: Int) -> String { hz == 0 ? automaticRate : VirtualDesktopSize.rateWords(hz) }
+
+    /// "Match the device", "Same as main display", "1920 × 1080 (Retina)" (VirtualDesktopSize.words is the log's, in English).
+    private static func sizeWords(_ id: String) -> String {
+        switch VirtualDesktopSize.choice(id) ?? .device {
+        case .device: return String(localized: "Match the device")
+        case .main: return String(localized: "Same as main display")
+        case .fixed: return VirtualDesktopSize.words(id)
+        }
+    }
+
+    /// `sizeWords`, the main display's with its size now: "Same as main display (1512 × 982)".
     private static func sizeTitle(_ id: String) -> String {
         guard id == VirtualDesktopSize.mainChoice, let mode = CGDisplayCopyDisplayMode(CGMainDisplayID()), mode.width > 0,
               let main = VirtualDesktopSize.main(points: CGSize(width: mode.width, height: mode.height),
                                                  scale: max(1, Int((Double(mode.pixelWidth) / Double(mode.width)).rounded())))
-        else { return VirtualDesktopSize.words(id) }
-        return VirtualDesktopSize.words(id) + " (\(main.widthPt) × \(main.heightPt))"
+        else { return sizeWords(id) }
+        return sizeWords(id) + " (\(main.widthPt) × \(main.heightPt))"
     }
 
     /// A chosen size more than 4096 pixels wide (some Macs' encoders take none).
@@ -1169,7 +1180,7 @@ private struct PermissionsPane: View {
             Section {
                 PermissionRow(title: String(localized: "Screen Recording"), allowed: permissions.screenRecording,
                               // Not "on this network": a device connected over Direct Wireless shares none.
-                              explanation: String(localized: "Lets Sill capture the windows you pick on your iPhone or iPad, and their sound when Send Audio is on. Nothing is recorded or saved; frames and sound go straight to your devices."),
+                              explanation: String(localized: "Lets Sill capture the windows you pick on your iPhone or iPad, and their sound when Send Audio is on. Nothing is recorded or saved on this Mac; frames and sound go straight to your devices, which can save what they show as a video."),
                               button: model.settings.askedScreenRecording ? String(localized: "Open System Settings…") : String(localized: "Allow…")) {
                     permissions.requestScreenRecording()
                 }

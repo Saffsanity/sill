@@ -362,10 +362,10 @@ enum CameraPolicy {
             }
             if state?.state == CameraState.unpaired { return String(localized: "Pair this \(device) with \(mac) to share its camera.") }
             guard switchOn else {
-                return String(localized: "Lets apps on \(mac), such as FaceTime or Zoom, use this \(device)’s camera as “Sill Camera”. The camera turns on only while one of them uses it, and a green dot shows when it’s on.")
+                return String(localized: "Lets apps on \(mac), such as FaceTime or Zoom, use this \(device)’s camera as “Sill Camera”. The camera turns on only while one of them uses it, and a green dot shows when it’s on. Share Camera turns off when Sill closes or connects to another Mac.")
             }
             switch pause {
-            case CameraFormat.denied?: return String(localized: "Sill isn’t allowed to use the camera. Open Settings and turn on Camera for Sill.")
+            case CameraFormat.denied?: return String(localized: "Sill isn’t allowed to use the camera. Open the Settings app and turn on Camera for Sill.")
             case CameraFormat.unavailable?: return String(localized: "This \(device) has no camera Sill can use.")
             case CameraFormat.thermal?: return String(localized: "The camera is paused while this \(device) cools down.")
             case CameraFormat.multitasking?: return String(localized: "The camera pauses while another app shares the screen with Sill.")

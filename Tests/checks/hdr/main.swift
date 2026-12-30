@@ -360,7 +360,7 @@ for choice in HDRChoice.offered {
     }
 }
 check(P.noScreenLine(P.Seen(choice: .pq, macCan: true, displayHDR: false, devices: [.yes]))
-      == "HDR: Sill's display for this Mac, which has no screen, was made without HDR, and it is the only one: the picture stays SDR until it is made again (its switch in Settings › Virtual Display off and on, or Sill opened again).", "its line")
+      == "HDR: Sill's display for this Mac, which has no screen, was made without HDR, and it is the only one: the picture stays SDR until it is made again (its switch in Settings › Displays off and on, or Sill opened again).", "its line")
 
 // MARK: The HDR test on the device (-SillHDRTest)
 

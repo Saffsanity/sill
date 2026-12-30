@@ -703,7 +703,7 @@ for window: CGFloat in [600, 669, 744, 834] { for toggles in [three, four] {
 
 eq(R.Copy.group, "Keys", "K9 the group's heading")
 eq(R.Copy.title, "Arrow Keys", "K9 the switch")
-eq(R.Copy.footnote, "Adds ← ↓ ↑ → after shift in the key row. Swipe the row to reach them.", "K9 the words under it")
+eq(R.Copy.footnote, "Adds ← ↓ ↑ → to the key row. Swipe the row to reach them.", "K9 the words under it")
 
 // MARK: K10 random rows and slides, and the degenerate ones
 

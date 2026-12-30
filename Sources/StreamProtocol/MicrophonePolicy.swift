@@ -703,10 +703,10 @@ public enum MicrophonePolicy {
             String(localized: "\(mac) is using \(other)’s microphone. Turn this on to use this \(device)’s instead.")
         }
         public static func macOff(mac: String) -> String {
-            String(localized: "Turn on Use iPhone and iPad microphones in Sill’s settings on \(mac) to use this.")
+            String(localized: "Turn on Use iPhone and iPad microphones in Sill’s Settings on \(mac) to use this.")
         }
         public static func notReady(mac: String) -> String {
-            String(localized: "Set up Sill Microphone in Sill’s settings on \(mac) to use this.")
+            String(localized: "Set up Sill Microphone in Sill’s Settings on \(mac) to use this.")
         }
         public static func unpaired(mac: String, device: String) -> String {
             String(localized: "Pair this \(device) with \(mac) to use its microphone there.")
@@ -715,7 +715,7 @@ public enum MicrophonePolicy {
         public static func refused(mac: String, device: String) -> String {
             String(localized: "\(mac) stopped taking this \(device)’s microphone because it kept starting over. It tries again within a minute. To try now, disconnect and connect again.")
         }
-        public static let denied = String(localized: "Sill isn’t allowed to use the microphone. You can allow it in Settings.")
+        public static let denied = String(localized: "Sill isn’t allowed to use the microphone. You can allow it in the Settings app.")
         public static let openSettings = String(localized: "Open Settings")
         /// The state VoiceOver reads after "Share Microphone" on the key row's Mic; `heard`: an app on ‹Mac› uses it now.
         public static func keySpoken(on: Bool, heard: Bool, mac: String) -> String {

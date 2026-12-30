@@ -583,7 +583,7 @@ def run_guard(out):
     verdict(h.first(r"^Test guard: .*2 stops in a row: it holds\.$")[0] is not None, "the test's folder taken: two stops, it holds")
     launch = h.first(r"^Sill stopped while making a display last time")[1]
     verdict(launch == "Sill stopped while making a display last time (2 runs in a row: its Desktop display, 2026-11-18T11:06:40Z); "
-                      "it makes none by itself until you choose Try Again in Settings › Virtual Display.", f"the launch's line: {launch!r}")
+                      "it makes none by itself until you choose Try Again in Settings › Displays.", f"the launch's line: {launch!r}")
     held = h.all(GUARD_HELD)
     verdict(len(held) == 1, f"the Desktop with no real screen: one line, asked twice: {held}")
     verdict(not h.all(CREATED) and not h.all(LOOKING), f"nothing made, nothing waited for: {h.all(CREATED)} {h.all(LOOKING)}")

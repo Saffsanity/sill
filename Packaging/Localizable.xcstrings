@@ -7974,6 +7974,122 @@
         }
       }
     },
+    "%@ shows it at full size, %@ Hz." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ zeigt ihn in voller Größe, %2$@ Hz."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ shows it at full size, %2$@ Hz."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ lo muestra a tamaño completo, a %2$@ Hz."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ l’affiche en taille réelle, à %2$@ Hz."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@では原寸、%2$@ Hzで表示されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@에서는 전체 크기, %2$@Hz로 표시됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ a mostra em tamanho real, a %2$@ Hz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ 以完整大小显示，%2$@ Hz。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ 以完整大小顯示，%2$@ Hz。"
+          }
+        }
+      }
+    },
+    "%@ shows it scaled down to %@, %@ Hz." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ zeigt ihn verkleinert auf %2$@, %3$@ Hz."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ shows it scaled down to %2$@, %3$@ Hz."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ lo muestra reducido a %2$@, a %3$@ Hz."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ l’affiche réduit à %2$@, à %3$@ Hz."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@では%2$@に縮小、%3$@ Hzで表示されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@에서는 %2$@(으)로 축소되어 %3$@Hz로 표시됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ a mostra reduzida para %2$@, a %3$@ Hz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ 将其缩小到 %2$@ 显示，%3$@ Hz。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ 將其縮小到 %2$@ 顯示，%3$@ Hz。"
+          }
+        }
+      }
+    },
     "A Mac with no screen" : {
       "localizations" : {
         "de" : {
@@ -9166,6 +9282,116 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "儲存了這部 Mac 密碼的已配對 iPhone 或 iPad 會在透過 Face ID 或 Touch ID 驗證後，在鎖定畫面上輸入密碼。密碼儲存在那部裝置上；這部 Mac 從不儲存它。"
+          }
+        }
+      }
+    },
+    "A Retina desktop needs an even number of pixels each way." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ein Retina-Schreibtisch braucht in jeder Richtung eine gerade Pixelzahl."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Un escritorio Retina necesita un número par de píxeles en cada sentido."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Un bureau Retina doit avoir un nombre pair de pixels dans chaque sens."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Retinaのデスクトップでは、縦横ともピクセル数を偶数にする必要があります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Retina 데스크탑은 가로세로 픽셀 수가 모두 짝수여야 합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Uma mesa Retina precisa de um número par de pixels em cada direção."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Retina 桌面每个方向的像素数必须为偶数。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Retina 桌面每個方向的像素數必須為偶數。"
+          }
+        }
+      }
+    },
+    "A Retina desktop needs at least %@ pixels on one side and %@ on the other: macOS shows a smaller one at standard resolution." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ein Retina-Schreibtisch braucht mindestens %1$@ Pixel auf der einen und %2$@ auf der anderen Seite: Einen kleineren zeigt macOS in Standardauflösung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "A Retina desktop needs at least %1$@ pixels on one side and %2$@ on the other: macOS shows a smaller one at standard resolution."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Un escritorio Retina necesita al menos %1$@ píxeles en un lado y %2$@ en el otro: macOS muestra uno más pequeño en resolución estándar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Un bureau Retina doit faire au moins %1$@ pixels d’un côté et %2$@ de l’autre : macOS en affiche un plus petit en résolution standard."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Retinaのデスクトップには、一方の辺に%1$@ピクセル以上、もう一方に%2$@ピクセル以上が必要です。それより小さいと、macOSは標準解像度で表示します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Retina 데스크탑은 한 변이 최소 %1$@픽셀, 다른 변이 최소 %2$@픽셀이어야 합니다. 더 작으면 macOS가 표준 해상도로 표시합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Uma mesa Retina precisa de pelo menos %1$@ pixels em um lado e %2$@ no outro: o macOS mostra uma menor em resolução padrão."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Retina 桌面一边至少需要 %1$@ 像素，另一边至少需要 %2$@ 像素：更小的桌面，macOS 会以标准分辨率显示。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Retina 桌面一邊至少需要 %1$@ 像素，另一邊至少需要 %2$@ 像素：更小的桌面，macOS 會以標準解析度顯示。"
           }
         }
       }
@@ -10905,6 +11131,58 @@
         }
       }
     },
+    "An iPhone or iPad held upright sends a tall picture, and apps take wide ones. On, the middle of the picture fills the frame, as with Continuity Camera. Off, the whole picture shows, with black at its sides. Held sideways, the whole picture fills the frame either way." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ein aufrecht gehaltenes iPhone oder iPad sendet ein hohes Bild, und Apps nehmen breite an. An: Die Mitte des Bilds füllt den Rahmen, wie bei der Integrationskamera. Aus: Das ganze Bild ist zu sehen, mit Schwarz an den Seiten. Quer gehalten füllt das ganze Bild in beiden Fällen den Rahmen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Un iPhone o iPad en vertical envía una imagen alta, y las apps usan imágenes anchas. Activado, el centro de la imagen llena el encuadre, como con Cámara de Continuidad. Desactivado, se ve la imagen entera, con negro a los lados. En horizontal, la imagen entera llena el encuadre en ambos casos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Un iPhone ou iPad tenu à la verticale envoie une image haute, alors que les apps prennent des images larges. Activé, le milieu de l’image remplit le cadre, comme avec Caméra de continuité. Désactivé, l’image entière s’affiche, avec du noir sur les côtés. À l’horizontale, l’image entière remplit le cadre dans les deux cas."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "縦に持ったiPhoneやiPadは縦長の映像を送りますが、Appが使うのは横長の映像です。オンにすると、連係カメラと同じように映像の中央がフレームいっぱいに表示されます。オフにすると、左右が黒くなり、映像全体が表示されます。横に持っているときは、どちらでも映像全体がフレームいっぱいに表示されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "세로로 든 iPhone 또는 iPad는 세로로 긴 화면을 보내지만 앱은 가로로 넓은 화면을 사용합니다. 켜면 연속성 카메라처럼 화면의 가운데가 프레임을 채웁니다. 끄면 양옆이 검게 표시되고 전체 화면이 보입니다. 가로로 들면 어느 쪽이든 전체 화면이 프레임을 채웁니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Um iPhone ou iPad na vertical envia uma imagem alta, e os apps usam imagens largas. Ativado, o meio da imagem preenche o quadro, como na Câmera de Continuidade. Desativado, a imagem inteira aparece, com preto nas laterais. Na horizontal, a imagem inteira preenche o quadro nos dois casos."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "竖拿的 iPhone 或 iPad 发送的是竖长的画面，而 App 使用的是宽画面。打开时，画面的中间部分会填满取景框，与“连续互通相机”相同。关闭时，会显示整个画面，两侧为黑色。横拿时，无论打开或关闭，整个画面都会填满取景框。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "直拿的 iPhone 或 iPad 傳送的是直長的畫面，而 App 使用的是寬畫面。開啟時，畫面的中間部分會填滿畫框，與「接續互通相機」相同。關閉時，會顯示整個畫面，兩側為黑色。橫拿時，無論開啟或關閉，整個畫面都會填滿畫框。"
+          }
+        }
+      }
+    },
     "An iPhone or iPad Needs Sill Updated" : {
       "localizations" : {
         "de" : {
@@ -12107,7 +12385,7 @@
         }
       }
     },
-    "Apps on this Mac feel your fingers on an iPhone or iPad as touches, not as a mouse. Some apps don’t act on touches: for those, choose Direct Touch under Touch Mode in Sill’s settings on the device. Needs macOS 27.3 or later." : {
+    "Apps on this Mac feel your fingers on an iPhone or iPad as touches, not as a mouse. Some apps don’t act on touches: for those, choose Direct Touch under Touch Mode in Sill’s Settings on the device. Needs macOS 27.3 or later." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -13485,54 +13763,54 @@
         }
       }
     },
-    "Beta. Devices play the sound of what you stream: all of the streamed window’s app, or every app for the Desktop. The Mac keeps playing it too. A connected iPhone or iPad can also turn this on or off from Sill’s settings there, and mute it for itself alone. Nothing is recorded." : {
+    "Beta. Devices play the sound of what you stream: all of the streamed window’s app, or every app for the Desktop. The Mac keeps playing it too. A connected iPhone or iPad can also turn this on or off from Sill’s Settings there, and mute it for itself alone. Nothing is recorded on this Mac. An iPhone or iPad can save what it shows as a video, with this sound." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Beta. Geräte spielen den Ton dessen ab, was du streamst: die ganze App des gestreamten Fensters oder beim Schreibtisch jede App. Der Mac spielt ihn weiterhin ab. Ein verbundenes iPhone oder iPad kann dies auch in den Einstellungen von Sill dort ein- oder ausschalten und nur für sich stummschalten. Nichts wird aufgenommen."
+            "value" : "Beta. Geräte spielen den Ton dessen ab, was du streamst: die ganze App des gestreamten Fensters oder beim Schreibtisch jede App. Der Mac spielt ihn weiterhin ab. Ein verbundenes iPhone oder iPad kann dies auch in den Einstellungen von Sill dort ein- oder ausschalten und nur für sich stummschalten. Auf diesem Mac wird nichts aufgenommen. Ein iPhone oder iPad kann das Gezeigte als Video sichern, mit diesem Ton."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Beta. Los dispositivos reproducen el sonido de lo que transmites: toda la app de la ventana transmitida, o todas las apps en el Escritorio. El Mac también sigue reproduciéndolo. Un iPhone o iPad conectado también puede activar o desactivar esto desde sus ajustes de Sill, y silenciarlo solo para sí. No se graba nada."
+            "value" : "Beta. Los dispositivos reproducen el sonido de lo que transmites: toda la app de la ventana transmitida, o todas las apps en el Escritorio. El Mac también sigue reproduciéndolo. Un iPhone o iPad conectado también puede activar o desactivar esto desde sus ajustes de Sill, y silenciarlo solo para sí. No se graba nada en este Mac. Un iPhone o iPad puede guardar lo que muestra como vídeo, con este sonido."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Bêta. Les appareils lisent le son de ce que vous diffusez : toute l’app de la fenêtre diffusée, ou toutes les apps pour le Bureau. Le Mac continue aussi de le lire. Un iPhone ou iPad connecté peut aussi activer ou désactiver cette option depuis ses réglages Sill, et couper le son pour lui seul. Rien n’est enregistré."
+            "value" : "Bêta. Les appareils lisent le son de ce que vous diffusez : toute l’app de la fenêtre diffusée, ou toutes les apps pour le Bureau. Le Mac continue aussi de le lire. Un iPhone ou iPad connecté peut aussi activer ou désactiver cette option depuis ses réglages Sill, et couper le son pour lui seul. Rien n’est enregistré sur ce Mac. Un iPhone ou iPad peut enregistrer ce qu’il affiche sous forme de vidéo, avec ce son."
           }
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "ベータ版。ストリーミング中のサウンドをデバイスで再生します：ストリーミング中のウインドウのApp全体、またはデスクトップならすべてのAppのサウンドです。Macでも引き続き再生されます。接続中のiPhoneやiPadからも、そのSillの設定でオン・オフを切り替えたり、そのデバイスだけ消音したりできます。何も録音されません。"
+            "state" : "needs_review",
+            "value" : "ベータ版。ストリーミング中のサウンドをデバイスで再生します：ストリーミング中のウインドウのApp全体、またはデスクトップならすべてのAppのサウンドです。Macでも引き続き再生されます。接続中のiPhoneやiPadからも、そのSillの設定でオン・オフを切り替えたり、そのデバイスだけ消音したりできます。このMacでは何も録音されません。iPhoneやiPadでは、表示内容をこのサウンド付きのビデオとして保存できます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "베타. 기기가 스트리밍 중인 내용의 사운드를 재생합니다. 윈도우를 스트리밍할 때는 해당 앱 전체, 데스크탑일 때는 모든 앱의 사운드입니다. Mac에서도 계속 재생됩니다. 연결된 iPhone 또는 iPad의 Sill 설정에서도 이 옵션을 켜거나 끌 수 있으며 해당 기기만 음소거할 수도 있습니다. 아무것도 녹음되지 않습니다."
+            "value" : "베타. 기기가 스트리밍 중인 내용의 사운드를 재생합니다. 윈도우를 스트리밍할 때는 해당 앱 전체, 데스크탑일 때는 모든 앱의 사운드입니다. Mac에서도 계속 재생됩니다. 연결된 iPhone 또는 iPad의 Sill 설정에서도 이 옵션을 켜거나 끌 수 있으며 해당 기기만 음소거할 수도 있습니다. 이 Mac에는 아무것도 녹음되지 않습니다. iPhone 또는 iPad에서는 표시되는 내용을 이 사운드와 함께 비디오로 저장할 수 있습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Beta. Os dispositivos reproduzem o som do que você transmite: todo o app da janela transmitida, ou todos os apps na Mesa. O Mac continua reproduzindo também. Um iPhone ou iPad conectado também pode ativar ou desativar isto nos ajustes do Sill dele, e silenciar só para si. Nada é gravado."
+            "value" : "Beta. Os dispositivos reproduzem o som do que você transmite: todo o app da janela transmitida, ou todos os apps na Mesa. O Mac continua reproduzindo também. Um iPhone ou iPad conectado também pode ativar ou desativar isto nos ajustes do Sill dele, e silenciar só para si. Nada é gravado neste Mac. Um iPhone ou iPad pode salvar o que mostra como vídeo, com este som."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "测试版。设备会播放所串流内容的声音：串流窗口所属 App 的全部声音，或串流桌面时所有 App 的声音。Mac 也会继续播放。已连接的 iPhone 或 iPad 也可以在其 Sill 设置中打开或关闭此项，并单独为自己静音。不会录制任何内容。"
+            "state" : "needs_review",
+            "value" : "测试版。设备会播放所串流内容的声音：串流窗口所属 App 的全部声音，或串流桌面时所有 App 的声音。Mac 也会继续播放。已连接的 iPhone 或 iPad 也可以在其 Sill 设置中打开或关闭此项，并单独为自己静音。这台 Mac 上不会录制任何内容。iPhone 或 iPad 可以将显示的内容连同此声音存储为视频。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Beta 版。裝置會播放串流內容的聲音：串流視窗所屬 App 的所有聲音，串流桌面時則是所有 App 的聲音。Mac 也會繼續播放。已連線的 iPhone 或 iPad 也能在它的 Sill 設定中開關此功能，或只讓自己靜音。不會錄製任何內容。"
+            "state" : "needs_review",
+            "value" : "Beta 版。裝置會播放串流內容的聲音：串流視窗所屬 App 的所有聲音，串流桌面時則是所有 App 的聲音。Mac 也會繼續播放。已連線的 iPhone 或 iPad 也能在它的 Sill 設定中開關此功能，或只讓自己靜音。這部 Mac 上不會錄製任何內容。iPhone 或 iPad 可以將顯示的內容連同此聲音儲存為影片。"
           }
         }
       }
@@ -17494,6 +17772,58 @@
         }
       }
     },
+    "Crop an upright picture to fill the frame" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Hochformatiges Bild zuschneiden, um den Rahmen zu füllen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Recortar una imagen vertical para llenar el encuadre"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Recadrer une image verticale pour remplir le cadre"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "縦長の映像を切り抜いてフレームいっぱいに表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "세로 화면을 잘라 프레임 채우기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cortar uma imagem vertical para preencher o quadro"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "裁剪竖向画面以填满取景框"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "裁切直向畫面以填滿畫框"
+          }
+        }
+      }
+    },
     "Custom — %@ Mbps" : {
       "localizations" : {
         "de" : {
@@ -18029,7 +18359,7 @@
         }
       }
     },
-    "Devices Can Run Your Shortcuts" : {
+    "Devices can run your shortcuts" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -18064,7 +18394,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Dispositivos Podem Executar Seus Atalhos"
+            "value" : "Dispositivos podem executar seus atalhos"
           }
         },
         "zh-Hans" : {
@@ -19726,54 +20056,54 @@
         }
       }
     },
-    "Each device asks for its own screen’s rate, up to this limit. Quality is per 60 fps; a 120 fps stream gets twice as much. %@ Changes apply at once: the current stream restarts for a moment." : {
+    "Each device has its own Frame Rate, up to this limit. Picking a higher one on a device raises the limit. Quality is per 60 fps; a 120 fps stream gets twice as much. %@ Changes apply at once: the current stream restarts for a moment." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Jedes Gerät fordert die Rate seines eigenen Bildschirms an, bis zu dieser Grenze. Die Qualität gilt pro 60 fps; ein Stream mit 120 fps erhält das Doppelte. %@ Änderungen gelten sofort: Der laufende Stream startet kurz neu."
+            "value" : "Jedes Gerät hat seine eigene Bildrate, bis zu dieser Grenze. Eine höhere, auf einem Gerät gewählt, hebt die Grenze an. Die Qualität gilt pro 60 fps; ein Stream mit 120 fps erhält das Doppelte. %@ Änderungen gelten sofort: Der laufende Stream startet kurz neu."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cada dispositivo pide la frecuencia de su propia pantalla, hasta este límite. La calidad es por 60 fps; una transmisión a 120 fps recibe el doble. %@ Los cambios se aplican al momento: la transmisión actual se reinicia un instante."
+            "value" : "Cada dispositivo tiene su propio ajuste de Fotogramas por segundo, hasta este límite. Elegir uno mayor en un dispositivo sube el límite. La calidad es por 60 fps; una transmisión a 120 fps recibe el doble. %@ Los cambios se aplican al momento: la transmisión actual se reinicia un instante."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Chaque appareil demande la fréquence de son propre écran, jusqu’à cette limite. La qualité s’entend pour 60 i/s ; un flux à 120 i/s en reçoit le double. %@ Les changements s’appliquent aussitôt : le flux en cours redémarre un instant."
+            "value" : "Chaque appareil a sa propre fréquence d’images, jusqu’à cette limite. En choisir une plus élevée sur un appareil relève la limite. La qualité s’entend pour 60 i/s ; un flux à 120 i/s en reçoit le double. %@ Les changements s’appliquent aussitôt : le flux en cours redémarre un instant."
           }
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "各デバイスは、この上限までの範囲で自分の画面のリフレッシュレートを求めます。品質は60 fpsあたりの値で、120 fpsのストリームにはその2倍が割り当てられます。%@変更はすぐに反映され、ストリーミング中の映像は一瞬再起動します。"
+            "state" : "needs_review",
+            "value" : "フレームレートはデバイスごとに、この上限まで設定できます。デバイスでこれより高いレートを選ぶと、上限が上がります。品質は60 fpsあたりの値で、120 fpsのストリームにはその2倍が割り当てられます。%@変更はすぐに反映され、ストリーミング中の映像は一瞬再起動します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "각 기기는 이 제한 내에서 자체 화면의 주사율을 요청합니다. 품질은 60 fps 기준이며, 120 fps 스트림은 두 배를 받습니다. %@ 변경 사항은 즉시 적용되며 현재 스트림이 잠시 다시 시작됩니다."
+            "value" : "각 기기에는 이 제한 내에서 자체 프레임률이 있습니다. 기기에서 더 높은 프레임률을 선택하면 제한이 올라갑니다. 품질은 60 fps 기준이며, 120 fps 스트림은 두 배를 받습니다. %@ 변경 사항은 즉시 적용되며 현재 스트림이 잠시 다시 시작됩니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Cada dispositivo pede a taxa da própria tela, até este limite. A qualidade é para 60 fps; uma transmissão a 120 fps recebe o dobro. %@ As mudanças valem na hora: a transmissão atual reinicia por um instante."
+            "value" : "Cada dispositivo tem a própria Taxa de Quadros, até este limite. Escolher uma maior em um dispositivo aumenta o limite. A qualidade é para 60 fps; uma transmissão a 120 fps recebe o dobro. %@ As mudanças valem na hora: a transmissão atual reinicia por um instante."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "每台设备会按自己屏幕的刷新率请求，但不超过此上限。画质以 60 fps 为基准；120 fps 的串流会得到两倍码率。%@ 更改会立即生效：当前串流会短暂重启。"
+            "state" : "needs_review",
+            "value" : "每台设备都有自己的帧率，最高到此上限。在设备上选择更高的帧率会提高此上限。画质以 60 fps 为基准；120 fps 的串流会得到两倍码率。%@ 更改会立即生效：当前串流会短暂重启。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "每部裝置會依自己螢幕的更新率要求影格率，最高到此上限。畫質以 60 fps 計算；120 fps 串流使用雙倍位元率。%@更改會立即套用：目前的串流會短暫重新開始。"
+            "state" : "needs_review",
+            "value" : "每部裝置都有自己的影格率，最高到此上限。在裝置上選擇更高的影格率會提高此上限。畫質以 60 fps 計算；120 fps 串流使用雙倍位元率。%@更改會立即套用：目前的串流會短暫重新開始。"
           }
         }
       }
@@ -19878,6 +20208,110 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "每部 iPhone 或 iPad 只要配對一次：接上 USB 連接線時，在這部 Mac 上按一下「允許」；用 Wi‑Fi 時，裝置提出要求後，輸入這部 Mac 顯示的配對碼。裝置收發的所有資料都會加密。"
+          }
+        }
+      }
+    },
+    "Each side can be at most %@ pixels." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Jede Seite darf höchstens %@ Pixel haben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cada lado puede tener como máximo %@ píxeles."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Chaque côté peut faire au plus %@ pixels."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "各辺は%@ピクセルまでです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "각 변은 최대 %@픽셀입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cada lado pode ter no máximo %@ pixels."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "每边最多 %@ 像素。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "每邊最多 %@ 像素。"
+          }
+        }
+      }
+    },
+    "Each side needs at least %@ pixels." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Jede Seite braucht mindestens %@ Pixel."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cada lado necesita al menos %@ píxeles."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Chaque côté doit faire au moins %@ pixels."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "各辺は%@ピクセル以上にしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "각 변은 %@픽셀 이상이어야 합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cada lado precisa de pelo menos %@ pixels."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "每边至少需要 %@ 像素。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "每邊至少需要 %@ 像素。"
           }
         }
       }
@@ -21157,6 +21591,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "防火牆"
+          }
+        }
+      }
+    },
+    "Follow apps in full screen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Apps im Vollbildmodus folgen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Seguir las apps a pantalla completa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Suivre les apps en plein écran"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "フルスクリーンのAppに追従"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "전체 화면 앱 따라가기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Seguir apps em tela cheia"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "跟随全屏幕 App"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "跟隨全螢幕 App"
           }
         }
       }
@@ -23851,54 +24337,54 @@
         }
       }
     },
-    "Images copied here go to iPhones and iPads that take them, up to 8 MB each, or 2 MB away from home (a bigger one is made smaller), and an image a device sends with Paste becomes this Mac’s." : {
+    "Images copied here go to iPhones and iPads with Include Images on in their own Settings, up to 8 MB each, or 2 MB away from home (a bigger one is made smaller), and an image a device sends with Paste becomes this Mac’s." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Hier kopierte Bilder gehen an iPhones und iPads, die sie annehmen, je bis 8 MB oder unterwegs 2 MB (ein größeres wird verkleinert), und ein Bild, das ein Gerät mit „Einsetzen“ sendet, landet in der Zwischenablage dieses Mac."
+            "value" : "Hier kopierte Bilder gehen an iPhones und iPads, bei denen „Bilder einschließen“ in den eigenen Einstellungen an ist, je bis 8 MB oder unterwegs 2 MB (ein größeres wird verkleinert), und ein Bild, das ein Gerät mit „Einsetzen“ sendet, landet in der Zwischenablage dieses Mac."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Las imágenes copiadas aquí van a los iPhone y iPad que las aceptan, hasta 8 MB cada una, o 2 MB fuera de casa (una mayor se reduce), y una imagen que un dispositivo envía con Pegar pasa al portapapeles de este Mac."
+            "value" : "Las imágenes copiadas aquí van a los iPhone y iPad con “Incluir imágenes” activado en sus propios ajustes, hasta 8 MB cada una, o 2 MB fuera de casa (una mayor se reduce), y una imagen que un dispositivo envía con Pegar pasa al portapapeles de este Mac."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Les images copiées ici sont envoyées aux iPhone et iPad qui les acceptent, jusqu’à 8 Mo chacune, ou 2 Mo en déplacement (une image plus grande est réduite), et une image qu’un appareil envoie avec Coller arrive dans le presse-papiers de ce Mac."
+            "value" : "Les images copiées ici sont envoyées aux iPhone et iPad dont « Inclure les images » est activé dans leurs propres réglages, jusqu’à 8 Mo chacune, ou 2 Mo en déplacement (une image plus grande est réduite), et une image qu’un appareil envoie avec Coller arrive dans le presse-papiers de ce Mac."
           }
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "ここでコピーした画像は、受け取れるiPhoneやiPadに1枚8 MBまで（外出先では2 MBまで。それより大きい画像は縮小されます）届き、デバイスから「ペースト」で送られた画像はこのMacのものになります。"
+            "state" : "needs_review",
+            "value" : "ここでコピーした画像は、デバイス自身の設定で「画像も含める」をオンにしたiPhoneやiPadに1枚8 MBまで（外出先では2 MBまで。それより大きい画像は縮小されます）届き、デバイスから「ペースト」で送られた画像はこのMacのものになります。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "여기에서 복사한 이미지는 이미지를 받는 iPhone 및 iPad로 전송됩니다. 각각 최대 8MB, 외부에서는 2MB이며(더 큰 이미지는 축소됨), 기기에서 ‘붙여넣기’로 보낸 이미지는 이 Mac의 클립보드에 들어갑니다."
+            "value" : "여기에서 복사한 이미지는 자체 설정에서 ‘이미지 포함’을 켠 iPhone 및 iPad로 전송됩니다. 각각 최대 8MB, 외부에서는 2MB이며(더 큰 이미지는 축소됨), 기기에서 ‘붙여넣기’로 보낸 이미지는 이 Mac의 클립보드에 들어갑니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "As imagens copiadas aqui vão para os iPhones e iPads que as aceitam, até 8 MB cada, ou 2 MB fora de casa (uma maior é reduzida), e uma imagem que um dispositivo envia com Colar passa para a área de transferência deste Mac."
+            "value" : "As imagens copiadas aqui vão para os iPhones e iPads com “Incluir Imagens” ativado nos próprios Ajustes, até 8 MB cada, ou 2 MB fora de casa (uma maior é reduzida), e uma imagem que um dispositivo envia com Colar passa para a área de transferência deste Mac."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "这里复制的图片会发送到允许接收的 iPhone 和 iPad。每张上限为 8 MB，远程连接时为 2 MB，较大的图片会缩小。设备通过“粘贴”发送的图片会存入这台 Mac 的剪贴板。"
+            "state" : "needs_review",
+            "value" : "这里复制的图片会发送到在自己的设置中打开了“包括图片”的 iPhone 和 iPad。每张上限为 8 MB，远程连接时为 2 MB，较大的图片会缩小。设备通过“粘贴”发送的图片会存入这台 Mac 的剪贴板。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在這裡拷貝的影像會傳至允許接收的 iPhone 和 iPad。每張上限為 8 MB，遠端連線時為 2 MB，較大的影像會縮小。從裝置按「貼上」傳來的影像會存入這部 Mac 的剪貼板。"
+            "value" : "在這裡拷貝的影像會傳至在自己的設定中開啟了「包含影像」的 iPhone 和 iPad。每張上限為 8 MB，遠端連線時為 2 MB，較大的影像會縮小。從裝置按「貼上」傳來的影像會存入這部 Mac 的剪貼板。"
           }
         }
       }
@@ -25209,6 +25695,58 @@
         }
       }
     },
+    "It shows on this Mac’s own screen. Screen sharing leaves it out, so its code stays with whoever is at the Mac. To see it from where you are, turn on “Show the pairing window to screen sharing” in Sill’s Settings › Devices." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Es ist auf dem eigenen Bildschirm dieses Mac zu sehen. Die Bildschirmfreigabe lässt es aus, damit sein Code bei denen bleibt, die am Mac sind. Um es von dort zu sehen, wo du bist, schalte in den Einstellungen von Sill › Geräte „Kopplungsfenster in der Bildschirmfreigabe zeigen“ ein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Se muestra en la propia pantalla de este Mac. La pantalla compartida la omite, así su código queda para quien está ante el Mac. Para verla desde donde estás, activa “Mostrar la ventana de enlace al compartir pantalla” en los ajustes de Sill › Dispositivos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Elle s’affiche sur l’écran même de ce Mac. Le partage d’écran la laisse de côté : son code reste ainsi à la personne devant le Mac. Pour la voir d’où vous êtes, activez « Montrer la fenêtre de jumelage au partage d’écran » dans les réglages de Sill › Appareils."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMac自体の画面に表示されています。コードがMacの前にいる人にだけ見えるように、画面共有には表示されません。今いる場所から見るには、Sillの設定 › デバイスで「画面共有にペアリングウインドウを表示」をオンにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 Mac 자체의 화면에 표시되어 있습니다. 코드가 Mac 앞에 있는 사람에게만 보이도록 화면 공유에는 표시되지 않습니다. 지금 있는 곳에서 보려면 Sill 설정 › 기기에서 ‘화면 공유에 페어링 윈도우 표시’를 켜십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ela aparece na própria tela deste Mac. O compartilhamento de tela a deixa de fora, assim o código fica com quem está no Mac. Para vê-la de onde você está, ative “Mostrar a janela de emparelhamento ao compartilhamento de tela” nos Ajustes do Sill › Dispositivos."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "它显示在这台 Mac 自己的屏幕上。屏幕共享不会显示它，这样配对码只有 Mac 前的人能看到。要从你所在的地方看到它，请在 Sill 的“设置 › 设备”中打开“在屏幕共享中显示配对窗口”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "它顯示在這部 Mac 自己的螢幕上。螢幕共享不會顯示它，這樣配對碼只有 Mac 前的人能看到。要從你所在的地方看到它，請在 Sill 的「設定 › 裝置」中開啟「在螢幕共享中顯示配對視窗」。"
+          }
+        }
+      }
+    },
     "It stopped moving." : {
       "localizations" : {
         "de" : {
@@ -26482,54 +27020,54 @@
         }
       }
     },
-    "Lets Sill capture the windows you pick on your iPhone or iPad, and their sound when Send Audio is on. Nothing is recorded or saved; frames and sound go straight to your devices." : {
+    "Lets Sill capture the windows you pick on your iPhone or iPad, and their sound when Send Audio is on. Nothing is recorded or saved on this Mac; frames and sound go straight to your devices, which can save what they show as a video." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Lässt Sill die Fenster erfassen, die du auf deinem iPhone oder iPad wählst, und deren Ton, wenn „Audio senden“ an ist. Nichts wird aufgenommen oder gesichert; Bilder und Ton gehen direkt an deine Geräte."
+            "value" : "Lässt Sill die Fenster erfassen, die du auf deinem iPhone oder iPad wählst, und deren Ton, wenn „Audio senden“ an ist. Auf diesem Mac wird nichts aufgenommen oder gesichert; Bilder und Ton gehen direkt an deine Geräte, die das Gezeigte als Video sichern können."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Permite que Sill capture las ventanas que eliges en tu iPhone o iPad, y su sonido cuando “Enviar audio” está activado. No se graba ni se guarda nada; las imágenes y el sonido van directamente a tus dispositivos."
+            "value" : "Permite que Sill capture las ventanas que eliges en tu iPhone o iPad, y su sonido cuando “Enviar audio” está activado. No se graba ni se guarda nada en este Mac; las imágenes y el sonido van directamente a tus dispositivos, que pueden guardar lo que muestran como vídeo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Permet à Sill de capturer les fenêtres que vous choisissez sur votre iPhone ou iPad, et leur son quand « Envoyer l’audio » est activé. Rien n’est enregistré ; les images et le son vont directement à vos appareils."
+            "value" : "Permet à Sill de capturer les fenêtres que vous choisissez sur votre iPhone ou iPad, et leur son quand « Envoyer l’audio » est activé. Rien n’est enregistré sur ce Mac ; les images et le son vont directement à vos appareils, qui peuvent enregistrer ce qu’ils affichent sous forme de vidéo."
           }
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "iPhoneやiPadで選んだウインドウと、「オーディオを送信」がオンのときはそのサウンドを、Sillが取り込めるようにします。何も録画・保存されません。映像とサウンドはそのままデバイスに送られます。"
+            "state" : "needs_review",
+            "value" : "iPhoneやiPadで選んだウインドウと、「オーディオを送信」がオンのときはそのサウンドを、Sillが取り込めるようにします。このMacでは何も録画・保存されません。映像とサウンドはそのままデバイスに送られ、デバイスでは表示内容をビデオとして保存できます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "iPhone 또는 iPad에서 선택한 윈도우와, ‘오디오 보내기’가 켜져 있으면 그 사운드를 Sill이 캡처할 수 있게 합니다. 아무것도 녹화되거나 저장되지 않으며, 프레임과 사운드는 기기로 바로 전달됩니다."
+            "value" : "iPhone 또는 iPad에서 선택한 윈도우와, ‘오디오 보내기’가 켜져 있으면 그 사운드를 Sill이 캡처할 수 있게 합니다. 이 Mac에는 아무것도 녹화되거나 저장되지 않으며, 프레임과 사운드는 기기로 바로 전달됩니다. 기기에서는 표시되는 내용을 비디오로 저장할 수 있습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Permite que o Sill capture as janelas que você escolhe no seu iPhone ou iPad, e o som delas quando “Enviar Áudio” está ativado. Nada é gravado nem salvo; os quadros e o som vão direto para os seus dispositivos."
+            "value" : "Permite que o Sill capture as janelas que você escolhe no seu iPhone ou iPad, e o som delas quando “Enviar Áudio” está ativado. Nada é gravado nem salvo neste Mac; os quadros e o som vão direto para os seus dispositivos, que podem salvar o que mostram como vídeo."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "让 Sill 捕获你在 iPhone 或 iPad 上选择的窗口，并在打开“传送声音”时捕获其声音。不会录制或保存任何内容；画面和声音直接发送到你的设备。"
+            "state" : "needs_review",
+            "value" : "让 Sill 捕获你在 iPhone 或 iPad 上选择的窗口，并在打开“传送声音”时捕获其声音。这台 Mac 上不会录制或保存任何内容；画面和声音直接发送到你的设备，设备可以将显示的内容存储为视频。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "允許 Sill 擷取你在 iPhone 或 iPad 上選的視窗，開啟「傳送音訊」時也擷取它們的聲音。Sill 不會錄製或儲存任何內容，畫面和聲音直接傳到你的裝置。"
+            "state" : "needs_review",
+            "value" : "允許 Sill 擷取你在 iPhone 或 iPad 上選的視窗，開啟「傳送音訊」時也擷取它們的聲音。這部 Mac 上不會錄製或儲存任何內容；畫面和聲音直接傳到你的裝置，裝置可以將顯示的內容儲存為影片。"
           }
         }
       }
@@ -27631,6 +28169,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "這部 Mac 沒有螢幕時建立顯示器"
+          }
+        }
+      }
+    },
+    "Match the device" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Wie das Gerät"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Igual que el dispositivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Comme l’appareil"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "デバイスに合わせる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "기기에 맞춤"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Igual ao dispositivo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "与设备一致"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "與裝置一致"
           }
         }
       }
@@ -29371,6 +29961,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "每夜建置版由 GitHub 根據 Sill 的最新程式碼建置並簽名；事先沒有人檢查過。它們的測試不如發行版本充分，可能出問題。有新的每夜建置版時 Sill 會告訴你，「立即更新」會安裝它；即使開啟了「自動更新 Sill」，每夜建置版也絕不會自動安裝。關閉此選項不會退回到上一個發行版本：Sill 會保留你現有的每夜建置版，直到出現至少同樣新的發行版本。"
+          }
+        }
+      }
+    },
+    "No device has connected yet: up to %@ at 120 Hz, the largest current iPad’s, or as many pixels a second at a lower rate." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Noch kein Gerät war verbunden: bis zu %@ bei 120 Hz, das Maximum des größten aktuellen iPad, oder ebenso viele Pixel pro Sekunde bei einer niedrigeren Rate."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Aún no se ha conectado ningún dispositivo: hasta %@ a 120 Hz, lo del iPad actual más grande, o los mismos píxeles por segundo a una frecuencia menor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Aucun appareil ne s’est encore connecté : jusqu’à %@ à 120 Hz, comme le plus grand iPad actuel, ou autant de pixels par seconde à une fréquence plus basse."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "まだデバイスが接続されていません。現行の最大のiPadに合わせて、120 Hzでは%@まで、またはより低いレートで1秒あたり同じピクセル数までです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "아직 연결된 기기가 없습니다. 현재 가장 큰 iPad 기준으로 120Hz에서 최대 %@, 또는 더 낮은 주사율에서 초당 같은 픽셀 수까지입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nenhum dispositivo se conectou ainda: até %@ a 120 Hz, o do maior iPad atual, ou a mesma quantidade de pixels por segundo a uma taxa menor."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "还没有设备连接过：以当前最大的 iPad 为准，120 Hz 时最高 %@，或在较低刷新率下达到相同的每秒像素数。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "還沒有裝置連線過：以目前最大的 iPad 為準，120 Hz 時最高 %@，或在較低更新頻率下達到相同的每秒像素數。"
           }
         }
       }
@@ -36561,7 +37203,7 @@
         }
       }
     },
-    "Refresh Rate" : {
+    "Refresh rate" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -36596,7 +37238,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Taxa de Atualização"
+            "value" : "Taxa de atualização"
           }
         },
         "zh-Hans" : {
@@ -38779,6 +39421,58 @@
         }
       }
     },
+    "Same as main display" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Wie das Hauptdisplay"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Igual que la pantalla principal"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Comme l’écran principal"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "メインディスプレイと同じ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "기본 디스플레이와 동일"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Igual à tela principal"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "与主显示器相同"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "與主顯示器相同"
+          }
+        }
+      }
+    },
     "SDR at %lld fps" : {
       "localizations" : {
         "de" : {
@@ -40347,7 +41041,7 @@
         }
       }
     },
-    "Set up Sill Microphone in Sill’s settings on %@ to use this." : {
+    "Set up Sill Microphone in Sill’s Settings on %@ to use this." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -45350,54 +46044,54 @@
         }
       }
     },
-    "Sill isn’t allowed to use the microphone. You can allow it in Settings." : {
+    "Sill isn’t allowed to use the microphone. You can allow it in the Settings app." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill darf das Mikrofon nicht verwenden. Du kannst es in den Einstellungen erlauben."
+            "value" : "Sill darf das Mikrofon nicht verwenden. Du kannst es in der App „Einstellungen“ erlauben."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill no tiene permiso para usar el micrófono. Puedes permitirlo en Ajustes."
+            "value" : "Sill no tiene permiso para usar el micrófono. Puedes permitirlo en la app Ajustes."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill n’est pas autorisé à utiliser le micro. Vous pouvez l’autoriser dans Réglages."
+            "value" : "Sill n’est pas autorisé à utiliser le micro. Vous pouvez l’autoriser dans l’app Réglages."
           }
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sillにマイクの使用が許可されていません。「設定」で許可できます。"
+            "state" : "needs_review",
+            "value" : "Sillにマイクの使用が許可されていません。「設定」Appで許可できます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill에 마이크 사용이 허용되어 있지 않습니다. 설정에서 허용할 수 있습니다."
+            "value" : "Sill에 마이크 사용이 허용되어 있지 않습니다. 설정 앱에서 허용할 수 있습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "O Sill não tem permissão para usar o microfone. Você pode permitir nos Ajustes."
+            "value" : "O Sill não tem permissão para usar o microfone. Você pode permitir isso no app Ajustes."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill 未获准使用麦克风。你可以在“设置”中允许。"
+            "value" : "Sill 未获准使用麦克风。你可以在“设置”App 中允许。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill 未獲准使用麥克風。你可以在「設定」中允許。"
+            "value" : "Sill 未獲准使用麥克風。你可以在「設定」App 中允許。"
           }
         }
       }
@@ -45506,54 +46200,54 @@
         }
       }
     },
-    "Sill moves the window you pick onto an invisible display made for your device, so it keeps updating when other windows cover it and text is drawn at your device’s scale. The window leaves this screen while it streams and comes back when you stop streaming or quit Sill." : {
+    "Sill moves the window you pick onto an invisible display made for your device, so it keeps updating when other windows cover it and text is drawn at your device’s scale. The window leaves this screen while it streams and comes back when you stop streaming or quit Sill. A device with Bring Windows to the Desktop on, in its own Settings, brings windows to its Desktop instead." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill bewegt das gewählte Fenster auf ein unsichtbares Display, das für dein Gerät erstellt wird, damit es weiter aktualisiert wird, wenn andere Fenster es verdecken, und Text im Maßstab deines Geräts gezeichnet wird. Das Fenster verlässt diesen Bildschirm, solange es gestreamt wird, und kommt zurück, wenn du das Streamen stoppst oder Sill beendest."
+            "value" : "Sill bewegt das gewählte Fenster auf ein unsichtbares Display, das für dein Gerät erstellt wird, damit es weiter aktualisiert wird, wenn andere Fenster es verdecken, und Text im Maßstab deines Geräts gezeichnet wird. Das Fenster verlässt diesen Bildschirm, solange es gestreamt wird, und kommt zurück, wenn du das Streamen stoppst oder Sill beendest. Ein Gerät, bei dem „Fenster auf den Schreibtisch holen“ in dessen eigenen Einstellungen an ist, holt Fenster stattdessen auf seinen Schreibtisch."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill mueve la ventana que eliges a una pantalla invisible creada para tu dispositivo, así sigue actualizándose cuando otras ventanas la tapan y el texto se dibuja a la escala de tu dispositivo. La ventana deja esta pantalla mientras se transmite y vuelve cuando dejas de transmitir o sales de Sill."
+            "value" : "Sill mueve la ventana que eliges a una pantalla invisible creada para tu dispositivo, así sigue actualizándose cuando otras ventanas la tapan y el texto se dibuja a la escala de tu dispositivo. La ventana deja esta pantalla mientras se transmite y vuelve cuando dejas de transmitir o sales de Sill. Un dispositivo con “Traer ventanas al Escritorio” activado, en sus propios ajustes, trae las ventanas a su Escritorio en su lugar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill déplace la fenêtre choisie sur un écran invisible créé pour votre appareil : elle continue ainsi de se mettre à jour quand d’autres fenêtres la recouvrent, et le texte est dessiné à l’échelle de votre appareil. La fenêtre quitte cet écran pendant sa diffusion et revient quand vous arrêtez la diffusion ou quittez Sill."
+            "value" : "Sill déplace la fenêtre choisie sur un écran invisible créé pour votre appareil : elle continue ainsi de se mettre à jour quand d’autres fenêtres la recouvrent, et le texte est dessiné à l’échelle de votre appareil. La fenêtre quitte cet écran pendant sa diffusion et revient quand vous arrêtez la diffusion ou quittez Sill. Un appareil dont « Amener les fenêtres sur le Bureau » est activé, dans ses propres réglages, amène plutôt les fenêtres sur son Bureau."
           }
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sillは選んだウインドウを、デバイス用に作った見えないディスプレイに移します。そのため、ほかのウインドウに隠れても更新が続き、文字はデバイスの倍率で描かれます。ウインドウはストリーミング中はこの画面から離れ、ストリーミングを止めるかSillを終了すると戻ります。"
+            "state" : "needs_review",
+            "value" : "Sillは選んだウインドウを、デバイス用に作った見えないディスプレイに移します。そのため、ほかのウインドウに隠れても更新が続き、文字はデバイスの倍率で描かれます。ウインドウはストリーミング中はこの画面から離れ、ストリーミングを止めるかSillを終了すると戻ります。デバイス自身の設定で「ウインドウをデスクトップに表示」をオンにしたデバイスでは、ウインドウは代わりにそのデスクトップに表示されます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill이 선택한 윈도우를 기기용으로 만든 보이지 않는 디스플레이로 옮기므로, 다른 윈도우에 가려져도 계속 업데이트되고 텍스트가 기기의 배율로 그려집니다. 윈도우는 스트리밍하는 동안 이 화면을 떠났다가, 스트리밍을 중단하거나 Sill을 종료하면 돌아옵니다."
+            "value" : "Sill이 선택한 윈도우를 기기용으로 만든 보이지 않는 디스플레이로 옮기므로, 다른 윈도우에 가려져도 계속 업데이트되고 텍스트가 기기의 배율로 그려집니다. 윈도우는 스트리밍하는 동안 이 화면을 떠났다가, 스트리밍을 중단하거나 Sill을 종료하면 돌아옵니다. 기기 자체의 설정에서 ‘윈도우를 데스크탑으로 가져오기’를 켠 기기는 대신 윈도우를 보고 있는 데스크탑으로 가져옵니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "O Sill move a janela que você escolhe para uma tela invisível criada para o seu dispositivo, assim ela continua atualizando quando outras janelas a encobrem e o texto é desenhado na escala do seu dispositivo. A janela sai desta tela enquanto é transmitida e volta quando você para de transmitir ou encerra o Sill."
+            "value" : "O Sill move a janela que você escolhe para uma tela invisível criada para o seu dispositivo, assim ela continua atualizando quando outras janelas a encobrem e o texto é desenhado na escala do seu dispositivo. A janela sai desta tela enquanto é transmitida e volta quando você para de transmitir ou encerra o Sill. Um dispositivo com “Trazer Janelas para a Mesa” ativado, nos próprios Ajustes, traz as janelas para a Mesa dele em vez disso."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sill 会把你选择的窗口移到一块为你的设备专门创建的隐形显示器上，这样即使被其他窗口遮挡它也会持续更新，文字也会按设备的缩放比例绘制。串流期间窗口会离开这块屏幕，停止串流或退出 Sill 后会回来。"
+            "state" : "needs_review",
+            "value" : "Sill 会把你选择的窗口移到一块为你的设备专门创建的隐形显示器上，这样即使被其他窗口遮挡它也会持续更新，文字也会按设备的缩放比例绘制。串流期间窗口会离开这块屏幕，停止串流或退出 Sill 后会回来。如果设备在自己的设置中打开了“将窗口带到桌面”，则会改为把窗口带到它显示的桌面上。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sill 會把你選的視窗移到為裝置建立的隱形顯示器上，即使被其他視窗擋住也會持續更新，文字也會以裝置的比例繪製。串流期間視窗會離開這個螢幕，停止串流或結束 Sill 時再回到原位。"
+            "state" : "needs_review",
+            "value" : "Sill 會把你選的視窗移到為裝置建立的隱形顯示器上，即使被其他視窗擋住也會持續更新，文字也會以裝置的比例繪製。串流期間視窗會離開這個螢幕，停止串流或結束 Sill 時再回到原位。如果裝置在自己的設定中開啟了「將視窗帶到桌面」，則會改為把視窗帶到它顯示的桌面上。"
           }
         }
       }
@@ -46618,6 +47312,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "首先是 Sill 的作者，然後是其他人貢獻的程式碼。按一下名字可打開此人的 GitHub 頁面。"
+          }
+        }
+      }
+    },
+    "Sill’s pairing window is here" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Das Kopplungsfenster von Sill ist hier"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "La ventana de enlace de Sill está aquí"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "La fenêtre de jumelage de Sill est ici"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillのペアリングウインドウはここにあります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill의 페어링 윈도우가 여기에 있습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "A janela de emparelhamento do Sill está aqui"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 的配对窗口在这里"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 的配對視窗在這裡"
           }
         }
       }
@@ -47922,58 +48668,6 @@
         }
       }
     },
-    "Stream from a virtual display" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Von einem virtuellen Display streamen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Transmitir desde una pantalla virtual"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Diffuser depuis un écran virtuel"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "仮想ディスプレイからストリーミング"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "가상 디스플레이에서 스트리밍"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Transmitir a partir de uma tela virtual"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "从虚拟显示器串流"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "從虛擬顯示器串流"
-          }
-        }
-      }
-    },
     "Streamed where it is: %@" : {
       "localizations" : {
         "de" : {
@@ -48338,7 +49032,7 @@
         }
       }
     },
-    "Sync the Sill Folder with Devices" : {
+    "Sync the Sill Folder with devices" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -48373,7 +49067,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sincronizar a Sill Folder com Dispositivos"
+            "value" : "Sincronizar a Sill Folder com dispositivos"
           }
         },
         "zh-Hans" : {
@@ -49931,6 +50625,64 @@
         }
       }
     },
+    "That’s more than Sill sends to %@: up to %@ × %@ at 120 Hz, or as many pixels a second at a lower rate." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Das ist mehr, als Sill an %1$@ sendet: bis zu %2$@ × %3$@ bei 120 Hz, oder ebenso viele Pixel pro Sekunde bei einer niedrigeren Rate."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "That’s more than Sill sends to %1$@: up to %2$@ × %3$@ at 120 Hz, or as many pixels a second at a lower rate."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Es más de lo que Sill envía a %1$@: hasta %2$@ × %3$@ a 120 Hz, o los mismos píxeles por segundo a una frecuencia menor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "C’est plus que ce que Sill envoie à %1$@ : jusqu’à %2$@ × %3$@ à 120 Hz, ou autant de pixels par seconde à une fréquence plus basse."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillが%1$@に送れる大きさを超えています。120 Hzでは%2$@ × %3$@まで、またはより低いレートで1秒あたり同じピクセル数までです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill이 %1$@에 보내는 것보다 큽니다. 120Hz에서 최대 %2$@ × %3$@, 또는 더 낮은 주사율에서 초당 같은 픽셀 수까지입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Isso é mais do que o Sill envia para %1$@: até %2$@ × %3$@ a 120 Hz, ou a mesma quantidade de pixels por segundo a uma taxa menor."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这超出了 Sill 能发送到%1$@ 的上限：120 Hz 时最高 %2$@ × %3$@，或在较低刷新率下达到相同的每秒像素数。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這超出了 Sill 能傳送到%1$@ 的上限：120 Hz 時最高 %2$@ × %3$@，或在較低更新頻率下達到相同的每秒像素數。"
+          }
+        }
+      }
+    },
     "The Force Quit window" : {
       "localizations" : {
         "de" : {
@@ -50135,6 +50887,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "畫面"
+          }
+        }
+      }
+    },
+    "The refresh rate can be %@ to %@ Hz." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Die Bildwiederholrate kann %1$@ bis %2$@ Hz sein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The refresh rate can be %1$@ to %2$@ Hz."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "La frecuencia de actualización puede ser de %1$@ a %2$@ Hz."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "La fréquence de rafraîchissement peut aller de %1$@ à %2$@ Hz."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "リフレッシュレートは%1$@〜%2$@ Hzで指定できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "주사율은 %1$@~%2$@Hz로 설정할 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "A taxa de atualização pode ser de %1$@ a %2$@ Hz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "刷新率可以是 %1$@ 到 %2$@ Hz。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "更新頻率可以是 %1$@ 到 %2$@ Hz。"
           }
         }
       }
@@ -53748,6 +54558,110 @@
         }
       }
     },
+    "This Mac streams on its software encoder for now: at most 60 frames a second, at standard resolution." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dieser Mac streamt derzeit mit seinem Software-Encoder: höchstens 60 Bilder pro Sekunde in Standardauflösung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Por ahora, este Mac transmite con su codificador por software: como máximo 60 fotogramas por segundo, en resolución estándar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pour l’instant, ce Mac diffuse avec son encodeur logiciel : au plus 60 images par seconde, en résolution standard."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacは現在、ソフトウェアエンコーダでストリーミングしています：標準解像度で毎秒最大60フレームです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 Mac은 현재 소프트웨어 인코더로 스트리밍합니다. 표준 해상도에서 초당 최대 60프레임입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Por enquanto, este Mac transmite com o codificador de software: no máximo 60 quadros por segundo, na resolução Padrão."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 Mac 目前使用软件编码器串流：标准分辨率下最高每秒 60 帧。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這部 Mac 目前使用軟體編碼器串流：標準解析度下最高每秒 60 格。"
+          }
+        }
+      }
+    },
+    "This Mac streams this at about %@ frames a second." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dieser Mac streamt dies mit etwa %@ Bildern pro Sekunde."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este Mac lo transmite a unos %@ fotogramas por segundo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ce Mac le diffuse à environ %@ images par seconde."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacでは毎秒約%@フレームでストリーミングします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 Mac은 초당 약 %@프레임으로 스트리밍합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este Mac transmite isto a cerca de %@ quadros por segundo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 Mac 以每秒约 %@ 帧串流。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這部 Mac 以每秒約 %@ 格串流。"
+          }
+        }
+      }
+    },
     "This Mac’s administrator doesn’t allow camera extensions from other developers." : {
       "localizations" : {
         "de" : {
@@ -54524,6 +55438,122 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "這一份 Sill 不是經過公證的發行版本，因此無法自行更新。"
+          }
+        }
+      }
+    },
+    "This Mac’s video encoder takes at most %@ pixels a side: Sill streams this scaled down to %@, at about %@ frames a second." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Der Video-Encoder dieses Mac nimmt höchstens %1$@ Pixel pro Seite an: Sill streamt dies verkleinert auf %2$@, mit etwa %3$@ Bildern pro Sekunde."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This Mac’s video encoder takes at most %1$@ pixels a side: Sill streams this scaled down to %2$@, at about %3$@ frames a second."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "El codificador de vídeo de este Mac acepta como máximo %1$@ píxeles por lado: Sill lo transmite reducido a %2$@, a unos %3$@ fotogramas por segundo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "L’encodeur vidéo de ce Mac accepte au plus %1$@ pixels par côté : Sill le diffuse réduit à %2$@, à environ %3$@ images par seconde."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacのビデオエンコーダが扱えるのは1辺%1$@ピクセルまでです。Sillは%2$@に縮小し、毎秒約%3$@フレームでストリーミングします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 Mac의 비디오 인코더는 한 변에 최대 %1$@픽셀까지 처리합니다. Sill은 %2$@(으)로 축소해 초당 약 %3$@프레임으로 스트리밍합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O codificador de vídeo deste Mac aceita no máximo %1$@ pixels por lado: o Sill transmite isto reduzido para %2$@, a cerca de %3$@ quadros por segundo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 Mac 的视频编码器每边最多接受 %1$@ 像素：Sill 会将其缩小到 %2$@，以每秒约 %3$@ 帧串流。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這部 Mac 的視訊編碼器每邊最多接受 %1$@ 像素：Sill 會將其縮小到 %2$@，以每秒約 %3$@ 格串流。"
+          }
+        }
+      }
+    },
+    "This Mac’s video encoder takes at most %@ pixels a side: Sill streams this scaled down to %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Der Video-Encoder dieses Mac nimmt höchstens %1$@ Pixel pro Seite an: Sill streamt dies verkleinert auf %2$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This Mac’s video encoder takes at most %1$@ pixels a side: Sill streams this scaled down to %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "El codificador de vídeo de este Mac acepta como máximo %1$@ píxeles por lado: Sill lo transmite reducido a %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "L’encodeur vidéo de ce Mac accepte au plus %1$@ pixels par côté : Sill le diffuse réduit à %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacのビデオエンコーダが扱えるのは1辺%1$@ピクセルまでです。Sillは%2$@に縮小してストリーミングします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 Mac의 비디오 인코더는 한 변에 최대 %1$@픽셀까지 처리합니다. Sill은 %2$@(으)로 축소해 스트리밍합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O codificador de vídeo deste Mac aceita no máximo %1$@ pixels por lado: o Sill transmite isto reduzido para %2$@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 Mac 的视频编码器每边最多接受 %1$@ 像素：Sill 会将其缩小到 %2$@ 串流。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這部 Mac 的視訊編碼器每邊最多接受 %1$@ 像素：Sill 會將其縮小到 %2$@ 串流。"
           }
         }
       }
@@ -55790,7 +56820,7 @@
         }
       }
     },
-    "Turn on Use iPhone and iPad microphones in Sill’s settings on %@ to use this." : {
+    "Turn on Use iPhone and iPad microphones in Sill’s Settings on %@ to use this." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -56000,6 +57030,116 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "從 %@ 開啟。按一下即可讓你的 Mac 重新可以進入睡眠。"
+          }
+        }
+      }
+    },
+    "Type a width and a height in pixels." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Gib eine Breite und eine Höhe in Pixeln ein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Escribe un ancho y un alto en píxeles."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Saisissez une largeur et une hauteur en pixels."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "幅と高さをピクセルで入力してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "너비와 높이를 픽셀로 입력하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Digite uma largura e uma altura em pixels."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "请输入以像素为单位的宽度和高度。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "請輸入以像素為單位的寬度和高度。"
+          }
+        }
+      }
+    },
+    "Up to %@ at 120 Hz for %@, or as many pixels a second at a lower rate." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Bis zu %1$@ bei 120 Hz für %2$@, oder ebenso viele Pixel pro Sekunde bei einer niedrigeren Rate."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Up to %1$@ at 120 Hz for %2$@, or as many pixels a second at a lower rate."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Hasta %1$@ a 120 Hz para %2$@, o los mismos píxeles por segundo a una frecuencia menor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Jusqu’à %1$@ à 120 Hz pour %2$@, ou autant de pixels par seconde à une fréquence plus basse."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@では120 Hzで%1$@まで、またはより低いレートで1秒あたり同じピクセル数までです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@에서는 120Hz에서 최대 %1$@, 또는 더 낮은 주사율에서 초당 같은 픽셀 수까지입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Até %1$@ a 120 Hz para %2$@, ou a mesma quantidade de pixels por segundo a uma taxa menor."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@ 在 120 Hz 时最高 %1$@，或在较低刷新率下达到相同的每秒像素数。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@ 在 120 Hz 時最高 %1$@，或在較低更新頻率下達到相同的每秒像素數。"
           }
         }
       }
@@ -58743,6 +59883,58 @@
         }
       }
     },
+    "When you tap, type or press a button in a full-screen app and another full-screen app comes forward, your device shows that app." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Wenn du in einer Vollbild-App tippst, schreibst oder eine Taste drückst und eine andere Vollbild-App nach vorn kommt, zeigt dein Gerät diese App."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cuando tocas, escribes o pulsas un botón en una app a pantalla completa y otra app a pantalla completa pasa al frente, tu dispositivo muestra esa app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Quand vous touchez, tapez ou appuyez sur un bouton dans une app en plein écran et qu’une autre app en plein écran passe au premier plan, votre appareil affiche cette app."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "フルスクリーンのAppでタップ、入力、またはボタンを押したときに別のフルスクリーンのAppが前面に出ると、デバイスにはそのAppが表示されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "전체 화면 앱에서 탭하거나 입력하거나 버튼을 눌렀을 때 다른 전체 화면 앱이 앞으로 나오면, 기기에 그 앱이 표시됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Quando você toca, digita ou pressiona um botão em um app em tela cheia e outro app em tela cheia vem para a frente, o seu dispositivo mostra esse app."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "当你在全屏幕 App 中轻点、键入或按下按钮，而另一个全屏幕 App 来到前面时，你的设备会显示那个 App。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "當你在全螢幕 App 中點一下、輸入或按下按鈕，而另一個全螢幕 App 來到前面時，你的裝置會顯示那個 App。"
+          }
+        }
+      }
+    },
     "Where the cursor is." : {
       "localizations" : {
         "de" : {
@@ -59947,6 +61139,110 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "你目前使用的是每夜建置版 %1$@（%2$@）。Sill 會更新到下一個至少同樣新的發行版本。"
+          }
+        }
+      }
+    },
+    "Your %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dein %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tu %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Votre %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "お使いの%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "사용자의 %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Seu %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你的 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你的 %@"
+          }
+        }
+      }
+    },
+    "your %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "dein %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "tu %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "votre %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "お使いの%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "사용자의 %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "seu %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你的 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你的 %@"
           }
         }
       }

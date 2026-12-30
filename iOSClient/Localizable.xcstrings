@@ -20003,54 +20003,54 @@
         }
       }
     },
-    "Adds ← ↓ ↑ → after shift in the key row. Swipe the row to reach them." : {
+    "Adds ← ↓ ↑ → to the key row. Swipe the row to reach them." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Fügt in der Tastenreihe nach shift ← ↓ ↑ → hinzu. Streiche über die Reihe, um sie zu erreichen."
+            "value" : "Fügt der Tastenreihe ← ↓ ↑ → hinzu. Streiche über die Reihe, um sie zu erreichen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Añade ← ↓ ↑ → después de shift en la fila de teclas. Desliza la fila para llegar a ellas."
+            "value" : "Añade ← ↓ ↑ → a la fila de teclas. Desliza la fila para llegar a ellas."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Ajoute ← ↓ ↑ → après shift dans la rangée de touches. Balayez la rangée pour les atteindre."
+            "value" : "Ajoute ← ↓ ↑ → à la rangée de touches. Balayez la rangée pour les atteindre."
           }
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "キーの列のshiftの後ろに← ↓ ↑ →を追加します。列をスワイプすると表示されます。"
+            "state" : "needs_review",
+            "value" : "キーの列に← ↓ ↑ →を追加します。列をスワイプすると表示されます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "키 줄의 shift 뒤에 ← ↓ ↑ →를 추가합니다. 줄을 쓸어넘겨 사용하십시오."
+            "value" : "키 줄에 ← ↓ ↑ →를 추가합니다. 줄을 쓸어넘겨 사용하십시오."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Adiciona ← ↓ ↑ → depois de shift na fileira de teclas. Deslize a fileira para alcançá-las."
+            "value" : "Adiciona ← ↓ ↑ → à fileira de teclas. Deslize a fileira para alcançá-las."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在按键行的 shift 之后加入 ← ↓ ↑ →。轻扫按键行即可看到它们。"
+            "value" : "在按键行中加入 ← ↓ ↑ →。轻扫按键行即可看到它们。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在按鍵列的 shift 之後加入 ← ↓ ↑ →。滑動按鍵列即可看到它們。"
+            "value" : "在按鍵列中加入 ← ↓ ↑ →。滑動按鍵列即可看到它們。"
           }
         }
       }
@@ -24134,54 +24134,60 @@
         }
       }
     },
-    "Away from home, this %@ asks for up to 120 fps instead of 60. Your Mac’s Frame Rate and Low Power Mode still hold it." : {
+    "Away from home, this %@ asks for up to 120 fps instead of 60. This %@’s Frame Rate, your Mac’s and Low Power Mode still hold it." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Unterwegs fordert dieses %@ bis zu 120 fps statt 60 an. Die Bildrate deines Mac und der Stromsparmodus begrenzen es weiterhin."
+            "value" : "Unterwegs fordert dieses %1$@ bis zu 120 fps statt 60 an. Die Bildrate dieses %2$@, die deines Mac und der Stromsparmodus begrenzen es weiterhin."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Away from home, this %1$@ asks for up to 120 fps instead of 60. This %2$@’s Frame Rate, your Mac’s and Low Power Mode still hold it."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Fuera de casa, este %@ pide hasta 120 fps en lugar de 60. El ajuste de Fotogramas por segundo de tu Mac y el modo de bajo consumo siguen limitándolo."
+            "value" : "Fuera de casa, este %1$@ pide hasta 120 fps en lugar de 60. El ajuste Fotogramas por segundo de este %2$@, el de tu Mac y el modo de bajo consumo siguen limitándolo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "En déplacement, cet %@ demande jusqu’à 120 i/s au lieu de 60. Le réglage Fréquence d’images de votre Mac et le mode Économie d’énergie le limitent toujours."
+            "value" : "En déplacement, cet %1$@ demande jusqu’à 120 i/s au lieu de 60. Le réglage Fréquence d’images de cet %2$@, celui de votre Mac et le mode Économie d’énergie le limitent toujours."
           }
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "外出先でも、この%@は60 fpsではなく最大120 fpsを求めます。Macの「フレームレート」の設定と、デバイスの低電力モードによる制限は引き続き適用されます。"
+            "state" : "needs_review",
+            "value" : "外出先でも、この%1$@は60 fpsではなく最大120 fpsを求めます。この%2$@とMacそれぞれの「フレームレート」の設定、低電力モードによる制限は引き続き適用されます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "외부에서 이 %@이(가) 60 fps 대신 최대 120 fps를 요청합니다. Mac의 프레임률 설정과 저전력 모드의 제한은 계속 적용됩니다."
+            "value" : "외부에서 이 %1$@이(가) 60 fps 대신 최대 120 fps를 요청합니다. 이 %2$@의 프레임률 설정과 Mac의 프레임률 설정, 저전력 모드의 제한은 계속 적용됩니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Fora de casa, este %@ pede até 120 fps em vez de 60. A Taxa de Quadros do seu Mac e o Modo Pouca Energia continuam limitando."
+            "value" : "Fora de casa, este %1$@ pede até 120 fps em vez de 60. A Taxa de Quadros deste %2$@, a do seu Mac e o Modo Pouca Energia continuam limitando."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "不在家时，这台 %@ 最高请求 120 fps 而不是 60 fps。仍受你 Mac 的“帧率”设置和低电量模式的限制。"
+            "value" : "不在家时，这台 %1$@ 最高请求 120 fps 而不是 60 fps。仍受这台 %2$@ 和你 Mac 的“帧率”设置以及低电量模式的限制。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "遠端連線時，這台 %@ 最高會要求使用 120 fps，而不是 60 fps。仍受 Mac 的「影格率」設定和裝置的低耗電模式限制。"
+            "value" : "遠端連線時，這台 %1$@ 最高會要求使用 120 fps，而不是 60 fps。仍受這台 %2$@ 和 Mac 的「影格率」設定以及低耗電模式限制。"
           }
         }
       }
@@ -30937,6 +30943,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拷貝"
+          }
+        }
+      }
+    },
+    "Copy Details for Support" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Details für den Support kopieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Copiar detalles para el soporte"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Copier les détails pour l’assistance"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "サポート用の詳細をコピー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "지원용 세부사항 복사"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Copiar Detalhes para o Suporte"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "拷贝用于支持的详细信息"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "拷貝用於支援的詳細資訊"
           }
         }
       }
@@ -38363,6 +38421,64 @@
         }
       }
     },
+    "Frame Rate is for this %@, but one above %@’s limit, %lld fps, raises that limit for every device. The others apply to every device streaming from %@. The stream restarts for a moment." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "„Bildrate“ gilt für dieses %1$@, aber eine höhere als die maximale Bildrate von %2$@, %3$lld fps, hebt diese für jedes Gerät an. Alles andere gilt für jedes Gerät, das von %4$@ streamt. Der Stream startet kurz neu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Frame Rate is for this %1$@, but one above %2$@’s limit, %3$lld fps, raises that limit for every device. The others apply to every device streaming from %4$@. The stream restarts for a moment."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Fotogramas por segundo es solo para este %1$@, pero elegir más que el límite de %2$@, %3$lld fps, sube ese límite para todos los dispositivos. Lo demás se aplica a todos los dispositivos que transmiten desde %4$@. La transmisión se reinicia un momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Fréquence d’images concerne cet %1$@, mais une fréquence supérieure à la limite de %2$@, %3$lld i/s, relève cette limite pour chaque appareil. Les autres réglages s’appliquent à chaque appareil qui diffuse depuis %4$@. Le flux redémarre un instant."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "「フレームレート」はこの%1$@だけの設定ですが、%2$@の上限（%3$lld fps）より高くすると、すべてのデバイスでその上限が上がります。ほかは、%4$@からストリーミングしているすべてのデバイスに適用されます。ストリーミングは一瞬再起動します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "‘프레임률’은 이 %1$@에만 적용되지만, %2$@의 제한인 %3$lld fps보다 높게 선택하면 모든 기기의 제한이 올라갑니다. 나머지는 %4$@에서 스트리밍하는 모든 기기에 적용됩니다. 스트림이 잠시 다시 시작됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Taxa de Quadros é deste %1$@, mas uma acima do limite de %2$@, %3$lld fps, aumenta esse limite para todos os dispositivos. Os outros valem para todos os dispositivos que transmitem de %4$@. A transmissão reinicia por um instante."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "“帧率”只用于这台 %1$@，但选择高于 %2$@ 上限（%3$lld fps）的帧率会为所有设备提高该上限。其他设置对所有从 %4$@ 串流的设备生效。串流会短暂重新开始。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "「影格率」只用於這台 %1$@，但選擇高於 %2$@ 上限（%3$lld fps）的影格率會為所有裝置提高該上限。其他設定會套用到所有正在接收 %4$@ 串流的裝置。串流會短暫中斷後重新開始。"
+          }
+        }
+      }
+    },
     "Frame Rate is for this %@. The others apply to every device streaming from %@. The stream restarts for a moment." : {
       "localizations" : {
         "de" : {
@@ -43597,55 +43713,55 @@
         }
       }
     },
-    "Images copied here go to iPhones and iPads that take them, up to 8 MB each, or 2 MB away from home (a bigger one is made smaller), and an image a device sends with Paste becomes this Mac’s." : {
+    "Images copied here go to iPhones and iPads with Include Images on in their own Settings, up to 8 MB each, or 2 MB away from home (a bigger one is made smaller), and an image a device sends with Paste becomes this Mac’s." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Hier kopierte Bilder gehen an iPhones und iPads, die sie annehmen, je bis 8 MB oder unterwegs 2 MB (ein größeres wird verkleinert), und ein Bild, das ein Gerät mit „Einsetzen“ sendet, landet in der Zwischenablage dieses Mac."
+            "value" : "Hier kopierte Bilder gehen an iPhones und iPads, bei denen „Bilder einschließen“ in den eigenen Einstellungen an ist, je bis 8 MB oder unterwegs 2 MB (ein größeres wird verkleinert), und ein Bild, das ein Gerät mit „Einsetzen“ sendet, landet in der Zwischenablage dieses Mac."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Las imágenes copiadas aquí van a los iPhone y iPad que las aceptan, hasta 8 MB cada una, o 2 MB fuera de casa (una mayor se reduce), y una imagen que un dispositivo envía con Pegar pasa al portapapeles de este Mac."
+            "value" : "Las imágenes copiadas aquí van a los iPhone y iPad con “Incluir imágenes” activado en sus propios ajustes, hasta 8 MB cada una, o 2 MB fuera de casa (una mayor se reduce), y una imagen que un dispositivo envía con Pegar pasa al portapapeles de este Mac."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Les images copiées ici sont envoyées aux iPhone et iPad qui les acceptent, jusqu’à 8 Mo chacune, ou 2 Mo en déplacement (une image plus grande est réduite), et une image qu’un appareil envoie avec Coller arrive dans le presse-papiers de ce Mac."
+            "value" : "Les images copiées ici sont envoyées aux iPhone et iPad dont « Inclure les images » est activé dans leurs propres réglages, jusqu’à 8 Mo chacune, ou 2 Mo en déplacement (une image plus grande est réduite), et une image qu’un appareil envoie avec Coller arrive dans le presse-papiers de ce Mac."
           }
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "ここでコピーした画像は、受け取れるiPhoneやiPadに1枚8 MBまで（外出先では2 MBまで。それより大きい画像は縮小されます）届き、デバイスから「ペースト」で送られた画像はこのMacのものになります。"
+            "state" : "needs_review",
+            "value" : "ここでコピーした画像は、デバイス自身の設定で「画像も含める」をオンにしたiPhoneやiPadに1枚8 MBまで（外出先では2 MBまで。それより大きい画像は縮小されます）届き、デバイスから「ペースト」で送られた画像はこのMacのものになります。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "여기에서 복사한 이미지는 이미지를 받는 iPhone 및 iPad로 전송됩니다. 각각 최대 8MB, 외부에서는 2MB이며(더 큰 이미지는 축소됨), 기기에서 ‘붙여넣기’로 보낸 이미지는 이 Mac의 클립보드에 들어갑니다."
+            "value" : "여기에서 복사한 이미지는 자체 설정에서 ‘이미지 포함’을 켠 iPhone 및 iPad로 전송됩니다. 각각 최대 8MB, 외부에서는 2MB이며(더 큰 이미지는 축소됨), 기기에서 ‘붙여넣기’로 보낸 이미지는 이 Mac의 클립보드에 들어갑니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "As imagens copiadas aqui vão para os iPhones e iPads que as aceitam, até 8 MB cada, ou 2 MB fora de casa (uma maior é reduzida), e uma imagem que um dispositivo envia com Colar passa para a área de transferência deste Mac."
+            "value" : "As imagens copiadas aqui vão para os iPhones e iPads com “Incluir Imagens” ativado nos próprios Ajustes, até 8 MB cada, ou 2 MB fora de casa (uma maior é reduzida), e uma imagem que um dispositivo envia com Colar passa para a área de transferência deste Mac."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "这里复制的图片会发送到允许接收的 iPhone 和 iPad。每张上限为 8 MB，远程连接时为 2 MB，较大的图片会缩小。设备通过“粘贴”发送的图片会存入这台 Mac 的剪贴板。"
+            "state" : "needs_review",
+            "value" : "这里复制的图片会发送到在自己的设置中打开了“包括图片”的 iPhone 和 iPad。每张上限为 8 MB，远程连接时为 2 MB，较大的图片会缩小。设备通过“粘贴”发送的图片会存入这台 Mac 的剪贴板。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在這裡拷貝的影像會傳至允許接收的 iPhone 和 iPad。每張上限為 8 MB，遠端連線時為 2 MB，較大的影像會縮小。從裝置按「貼上」傳來的影像會存入這部 Mac 的剪貼板。"
+            "value" : "在這裡拷貝的影像會傳至在自己的設定中開啟了「包含影像」的 iPhone 和 iPad。每張上限為 8 MB，遠端連線時為 2 MB，較大的影像會縮小。從裝置按「貼上」傳來的影像會存入這部 Mac 的剪貼板。"
           }
         }
       }
@@ -47942,60 +48058,60 @@
         }
       }
     },
-    "Lets apps on %@, such as FaceTime or Zoom, use this %@’s camera as “Sill Camera”. The camera turns on only while one of them uses it, and a green dot shows when it’s on." : {
+    "Lets apps on %@, such as FaceTime or Zoom, use this %@’s camera as “Sill Camera”. The camera turns on only while one of them uses it, and a green dot shows when it’s on. Share Camera turns off when Sill closes or connects to another Mac." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Lässt Apps auf %1$@, etwa FaceTime oder Zoom, die Kamera dieses %2$@ als „Sill Camera“ verwenden. Die Kamera geht nur an, solange eine von ihnen sie verwendet, und ein grüner Punkt zeigt, wenn sie an ist."
+            "value" : "Lässt Apps auf %1$@, etwa FaceTime oder Zoom, die Kamera dieses %2$@ als „Sill Camera“ verwenden. Die Kamera geht nur an, solange eine von ihnen sie verwendet, und ein grüner Punkt zeigt, wenn sie an ist. „Kamera teilen“ schaltet sich aus, wenn Sill geschlossen wird oder sich mit einem anderen Mac verbindet."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Lets apps on %1$@, such as FaceTime or Zoom, use this %2$@’s camera as “Sill Camera”. The camera turns on only while one of them uses it, and a green dot shows when it’s on."
+            "value" : "Lets apps on %1$@, such as FaceTime or Zoom, use this %2$@’s camera as “Sill Camera”. The camera turns on only while one of them uses it, and a green dot shows when it’s on. Share Camera turns off when Sill closes or connects to another Mac."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Permite que las apps de %1$@, como FaceTime o Zoom, usen la cámara de este %2$@ como “Sill Camera”. La cámara solo se enciende mientras una de ellas la usa, y un punto verde indica que está encendida."
+            "value" : "Permite que las apps de %1$@, como FaceTime o Zoom, usen la cámara de este %2$@ como “Sill Camera”. La cámara solo se enciende mientras una de ellas la usa, y un punto verde indica que está encendida. “Compartir cámara” se desactiva cuando Sill se cierra o se conecta a otro Mac."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Permet aux apps de %1$@, comme FaceTime ou Zoom, d’utiliser la caméra de cet %2$@ en tant que « Sill Camera ». La caméra ne s’allume que lorsque l’une d’elles l’utilise, et un point vert s’affiche quand elle est allumée."
+            "value" : "Permet aux apps de %1$@, comme FaceTime ou Zoom, d’utiliser la caméra de cet %2$@ en tant que « Sill Camera ». La caméra ne s’allume que lorsque l’une d’elles l’utilise, et un point vert s’affiche quand elle est allumée. « Partager la caméra » se désactive quand Sill se ferme ou se connecte à un autre Mac."
           }
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "FaceTimeやZoomなど、%1$@のAppがこの%2$@のカメラを「Sill Camera」として使えるようにします。カメラがオンになるのはAppが使っているあいだだけで、オンのときは緑色の点が表示されます。"
+            "state" : "needs_review",
+            "value" : "FaceTimeやZoomなど、%1$@のAppがこの%2$@のカメラを「Sill Camera」として使えるようにします。カメラがオンになるのはAppが使っているあいだだけで、オンのときは緑色の点が表示されます。「カメラを共有」は、Sillを閉じるか別のMacに接続するとオフになります。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "FaceTime이나 Zoom 같은 %1$@의 앱이 이 %2$@의 카메라를 ‘Sill Camera’로 사용할 수 있게 합니다. 카메라는 앱이 사용하는 동안에만 켜지며, 켜져 있으면 초록색 점이 표시됩니다."
+            "value" : "FaceTime이나 Zoom 같은 %1$@의 앱이 이 %2$@의 카메라를 ‘Sill Camera’로 사용할 수 있게 합니다. 카메라는 앱이 사용하는 동안에만 켜지며, 켜져 있으면 초록색 점이 표시됩니다. ‘카메라 공유’는 Sill이 닫히거나 다른 Mac에 연결하면 꺼집니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Permite que os apps de %1$@, como o FaceTime ou o Zoom, usem a câmera deste %2$@ como “Sill Camera”. A câmera só liga enquanto um deles a usa, e um ponto verde aparece quando ela está ligada."
+            "value" : "Permite que os apps de %1$@, como o FaceTime ou o Zoom, usem a câmera deste %2$@ como “Sill Camera”. A câmera só liga enquanto um deles a usa, e um ponto verde aparece quando ela está ligada. “Compartilhar Câmera” se desativa quando o Sill fecha ou conecta a outro Mac."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "让 %1$@ 上的 App（如 FaceTime 通话或 Zoom）把这台 %2$@ 的相机当作“Sill Camera”使用。只有其中某个 App 使用时相机才会开启，开启时会显示绿点。"
+            "value" : "让 %1$@ 上的 App（如 FaceTime 通话或 Zoom）把这台 %2$@ 的相机当作“Sill Camera”使用。只有其中某个 App 使用时相机才会开启，开启时会显示绿点。Sill 关闭或连接到另一台 Mac 时，“共享相机”会关闭。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "讓 %1$@ 上的 App（如 FaceTime 或 Zoom）把這台 %2$@ 的相機當作「Sill Camera」使用。只有其中某個 App 使用時相機才會開啟，開啟時會顯示綠點。"
+            "value" : "讓 %1$@ 上的 App（如 FaceTime 或 Zoom）把這台 %2$@ 的相機當作「Sill Camera」使用。只有其中某個 App 使用時相機才會開啟，開啟時會顯示綠點。Sill 關閉或連接到另一部 Mac 時，「共享相機」會關閉。"
           }
         }
       }
@@ -54412,6 +54528,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "無"
+          }
+        }
+      }
+    },
+    "Not a favorite" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Kein Favorit"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "No es favorito"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pas un favori"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "お気に入りではありません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "즐겨찾기 아님"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Não é favorito"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "不是个人收藏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "不是喜好項目"
           }
         }
       }
@@ -72245,7 +72413,7 @@
         }
       }
     },
-    "Set up Sill Microphone in Sill’s settings on %@ to use this." : {
+    "Set up Sill Microphone in Sill’s Settings on %@ to use this." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -73141,7 +73309,7 @@
         }
       }
     },
-    "Shortcut isn’t here because devices can’t run your Mac’s shortcuts right now. Turn on Devices Can Run Your Shortcuts in Sill’s settings on your Mac, under Devices." : {
+    "Shortcut isn’t here because devices can’t run your Mac’s shortcuts right now. Turn on Devices can run your shortcuts in Sill’s Settings on your Mac, under Devices." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -73176,7 +73344,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Atalho não está aqui porque os dispositivos não podem executar os atalhos do seu Mac agora. Ative “Dispositivos Podem Executar Seus Atalhos” nos ajustes do Sill no seu Mac, em Dispositivos."
+            "value" : "Atalho não está aqui porque os dispositivos não podem executar os atalhos do seu Mac agora. Ative “Dispositivos podem executar seus atalhos” nos ajustes do Sill no seu Mac, em Dispositivos."
           }
         },
         "zh-Hans" : {
@@ -75816,54 +75984,54 @@
         }
       }
     },
-    "Sill can’t use the camera. Enter the code instead, or allow the camera in Settings." : {
+    "Sill can’t use the camera. Enter the code instead, or allow the camera in the Settings app." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill kann die Kamera nicht verwenden. Gib stattdessen den Code ein oder erlaube die Kamera in den Einstellungen."
+            "value" : "Sill kann die Kamera nicht verwenden. Gib stattdessen den Code ein oder erlaube die Kamera in der App „Einstellungen“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill no puede usar la cámara. Introduce el código en su lugar, o permite la cámara en Ajustes."
+            "value" : "Sill no puede usar la cámara. Introduce el código en su lugar, o permite la cámara en la app Ajustes."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill ne peut pas utiliser l’appareil photo. Saisissez plutôt le code, ou autorisez l’appareil photo dans Réglages."
+            "value" : "Sill ne peut pas utiliser l’appareil photo. Saisissez plutôt le code, ou autorisez l’appareil photo dans l’app Réglages."
           }
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sillがカメラを使えません。代わりにコードを入力するか、設定でカメラを許可してください。"
+            "state" : "needs_review",
+            "value" : "Sillがカメラを使えません。代わりにコードを入力するか、「設定」Appでカメラを許可してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill이 카메라를 사용할 수 없습니다. 대신 코드를 입력하거나 설정에서 카메라를 허용하십시오."
+            "value" : "Sill이 카메라를 사용할 수 없습니다. 대신 코드를 입력하거나 설정 앱에서 카메라를 허용하십시오."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "O Sill não pode usar a câmera. Digite o código, ou permita a câmera nos Ajustes."
+            "value" : "O Sill não pode usar a câmera. Digite o código, ou permita a câmera no app Ajustes."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sill 无法使用相机。请改为输入配对码，或在“设置”中允许使用相机。"
+            "state" : "needs_review",
+            "value" : "Sill 无法使用相机。请改为输入配对码，或在“设置”App 中允许使用相机。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sill 無法使用相機。請改為輸入配對碼，或在「設定」中允許使用相機。"
+            "state" : "needs_review",
+            "value" : "Sill 無法使用相機。請改為輸入配對碼，或在「設定」App 中允許使用相機。"
           }
         }
       }
@@ -76503,107 +76671,107 @@
         }
       }
     },
-    "Sill isn’t allowed to use the camera. Open Settings and turn on Camera for Sill." : {
+    "Sill isn’t allowed to use the camera. Open the Settings app and turn on Camera for Sill." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill darf die Kamera nicht verwenden. Öffne die Einstellungen und aktiviere „Kamera“ für Sill."
+            "value" : "Sill darf die Kamera nicht verwenden. Öffne die App „Einstellungen“ und aktiviere „Kamera“ für Sill."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill no tiene permiso para usar la cámara. Abre Ajustes y activa Cámara para Sill."
+            "value" : "Sill no tiene permiso para usar la cámara. Abre la app Ajustes y activa Cámara para Sill."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill n’est pas autorisé à utiliser la caméra. Ouvrez Réglages et activez Appareil photo pour Sill."
+            "value" : "Sill n’est pas autorisé à utiliser la caméra. Ouvrez l’app Réglages et activez Appareil photo pour Sill."
           }
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sillにカメラの使用が許可されていません。「設定」を開いて、Sillのカメラをオンにしてください。"
+            "state" : "needs_review",
+            "value" : "Sillにカメラの使用が許可されていません。「設定」Appを開いて、Sillのカメラをオンにしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill에 카메라 사용이 허용되어 있지 않습니다. 설정을 열고 Sill의 카메라를 켜십시오."
+            "value" : "Sill에 카메라 사용이 허용되어 있지 않습니다. 설정 앱을 열고 Sill의 카메라를 켜십시오."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "O Sill não tem permissão para usar a câmera. Abra os Ajustes e ative Câmera para o Sill."
+            "value" : "O Sill não tem permissão para usar a câmera. Abra o app Ajustes e ative Câmera para o Sill."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill 未获准使用相机。请打开“设置”，为 Sill 打开“相机”。"
+            "value" : "Sill 未获准使用相机。请打开“设置”App，为 Sill 打开“相机”。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill 未獲准使用相機。請打開「設定」，為 Sill 開啟「相機」。"
+            "value" : "Sill 未獲准使用相機。請打開「設定」App，為 Sill 開啟「相機」。"
           }
         }
       }
     },
-    "Sill isn’t allowed to use the microphone. You can allow it in Settings." : {
+    "Sill isn’t allowed to use the microphone. You can allow it in the Settings app." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill darf das Mikrofon nicht verwenden. Du kannst es in den Einstellungen erlauben."
+            "value" : "Sill darf das Mikrofon nicht verwenden. Du kannst es in der App „Einstellungen“ erlauben."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill no tiene permiso para usar el micrófono. Puedes permitirlo en Ajustes."
+            "value" : "Sill no tiene permiso para usar el micrófono. Puedes permitirlo en la app Ajustes."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill n’est pas autorisé à utiliser le micro. Vous pouvez l’autoriser dans Réglages."
+            "value" : "Sill n’est pas autorisé à utiliser le micro. Vous pouvez l’autoriser dans l’app Réglages."
           }
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sillにマイクの使用が許可されていません。「設定」で許可できます。"
+            "state" : "needs_review",
+            "value" : "Sillにマイクの使用が許可されていません。「設定」Appで許可できます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill에 마이크 사용이 허용되어 있지 않습니다. 설정에서 허용할 수 있습니다."
+            "value" : "Sill에 마이크 사용이 허용되어 있지 않습니다. 설정 앱에서 허용할 수 있습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "O Sill não tem permissão para usar o microfone. Você pode permitir nos Ajustes."
+            "value" : "O Sill não tem permissão para usar o microfone. Você pode permitir isso no app Ajustes."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill 未获准使用麦克风。你可以在“设置”中允许。"
+            "value" : "Sill 未获准使用麦克风。你可以在“设置”App 中允许。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill 未獲准使用麥克風。你可以在「設定」中允許。"
+            "value" : "Sill 未獲准使用麥克風。你可以在「設定」App 中允許。"
           }
         }
       }
@@ -82168,7 +82336,7 @@
         }
       }
     },
-    "Sync the Sill Folder with Devices" : {
+    "Sync the Sill Folder with devices" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -82204,7 +82372,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sincronizar a Sill Folder com Dispositivos"
+            "value" : "Sincronizar a Sill Folder com dispositivos"
           }
         },
         "zh-Hans" : {
@@ -86778,6 +86946,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "你跳過的問題"
+          }
+        }
+      }
+    },
+    "The settings above apply to every device streaming from %@. The stream restarts for a moment." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Die Einstellungen oben gelten für jedes Gerät, das von %@ streamt. Der Stream startet kurz neu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Los ajustes de arriba se aplican a todos los dispositivos que transmiten desde %@. La transmisión se reinicia un momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Les réglages ci-dessus s’appliquent à chaque appareil qui diffuse depuis %@. Le flux redémarre un instant."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "上の設定は、%@からストリーミングしているすべてのデバイスに適用されます。ストリーミングは一瞬再起動します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "위의 설정은 %@에서 스트리밍하는 모든 기기에 적용됩니다. 스트림이 잠시 다시 시작됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Os ajustes acima valem para todos os dispositivos que transmitem de %@. A transmissão reinicia por um instante."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "以上设置对所有从 %@ 串流的设备生效。串流会短暂重新开始。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "以上設定會套用到所有正在接收 %@ 串流的裝置。串流會短暫中斷後重新開始。"
           }
         }
       }
@@ -93252,54 +93472,54 @@
         }
       }
     },
-    "To find your Mac, allow Local Network for Sill in Settings." : {
+    "To find your Mac, allow Local Network for Sill in the Settings app." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Um deinen Mac zu finden, erlaube Sill in den Einstellungen „Lokales Netzwerk“."
+            "value" : "Um deinen Mac zu finden, erlaube Sill in der App „Einstellungen“ „Lokales Netzwerk“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Para encontrar tu Mac, permite Red local para Sill en Ajustes."
+            "value" : "Para encontrar tu Mac, permite Red local para Sill en la app Ajustes."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Pour trouver votre Mac, autorisez Réseau local pour Sill dans Réglages."
+            "value" : "Pour trouver votre Mac, autorisez Réseau local pour Sill dans l’app Réglages."
           }
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Macを見つけるには、設定でSillのローカルネットワークを許可してください。"
+            "state" : "needs_review",
+            "value" : "Macを見つけるには、「設定」AppでSillのローカルネットワークを許可してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Mac을 찾으려면 설정에서 Sill의 로컬 네트워크를 허용하십시오."
+            "value" : "Mac을 찾으려면 설정 앱에서 Sill의 로컬 네트워크를 허용하십시오."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Para encontrar o seu Mac, permita Rede Local para o Sill nos Ajustes."
+            "value" : "Para encontrar o seu Mac, permita Rede Local para o Sill no app Ajustes."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "要找到你的 Mac，请在“设置”中允许 Sill 使用本地网络。"
+            "state" : "needs_review",
+            "value" : "要找到你的 Mac，请在“设置”App 中允许 Sill 使用本地网络。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "若要尋找 Mac，請在「設定」中允許 Sill 存取區域網路。"
+            "state" : "needs_review",
+            "value" : "若要尋找 Mac，請在「設定」App 中允許 Sill 存取區域網路。"
           }
         }
       }
@@ -93460,54 +93680,54 @@
         }
       }
     },
-    "To reach %@, allow Local Network for Sill in Settings." : {
+    "To reach %@, allow Local Network for Sill in the Settings app." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Für eine Verbindung mit %@ erlaube Sill in den Einstellungen „Lokales Netzwerk“."
+            "value" : "Für eine Verbindung mit %@ erlaube Sill in der App „Einstellungen“ „Lokales Netzwerk“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Para llegar a %@, permite Red local para Sill en Ajustes."
+            "value" : "Para llegar a %@, permite Red local para Sill en la app Ajustes."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Pour atteindre %@, autorisez Réseau local pour Sill dans Réglages."
+            "value" : "Pour atteindre %@, autorisez Réseau local pour Sill dans l’app Réglages."
           }
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@に接続するには、設定でSillのローカルネットワークを許可してください。"
+            "state" : "needs_review",
+            "value" : "%@に接続するには、「設定」AppでSillのローカルネットワークを許可してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@에 연결하려면 설정에서 Sill의 로컬 네트워크를 허용하십시오."
+            "value" : "%@에 연결하려면 설정 앱에서 Sill의 로컬 네트워크를 허용하십시오."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Para alcançar %@, permita Rede Local para o Sill nos Ajustes."
+            "value" : "Para alcançar %@, permita Rede Local para o Sill no app Ajustes."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "要连接 %@，请在“设置”中允许 Sill 使用本地网络。"
+            "state" : "needs_review",
+            "value" : "要连接 %@，请在“设置”App 中允许 Sill 使用本地网络。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "若要連上 %@，請在「設定」中允許 Sill 存取區域網路。"
+            "value" : "若要連上 %@，請在「設定」App 中允許 Sill 存取區域網路。"
           }
         }
       }
@@ -95472,7 +95692,7 @@
         }
       }
     },
-    "Turn on Use iPhone and iPad microphones in Sill’s settings on %@ to use this." : {
+    "Turn on Use iPhone and iPad microphones in Sill’s Settings on %@ to use this." : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {

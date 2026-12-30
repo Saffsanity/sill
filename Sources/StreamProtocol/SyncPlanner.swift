@@ -656,7 +656,7 @@ public enum SyncPolicy {
 
 public enum SyncCopy {
     /// Sill for Mac's switch (Settings › General, the Files section).
-    public static let macSwitch = String(localized: "Sync the Sill Folder with Devices")
+    public static let macSwitch = String(localized: "Sync the Sill Folder with devices")
     /// Its footnote.
     public static let macFootnote = String(localized: "Keeps the Sill Folder in your home folder the same on this Mac and on each iPhone or iPad that turns on Sync the Sill Folder, while it’s connected. What’s deleted or replaced on one side goes to the Trash on the Mac, or to Removed from Sill Folder on the device. When both sides changed a file, both copies are kept.")
     /// The device's switch.
@@ -686,7 +686,7 @@ public enum SyncCopy {
     public static func refusedLine(device: String, _ reason: FileReason) -> String {
         let why: String
         switch reason {
-        case .off: why = "Sync the Sill Folder with Devices is off"
+        case .off: why = "Sync the Sill Folder with devices is off"
         case .busy: why = "a round was still running"
         default: why = FilesCopy.logReason(reason.rawValue)
         }

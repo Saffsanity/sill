@@ -162,6 +162,10 @@ LOG = re.compile(r"(^|\.)(print|log\w*|say|bump|fatalError|preconditionFailure|a
 LOG_LINE = re.compile(r"^[A-Z][\w ’]{2,30}( \((dry run|TEST ONLY)\))?: ")
 NOT_WORDS = {"systemName", "systemImage", "forKey", "id", "identifier", "symbol", "named", "category", "comment", "table"}
 IDENTIFIER = re.compile(r"^[\w\-\.:/" + GAP + r"]+$")
+# Words outside such a type: a constant named for the switch or the line it is (macSwitch, macNote), and the functions of a file
+# of rules that say what Settings shows, by name.
+NAMED = re.compile(r"\bstatic (let|var) \w*([sS]witch|[tT]oggle|[nN]ote|[fF]ootnote|[tT]itle)\s*(:\s*String\s*)?=\s*$")
+SAID = {"Sources/SillHost/VirtualDesktopBudget.swift": {"shownName", "sentence", "upTo", "deviceLine", "encoderLine"}}
 
 
 def for_people(path, l):
@@ -175,7 +179,8 @@ def for_people(path, l):
     if " " not in text and (not re.match(r"[A-Z]", text) or IDENTIFIER.match(text) and not re.match(r"^[A-Z][a-z]+$", text)):
         return False
     return any(WORDS.search(d.split(".")[-1]) for d in l["decls"]) or WORDS.search(os.path.basename(path)[:-6]) is not None \
-        or l["label"] in SHOWN_BY or ASSIGNED.search(l["stmt"]) is not None
+        or l["label"] in SHOWN_BY or ASSIGNED.search(l["stmt"]) is not None or NAMED.search(l["stmt"]) is not None \
+        or not SAID.get(path, set()).isdisjoint(l["decls"])
 
 
 english, why = {}, None

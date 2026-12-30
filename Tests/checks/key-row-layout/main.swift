@@ -464,7 +464,7 @@ eq([shortcutKey.waitsForSetUp(nil), shortcutKey.waitsForSetUp(.init(name: "a", w
    [true, false, true, false, false, false], "R11 a key not set up waits, one with nothing to set up never")
 let kept = L(list: [Entry(id: 1, key: "scut", own: .init(name: "Coffee", with: "11111111-2222-3333-4444-555555555555", what: "Morning Coffee")), Entry(id: 2, key: "open", own: .init(name: "Mail", app: "com.apple.mail", what: "Mail"))])
 eq(try? JSONDecoder().decode(L.self, from: JSONEncoder().encode(kept)), kept, "R11 what is set up is kept")
-check("R11 the words name the Mac's switch", C.shortcutsOff.contains("Devices Can Run Your Shortcuts"))
+check("R11 the words name the Mac's switch", C.shortcutsOff.contains("Devices can run your shortcuts"))
 
 print("\(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

@@ -287,7 +287,7 @@ final class StreamClient: ObservableObject {
     /// access (updateDiscovery); any other status (a disconnect, a failure) stays as it was set.
     static var lookingOnNetwork: String { String(localized: "Looking for Macs on this network") }
     static var lookingNearby: String { String(localized: "Looking for Macs on this network and nearby") }
-    static var allowLocalNetwork: String { String(localized: "To find your Mac, allow Local Network for Sill in Settings.") }
+    static var allowLocalNetwork: String { String(localized: "To find your Mac, allow Local Network for Sill in the Settings app.") }
 
     // Switcher catalog, as the host sends it. Published on main.
     /// The session's title for the Mac (MacTitles.session): this device's own name for it (Rename…) while the

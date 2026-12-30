@@ -28,10 +28,4 @@ package enum CameraFitPolicy {
         case .bars: return "\(sizes) whole in \(frame), black around it"
         }
     }
-
-    package enum Copy {
-        /// Settings › Streaming's second switch of the camera section, shown while the first is on, and its footnote.
-        package static let toggle = "Crop an upright picture to fill the frame"
-        package static let footnote = "An iPhone or iPad held upright sends a tall picture, and apps take wide ones. On, the middle of the picture fills the frame, as with Continuity Camera. Off, the whole picture shows, with black at its sides. Held sideways, the whole picture fills the frame either way."
-    }
 }

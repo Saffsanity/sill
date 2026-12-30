@@ -498,7 +498,7 @@ enum MacKeyPolicy {
 
 /// What Sill for Mac itself says about these keys: the switch in Settings › Devices, and Stay Awake's line in the menu.
 package enum MacKeyWords {
-    package static let shortcutsToggle = String(localized: "Devices Can Run Your Shortcuts")
+    package static let shortcutsToggle = String(localized: "Devices can run your shortcuts")
     package static let shortcutsOn = String(localized: "Your iPhone or iPad can run the shortcuts you made on this Mac, as long as it’s paired and your Mac is unlocked.")
     package static let shortcutsOff = String(localized: "Your devices can’t see your shortcuts or run them.")
     package static let stayAwake = String(localized: "Stay Awake")

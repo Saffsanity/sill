@@ -642,7 +642,7 @@ do {
     check(words(1080, 1920, false) == "1080×1920 whole in 1920×1080, black around it", "with the switch off: \(words(1080, 1920, false))")
     check(words(1920, 1080, true) == "1920×1080" && words(1280, 720, true) == "1280×720 scaled to 1920×1080", "sideways: \(words(1920, 1080, true)), \(words(1280, 720, true))")
     check(words(1920, 1440, true) == "1920×1440 whole in 1920×1080, black around it", "another shape: \(words(1920, 1440, true))")
-    check(F.Copy.toggle == "Crop an upright picture to fill the frame" && F.Copy.footnote.contains("Continuity Camera"), "the switch")
+    check(X.Copy.cropToggle == "Crop an upright picture to fill the frame" && X.Copy.cropFootnote.contains("Continuity Camera"), "the switch")
 }
 
 // MARK: - The sink: what it writes, the app it names, its frames

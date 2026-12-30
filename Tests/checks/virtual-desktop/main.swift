@@ -482,10 +482,10 @@ check(G.launchLine(marker: G.marker(role: "stage", at: when), stops: 1)
       == "Sill stopped while making a display last time (its window display, 2026-11-18T11:06:40Z); after 2 runs in a row it makes none by itself.",
       "one stop: its line (\(G.launchLine(marker: G.marker(role: "stage", at: when), stops: 1) ?? "nil"))")
 check(G.launchLine(marker: G.marker(role: "desktop", at: when), stops: 2)
-      == "Sill stopped while making a display last time (2 runs in a row: its Desktop display, 2026-11-18T11:06:40Z); it makes none by itself until you choose Try Again in Settings › Virtual Display.",
+      == "Sill stopped while making a display last time (2 runs in a row: its Desktop display, 2026-11-18T11:06:40Z); it makes none by itself until you choose Try Again in Settings › Displays.",
       "two in a row: it holds, and where Try Again is")
 check(G.launchLine(marker: "", stops: 2)
-      == "Sill stopped while making a display last time (2 runs in a row); it makes none by itself until you choose Try Again in Settings › Virtual Display.",
+      == "Sill stopped while making a display last time (2 runs in a row); it makes none by itself until you choose Try Again in Settings › Displays.",
       "a marker half written still counts, without its words")
 
 // The Store, in a folder of its own: a run that ends while making (a crash), the next one, Try Again, a clean quit.
@@ -1819,6 +1819,13 @@ check(VB.encoderNote(width: 2880, height: 5120, hz: 60, encoder: VB.Encoder(wide
 check(VB.encoderNote(width: 1920, height: 1080, hz: 60, encoder: VB.Encoder(software: true))?.hasPrefix("This Mac streams on its software encoder") == true,
       "on the software encoder: that")
 check(VB.encoderNote(width: 1920, height: 1080, hz: 60, encoder: VB.Encoder(fps: 58.5)) == nil, "within two frames of the rate: no note")
+// Settings shows the same in the person's language (this check runs in English): word for word the log's.
+for e in [VB.Encoder(), VB.Encoder(fps: 80), VB.Encoder(fps: 31), VB.Encoder(widest: 4096), VB.Encoder(widest: 4096, fps: 38), VB.Encoder(software: true)] {
+    for (w, h, hz) in [(5120, 2880, 60), (2880, 5120, 120), (1920, 1080, 0)] {
+        let (log, shown) = (VB.encoderNote(width: w, height: h, hz: hz, encoder: e), VB.encoderLine(width: w, height: h, hz: hz, encoder: e))
+        check(log == shown, "\(w) × \(h) at \(hz): Settings' line is the log's (\(shown ?? "none"), \(log ?? "none"))")
+    }
+}
 // TEST ONLY: SILL_TEST_ENCODER, a test host's encoder said.
 check(VB.testEncoder(environment: [:], testHost: true) == (nil, nil), "no variable: none")
 check(VB.testEncoder(environment: ["SILL_TEST_ENCODER": "widest=4096,fps=31"], testHost: true).encoder == VB.Encoder(widest: 4096, fps: 31),
