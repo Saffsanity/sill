@@ -29,6 +29,8 @@ extension AutoBitrate {
         close(second(self, kept: 30, age: 30, kbps: kbps, queued: queued), load: .init(fps: 60, keyframe: keyframe, running: bits))
     }
 }
+/// Good seconds until the next step up.
+func untilUp(_ r: inout Rule) -> Int { (1...999).first { _ in !r.good().isEmpty } ?? 999 }
 /// A rule that went down once, after `good` seconds, to what `kbps` leaves, and has settled.
 func lowered(_ kbps: Int, top: Int = top) -> Rule {
     var r = Rule(top: top)
@@ -55,11 +57,11 @@ do {
     var r = Rule(top: top)
     eq(r.close(second(r, kept: 2), load: .init(fps: 60, running: r.bits)), nil, "2 pictures kept back")
     eq(r.close(second(r, kept: 2), load: .init(fps: 60, running: r.bits)), nil, "twice: no bad second")
-    for _ in 0..<5 { _ = r.close(second(r, age: 40), load: .init(fps: 60, running: r.bits)) }
-    eq(r.close(second(r, age: 240), load: .init(fps: 60, running: r.bits)), nil, "pictures 200 ms later than the best")
-    eq(r.close(second(r, age: 240), load: .init(fps: 60, running: r.bits)), nil, "twice: not late")
-    _ = r.close(second(r, age: 241, kbps: 9000), load: .init(fps: 60, running: r.bits))
-    check(r.close(second(r, age: 241, kbps: 9000), load: .init(fps: 60, running: r.bits)) != nil, "a millisecond more, twice: late")
+    for _ in 0..<5 { _ = r.close(second(r, age: 30), load: .init(fps: 60, running: r.bits)) }
+    eq(r.close(second(r, age: 230), load: .init(fps: 60, running: r.bits)), nil, "pictures 200 ms later than the best")
+    eq(r.close(second(r, age: 230), load: .init(fps: 60, running: r.bits)), nil, "twice: not late")
+    _ = r.close(second(r, age: 231, kbps: 9000), load: .init(fps: 60, running: r.bits))
+    check(r.close(second(r, age: 231, kbps: 9000), load: .init(fps: 60, running: r.bits)) != nil, "a millisecond more, twice: late")
 }
 do {
     var r = Rule(top: top)
@@ -164,15 +166,15 @@ do {
     _ = r.good(Rule.settles)
     eq(r.good(29).count, 0, "29 good seconds")
     eq(r.good().first?.why, .trying, "the 30th tries again")
-    _ = r.good(8)
-    check(r.bits == 8_640_000, "it holds after 8")
-    eq(r.wait, Rule.firstWait, "past what failed: the wait is the first again")
+    eq(r.good(7).count, 0, "it is tried for 8 seconds")
+    eq(r.good().first, Rule.Move(from: 8_640_000, to: 10_368_000, why: .room), "it holds: past what was carried and what failed, up at once")
+    eq(r.wait, Rule.firstWait, "and the wait is the first again")
 }
 do {
     var r = lowered(9000)
     var waits: [Int] = []
     for _ in 0..<8 {
-        while r.good().isEmpty {}
+        _ = untilUp(&r)
         _ = r.bad(9000)
         if case .back(let w)? = r.bad(9000)?.why { waits.append(w) }
         _ = r.good(Rule.settles)
@@ -194,20 +196,14 @@ do {
 do {
     // What fails stays known: a try under it that holds does not open the way to it.
     var r = lowered(10_000)                     // 8, failed at 15
-    while r.good().isEmpty {}                   // 9.6, a try: past 9
-    _ = r.good(8)
-    while r.good().isEmpty {}                   // 11.5: what it carried is behind, 15 failed: 0.85 of it is 12.75
+    _ = untilUp(&r)                             // 9.6, a try: past 9
+    _ = r.good(8)                               // held: 11.5 at once; what it carried is behind, and 0.85 of the 15 that failed is 12.75
     eq(r.bits, 11_520_000, "11.5")
     _ = r.bad(11_000); let back = r.bad(11_000)
     eq(back?.to, 8_800_000, "which it does not carry")
     _ = r.good(2)
-    var n = 1
-    while r.good().isEmpty { n += 1 }
-    eq(n, Rule.firstWait, "10.56 is near 11.52, which failed: after 15")
-    _ = r.good(8)
-    n = 9
-    while r.good().isEmpty { n += 1 }
-    eq(n, Rule.firstWait, "12.7 is past it: after 15 again, not 4")
+    eq(untilUp(&r), Rule.firstWait, "10.56 is near 11.52, which failed: after 15")
+    eq(untilUp(&r), Rule.firstWait, "12.7 is past it: after 15 again, not 4")
 }
 do {
     var r = lowered(9000)
