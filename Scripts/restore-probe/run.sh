@@ -31,7 +31,8 @@ cp $ROOT/Sources/StreamProtocol/*.swift $T/
 for f in WindowSizer OwnApp; do sed '/^import StreamProtocol$/d' $ROOT/Sources/SillHost/$f.swift > $T/$f.swift; done
 cp $ROOT/Sources/SillHost/WindowRestore.swift $T/WindowRestore.swift
 # What WindowSizer.swift compiles with; what it asks of the list of windows, Neighbours.swift answers without it.
-cp $ROOT/Sources/SillHost/StageRelease.swift $ROOT/Sources/SillHost/DesktopWindowLedger.swift $ROOT/Sources/SillHost/AppElement.swift $HERE/Neighbours.swift $T/
+cp $ROOT/Sources/SillHost/StageRelease.swift $ROOT/Sources/SillHost/DesktopWindowLedger.swift $ROOT/Sources/SillHost/AppElement.swift \
+  $ROOT/Sources/SillHost/WindowOwn.swift $ROOT/Sources/SillHost/WindowPairs.swift $HERE/Neighbours.swift $T/
 cp $HERE/driver.swift $T/main.swift
 swiftc -O -package-name sill $T/*.swift -o $OUT/driver || { rm -rf $T; exit 1 }
 rm -rf $T
