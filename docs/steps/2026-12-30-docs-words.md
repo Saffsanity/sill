@@ -8,7 +8,7 @@ Read against the apps' menus (`SettingsMenus.rows`, Sill for Mac's `SettingsTab`
 - The Touch Controller: the picture still takes touches held upright, and its trackpad can be off (`GamepadPolicy`).
 - The download page said that Sill does not update itself. It does, from Settings › General.
 - "Nothing is recorded or saved" is of the Mac: a device can save what it shows as a video. The download and the privacy page say so, and the privacy page's line on the Mac's sound.
-- The support page's list of where a setting is has the eleven it lacked on five pages. Not those of Connection and Security (High Frame Rate Away, Stay Connected in the Background) and Look (Hinge Down When Sideways, Language): #829 changes the first of those
+- The support page's list of where a setting is has the eleven it lacked on four pages. Not those of Connection and Security (High Frame Rate Away, Stay Connected in the Background) and Look (Hinge Down When Sideways, Language): #829 changes the first of those
   two lines, and a change beside it would not merge.
 - The README says that files go both ways.
 
