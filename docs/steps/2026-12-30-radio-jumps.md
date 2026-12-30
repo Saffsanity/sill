@@ -4,7 +4,7 @@ Noah's log of 2026-12-25 to 12-30 (read that night): with the Mac on Wi-Fi the w
 was all of a session or none of it: from 12-25 16:27 to 12-26 02:47, then gone on the same Mac and Wi-Fi, and back on 12-30 from 05:23.
 Size and rhythm are those of peer-to-peer Wi-Fi (docs/steps/2026-09-22-trackpad-stutter.md), but Sill's own Direct Wireless was off, and
 **what held the radio is not known**. Two leads, neither proved: a Sill in another account of the Mac, which has a Direct Wireless setting of
-its own (it was running on those days, and the jumps ended as Noah had switched accounts); and AirDrop, Sidecar or Universal Control.
+its own (one was open on those days); and AirDrop, Sidecar or Universal Control.
 
 So this mends nothing. It is the instrument: `RoundTripJumps` looks at what each device at home reports anyway, two seconds at a time,
 and the Mac writes a line as it begins (12 of the last 30 stretches with a round trip of 60 ms or more, the usual one 20 ms or less) and one as it
@@ -15,8 +15,8 @@ and carries none in 20 s, so the packets are what tells.
 **The rule was fitted to that log, not guessed.** The first numbers (9 of 15 begin it) came from "in most two-second windows". In the log it is
 about half of them, 47 % at rest and 51 % in motion, for a ping goes only four times a second and misses the other gaps: with that rule a session
 that jumped throughout was noticed for its first quarter of an hour. Other links have 2 to 3 %. The real rule, run over all of the log's device
-lines: 31 times with the Mac on Wi-Fi, 315 of 388 minutes, none in 526 minutes on its first Ethernet port and the cable; three times on two
-other links on 12-29 around 01:40, with round trips up to 8.9 s, which is true of them too.
+lines: 31 times with the Mac on Wi-Fi, 315 of 388 minutes, and none in 526 minutes on two wired links. Four times on others: three on
+12-29 around 01:40, with round trips up to 8.9 s, which did jump, and once over an IPv4 address, whose link the log does not name.
 
 Decisions:
 - Said for every link at home, with the link's name, not for Wi-Fi alone: a device's own radio can do it with the Mac on Ethernet.
