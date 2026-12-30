@@ -45,6 +45,7 @@ mutants)
 probe)
   echo "== probe check"
   swiftc -O -package-name sill $ROOT/Sources/SillHost/EncoderProbe.swift $ROOT/Sources/SillHost/Stats.swift \
+    $ROOT/Sources/StreamProtocol/ProcessorUse.swift \
     $ROOT/Scripts/encoder-check/probe/main.swift -o $OUT/probe-check || { failed=1; continue }
   encoder_free $OUT/probe-check || { failed=1; continue }
   $OUT/probe-check || failed=1

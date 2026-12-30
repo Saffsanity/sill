@@ -1,0 +1,4 @@
+# The Mac's one-second line and the share of the processor in it, by ../module.py.
+flags: -package-name sill
+Sources/StreamProtocol/ProcessorUse.swift
+Sources/SillHost/Stats.swift

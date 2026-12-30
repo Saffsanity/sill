@@ -261,6 +261,18 @@ public struct ClientStats: Codable, Hashable {
         return words
     }
 
+    /// How much of the device's processor Sill itself used that second, in percent of one core to a tenth (ProcessorUse), for
+    /// the Mac's client line: what a session costs the device's battery had no number. Left out where it is not known; nil from
+    /// every device before it, and a host before it skips the key. Display only: the Mac never acts on it. Set after the
+    /// initializer.
+    public var cpu: Double?
+
+    /// What the Mac's client line says of it: ", cpu 12%"; empty from a device that does not say, or says no such share.
+    public var cpuWords: String {
+        guard let cpu, cpu.isFinite, cpu >= 0 else { return "" }
+        return ", cpu " + ProcessorUse.words(cpu)
+    }
+
     /// This device's app icon, as `Hello.appIcon`, in every report: its Settings change it only during a session, and the
     /// change reaches the Mac within a second (issue #495). Display only, and only from a paired key. Nil from every
     /// device before it. Set after the initializer.

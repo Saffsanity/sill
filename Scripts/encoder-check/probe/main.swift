@@ -12,7 +12,7 @@ import CoreVideo
 //
 //   Scripts/encoder-check/run.sh probe      (from the repository's root; also runs the hold case)
 // or by hand:
-//   swiftc -O -package-name sill Sources/SillHost/EncoderProbe.swift Sources/SillHost/Stats.swift \
+//   swiftc -O -package-name sill Sources/SillHost/EncoderProbe.swift Sources/SillHost/Stats.swift Sources/StreamProtocol/ProcessorUse.swift \
 //     Scripts/encoder-check/probe/main.swift -o .build/probe-check && .build/probe-check
 //   SILL_TEST_PROBE_HOLD=0.08 .build/probe-check hold
 

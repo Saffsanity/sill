@@ -148,7 +148,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   three messages and `ConnectionTestTurn`, the Mac's rule of one test at a time) and `RouterPing.swift` (the router's address and the
   pings to it); `Tests/checks/connection-test`. `LatencyCode.swift`: the time as black and white squares in a picture, drawn and read
   back (docs/latency-plan.md, `Tests/checks/latency`), for the Connection Test's picture, the latency test and the Mac's tools.
-  `MacStats.swift` — Stats for Nerds' kind 58
+  `ProcessorUse.swift` — how much of the processor this app uses, on the Mac (`Stats`) and on a device (`ClientStats.cpu`), and
+  its words; `Tests/checks/stats-line`. `MacStats.swift` — Stats for Nerds' kind 58
   (docs/stats-plan.md): `StatsWire` (the hello's and the window list's `stats` generation, the 4 KB cap, the device's
   ask `{}` and `{"stop":true}` and how a host reads one), `StatsAsk` and `MacStats` (the Mac's last second: macOS, model,
   encoder, frames captured, encoded and skipped, encode time and its longest, the rate the devices ask, what holds the
@@ -840,7 +841,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `HostArgument` and Sill.app's `AppArgument`: what is refused, in which order, and `--help`'s text; pure,
   `Tests/checks/cli-arguments`), `VirtualDisplaySelfTest`
   (`--virtual-display-selftest`), `Stats` (1 s lines while active, 30 s
-  heartbeat when idle), `SourceChange` (the log's line each time the streamed
+  heartbeat when idle; the line itself, with Sill's own use of the processor and the Mac's load in it, is pure:
+  `Tests/checks/stats-line`), `SourceChange` (the log's line each time the streamed
   source changes, what it was, what it became and why, #532 for #346; written
   from `active`'s didSet with `select`'s `why:`; pure, `Tests/checks/source-change`), `LostInput` (2026-12-26: every way a device's input
   goes nowhere, its counter and its one line a session; docs/BUILD-AND-RUN.md, "Where input goes nowhere") and `LostInputs` (counts

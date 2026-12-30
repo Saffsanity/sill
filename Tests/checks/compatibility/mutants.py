@@ -170,6 +170,8 @@ MUTANTS = [
     ("an app with all in the Dock shows none", "Switcher.swift", "its = open.isEmpty ? windows : open", "its = open"),
     ("an app's row stays on the window that streams", "Switcher.swift", "return its[(at + 1) % its.count]", "return its[at]"),
     # The picture between arriving and the device's screen (docs/frame-pace-plan.md): ClientStats' five and their words.
+    ("the processor's share not on the wire", "Viewport.swift", "    public var cpu: Double?\n", "    public var cpu: Double? { get { nil } set {} }\n"),
+    ("a share that is none said", "Viewport.swift", "guard let cpu, cpu.isFinite, cpu >= 0 else", "guard let cpu else"),
     ("the frames shown not on the wire", "Viewport.swift", "    public var shown: Int?\n", "    public var shown: Int? { get { nil } set {} }\n"),
     ("the screen's rate not on the wire", "Viewport.swift", "    public var screenHz: Int?\n", "    public var screenHz: Int? { get { nil } set {} }\n"),
     ("the overtaken under another name", "Viewport.swift", "    public var overtaken: Int?\n",

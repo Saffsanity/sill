@@ -208,6 +208,9 @@ device keeps working with Macs from the first public build on, or each says why
   not know it (and in a second without a frame). For the Mac's log alone; an older host skips the keys, an older device sends
   none, and no host may act on them. Beside them, on the same terms, how evenly the frames came (docs/frame-pacing-plan.md):
   `repeats`, `macSkips`, `longestMs` and `held`.
+- What Sill uses of the device's processor (kind 12, `ClientStats.cpu`, 2026-12-30), once a public build carries it: an optional
+  number, percent of one core over the last second, to a tenth. For the Mac's log alone, on the same terms: an older host skips
+  the key, an older device sends none, and no host may act on it.
 - Text focus (kind 64, TextFocus.swift; pull request #500's number, hello field and message, issues #310 and #470; branch
   text-focus), once a public build carries it. Host → device: JSON `editable` and `secure`,
   both written, missing `secure` read as false, and secure true only with editable true. Only to a

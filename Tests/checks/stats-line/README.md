@@ -1,0 +1,5 @@
+# `stats-line`
+
+**Checks:** the line Sill for Mac writes in its log every second, which Noah, the agents and `Scripts/` read: the counters and times by name in the alphabet's order, a time as the second's average and longest in milliseconds, what the connections took in thousands of bytes (`net.kB`, never `net.bytes`), Sill's own use of the processor (`cpu 4.1%`) and the Mac's load average (`load 9.1`), each left out where it is not known; "nothing captured" for a second with nothing in it but what a connection took; who is connected as the line's last words, where the scripts look for it; the idle heartbeat's line; and that the patterns those scripts read a line by take the new words as they took the old. `ProcessorUse`: the share of one core between two readings, none without an earlier one, with one that is not earlier, or with one too old; its words from a Mac at rest to several cores; and the real reading of this process, which rises while the check works and stays under what this Mac has
+
+**Compiles:** `Sources/SillHost/Stats.swift` and `Sources/StreamProtocol/ProcessorUse.swift` as one module (`module.txt`)
