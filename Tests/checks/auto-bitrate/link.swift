@@ -25,16 +25,16 @@ final class Shaped: Wire {
     var arrived: Int { model.delivered }
 }
 
-/// A plain pipe whose speed changes: 40 ms there and back, 128 KB taken ahead. `relay`: something on the way that acknowledges for the device and
+/// A plain pipe whose speed changes: 40 ms there and back, `ahead` bytes taken before they are acknowledged. `relay`: something on the way that acknowledges for the device and
 /// holds this many bytes in front of the slow part, as a VPN's box does.
 final class Pipe: Wire {
     let speed: (Double) -> Double       // Mbit/s at a time
-    let relay: Int?
+    let relay: Int?, ahead: Int
     private var offered = 0, crossed = 0.0, last = 0.0
     private var past: [(t: Double, n: Int)] = [], head = 0
     private(set) var acknowledged = 0, arrived = 0
-    init(relay: Int? = nil, _ speed: @escaping (Double) -> Double) { self.relay = relay; self.speed = speed }
-    var taken: Int { min(offered, acknowledged + 131_072) }
+    init(relay: Int? = nil, ahead: Int = 131_072, _ speed: @escaping (Double) -> Double) { self.relay = relay; self.ahead = ahead; self.speed = speed }
+    var taken: Int { min(offered, acknowledged + ahead) }
     func offer(_ bytes: Int, at t: Double) { offered += bytes }
     func run(until t: Double) {
         while last + 0.001 <= t + 1e-9 {
@@ -80,6 +80,7 @@ final class Run {
     private var remoteFloor = 0, remoteKeys = 0, remoteKeyBytes = 0
     private var sent = 0, withheld = 0, took = 0
     private var from = 0.0, to = 0.0, since = 0.0, quietUntil = 0.0, keyBytes = 0
+    private var reached = 0
     private var gotAges: [Double] = [], gotRtts: [Double] = [], usual: Int?
 
     init(_ wire: Wire, _ kind: Kind, fps: Int = 60, auto: Bool, motion: @escaping (Double) -> Double = { _ in 1 }) {
@@ -174,12 +175,13 @@ final class Run {
         reading.reported(pictures: gotAges.count, usualMs: usual)
         gotAges = []; gotRtts = []
         let kbps = reading.close(reached: wire.acknowledged, now: t)
-        if rule != nil, let move = rule!.close(.init(link: s, ageMs: usual, carriedKbps: kbps, queued: offered - wire.acknowledged),
+        if rule != nil, let move = rule!.close(.init(link: s, ageMs: usual, carriedKbps: kbps, queued: offered - wire.acknowledged, crossed: wire.acknowledged > reached),
                                                load: .init(fps: fps, keyframe: keyBytes, running: rule!.bits)) {
             steps.append((t, move))
             from = bits(t); to = Double(move.to); since = t
             quietUntil = t + move.pause
         }
+        reached = wire.acknowledged
         bitsAt.append(rule?.bits ?? Int(to))
         // A still window's keyframe is asked for here (the sweep).
         if !kind.away, pacing.canAskOnSweep(needsKeyframe: needs, awaitingFirstKeyframe: first, inflightFrames: frames, pendingBytes: pending),
