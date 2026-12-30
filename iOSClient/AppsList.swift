@@ -77,6 +77,28 @@ enum AppsList {
         return Sections(favorites: chosen, all: sorted(closed.filter { !taken.contains($0.bundleID) }, by: sort, dates: dates))
     }
 
+    /// `sections` for the list on screen, which asks for them at every draw: at each letter typed in its search field, and at each
+    /// piece of news from the Mac while it is open. Sorted again only when something they come of changed. Main thread.
+    final class Kept {
+        private struct Of: Equatable {
+            var apps: [AppInfo], open: Set<String>, favorites: [String], showsFavorites: Bool, sort: AppSort, dates: AppDates?
+        }
+        private var of: Of?
+        private var made = Sections(favorites: [], all: [])
+        /// How often it sorted.
+        private(set) var sorts = 0
+
+        func sections(apps: [AppInfo], open: Set<String>, favorites: [String], showsFavorites: Bool, sort: AppSort, dates: AppDates?) -> Sections {
+            let now = Of(apps: apps, open: open, favorites: favorites, showsFavorites: showsFavorites, sort: sort, dates: dates)
+            if now != of {
+                of = now
+                sorts += 1
+                made = AppsList.sections(apps: apps, open: open, favorites: favorites, showsFavorites: showsFavorites, sort: sort, dates: dates)
+            }
+            return made
+        }
+    }
+
     /// By date: the newest first, one day's by name, and an app without a date last, A to Z. By Last Updated the apps that
     /// are part of macOS come after the others: an update of macOS dates all of them anew at once.
     static func sorted(_ apps: [AppInfo], by sort: AppSort, dates: AppDates?) -> [AppInfo] {
@@ -107,14 +129,24 @@ enum AppsList {
             return ago < 3600 ? String(localized: "\(Int(ago / 60)) min. ago") : String(localized: "\(Int(ago / 3600)) hr. ago")
         }
         if days == 1 { return "Yesterday" }
+        let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
+        return words(days < 7 ? "EEEE" : sameYear ? "MMM d" : "MMM d, yyyy", calendar).string(from: date)
+    }
+
+    /// The formatter of those words, made once: a row asks at every draw, and making one takes longer than all it writes in a list.
+    private static func words(_ format: String, _ calendar: Calendar) -> DateFormatter {
+        if let made = formatters[format], made.calendar == calendar { return made.words }
         let words = DateFormatter()
         words.locale = Locale(identifier: "en_US")
         words.calendar = calendar
         words.timeZone = calendar.timeZone
-        let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
-        words.dateFormat = days < 7 ? "EEEE" : sameYear ? "MMM d" : "MMM d, yyyy"
-        return words.string(from: date)
+        words.dateFormat = format
+        formatters[format] = (calendar, words)
+        formattersMade += 1
+        return words
     }
+    private static var formatters: [String: (calendar: Calendar, words: DateFormatter)] = [:]
+    private(set) static var formattersMade = 0
 
     /// What the sort's button's menu holds, in its order.
     struct Item: Equatable {

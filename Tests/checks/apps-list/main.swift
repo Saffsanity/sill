@@ -122,6 +122,41 @@ for _ in 0..<2000 {
           "\(one) \(up ? "up" : "down") in \(list), shown \(shown): \(got ?? [])")
 }
 
+// MARK: What the list on screen asks for at every draw (2026-12-30)
+
+let kept = AppsList.Kept()
+var many = (0..<120).map { app("App \($0 * 37 % 120)") }
+func asked(_ apps: [AppInfo]? = nil, open: Set<String> = ["app 3"], favorites: [String] = ["app 9"], shows: Bool = true, sort: AppSort = .lastUsed, dates: AppDates? = used) -> AppsList.Sections {
+    let got = kept.sections(apps: apps ?? many, open: open, favorites: favorites, showsFavorites: shows, sort: sort, dates: dates)
+    check(got == AppsList.sections(apps: apps ?? many, open: open, favorites: favorites, showsFavorites: shows, sort: sort, dates: dates), "kept, and right: \(sort)")
+    return got
+}
+_ = asked()
+check(kept.sorts == 1, "sorted as the list opens")
+for _ in 0..<50 { _ = asked() }
+check(kept.sorts == 1, "and not at a letter typed, or at news of the Mac's that is none of it: \(kept.sorts)")
+_ = asked(open: ["app 4"]); _ = asked(open: ["app 4"], favorites: []); _ = asked(open: ["app 4"], favorites: [], shows: false)
+_ = asked(open: ["app 4"], favorites: [], shows: false, sort: .aToZ); _ = asked(open: ["app 4"], favorites: [], shows: false, sort: .aToZ, dates: nil)
+check(kept.sorts == 6, "again for another open app, favorite, Show Favorites, sort or answer of the Mac's: \(kept.sorts)")
+many.append(app("New one"))
+check(asked(open: ["app 4"], favorites: [], shows: false, sort: .aToZ, dates: nil).all.last?.name == "New one" && kept.sorts == 7, "and for a new app")
+
+do {
+    var utc = Calendar(identifier: .gregorian), tokyo = utc
+    utc.timeZone = TimeZone(identifier: "UTC")!; tokyo.timeZone = TimeZone(identifier: "Asia/Tokyo")!
+    let now = Date(timeIntervalSince1970: 1_766_000_000), then = 1_766_000_000 - 20 * 86400.0 - 4 * 3600       // Nov 27, 15:33 UTC
+    let was = AppsList.formattersMade
+    let words = (0..<120).compactMap { _ in AppsList.when(then, sort: .lastUsed, now: now, calendar: utc) }
+    check(words.count == 120 && Set(words) == ["Nov 27"] && AppsList.formattersMade - was <= 1, "120 dates by one formatter: \(Set(words)), \(AppsList.formattersMade - was) made")
+    check(AppsList.when(then, sort: .lastUsed, now: now, calendar: tokyo) == "Nov 28" && AppsList.when(then, sort: .lastUsed, now: now, calendar: utc) == "Nov 27", "and another time zone's by its own")
+}
+// The rows: those in view alone.
+if let text = try? String(contentsOfFile: "iOSClient/StreamScreen.swift", encoding: .utf8), let drawer = text.range(of: "struct AppDrawer: View {"), let end = text.range(of: "struct FavoriteMenu", range: drawer.upperBound..<text.endIndex) {
+    let list = text[drawer.upperBound..<end.lowerBound]
+    check(list.contains("LazyVStack(spacing: 6) {\n                        if !openApps.isEmpty {"), "the Apps list makes only the rows in view (LazyVStack)")
+    check(list.contains("kept.sections(") && !list.contains("AppsList.sections("), "and sorts through Kept")
+} else { check(false, "AppDrawer in iOSClient/StreamScreen.swift, from the repository's root") }
+
 // MARK: The wire
 
 check(AppDatesAsk.read(Data(#"{"of":"used"}"#.utf8))?.of == "used" && AppDatesAsk.read(Wire.encode(AppDatesAsk(of: "updated")))?.of == "updated"

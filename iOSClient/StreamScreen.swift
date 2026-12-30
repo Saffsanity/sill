@@ -4239,6 +4239,7 @@ struct AppDrawer: View {
     @State private var editing: [String]?
     /// The date the list has waited a second for in vain: All apps then shows A to Z rather than nothing.
     @State private var waitedFor: String?
+    @State private var kept = AppsList.Kept()
 
     /// Whether a drawer opening now takes the keyboard for its search field (AppsKeyboard, Keyboard When Apps Opens): with
     /// the switch on, or a hardware keyboard, which draws none. Not while the person's own keyboard is up, which they
@@ -4277,7 +4278,8 @@ struct AppDrawer: View {
                     }
                 }
                 ScrollView {
-                    VStack(spacing: 6) {
+                    // Lazy: the rows in view, not one for each of a Mac's hundred apps and more before the list shows.
+                    LazyVStack(spacing: 6) {
                         if !openApps.isEmpty {
                             header(AppsList.Copy.open)
                             ForEach(openApps) { app in
@@ -4501,8 +4503,8 @@ struct AppDrawer: View {
 
     /// Favorites and All apps, before the search narrows them.
     private var closedSections: AppsList.Sections {
-        AppsList.sections(apps: client.apps, open: Set(client.windows.map(\.bundleID)), favorites: editing ?? client.favorites,
-                          showsFavorites: showsFavorites, sort: sort, dates: dates)
+        kept.sections(apps: client.apps, open: Set(client.windows.map(\.bundleID)), favorites: editing ?? client.favorites,
+                      showsFavorites: showsFavorites, sort: sort, dates: dates)
     }
 
     private func closedRow(_ app: AppInfo, trailing: String?, menu: [FavoriteMenu.Item]) -> some View {
