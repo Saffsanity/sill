@@ -233,9 +233,10 @@ final class Device {
     let docs: URL
     let staging: URL
 
-    init(_ mac: Mac, askBefore: Bool = true, sync: URL? = nil, depth: Int = 1) {
+    /// `staging`: another window's of the same app, whose staging folder is this one's too.
+    init(_ mac: Mac, askBefore: Bool = true, sync: URL? = nil, depth: Int = 1, staging shared: URL? = nil) {
         docs = mac.folder.appendingPathComponent("device-docs", isDirectory: true)
-        staging = mac.folder.appendingPathComponent("device-incoming", isDirectory: true)
+        staging = shared ?? mac.folder.appendingPathComponent("device-incoming", isDirectory: true)
         let docs = self.docs
         // The Sill Folder always in the check's own scratch folder, never the app's Documents.
         files = DeviceFiles(link: link, inbox: DeviceInbox(staging: staging, folder: { docs.appendingPathComponent(DeviceFilesCopy.folderName(mac: $0)) }),
@@ -1056,6 +1057,55 @@ do {
     check(((try? fm.contentsOfDirectory(atPath: dev.staging.path)) ?? []).isEmpty, "its partial deleted")
     other.cancel()
     dev.stop(); mac.stop()
+}
+
+do {
+    // Two windows of Sill, each with a Mac: they share the staging folder. A file on its way in one is kept whole, whatever
+    // the other receives meanwhile, a file of the person's or the Sill Folder's own.
+    let mac = Mac("window-one"), src = mac.folder.appendingPathComponent("mac-src")
+    let one = Device(mac, askBefore: false)
+    let big = make(src, "big.mov", 8_000_000)
+    func staged() -> [String] { (try? fm.contentsOfDirectory(atPath: one.staging.path)) ?? [] }
+    mac.rooms.set(40)   // 2.6 MB of 8: it cannot end before the other windows have theirs
+    macOffers(mac, [big])
+    check(waitFor(20) { mac.partsSent >= 20 && staged().count == 1 }, "one window's file under way")
+    let second = Mac("window-two")
+    let two = Device(second, askBefore: false, staging: one.staging)
+    macOffers(second, [make(second.folder.appendingPathComponent("mac-src"), "small.txt", 100)])
+    if case .done(let kept)? = two.inEnd(20)?.phase { check(kept == ["small.txt"], "another window's file comes meanwhile") }
+    else { check(false, "another window's file: \(String(describing: two.lastIn?.phase))") }
+    check(staged().count == 1, "the first one's is still there: \(staged())")
+    let third = Mac("window-three")
+    let macSync = scratch.appendingPathComponent("windows-mac-sync", isDirectory: true), devSync = scratch.appendingPathComponent("windows-dev-sync", isDirectory: true)
+    _ = make(macSync, "note.txt", 200)
+    try! fm.createDirectory(at: devSync, withIntermediateDirectories: true)
+    third.sync = macSync
+    let three = Device(third, sync: devSync, staging: one.staging)
+    check(waitFor(30) { listing(devSync).contains("note.txt") }, "and a third's Sill Folder: \(listing(devSync))")
+    check(staged().count == 1, "the first one's is still there after that too: \(staged())")
+    mac.rooms.set(nil)
+    if case .done(let kept)? = one.inEnd(30)?.phase { check(kept == ["big.mov"], "the first window's file is kept") }
+    else { check(false, "the first window's file: \(String(describing: one.lastIn?.phase))") }
+    check((try? Data(contentsOf: one.fromMac.appendingPathComponent("big.mov"))) == (try? Data(contentsOf: big)), "byte for byte")
+    check(staged().isEmpty, "nothing left staged: \(staged())")
+    for d in [one, two, three] { d.stop() }
+    for m in [mac, second, third] { m.stop() }
+}
+do {
+    // A file let go before its end (its window closed) leaves nothing, now that no later transfer cleans up after it; and
+    // what an earlier run left goes at launch.
+    let folder = scratch.appendingPathComponent("let-go", isDirectory: true)
+    let inbox = DeviceInbox(staging: folder.appendingPathComponent("staging"), folder: { folder.appendingPathComponent($0) })
+    func staged() -> [String] { (try? fm.contentsOfDirectory(atPath: inbox.staging.path)) ?? [] }
+    do {
+        let part = try! inbox.open(transfer: 1, file: 1)
+        try! inbox.write(Data("half".utf8), to: part)
+        check(staged().count == 1, "a file on its way is staged")
+    }
+    check(staged().isEmpty, "let go, nothing of it stays: \(staged())")
+    _ = make(inbox.staging, "00000001-00000002.part", 10)
+    inbox.cleanLeftovers()
+    check(staged().isEmpty, "what an earlier run left goes at launch")
 }
 
 print("device-files: \(checks - failures)/\(checks) checks passed")

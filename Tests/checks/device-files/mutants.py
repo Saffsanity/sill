@@ -84,6 +84,12 @@ M = [
      "        if false, let payload = FileTransfer.cancel(transfer: p.transfer, reason: .cancelled).payload {"),
     ("where the Mac's panel is never heard", D, "                if let p = pick, p.connection === connection, p.transfer == t.transfer {\n                    onIncoming?",
      "                if let p = pick, p.connection === connection, p.transfer == t.transfer, false {\n                    onIncoming?"),
+    # Two windows share the staging folder.
+    ("a window's new transfer cleans the folder every window uses", D, "        inn = i\n        startClock()\n        if answer == .accept {",
+     "        inn = i\n        inbox.cleanLeftovers()\n        startClock()\n        if answer == .accept {"),
+    ("the Sill Folder's does", D, "        inn = i\n        startClock()\n        syncStatus.running = true\n", "        inn = i\n        inbox.cleanLeftovers()\n        startClock()\n        syncStatus.running = true\n"),
+    ("a file let go stays staged", D, "deinit { if fd >= 0 { close(fd); unlink(url.path) } }", "deinit { if fd >= 0 { close(fd) } }"),
+    ("nothing goes at launch", D, "            unlink(staging.appendingPathComponent(name).path)\n", "            _ = name\n"),
     # What the Sill Folder's sync says it did (SyncNotices).
     ("a file placed, nothing said", D, "                            if let came = SyncNotices.came(move, conflicts: syncKeptTwice.keys) { say([came]) }\n", ""),
     ("a conflict forgotten at the next plan", D, "        for e in events {\n            guard case .keptBoth(let copy) = e.what else { continue }", "        syncKeptTwice = ([], [])\n        for e in events {\n            guard case .keptBoth(let copy) = e.what else { continue }"),
