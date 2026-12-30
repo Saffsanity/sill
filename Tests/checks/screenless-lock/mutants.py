@@ -46,8 +46,9 @@ WIRING = [
     ("Accessibility not read", COORD, "                                     accessibility: scripted || AXIsProcessTrusted(),\n", ""),
     ("the paired devices not read", COORD, "                                     paired: status.snapshot.remote?.paired.isEmpty == false)", "                                     paired: true)"),
     ("every device told as paired", COORD, "paired: self.sessionPaired(ObjectIdentifier(connection)))", "paired: true)"),
-    ("the last device takes Sill's display with it", COORD, "                    if self.catalog.clientCount == 0 { self.releaseHeadlessDisplayIfDone() }\n                }\n                // The Virtual Desktop",
-     "                    if self.catalog.clientCount == 0 { self.removeHeadlessDisplay() }\n                }\n                // The Virtual Desktop"),
+    ("the last device takes Sill's display with it", COORD, "guard catalog.clientCount > 0 else { releaseHeadlessDisplayIfDone(); return }",
+     "guard catalog.clientCount > 0 else { removeHeadlessDisplay(); return }"),
+    ("the last device's leaving stops nothing", COORD, "                    await self.stopForNobody()\n                }\n                // The Virtual Desktop", "                }\n                // The Virtual Desktop"),
     ("the glue takes the way back in for granted", GLUE, "back: wayBack())", "back: PrivacyPolicy.WayBack())"),
     ("the glue reads the active displays alone", GLUE, "WindowCatalog.onlineDisplayIDs().map", "WindowCatalog.activeDisplayIDs().map"),
 ]

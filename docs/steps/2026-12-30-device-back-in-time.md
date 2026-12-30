@@ -15,3 +15,17 @@ asks for that by itself.
 **Decisions.** The Mac mends it, not the device: 0.8.0 for iPhone and iPad is with Apple, and older devices have it too.
 
 **Not verified:** how often it happens, and nothing on a real Mac: a test host cannot stream a window.
+
+## The screenless-lock check read the old lines (2026-12-30, afternoon)
+
+`Tests/checks/screenless-lock` reads StreamCoordinator.swift as text, and one of its cases looked for the line this branch moved
+into `stopForNobody` (the last device's leaving: only the release's rule is asked of Sill's display). So that check failed on this
+branch (57 checks, 1 failed), and one of its mutants could no longer be applied. Nobody had run it here: it is neither this
+fix's own check nor a cross-cutting one, and GitHub's run was still waiting. Found by a scan of every draft's mutants for text
+that is gone from its branch.
+
+The case now reads both places: the count's change calls `stopForNobody`, and `stopForNobody` asks the release's rule alone. The
+mutant is aimed at the new line, and a second one takes the call away. What the code does for Sill's display is as before: with
+no device left the release's rule is asked, and with one that came meanwhile nothing is released.
+
+After: screenless-lock 57 checks, 30 of 30 mutants caught.
