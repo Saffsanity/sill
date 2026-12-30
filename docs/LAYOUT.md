@@ -530,8 +530,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   new session ran faster; pure, `Tests/checks/encoder-slowstate`),
   `EncoderSecondPlace` (which sessions may hold a second frame inside, and why; pure, compiled into
   `Tests/checks/encoder-mailbox`), `EncoderMailbox` (the encoder's bookkeeping: the frames inside with their watchdog
-  clocks, the mailbox, the watchdog's two tests (a frame that never comes back; errors alone for a second and a
-  half), timestamps and keyframe requests;
+  clocks, the mailbox, the watchdog's test, timestamps and keyframe requests;
   pure, `Tests/checks/encoder-mailbox`), `EncoderProbe` (one small frame
   through a hardware session at launch; for the re-check a short quiet run at
   the stream's size, one frame at a time like a stream, the rate it keeps and

@@ -22,7 +22,7 @@ mutants = [
     ("the waiting frame goes in without the place (a decrement on the pending path)",
      "return .next(frame, id: letIn(now: now))", "lastID += 1; return .next(frame, id: lastID)"),
     ("the place not freed (a frame back stays inside)",
-     "        insides.remove(at: i)\n", ""),
+     "        let failed = insides.remove(at: i).failed\n", "        let failed = insides[i].failed\n"),
     ("no duplicate guard (a second notice frees again)",
      "guard let i = insides.firstIndex(where: { $0.id == id }) else { return .duplicate }", "guard let i = insides.firstIndex(where: { $0.id == id }) else { return .freed }"),
     ("late output forwarded after the watchdog",

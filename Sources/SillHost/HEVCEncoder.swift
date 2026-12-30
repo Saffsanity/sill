@@ -482,6 +482,7 @@ final class HEVCEncoder {
         let pts = handOver.pts
 
         if testHoldEachFrame > 0 { Thread.sleep(forTimeInterval: testHoldEachFrame) }
+        if !quiet, testRefuses(id) { return refused(id, kVTInvalidSessionErr, forced: forced) }
         if id == TestHang.frame, !quiet, !software, TestHang.take() {
             // TEST ONLY (SILL_TEST_ENCODER_HANG): this frame waits here, then goes in late and comes
             // back, as frames did in a busy engine on 2026-09-24. The watchdog fires meanwhile.
@@ -489,14 +490,14 @@ final class HEVCEncoder {
             Thread.sleep(forTimeInterval: TestHang.hold)
         }
         let captured: CMTime? = frame.again ? nil : frame.pts
-        let testRefusal = !quiet && testRefuses(id)
-        let status = testRefusal ? kVTInvalidSessionErr : VTCompressionSessionEncodeFrame(session, imageBuffer: frame.buffer, presentationTimeStamp: pts,
+        let status = VTCompressionSessionEncodeFrame(session, imageBuffer: frame.buffer, presentationTimeStamp: pts,
                                                      duration: .invalid, frameProperties: props, infoFlagsOut: nil) { [weak self] status, _, sampleBuffer in
             guard let self else { return }
             // A session the watchdog gave up on may still cough up late output. Its clients have
             // moved on to a new session (new size, new parameter sets): never forward it.
+            if status != noErr { self.failed(id, status) }
             let bytes = status == noErr ? sampleBuffer.map { CMSampleBufferGetTotalSampleSize($0) } : nil
-            guard self.frameReturned(id, bytes: bytes, captured: captured, failure: status) else { return }
+            guard self.frameReturned(id, bytes: bytes, captured: captured) else { return }
             guard status == noErr, let sampleBuffer else {
                 self.bump("enc.error")
                 // VideoToolbox dropped the frame (real-time mode over its data-rate cap). A forced
@@ -511,10 +512,20 @@ final class HEVCEncoder {
         if status != noErr {
             // Refused outright; the handler may never run. Free the slot ourselves, or the watchdog
             // would call a transient error a hang and drop the stream to the software encoder.
-            bump("enc.refused")
-            if forced { retryKeyframe() }
-            frameReturned(id, bytes: nil, captured: nil, failure: status)
+            refused(id, status, forced: forced)
         }
+    }
+
+    private func refused(_ id: Int, _ status: OSStatus, forced: Bool) {
+        bump("enc.refused")
+        if forced { retryKeyframe() }
+        failed(id, status)
+        frameReturned(id, bytes: nil, captured: nil)
+    }
+
+    /// Frame `id` is coming back with an error (`EncoderMailbox.giveUpIfFailing`).
+    private func failed(_ id: Int, _ status: OSStatus) {
+        lock.lock(); mailbox.failed(id); lastFailure = status; lock.unlock()
     }
 
     /// The forced keyframe was dropped: ask again, a bounded number of times per request.
@@ -530,10 +541,9 @@ final class HEVCEncoder {
     /// if there is one, takes it. Returns false when the session is dead, so late output is not
     /// forwarded. A duplicate notice for a frame already back (an error status *and* a handler
     /// call) frees nothing. `bytes`: it came back encoded, this long (nil: refused or dropped). `captured`: when the
-    /// capture stamped it (nil: a re-encode, or none). `failure`: VideoToolbox's error, `noErr` for a frame it encoded or
-    /// dropped for its rate.
+    /// capture stamped it (nil: a re-encode, or none).
     @discardableResult
-    private func frameReturned(_ id: Int, bytes: Int?, captured: CMTime?, failure: OSStatus) -> Bool {
+    private func frameReturned(_ id: Int, bytes: Int?, captured: CMTime?) -> Bool {
         lock.lock()
         let now = CACurrentMediaTime()
         // The slow state is judged on frames that came back encoded, timed from their hand-over.
@@ -554,8 +564,7 @@ final class HEVCEncoder {
                 time("enc.age", age)
             }
         }
-        let outcome = mailbox.returned(id, now: now, failed: failure != noErr)
-        if failure != noErr { lastFailure = failure }
+        let outcome = mailbox.returned(id, now: now)
         // Queued before the lock is released, like every frame let in (`admitLocked`).
         if case .next(let frame, let next) = outcome { encodeQueue.async { [weak self] in self?.submit(frame, id: next) } }
         lock.unlock()

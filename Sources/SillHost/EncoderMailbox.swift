@@ -27,6 +27,8 @@ struct EncoderMailbox<Frame> {
         /// `submit` has handed it to VideoToolbox. Until then it is on `encodeQueue`, and once the
         /// session is dead it never goes in.
         var handed: Bool
+        /// VideoToolbox answered it with an error (`failed`).
+        var failed = false
     }
     /// The frames let in and not yet back, oldest first: none while the place is free, never more than `limit`. A
     /// dead session never clears them.
@@ -120,14 +122,16 @@ struct EncoderMailbox<Frame> {
         case next(Frame, id: Int)
     }
 
+    /// Frame `id` is coming back (`returned`, next) with an error: neither encoded nor merely dropped, which has none.
+    mutating func failed(_ id: Int) { if let i = insides.firstIndex(where: { $0.id == id }) { insides[i].failed = true } }
+
     /// VideoToolbox let go of frame `id`: its output came, or the encode call refused it. A frame still inside behind
     /// it is served only from now on (VideoToolbox takes them one after the other), so its clock starts again: the
-    /// watchdog times a frame's own turn, and so does whoever reads how long frames take. `failed`: with an error,
-    /// not encoded, and not merely dropped (no error, no picture).
-    mutating func returned(_ id: Int, now: CFTimeInterval, failed: Bool = false) -> Return {
+    /// watchdog times a frame's own turn, and so does whoever reads how long frames take.
+    mutating func returned(_ id: Int, now: CFTimeInterval) -> Return {
         guard !dead else { return .late }
         guard let i = insides.firstIndex(where: { $0.id == id }) else { return .duplicate }
-        insides.remove(at: i)
+        let failed = insides.remove(at: i).failed
         failures = failed ? failures + 1 : 0
         failingSince = failed ? failingSince ?? now : nil
         for j in insides.indices where insides[j].handed { insides[j].since = now }

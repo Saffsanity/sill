@@ -299,7 +299,8 @@ final class StandIn {
     // HEVCEncoder.frameReturned. Returns (forward, duplicate).
     @discardableResult
     private func frameReturned(_ id: Int, failed: Bool) -> (Bool, Bool) {
-        let outcome = box.returned(id, now: clock.now, failed: failed)
+        if failed { box.failed(id) }
+        let outcome = box.returned(id, now: clock.now)
         var result = (true, false)
         switch outcome {
         case .late: result = (false, false)
@@ -1029,7 +1030,7 @@ do {
 
     scenarioName = "direct: errors alone"
     var x = B()
-    func back(_ f: Int, _ now: Double, _ failed: Bool) { if case .goesIn(let id) = x.admit(f, now: now) { _ = x.handOver(id, pts: p, now: now); _ = x.returned(id, now: now, failed: failed) } }
+    func back(_ f: Int, _ now: Double, _ failed: Bool) { if case .goesIn(let id) = x.admit(f, now: now) { _ = x.handOver(id, pts: p, now: now); if failed { x.failed(id) }; _ = x.returned(id, now: now) } }
     back(1, 0, true); back(2, 1, true)
     expect(x.wantsAnotherTry && x.failures == 2 && x.failingSince == 0, "after two errors: \(x.failures) since \(x.failingSince ?? -1)")
     expect(!x.giveUpIfFailing(now: 3, after: 1.5), "given up on after two errors")
