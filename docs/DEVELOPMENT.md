@@ -1596,7 +1596,10 @@ with Shift held reach the Mac as keys carrying it, so Shift-Return starts a new
 line in a chat box that sends on Return, and Shift-Tab moves focus back
 (`ForwardedKeys.shiftedKeyUsages`); alone they go through iPadOS's text system,
 as every typed character does. The key row's shift, latched, does the same for
-the on-screen keyboard's return and tab.
+the on-screen keyboard's return and tab. With ⌘, ⌃ or ⌥ latched a letter of a
+Russian, Greek, Hebrew or Arabic keyboard is the shortcut of its key, as on a Mac
+(⌘ and с is ⌘C: `RowTyping.onLatinKeys`); one of any other alphabet goes by itself,
+for a Mac whose keyboard layout has it, and is never typed over what is selected.
 
 The key row's ctrl, opt, cmd and shift latch for the next key, character or
 click, and the use spends them. With Hold to Lock Modifiers on (Settings ›

@@ -74,10 +74,40 @@ enum RowTyping {
 
     /// The events of `chord`, as they go to the Mac: with ⌘, ⌃ or ⌥ by the character itself, so the Mac presses the key its
     /// own layout has it on (KeyChord.combination).
-    static func events(for text: String, row: KeyModifiers) -> [InputEvent]? {
-        guard let chord = chord(for: text, row: row), let character = text.first else { return nil }
+    /// A character of another alphabet with one of them is `ofItsKey`; `language`: the keyboard it was typed on ("ru-RU").
+    static func events(for text: String, row: KeyModifiers, language: String? = nil) -> [InputEvent]? {
+        guard let chord = chord(for: text, row: row), let character = text.first else { return ofItsKey(text, row: row, language: language) }
         return KeyChord.combination(typed: character, with: row) ?? KeyChord.press(chord.usage, with: chord.modifiers)
     }
+
+    /// The letters that a Mac's own keyboard types on the keys of A to Z, by the keyboard's language: the key that types с on a
+    /// Russian keyboard is ⌘C's, as macOS has it. As macOS 27.3's own layouts have them (Russian, Greek, Hebrew, Arabic;
+    /// Tests/checks/combination-keys compares them); a space where the key types a mark.
+    static let onLatinKeys: [String: String] = [
+        "ru": "фисвуапршолдьтщзйкыегмцчня",
+        "el": "αβψδεφγηιξκλμνοπ ρστθωςχυζ",
+        "he": "שנבגקכעיןחלךצמםפ רדאוה סטז",
+        "ar": "شزذيثبلاهتنمورخحضقسفعدصطغظ",
+    ]
+
+    /// With ⌘, ⌃ or ⌥ on the row a character of another alphabet is the shortcut of its key, never text, which would type over
+    /// what is selected: ⌘ and с is Copy. By the Latin letter on that key (`onLatinKeys`), which every Mac takes; one that is
+    /// not in the table by itself, so a Mac whose own layout has it presses its key and any other presses nothing. Nil, so as text as
+    /// ever, for the rest: a word, é, an emoji, what an input method writes.
+    private static func ofItsKey(_ text: String, row: KeyModifiers, language: String?) -> [InputEvent]? {
+        guard !row.isDisjoint(with: .shortcutMakers), text.count == 1, let small = KeyCombination.read(text),
+              let scalar = small.unicodeScalars.first, otherAlphabets.contains(scalar.value) else { return nil }
+        let letters = language.flatMap { onLatinKeys[String($0.prefix { $0 != "-" && $0 != "_" })] } ?? ""
+        if let place = letters.unicodeScalars.firstIndex(of: scalar),
+           let latin = UnicodeScalar(0x61 + letters.unicodeScalars.distance(from: letters.startIndex, to: place)) {
+            return KeyChord.combination(typed: Character(latin), with: row)
+        }
+        return [.combination(character: String(small), modifiers: row.rawValue)]
+    }
+
+    /// Greek, Cyrillic, Armenian, Hebrew, Arabic, the scripts of India, Thai, Burmese and Georgian: all between Latin's
+    /// accents and Korean's letters.
+    private static let otherAlphabets: Range<UInt32> = 0x370..<0x1100
 
     /// What the row's shift makes of text that goes as text.
     enum Capitals: Equatable {
