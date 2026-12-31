@@ -129,7 +129,8 @@ say() {
     fi
     # What it stood waiting for its turn is no time of its own.
     seconds=$((seconds > ${waited[$i]:-0} ? seconds - ${waited[$i]:-0} : 0))
-    all="$(awk -v a="$all" -v w="${waited[$i]:-0}" 'BEGIN { printf "%.1f", (a > w ? a - w : 0) }')"
+    # The wait is counted in whole seconds, so it can come out a second long: never less in all than it compiled.
+    all="$(awk -v a="$all" -v w="${waited[$i]:-0}" -v c="$compiling" 'BEGIN { r = a - w; printf "%.1f", (r > c ? r : c) }')"
     log="$(log_of "$i")"
     awk -v c="$compiling" -v a="$all" 'BEGIN { r = a - c; printf "    %.0f s compiling, %.0f s the rest\n", c, (r > 0 ? r : 0) }'
     printf '%s\t%s\t%s\t%s\n' "$label" "$compiling" "$all" "$cpu" >> "$times"

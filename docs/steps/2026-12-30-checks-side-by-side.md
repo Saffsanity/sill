@@ -13,3 +13,10 @@ The 254 checks ran strictly one after another: 118 of a CI run's 153 Mac minutes
   written to in the last two minutes): the compiles kept Noah's stream from its frames on 2026-12-25. Not on battery: the work is the same, over sooner.
 - **CLAUDE.md said "~5 min"** for all of the checks. It says over an hour.
 - **Left as they are:** `nightly.yml` and `release.yml` still run every check one after another. `--jobs 3` there is one word each, once CI has shown that it holds on GitHub's Mac.
+- **Found by this Mac's run of the fault list, 2026-12-30 evening (66 of 68):** two of main's own faults were caught by nothing, on main as here. "A shard past
+  the last": `shards.py 4/3` without its guard ends in a Python traceback, which `run-all.sh` refuses just like the usage line, so the case that asks through
+  `run-all.sh` could not tell. The split is now also asked directly. "No checks is fine": two empty shards are still a problem without that rule, under the
+  other rule's words. The case now reads the words. Both faults fail the check now.
+- **One case of this branch failed about one run in three**, "and times.tsv has them all": a check that waits for its turn has its wait taken off its
+  seconds in all, and the wait is counted in whole seconds (bash 3.2 has no finer clock), so the row could say 1.2 s compiling and 1.1 s in all. `run-all.sh`
+  now never says less in all than compiling. Eight runs of the check in a row hold. No fault for it in the list: it would be caught only by chance.

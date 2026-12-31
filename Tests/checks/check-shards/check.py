@@ -56,6 +56,8 @@ try:
     for bad in (("--shard", "0/3"), ("--shard", "4/3"), ("--shard", "2"), ("--shard", ""), ("--shard",), ("--shard", "1/0"), ("--shard", "1/3", "policy")):
         status, out, err = ask(all_, *(("--list",) + bad))
         check(status == 2 and not out and "error:" in err, "refused, with nothing named: run-all.sh %s" % " ".join(b or "''" for b in bad), (status, out, err))
+    status, out, err = run(sys.executable, os.path.join(real, "shards.py"), "4/3")
+    check(status == 2 and not out and err.startswith("usage:"), "the split itself, asked for a shard past the last, says how it is asked and stops there", (status, out, err))
 
     # 2. The split's rules, on folders of its own.
     spec = importlib.util.spec_from_file_location("shards_under_test", SHARDS)
@@ -79,6 +81,7 @@ try:
     check("in no shard: d" in s.problems(whole, ["a", "b", "c", "d"]), "a check in no shard is a problem, named")
     check("in two shards: a" in s.problems([["a", "b"], ["a", "c"]], ["a", "b", "c"]), "a check in two shards is a problem, named")
     check(s.problems([[], []], []) and s.problems([["a"], []], ["a"]), "no checks at all, or a shard with nothing to do, is a problem")
+    check(s.problems([[], []], []) == ["there are no checks"], "no checks at all is said as that, not as a shard with nothing to do")
 
     # 3. A repository of its own with stand-in checks: what is run, what fails, and git's word against the folder's.
     box = os.path.join(T, "box/Tests/checks"); os.makedirs(box)
