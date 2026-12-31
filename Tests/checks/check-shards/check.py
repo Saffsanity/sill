@@ -225,6 +225,28 @@ try:
             if f.endswith((".swift", ".py", ".sh")) and f != "mutants.py" and d != "check-shards" and (m := timed(os.path.join(HERE, d, f))): clocks.setdefault(d, f + ": " + m.group().strip())
     silent = {d: why for d, why in clocks.items() if not says(os.path.join(HERE, d))}
     check(len(clocks) > 20 and not silent, "each of the %d checks that sleep, read a clock or listen says `alone` (common.sh), or `# Beside others: WHY` in its run.sh" % len(clocks), silent)
+
+    # 8. module.py clears a check's leavings away, also a folder nobody may open (a fault in device-files leaves one, and the
+    # list of faults died there: `open() missing required argument`, 2026-12-31).
+    spec = importlib.util.spec_from_file_location("module_under_test", MODULE)
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    left, outside = os.path.join(T, "left"), os.path.join(T, "outside")
+    os.makedirs(os.path.join(left, "shut", "in")); open(os.path.join(left, "shut", "in", "file"), "w").close()
+    os.makedirs(os.path.join(left, "read-only")); open(os.path.join(left, "read-only", "file"), "w").close()
+    open(outside, "w").close(); os.symlink(outside, os.path.join(left, "link"))
+    # A link to a folder outside, alone in a folder that is read-only: taking the link away fails first, and mending must not reach through it.
+    beyond = os.path.join(T, "beyond"); os.makedirs(beyond); open(os.path.join(beyond, "file"), "w").close(); os.chmod(beyond, 0o750)
+    os.makedirs(os.path.join(left, "with-link")); os.symlink(beyond, os.path.join(left, "with-link", "out"))      # alone there, so it is what fails first
+    for d, mode in (("with-link", 0o500), ("read-only", 0o500), (os.path.join("shut", "in"), 0o500), ("shut", 0)): os.chmod(os.path.join(left, d), mode)
+    try:
+        m.remove_tree(left); said = ""
+    except Exception as e:      # any, so the check says it and goes on
+        said = repr(e)
+    kept = os.path.isfile(outside) and os.path.isfile(os.path.join(beyond, "file")) and os.stat(beyond).st_mode & 0o777 == 0o750
+    check(not said and not os.path.lexists(left) and kept, "module.py clears away a folder nobody may open and one that is read-only, and touches nothing a link leads out to",
+          said or (os.path.lexists(left), os.path.isfile(outside), oct(os.stat(beyond).st_mode & 0o777)))
+    for d in (os.path.join(left, "shut"), os.path.join(left, "shut", "in"), os.path.join(left, "read-only"), os.path.join(left, "with-link")):
+        if os.path.isdir(d): os.chmod(d, 0o700)
 finally:
     shutil.rmtree(T)
 print("check-shards: %d of %d hold" % (passed, passed + failed))

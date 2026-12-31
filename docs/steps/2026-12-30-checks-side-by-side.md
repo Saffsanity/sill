@@ -20,3 +20,9 @@ The 254 checks ran strictly one after another: 118 of a CI run's 153 Mac minutes
 - **One case of this branch failed about one run in three**, "and times.tsv has them all": a check that waits for its turn has its wait taken off its
   seconds in all, and the wait is counted in whole seconds (bash 3.2 has no finer clock), so the row could say 1.2 s compiling and 1.1 s in all. `run-all.sh`
   now never says less in all than compiling. Eight runs of the check in a row hold. No fault for it in the list: it would be caught only by chance.
+- **`module.py` died clearing away a folder nobody may open (found 2026-12-31 by the whole fault list of `device-files`, which stopped at its 24th
+  fault with `open() missing required argument 'flags'`).** A fault there leaves a folder with no permissions; Python's `rmtree` then hands the
+  opening that failed to `remove_tree`'s helper, which called it again with one argument. Main has this too. The helper now mends the modes and takes
+  the folder away itself, once for each path. A case in `check-shards` (a folder closed to everybody, a read-only one, and a link leading out alone in
+  a read-only folder): it fails on the tool as it was, with that very error. Two faults for it. A third, the file's own retry taken out, is not in
+  the list: the folder's retry comes next and clears it, so no check can tell.

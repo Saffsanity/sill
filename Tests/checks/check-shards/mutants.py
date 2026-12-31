@@ -58,6 +58,9 @@ MUTANTS = [
     ("times not kept", R, '"$cpu" >> "$times"', '"$cpu" > /dev/null'),
     ("a script's turn not waited for", O, '    if [ -z "$turn" ]; then return 0; fi\n', "    return 0\n"),
     ("module.py's turn not waited for", M, "    alone(check)\n", ""),
+    ("a folder nobody may open left behind", M, "                shutil.rmtree(p, onerror=retry)\n", "                os.rmdir(p)\n"),
+    # Not here: "a read-only folder's file left behind" (the file's own retry taken out). Its folder's retry comes next and clears it, so no check can tell.
+    ("a link followed out", M, "            if not os.path.islink(p) and os.path.isdir(p):", "            if os.path.isdir(p):"),
     ("module.txt's word not read", M, 'l.startswith("alone:") for l', 'l.startswith("lone:") for l'),
     # ci.yml.
     ("one at a time on GitHub", C, "run-all.sh --jobs 3 --shard \"$SHARD\"", "run-all.sh --shard \"$SHARD\""),

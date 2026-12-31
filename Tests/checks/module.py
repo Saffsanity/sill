@@ -90,13 +90,21 @@ def alone(check):
 
 
 def remove_tree(path):
-    """`path` and everything in it, whatever a check left read-only; never follows a link out of it."""
-    def retry(func, p, _exc):
+    """`path` and everything in it, whatever a check left read-only or closed to everybody; never follows a link out of it."""
+    tried = set()
+    def retry(_func, p, _exc):
+        # What failed may be the removing, or the opening of a folder nobody may open (a fault in device-files leaves one):
+        # after the modes are mended the same answer serves both, once for each path.
+        if p in tried:
+            return
+        tried.add(p)
         try:
             os.chmod(os.path.dirname(p), stat.S_IRWXU)
             if not os.path.islink(p) and os.path.isdir(p):
                 os.chmod(p, stat.S_IRWXU)
-            func(p)
+                shutil.rmtree(p, onerror=retry)
+            else:
+                os.unlink(p)
         except OSError:
             pass
     if os.path.lexists(path):
