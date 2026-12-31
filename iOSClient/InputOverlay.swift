@@ -2173,6 +2173,10 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// The hardware keys down on the Mac, so each one's up follows its down.
     private var forwarded = ForwardedKeys()
 
+    /// Whether the hardware keyboard's Shift is down, for a click (ShiftClick, through StreamClient.shiftHeld).
+    var shiftHeld: Bool { shiftKeys.held }
+    private var shiftKeys = ShiftClick.Keys()
+
     /// A keyboard switch (⌃Space, Caps Lock) gone down that iPadOS has not yet said arrived: until something tells what it
     /// did, `textInputMode` may be the keyboard before, so the text system types (KeyboardSwitchWait).
     private var switchWait = KeyboardSwitchWait()
@@ -2236,6 +2240,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
                                       at: press.timestamp, via: channel, typing: typing, cancelled: cancelled) else { continue }
             let usage = mapped.usage
             let modifiers = mapped.modifiers
+            shiftKeys.heard(usage, down: down)
             #if DEBUG
             // `-SillEscViaCommand 1`: this view leaves Esc to the text system, as a device that keeps it
             // from pressesBegan does, so the simulator's Esc fires the key command instead.
@@ -2319,6 +2324,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         // input method does with it. None reaches the Mac until the composition is chosen.
         let typing = keyTyping
         if typing == .composing {
+            for case let key? in presses.map(\.key) { shiftKeys.heard(UInt16(key.keyCode.rawValue), down: true) }
             #if DEBUG
             for press in presses {
                 guard let key = press.key else { continue }
@@ -2388,6 +2394,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// release for them.
     private func releaseForwardedKeys() {
         for up in forwarded.releaseAll() { send(up) }
+        shiftKeys.letGo()
         keyMap.letGo()
         switchWait.letGo()
     }

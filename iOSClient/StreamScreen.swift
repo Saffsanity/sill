@@ -858,6 +858,7 @@ struct StreamScreen: View {
                 proxy?.caretMayHaveMoved()
                 proxy?.textFields.personMoves()     // Word Suggestions forgets the word being tapped
             }
+            client.shiftHeld = { [weak proxy] in proxy?.view?.shiftHeld ?? false }     // for a click (ShiftClick)
             // Keyboard for Text Fields: the Mac's text fields and the person's clicks, for the keyboard.
             client.onTextField = { [weak proxy] in proxy?.textFields.took($0) }
             proxy.textFields.took(client.textPlace)

@@ -1679,7 +1679,8 @@ Return, Tab and Shift then go to the Mac as keys, as from a keyboard plugged
 into it, so the Mac repeats a held one at its own Delay Until Repeat and Key
 Repeat Rate, its own keyboard layout and dead keys make the characters (⌥E, then
 E, is é on the Mac's ABC or U.S. layout), Shift held is the Mac's (a held
-letter's repeats follow it; a click with it held is a shift-click), and iPadOS's
+letter's repeats follow it; a click with it held is a shift-click, as it is where
+iPadOS types: `ShiftClick` presses its key around the click there), and iPadOS's
 text system never sees them. Before, it typed a held letter once and then showed
 its accents (E's è é ê…, in a popover over the picture that stays after the
 release) or nothing, never a repeat, and it repeated Delete and Space itself at

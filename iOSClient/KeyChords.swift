@@ -195,6 +195,63 @@ struct ModifierHold {
     }
 }
 
+/// Shift held on a hardware keyboard whose characters iPadOS types (`KeyTyping.text`: a Russian, Greek, Arabic, Chinese, Japanese
+/// or Korean keyboard selected, a Mac from before key repeat, something latched on the key row). Its key then is the text
+/// system's and never goes to the Mac, where a click has only the modifiers whose keys are down: so it goes down there
+/// just before the button and up after it, and the click is a shift-click, as with ⌘, ⌃ and ⌥, whose keys always go. Where the Mac
+/// types, Shift is down there already and nothing is added. Every click goes through here, the picture's and every trackpad's
+/// (StreamClient.sendInput). Checked in Tests/checks/shift-click.
+struct ShiftClick {
+    /// The modifiers' own keys down on the Mac, by what this device sent: as KeyStrokes keeps them there, letting go of each that a
+    /// later key does not say, and of all at typed text.
+    private(set) var down: Set<UInt16> = []
+    private var buttons: Set<PointerAction> = []
+    private var pressed = false
+    private static let key: UInt16 = 0xE1
+
+    /// What goes before `event` and after it. `held`: whether a hardware keyboard's Shift is down (`Keys`).
+    mutating func around(_ event: InputEvent, held: () -> Bool) -> (before: [InputEvent], after: [InputEvent]) {
+        switch event {
+        case .key(let usage, let isDown, let said):
+            down = down.filter { $0 == usage || (KeyModifiers.flag(forKey: $0)?.rawValue ?? 0) & said != 0 }
+            guard KeyModifiers.flag(forKey: usage) != nil else { break }
+            if isDown { down.insert(usage) } else { down.remove(usage) }
+        case .text, .combination:
+            down = []
+        case .pointer(.leftDown, _, _), .pointer(.rightDown, _, _):
+            let first = buttons.isEmpty
+            if case .pointer(let action, _, _) = event { buttons.insert(action) }
+            guard first, !flags.contains(.shift), held() else { break }
+            pressed = true
+            return ([.key(hidUsage: Self.key, down: true, modifiers: flags.union(.shift).rawValue)], [])
+        case .pointer(.leftUp, _, _), .pointer(.rightUp, _, _):
+            if case .pointer(let action, _, _) = event { buttons.remove(action == .leftUp ? .leftDown : .rightDown) }
+            guard buttons.isEmpty, pressed else { break }
+            pressed = false
+            guard down.contains(Self.key) else { break }
+            down.remove(Self.key)
+            return ([], [.key(hidUsage: Self.key, down: false, modifiers: flags.rawValue)])
+        default: break
+        }
+        return ([], [])
+    }
+
+    private var flags: KeyModifiers { down.reduce(into: []) { $0.formUnion(KeyModifiers.flag(forKey: $1) ?? []) } }
+
+    /// The hardware keyboard's two Shift keys, down or not, whoever has them: the input view tells it of every key it hears.
+    struct Keys {
+        private var down: Set<UInt16> = []
+        var held: Bool { !down.isEmpty }
+
+        mutating func heard(_ usage: UInt16, down isDown: Bool) {
+            guard KeyModifiers.flag(forKey: usage) == .shift else { return }
+            if isDown { down.insert(usage) } else { down.remove(usage) }
+        }
+        /// The input view hears no more keys (another field has the keyboard, the stream is gone): nor their release.
+        mutating func letGo() { down = [] }
+    }
+}
+
 enum KeyChord {
     /// One key with `modifiers`, as a keyboard sends it: each modifier's own key down, the key down
     /// and up carrying them all, each modifier's key up (`modifiersDown`, `modifiersUp`). With nothing
