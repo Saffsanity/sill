@@ -945,7 +945,7 @@ struct StreamScreen: View {
         .onChange(of: linkLineAllowed) { _, _ in updateLinkLine() }
         // The off-console view (docs/off-console-plan.md): VoiceOver hears what the picture is, once, as it comes.
         .onChange(of: client.lockView) { _, on in if on { AccessibilityNotification.Announcement(LockedMac.viewLine).post() } }
-        .onChange(of: blindLineShows) { _, on in if on { AccessibilityNotification.Announcement(LockedMac.blindLine).post() } }
+        .onChange(of: spokenOnce) { _, line in if let line { AccessibilityNotification.Announcement(line).post() } }
         // The tour: the first picture starts its beat; an outside link puts it aside and back.
         .onChange(of: pictureReady, initial: true) { _, ready in if ready { pictureCame() } }
         // The bar's own controls used, by a tap or by VoiceOver, Switch Control, Voice Control or
@@ -1078,10 +1078,14 @@ struct StreamScreen: View {
     private var streamLine: String? {
         if client.lockView { return linkLineAllowed ? LockedMac.viewLine : nil }
         if blindLineShows { return linkLineAllowed ? LockedMac.blindLine : nil }
+        if recordingOffShows { return linkLineAllowed ? ScreenRecordingOff.line : nil }
         return shownLinkLine
     }
-    /// The off-console view's line and the blind lock's take three lines at most, the link's two.
-    private var streamLineLines: Int { client.lockView || blindLineShows ? 3 : 2 }
+    /// The off-console view's line, the blind lock's and Screen Recording's take three lines at most, the link's two.
+    private var streamLineLines: Int { client.lockView || blindLineShows || recordingOffShows ? 3 : 2 }
+    /// The blind lock's line or Screen Recording's, which VoiceOver hears once as it comes (one `onChange` for both: see above).
+    private var spokenOnce: String? { blindLineShows ? LockedMac.blindLine : recordingOffShows ? ScreenRecordingOff.line : nil }
+    private var recordingOffShows: Bool { ScreenRecordingOff.shows(client.settings.host, nothingStreams: client.active == .none) }
     /// The Mac's lock screen on Sill's own display with no real screen (LockedMac.blind), to a paired device alone
     /// (only its keys reach a locked screen): the password can be typed though its field may not show.
     private var blindLineShows: Bool { client.lockBlind && client.settings.host?.sessionPaired == true }

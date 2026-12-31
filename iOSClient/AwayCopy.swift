@@ -131,6 +131,17 @@ enum AwayCopy {
     }
 }
 
+/// The stream screen's line while nothing streams because macOS doesn't let Sill record the Mac's screen (kind 16's
+/// `screenRecordingOff`, #505): someone away from the Mac would else see an empty panel that says nothing. Where the link's line
+/// goes, three lines at most; VoiceOver hears it once as it comes.
+enum ScreenRecordingOff {
+    static func shows(_ host: HostSettingsState?, nothingStreams: Bool) -> Bool { nothingStreams && host?.screenRecordingOff == true }
+
+    static var line: String {
+        String(localized: "Your Mac doesn’t let Sill record its screen. Allow it on the Mac, in Sill’s settings, under Permissions.")
+    }
+}
+
 /// The stream screen's line over time (docs/remote-bundle-plan.md §6.7): it shows as soon as a
 /// report of behind arrives, while the Settings panel, the drawer and the pairing overlay are closed
 /// (`allowed`); it goes 2 s after the report clears, so a quick flip back does not flicker; and

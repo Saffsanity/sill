@@ -706,7 +706,7 @@ Wired, `noroute` none, and `remote`, `remoteinternet` and `remoteslow` none,
 where the route line says how), away from home's and the link's settings cases
 `away|awaymixed|awayhome|linkbehind|linkmixed|linklow|linkstalled` (the header's
 away line, the footnote, the callout; `linkstalled` shows none) and
-`-SillLinkLine behind` (the mock reports the link behind: the stream's line),
+`-SillLinkLine behind|recordingoff` (the mock reports the link behind, or that macOS doesn't let it record the screen: the stream's line),
 the Mac's sound's `-SillSound on|muted|off|failed` (the mock Mac sends it, Send Audio on:
 Mute off or on; the mock plays nothing; Send Audio off; or on with macOS's silence, the key row's Sound orange),
 `-SillSoundTapAt <s>[,<s>…]` (the key row's Sound tapped then), `-SillSoundMenuAt <s>` (its menu opened then, for a photo), `-SillSoundOffAt <s>` (the mock Mac turns Send

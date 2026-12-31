@@ -1918,7 +1918,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Scripts/capture-check/live.py OUT [case…|all]` (TEST ONLY; CaptureRestart) runs
   synthetic test hosts on loopback (each under 60 s) whose test pattern's starts follow
   SILL_TEST_CAPTURE_STOP: a stop the host starts again in place, a person's stop and a
-  pick, a capture that keeps stopping and the six tries' spacing, starts that never
+  pick, macOS refusing the screen (the devices told until a capture starts, #505), a capture that keeps stopping and the six tries' spacing, starts that never
   answer and the quit-and-reopen words, a failed try then one that streams, a display
   read asleep, a lock between tries (they go on) and another user on the screen (they end);
   a verdict per rule. `Scripts/capture-check/macos.py` (docs/steps/2026-12-26-log-readers.md; its README.md) reads

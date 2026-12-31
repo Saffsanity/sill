@@ -104165,6 +104165,58 @@
         }
       }
     },
+    "Your Mac doesn’t let Sill record its screen. Allow it on the Mac, in Sill’s settings, under Permissions." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dein Mac lässt Sill den Bildschirm nicht aufnehmen. Erlaube es auf dem Mac in den Einstellungen von Sill unter „Berechtigungen“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tu Mac no deja que Sill grabe la pantalla. Permítelo en el Mac, en los ajustes de Sill, en Permisos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Votre Mac ne laisse pas Sill enregistrer l’écran. Autorisez-le sur le Mac, dans les réglages de Sill, sous Autorisations."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Macの設定により、Sillは画面を収録できません。MacでSillの設定の「アクセス権」から許可してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac에서 Sill의 화면 기록이 허용되어 있지 않습니다. Mac의 Sill 설정에 있는 ‘권한’에서 허용하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Seu Mac não deixa o Sill gravar a tela. Permita no Mac, nos ajustes do Sill, em Permissões."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你的 Mac 不允许 Sill 录制屏幕。请在 Mac 上 Sill 设置的“权限”中允许。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你的 Mac 不允許 Sill 錄製螢幕。請在 Mac 上 Sill 設定的「權限」中允許。"
+          }
+        }
+      }
+    },
     "Your Mac has more than 500 shortcuts, so this isn’t all of them." : {
       "localizations" : {
         "de" : {

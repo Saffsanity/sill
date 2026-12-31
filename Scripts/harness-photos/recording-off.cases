@@ -1,0 +1,9 @@
+# The line over the empty picture while macOS doesn't let Sill record the Mac's screen (#505, docs/steps/2026-12-30-screen-recording-off-says.md):
+# three lines at most in the longest language and at a large text size, and gone under an open Settings.
+#   Scripts/harness-photos.sh Scripts/harness-photos/recording-off.cases --device iphone --sheet
+up            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillLinkLine recordingoff
+side          -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillLinkLine recordingoff
+up-de         -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillLinkLine recordingoff -AppleLanguages '(de)'
+up-ja         -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillLinkLine recordingoff -AppleLanguages '(ja)'
+up-large      -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillLinkLine recordingoff -AppleLanguages '(de)' -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
+up-settings   -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillLinkLine recordingoff -SillSettings 1

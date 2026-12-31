@@ -380,6 +380,7 @@ field	HostSettingsState.hdr	HDRState?	main	main	skipped
 field	HostSettingsState.link	LinkReport?	0.5.1	main	skipped
 field	HostSettingsState.microphone	MicrophoneState?	main	main	skipped
 field	HostSettingsState.persistent	Bool	0.3.0	main	floor
+field	HostSettingsState.screenRecordingOff	Bool?	claimed	#875 screen-recording-off-says	skipped
 field	HostSettingsState.sessionPaired	Bool?	0.6.0	main	skipped
 field	HostSettingsState.settings	StreamSettings	0.3.0	main	floor
 field	HostSettingsState.softwareEncoder	Bool	0.3.0	main	floor

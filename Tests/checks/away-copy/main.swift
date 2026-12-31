@@ -204,5 +204,16 @@ do {
     check(!covered.visible && covered.text == nil, "…and something opened over it ends the linger: closed again, no line")
 }
 
+do {   // #505: macOS doesn't let Sill record the Mac's screen
+    var host = HostSettingsState(settings: StreamSettings(maxFPS: 60, bitrate: 1, captureScale: 1, prioritizeSpeed: false, virtualDisplay: false,
+                                                          directWireless: false, sendAudio: nil, virtualDesktop: nil, virtualDesktopApps: nil),
+                                 persistent: true, virtualDisplayAvailable: true, softwareEncoder: false)
+    check(!ScreenRecordingOff.shows(host, nothingStreams: true) && !ScreenRecordingOff.shows(nil, nothingStreams: true), "a Mac that says nothing of it (every one before): no line")
+    host.screenRecordingOff = true
+    check(ScreenRecordingOff.shows(host, nothingStreams: true), "it says so and nothing streams: the line")
+    check(!ScreenRecordingOff.shows(host, nothingStreams: false), "a picture is there: no line")
+    eq(ScreenRecordingOff.line, "Your Mac doesn’t let Sill record its screen. Allow it on the Mac, in Sill’s settings, under Permissions.", "the words")
+}
+
 print(failures == 0 ? "away-copy: all passed" : "away-copy: \(failures) FAILED")
 exit(failures == 0 ? 0 : 1)

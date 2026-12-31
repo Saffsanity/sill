@@ -4545,7 +4545,7 @@ package final class StreamCoordinator {
             if pendingConfig != nil || (awayWanted != awayRunning && flipWait == nil) { Task { @MainActor in await self.applyPending() } }
             // A stream that did not start (its window gone, capture refused): nothing streams, so
             // the links have nothing to be judged at, and a window sized for it goes back.
-            if active == .none { judgeLinks(nil); restoreFits(keeping: nil) }
+            if active == .none { judgeLinks(nil); restoreFits(keeping: nil); captureDidNotStart(source) }
             // A stream runs: every device connected has begun, and Start on the Virtual Desktop is for a beginning.
             if active != .none { virtualStarters.removeAll() }
             // Locked while this switch was under way, and what started is a picture of the Mac (a window,
@@ -5952,7 +5952,7 @@ package final class StreamCoordinator {
         readCaptureScript()
         let decision = captureRestart.started(at: restartClock)
         if let line = decision.line { print(line) }
-        showCaptureNote()
+        showCaptureNote(started: true)
     }
 
     /// A device's pick: something else ends the host's own tries (the person chose); the same source is served as a pick.
@@ -5962,9 +5962,26 @@ package final class StreamCoordinator {
     }
 
     /// The rule's words under "… Connected" in the menu (StatusText), and nothing of them once it has none.
-    private func showCaptureNote() {
+    private func showCaptureNote(started: Bool = false) {
         let note = captureRestart.note
-        if status.snapshot.captureNote != note { status.update { $0.captureNote = note } }
+        // A test host records nothing, and goes by its script alone.
+        let off = CaptureRestart.recordingOff(refused: captureRestart.refused, allowed: synthetic || CGPreflightScreenCaptureAccess(),
+                                              streams: active != .none || started)
+        if status.snapshot.captureNote != note || status.snapshot.screenRecordingOff != off {
+            if off != status.snapshot.screenRecordingOff {
+                print(off ? "Screen Recording: macOS doesn't let Sill record the screen; the devices are told." : "Screen Recording: allowed.")
+            }
+            status.update { $0.captureNote = note; $0.screenRecordingOff = off }
+        }
+    }
+
+    /// A switch to `source` ended with nothing streaming: was it macOS refusing the capture (a pick is not the rule's to see)?
+    private func captureDidNotStart(_ source: StreamSource) {
+        guard source != .none, !shuttingDown else { return }
+        if let e = (synthetic ? testStartFailure : capture.lastStartFailure).map({ $0 as NSError }) {
+            captureRestart.startFailed(CaptureRestart.cause(domain: e.domain, code: e.code))
+        }
+        showCaptureNote()
     }
 
     /// What the rule decided: its line, the menu's words, nothing selected (after a switch under way), a try due, and
@@ -5974,6 +5991,7 @@ package final class StreamCoordinator {
         showCaptureNote()
         if decision.deselect, active != .none, await waitForSwitch(), active != .none, !shuttingDown {
             await select(.none, why: .captureStopped)
+            showCaptureNote()                   // nothing streams now: whether macOS refuses the screen counts from here
         }
         if let delay = decision.tryIn {
             let plan = captureRestart.plan
@@ -10387,6 +10405,7 @@ package final class StreamCoordinator {
         if micAdvertised != nil { state.microphone = micStates[id] }
         state.cameInOn = s.devices.first { $0.id == id }?.route.map(Self.cameIn)
         state.unchosen = unchosenNow()
+        if s.screenRecordingOff { state.screenRecordingOff = true }
         return state
     }
 

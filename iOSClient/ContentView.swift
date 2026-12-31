@@ -380,6 +380,7 @@ struct ContentView: View {
 ///   under it says how instead).
 /// * `-SillLinkLine behind` — the mock Mac reports this connection's link behind, whatever the
 ///   settings case: the stream screen's line shows (the panel closed; with it open, the callout).
+///   `recordingoff`: the mock Mac may not record its screen, so nothing streams and the line says why (#505).
 /// * `-Sill.trackpadGestures 0` — not a harness argument either: this device's switch for
 ///   three-finger gestures (the Settings panel's last group, This iPad) off for one run, in the
 ///   normal app too. The mock Mac takes gestures (`WindowList.gestures` 1) in every settings case

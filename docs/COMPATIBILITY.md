@@ -127,6 +127,9 @@ device keeps working with Macs from the first public build on, or each says why
   came in on, `cable`, `ethernet`, `wifi` or `direct`; left out by every host before, on loopback and away from home. A
   device before skips it; one that gets none, or a word it does not know, goes by what it dialled. The words never
   change, and a later host may add one.
+- Kind 16's `screenRecordingOff` (HostSettingsState, 2026-12-30, #505): `true` while macOS doesn't let Sill record the Mac's
+  screen, so nothing can stream; left out otherwise and by every host before. A device before skips it and shows the empty
+  panel it always did. A yes, never words: each device says it in its own language.
 - Kind 16's `directWireless` is the setting, never whether the Mac offers the direct path this moment: a Mac on
   0.7.1 or later that rests it (DirectRest) still says `true`, so a device of any version goes on remembering it as a
   Mac to look for nearby. Nothing on the wire says that it rests.

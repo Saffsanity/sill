@@ -19,6 +19,19 @@ DUE = "        guard p == plan, phase == .trying, wanted != nil else { return (n
 REASON = "        case .noAnswer?, .interrupted?: return .noAnswer\n        default: return lastTryStarted ? .keepsStopping : .other\n"
 LATE = "            guard let g = gaveUpAt, !lateSaid else { return .dropped }\n            lateSaid = true\n            return .late(max(0, t - g))\n"
 MUTANTS = [
+    # macOS refuses the screen (#505)
+    (RULE, "O1 a refusal at a stop not kept", "        startFailed(cause)\n        self.wanted = wanted\n", "        self.wanted = wanted\n"),
+    (RULE, "O2 a refusal at a try not kept", "            startFailed(cause)\n            lastTryStarted = false\n", "            lastTryStarted = false\n"),
+    (RULE, "O3 any failure a refusal", "{ if cause == .permission { refused = true } }", "{ refused = true }"),
+    (RULE, "O4 another failure clears it", "{ if cause == .permission { refused = true } }", "{ refused = cause == .permission }"),
+    (RULE, "O5 refused for good", "        refused = false\n        let was = phase\n", "        let was = phase\n"),
+    (RULE, "O6 a device's ask clears it (the menu's words until then)", "        case .stoppedHere: end()\n        case .trying,", "        case .stoppedHere: end(); refused = false\n        case .trying,"),
+    (RULE, "O7 macOS's answer believed over its refusal", "!streams && (refused || !allowed)", "!streams && !allowed"),
+    (RULE, "O8 its answer not asked", "!streams && (refused || !allowed)", "!streams && refused"),
+    (RULE, "O9 off while something streams", "!streams && (refused || !allowed)", "(refused || !allowed)"),
+    (COORD, "O10 a pick macOS refuses not looked at", "restoreFits(keeping: nil); captureDidNotStart(source) }", "restoreFits(keeping: nil) }"),
+    (COORD, "O11 the devices never told", "        if s.screenRecordingOff { state.screenRecordingOff = true }\n", ""),
+    (COORD, "O12 a stop's refusal not said", "            showCaptureNote()                   // nothing streams now", "            // nothing streams now"),
     # Which stops
     (RULE, "C1 −3821 not the system's", "        case -3821: return .system\n", "        case -3821: return .other(domain, code)\n"),
     (RULE, "C2 −3805 taken for the system's", "        case -3805, -3804: return .interrupted\n", "        case -3804: return .interrupted\n        case -3805: return .system\n"),

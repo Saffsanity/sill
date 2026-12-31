@@ -2240,7 +2240,8 @@ while time.time() - t0 < dur:
             except ValueError:
                 print(f"  settings at {time.time()-t0:.3f}s: undecodable {payload[:80]!r}"); continue
             last_state = d
-            print(f"  settings at {time.time()-t0:.3f}s answering={d.get('answering')} {describe(d)}")
+            print(f"  settings at {time.time()-t0:.3f}s answering={d.get('answering')} {describe(d)}"
+                  + (" screenRecordingOff" if d.get("screenRecordingOff") is True else ""))
             ms = mic_state()
             if not mic_states or mic_states[-1][1] != ms:
                 mic_states.append((round(time.time() - t0, 3), ms))

@@ -41,6 +41,9 @@ final class PermissionsModel {
     let canRelaunch = Bundle.main.bundleURL.pathExtension == "app"
 
     @ObservationIgnored private let settings: HostSettings
+    /// Whether macOS refused Sill's last capture for want of the permission (HostStatusSnapshot.screenRecordingOff). It can while
+    /// its own answer to this process is still yes: the row, the menu and the glyph then say what the devices see.
+    @ObservationIgnored var captureRefused: @MainActor () -> Bool = { false }
 
     init(settings: HostSettings) {
         self.settings = settings
@@ -55,7 +58,7 @@ final class PermissionsModel {
     }
 
     private func readStatus() {
-        let sr = CGPreflightScreenCaptureAccess(), ax = AXIsProcessTrusted()
+        let sr = CGPreflightScreenCaptureAccess() && !captureRefused(), ax = AXIsProcessTrusted()
         if sr != screenRecording { screenRecording = sr }
         if ax != accessibility { accessibility = ax }
         if sr && ax && settings.permissionsOnboardingDismissed { settings.permissionsOnboardingDismissed = false }

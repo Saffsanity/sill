@@ -31,6 +31,9 @@ MUTANTS = {
     "AC21 the stream's line names the quality": [("            let what = button.change == nil ? rateFromSwitch.map { String(localized: \"\\($0) fps\") } : nil\n", "            let what: String? = nil\n")],
     "AC22 the stream's line names the rate whatever the button does": [("button.change == nil ? rateFromSwitch.map { String(localized: \"\\($0) fps\") } : nil", "Optional(\"120 fps\")")],
     "AC23 always 120": [("can’t carry \\(whole(String(localized: \"\\(fps) fps\")))", "can’t carry \\(whole(\"120 fps\"))")],
+    "AC18 no picture, and no word of why (#505)": [("{ nothingStreams && host?.screenRecordingOff == true }", "{ false }")],
+    "AC19 said over a picture": [("{ nothingStreams && host?.screenRecordingOff == true }", "{ host?.screenRecordingOff == true }")],
+    "AC20 said of every Mac with an empty panel": [("{ nothingStreams && host?.screenRecordingOff == true }", "{ nothingStreams && host?.screenRecordingOff != false }")],
     # The review of 2026-09-27: the linger is for a line on screen only.
     "AC17 a line off screen lingers (Done after the callout's button brings the cleared line up)": [("if now >= since + Self.linger || !allowed {", "if now >= since + Self.linger {")],
 }

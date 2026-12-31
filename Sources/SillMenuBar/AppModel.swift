@@ -161,6 +161,7 @@ final class AppModel {
             return false
         }
         updater.hold = { [weak self] on in self?.coordinator?.holdNewSessions(on) ?? 0 }
+        permissions.captureRefused = { [weak self] in self?.coordinator?.status.snapshot.screenRecordingOff == true }
     }
 
     nonisolated static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev" }
