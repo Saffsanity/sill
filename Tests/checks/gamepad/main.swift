@@ -1423,17 +1423,27 @@ func checkPad(_ s: T.Shape, _ cs: [L.Control], _ what: String) {
     let counted = stride(from: b.minY + 1, to: b.maxY, by: 2).reduce(0) { n, y in n + stride(from: b.minX + 1, to: b.maxX, by: 2).filter { s.contains(CGPoint(x: $0, y: y)) }.count }
     check(abs(CGFloat(counted) * 4 - s.area) < s.area * 0.04, "\(what): the area (\(s.area), counted \(counted * 4))")
 }
-/// How long the pad among `cs` takes to find, in milliseconds of this thread's own running: the best of three. Not by the clock, which
-/// goes on while a busy machine runs something else, and would fail this on a loaded Mac with nothing wrong.
-var slowest = 0.0
+/// The instructions this process has run so far, by the processor's own count; 0 where it keeps none (a virtual machine).
+func instructionsRun() -> UInt64 {
+    var info = rusage_info_v4()
+    let read = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(getpid(), RUSAGE_INFO_V4, $0) } }
+    return read == 0 ? info.ri_instructions : 0
+}
+/// How much work the pad among `cs` takes to find: the fewest instructions of three tries, in millions, and the least of this thread's
+/// own running, in milliseconds. The limit is in instructions, which are the same on every core: the same search took 2.3 ms on a
+/// performance core of the Mac the limit was set on, 12 to 13 ms on its efficiency cores (`taskpolicy -b`) and 5.7 ms on GitHub's Mac,
+/// and a limit of 5 ms failed there with nothing wrong (2026-12-30). Never by the clock, which goes on while a busy machine runs
+/// something else.
+var slowest = 0.0, most = 0.0
 func timed(_ cs: [L.Control]) -> T.Shape? {
-    var best = Double.infinity, found: T.Shape?
+    var best = Double.infinity, fewest = Double.infinity, found: T.Shape?
     for _ in 0..<3 {
-        let from = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+        let ran = instructionsRun(), from = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
         found = T.shape(controls: cs)
         best = min(best, Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - from) / 1e6)
+        fewest = min(fewest, Double(instructionsRun() &- ran) / 1e6)
     }
-    slowest = max(slowest, best)
+    slowest = max(slowest, best); most = max(most, fewest)
     return found
 }
 // Every iPhone iOS 27 runs on, by its screen and its safe area upright (the top) and on its side, both ways, and the iPads the
@@ -1632,8 +1642,11 @@ for style in [L.Style.upright, .side(.row)] {
         if failures > before + 20 { break }
     }}
 }
-print("gamepad: the trackpad checked in \(padSwept) sizes, there in \(pads); found in \(String(format: "%.1f", slowest)) ms at the most")
-check(slowest < 5, "the pad found in under 5 ms (\(slowest))")
+print("gamepad: the trackpad checked in \(padSwept) sizes, there in \(pads); found in \(String(format: "%.1f", slowest)) ms and \(String(format: "%.1f", most)) million instructions at the most")
+// Where the processor counts instructions, they are the limit: 90 million are 5 ms on a performance core of the Mac this was set on
+// (40.9 million and 2.2 ms there). Where it counts none, this thread's own milliseconds, with room for a slower core.
+if most > 0 { check(most < 90, "the pad found in under 90 million instructions, which is 5 ms on a performance core (\(most))") }
+else { check(slowest < 20, "the pad found in under 20 ms, where the processor counts no instructions (\(slowest))") }
 check(T.shape(controls: []) == nil, "no controls, no pad")
 check(L.taker(at: CGPoint(x: 5, y: 5), in: [], pad: nil) == .nobody, "no pad and no control: nobody's")
 // Every control but View and Menu is where it was before the pad (main at c325b0cff), in every area walked here, and those two
