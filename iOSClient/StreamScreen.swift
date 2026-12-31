@@ -4231,6 +4231,10 @@ struct AppDrawer: View {
     /// The search field has the keyboard: as the drawer opens (`searchPending`), a tap anywhere on its box,
     /// or DEBUG `-SillDrawerSearch` (ContentView's contract).
     @FocusState private var searchFocused: Bool
+    /// The keyboard and the list's foot in the window: what the keyboard covers of the list is added under its last row.
+    @ObservedObject private var keyboard = KeyboardFrameMonitor.shared
+    @State private var listFoot: CGFloat = 0
+    private var keyboardOverlap: CGFloat { keyboard.frame.flatMap(KeyboardEdge.top(of:)).map { max(0, listFoot - $0) } ?? 0 }
     /// The sort chosen last, which the list opens with, and Show Favorites (AppsList); this device's own.
     @AppStorage(AppSort.key) private var sortRaw = AppSort.standard.rawValue
     @AppStorage(FavoriteApps.showKey) private var showsFavorites = FavoriteApps.showDefaultOn
@@ -4319,6 +4323,8 @@ struct AppDrawer: View {
                     }
                 }
                 .scrollIndicators(.hidden)
+                .contentMargins(.bottom, keyboardOverlap, for: .scrollContent)
+                .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).maxY }, action: { listFoot = $0 })
             }
         }
         // This view is there only while the list is open, so the Mac is asked for a date only then, and only for the one the
