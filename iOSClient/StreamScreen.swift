@@ -3168,29 +3168,13 @@ struct LockedMacShade: View {
         ZStack {
             if let shade = client.lockShade {
                 Palette.panel
-                VStack(spacing: 10) {
-                    if shade == .unlocking {
-                        ProgressView().tint(Palette.muted)
-                    } else {
-                        Image(systemName: shade == .locked(.otherUser) ? "person.2.fill" : "lock.fill")
-                            .font(.system(size: 28))
-                            .foregroundStyle(Palette.muted)
-                            .accessibilityHidden(true)
-                    }
-                    Text(LockedMac.title(mac: client.macName, shade: shade))
-                        .font(.headline)
-                        .foregroundStyle(Palette.text)
-                        .multilineTextAlignment(.center)
-                    if let detail = LockedMac.detail(shade: shade, paired: client.settings.host?.sessionPaired) {
-                        Text(detail)
-                            .font(.subheadline)
-                            .foregroundStyle(Palette.muted)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                // It takes no touch, so it cannot scroll: the largest text size at which all of it fits.
+                ViewThatFits(in: .vertical) {
+                    card(shade).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    card(shade).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    card(shade).dynamicTypeSize(...DynamicTypeSize.xLarge)
+                    card(shade).dynamicTypeSize(...DynamicTypeSize.large)
                 }
-                .padding(24)
-                .frame(maxWidth: 440)
                 .statsKeepOff()
                 .accessibilityElement(children: .combine)
                 .transition(.opacity.lettingGo)
@@ -3198,6 +3182,34 @@ struct LockedMacShade: View {
         }
         .allowsHitTesting(false)
         .animation(.easeOut(duration: 0.2), value: client.lockShade)
+    }
+
+    private func card(_ shade: LockedMac.Shade) -> some View {
+        VStack(spacing: 10) {
+            if shade == .unlocking {
+                ProgressView().tint(Palette.muted)
+            } else {
+                Image(systemName: shade == .locked(.otherUser) ? "person.2.fill" : "lock.fill")
+                    .font(.system(size: 28))
+                    .foregroundStyle(Palette.muted)
+                    .accessibilityHidden(true)
+            }
+            Text(LockedMac.title(mac: client.macName, shade: shade))
+                .font(.headline)
+                .foregroundStyle(Palette.text)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            if let detail = LockedMac.detail(shade: shade, paired: client.settings.host?.sessionPaired) {
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.muted)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.vertical, 8)
+        .frame(maxWidth: 440)
     }
 }
 
