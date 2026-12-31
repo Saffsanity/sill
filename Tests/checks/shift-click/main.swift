@@ -74,6 +74,19 @@ eq(s.said, ["rightDown shift", "rightUp shift"], "a right click")
 s = after("ru-RU") { $0.key(uShift, true, shift); $0.pointers(.leftDown, .rightDown, .leftUp, .rightUp) }
 eq(s.said, ["leftDown shift", "rightDown shift", "leftUp shift", "rightUp shift"], "both buttons")
 eq(s.added, 2, "…one press of it"); eq(s.mac.down.isEmpty, true, "…and nothing left down")
+// Only a click's first button decides: Shift pressed while one is down adds nothing at the second.
+s = after("ru-RU") { $0.pointers(.leftDown); $0.key(uShift, true, shift); $0.pointers(.rightDown, .rightUp, .leftUp); $0.key(uShift, false) }
+eq(s.said, ["leftDown none", "rightDown none", "rightUp none", "leftUp none"], "Shift pressed in a drag: its second button presses nothing"); eq(s.added, 0, "…and nothing is added")
+// What it pressed for one click is forgotten with that click: the key row's Shift, down on the Mac by itself later, is let go by no click.
+s = after("ru-RU") {
+    $0.key(uShift, true, shift); $0.pointers(.leftDown, .leftUp); $0.key(uShift, false); $0.said = []
+    $0.press(KeyChord.modifiersDown(.shift)); $0.pointers(.leftDown, .leftUp, .leftDown, .leftUp); $0.press(KeyChord.modifiersUp(.shift))
+}
+eq(s.said, ["leftDown shift", "leftUp shift", "leftDown shift", "leftUp shift"], "after a click it pressed Shift for: the key row's own Shift stays down through the next clicks")
+eq(s.mac.down.isEmpty, true, "…until the row lets go of it")
+// Only the modifiers' own keys are kept as down.
+s = after("ru-RU") { $0.press([.key(hidUsage: uLeft, down: true, modifiers: 0)]) }
+eq(s.click.down, [], "an arrow's key is nobody's modifier")
 s = after("ru-RU") {
     $0.key(uShift, true, shift); $0.key(uCmd, true, command | shift); $0.pointers(.leftDown, .leftUp); $0.said.append(KeyStrokes.names($0.mac.heldFlags))
     $0.key(uShift, false, command); $0.pointers(.leftDown, .leftUp); $0.key(uCmd, false)

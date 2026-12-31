@@ -21,3 +21,17 @@ sessions in which what the device takes to be down on the Mac is compared with t
 taken out it fails. The changed app files type-check, Debug and release. lost-input and repo-rules pass.
 
 **Not verified.** The mutants (19) and the app's build: on this Mac's board. A real keyboard on an iPad.
+
+## Four mutants nothing caught (2026-12-30, evening)
+
+The check passed (640,491) and 15 of its 19 mutants were caught. The four:
+
+- "a second button presses it": every case pressed Shift before the first button. Now: Shift pressed during a drag, then the
+  second button. Nothing is added.
+- "pressed for good": what the rule pressed for one click stayed remembered, which shows only when Shift is down on the Mac by
+  itself later (the key row's): the next click's end let go of it. Now: such a click, then the row's Shift and two clicks.
+- "every key a modifier's": any key was kept as down, which no click could show. `down` is asked directly now.
+- "a modifier's key lets go of itself first": equivalent, and left out with the reason in mutants.py (the line after the filter
+  sets that key whatever the filter did).
+
+After: shift-click 640,496 passed, every mutant caught (18 of 18). The code is unchanged.

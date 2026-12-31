@@ -19,7 +19,8 @@ M = [
     ("text lets go of nothing", C, "        case .text, .combination:\n            down = []\n", "        case .combination:\n            down = []\n"),
     ("a combination lets go of nothing", C, "        case .text, .combination:\n            down = []\n", "        case .text:\n            down = []\n"),
     ("a key lets go of nothing it leaves out", C, "            down = down.filter { $0 == usage || (KeyModifiers.flag(forKey: $0)?.rawValue ?? 0) & said != 0 }\n", ""),
-    ("a modifier's key lets go of itself first", C, "down.filter { $0 == usage || (", "down.filter { ("),
+    # Left out as equivalent (2026-12-30, found missed): the filter without `$0 == usage ||`. The line after it puts that key in
+    # or takes it out whatever the filter did, and no key that is not a modifier's is ever in `down`.
     ("every key a modifier's", C, "            guard KeyModifiers.flag(forKey: usage) != nil else { break }\n            if isDown", "            if isDown"),
     ("any key held is Shift", C, "guard KeyModifiers.flag(forKey: usage) == .shift else { return }", "guard KeyModifiers.flag(forKey: usage) != nil else { return }"),
     ("Shift never comes up", C, "if isDown { down.insert(usage) } else { down.remove(usage) }\n        }\n        /// The input view", "if isDown { down.insert(usage) }\n        }\n        /// The input view"),
