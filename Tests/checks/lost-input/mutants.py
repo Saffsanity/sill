@@ -29,6 +29,7 @@ SCAN = [
     ("a tap off the picture, silent again", O, "        guard let at = sendPointer(.move, at: point, clamped: false) else { UnsentInput.note(.offPicture); return }\n", "        guard let at = sendPointer(.move, at: point, clamped: false) else { return }\n"),
     # Those with no way out of their own
     ("the app that came too late, not counted", C, "            if !came { LostInputs.count(.forwardLate, from: device) }\n", ""),
+    ("the app that never answered, not counted", C, "                LostInputs.count(.forwardLate, from: device)\n                self.releaseHeldInput()\n                return\n", "                self.releaseHeldInput()\n                return\n"),
     ("no session, not said", D + "StreamClient.swift", "        link.onUnsent = { kind in if [8, 28, 45, 57].contains(kind) { UnsentInput.note(.noSession) } }\n", ""),
     ("a touch taken back, not counted", T, "        if !down.isEmpty { lose(.touchTakenBack, owner) }\n", ""),
     # The names

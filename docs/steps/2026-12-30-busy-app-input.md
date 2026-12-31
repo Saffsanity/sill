@@ -36,3 +36,16 @@ another window's thumbnail at once. The other window opens without the second's 
 
 When this meets #867 (a window manager's tug): one line conflicts, the raise in `select`'s regular path. It becomes
 `if comeForward || letGo, !shuttingDown, acts {` with this branch's body.
+
+## Its first whole run (2026-12-30, evening)
+
+app-forward 23 of 23 and full-screen-windows 142 of 142 mutants caught, the Mac builds. Three things beside:
+
+- lost-input, "the app that came too late, not counted", was caught by nothing. This branch counts `forwardLate` at a second
+  place (the app that let the question run out its time), and the scan asked only that each case be said somewhere, so taking
+  the older place away left it said. The scan now knows the cases said at several places and asks for each (`PLACES`); a mutant
+  for the new place too. Both caught.
+- lost-input, "the touchscreen not ready, silent": main's own hole, mended in #895. Until that is in main, lost-input's mutants
+  end here with 18 of 19 of the compiled ones.
+- stage-release's mutants did not build: main's list, the two lines #853 mends. The same two here, letter for letter (#869
+  carries them too). 73 of 73.
