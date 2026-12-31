@@ -4048,8 +4048,10 @@ struct WindowLights: View {
                 Text(label)
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(Palette.barLabel)
+                    .minimumScaleFactor(0.8)      // "Salir de pantalla completa" whole
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
+                    .padding(.horizontal, -6)     // 72 pt: フルスクリーン is 70 on one line
             }
             .frame(width: 60)
         }
