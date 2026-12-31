@@ -8,3 +8,6 @@ When it fails on your branch: you added a `return`, `continue` or `break` to a f
 device's go nowhere there? Then give it a case in `LostInput` (`UnsentInput` on the device), count it, and add its row to the table.
 Is nothing lost? Then its line goes into `passes.txt`, with why. `python3 -I scan.py ROOT --list` prints every way out as the scan
 reads it. It cannot see a drop with no way out of its own (an `if` without its `else`).
+
+A case the host says at more than one place (`PLACES` in scan.py: `forwardLate`, twice since 2026-12-30) is said at each of them:
+with two places, taking one away left the case "said somewhere", and nothing failed.

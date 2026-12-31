@@ -435,7 +435,7 @@ check(stageSource.contains("guard StageRelease.atRest(last: last, now: now, gone
 if let read = stageSource.range(of: "        let displays = WindowSizer.displaysNow(), gone = d.displayID\n"), let going = stageSource.range(of: "destroyDisplay(note: left") {
     check(read.upperBound <= going.lowerBound, "the displays are read just before Sill's goes")
 } else { check(false, "the displays are not read as Sill's goes") }
-check(coordinator.contains("                if covered, WindowSizer.raise(element) { Stats.shared.bump(\"win.raised\") }\n            } else if"),
+check(coordinator.contains("let steps: [AppForward.Do] = (needsFocus ? [.key] : []) + (covered ? [.raise] : [])\n        let element = staged ? stage.placement?.element : nil"),
       "a cover on the stage is lifted over, as on a real screen")
 
 print(failed == 0 ? "stage-release: \(passed) checks passed (the model: \(cases) commit times each way; the old order lost \(oldOrderLost); \(desks) desks, bare points lost \(bareLost) of \(bareMain))"

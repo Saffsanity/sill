@@ -248,16 +248,16 @@ final class WindowSizer {
         }
     }
 
-    /// Close, minimize or toggle full screen on a window, as its own traffic lights would. On the
-    /// main actor, so every element here has a timeout.
-    static func perform(_ action: WindowCommand.Action, element: AXUIElement) -> CommandOutcome {
+    /// Close, minimize or toggle full screen on a window, as its own traffic lights would, from any
+    /// thread. Every element here has a timeout: a device waits for the answer.
+    nonisolated static func perform(_ action: WindowCommand.Action, element: AXUIElement) -> CommandOutcome {
         switch action {
         case .close:
             var button: CFTypeRef?
             guard AXUIElementCopyAttributeValue(element, kAXCloseButtonAttribute as CFString, &button) == .success,
                   let button, CFGetTypeID(button) == AXUIElementGetTypeID() else { return .refused }
             // The button is a new element, on the system's default timeout: an app whose close runs a
-            // modal alert would hold the main actor that long.
+            // modal alert would hold the caller that long.
             let press = button as! AXUIElement
             AXUIElementSetMessagingTimeout(press, 1.0)
             return CommandOutcome(AXUIElementPerformAction(press, kAXPressAction as CFString))
@@ -269,12 +269,19 @@ final class WindowSizer {
         }
     }
 
-    /// `perform` for a window known only by its ScreenCaptureKit description.
-    func perform(_ action: WindowCommand.Action, on window: SCWindow) -> CommandOutcome {
-        guard AXIsProcessTrusted(), let pid = window.owningApplication?.processID else { return .refused }
-        guard let app = AppElement.of(pid, timeout: 1.0) else { return .refused }
-        guard let ax = Self.axWindow(matching: window, in: app) else { return .refused }
-        return Self.perform(action, element: ax)
+    /// A window as its ScreenCaptureKit description has it, for a question to its app from any thread.
+    struct Known {
+        let pid: pid_t, id: CGWindowID, title: String, frame: CGRect
+        init?(_ w: SCWindow) {
+            guard let pid = w.owningApplication?.processID else { return nil }
+            (self.pid, id, title, frame) = (pid, w.windowID, w.title ?? "", w.frame)
+        }
+    }
+
+    /// `perform` for a window known only by that.
+    nonisolated static func perform(_ action: WindowCommand.Action, on window: Known) -> CommandOutcome {
+        guard let ax = element(for: window) else { return .refused }
+        return perform(action, element: ax)
     }
 
     /// Whether the window is in a full-screen Space (the AXFullScreen attribute AppKit windows expose).
@@ -302,10 +309,12 @@ final class WindowSizer {
     /// The AX element of a window known only by its ScreenCaptureKit description, for `raise` and
     /// `makeKey`. Matched once for both: each match (see `axWindow`) is synchronous IPC into the
     /// app, a second when it hangs. Nil if Accessibility is off or no window matches.
-    func element(for window: SCWindow) -> AXUIElement? {
-        guard AXIsProcessTrusted(), let pid = window.owningApplication?.processID else { return nil }
-        guard let app = AppElement.of(pid, timeout: 1.0) else { return nil }
-        return Self.axWindow(matching: window, in: app)
+    func element(for window: SCWindow) -> AXUIElement? { Known(window).flatMap { Self.element(for: $0) } }
+
+    /// The same from any thread.
+    nonisolated static func element(for window: Known) -> AXUIElement? {
+        guard AXIsProcessTrusted(), let app = AppElement.of(window.pid, timeout: 1.0) else { return nil }
+        return axWindow(titled: window.title, id: window.id, frame: window.frame, in: app)
     }
 
     /// The Accessibility element of a window minimized to the Dock: among its app's minimized windows (Accessibility lists

@@ -19,7 +19,7 @@ S, D = "Sources/SillHost/", "iOSClient/"
 PATHS = {
     S + "StreamServer.swift": ["private func receiveLoop("],
     S + "StreamCoordinator.swift": [
-        "private func handle(", "private func dictatedBreak(", "private func refusedWhileLocked(", "for item in dropped {",
+        "private func handle(", "private func dictatedBreak(", "private func refusedWhileLocked(", "for item in dropped {", "private func bringForward(_ steps: ",
         "private func deliver(_ event: InputEvent", "private func deliver(pen: PenInput", "private func releaseHeldInput(",
         "private func raiseIfInteracting(", "private func queueGesture(", "private func performGesture(", "private func tookTouches(",
         "private func handleUnlock("],
@@ -184,6 +184,10 @@ unsent = re.findall(r'(?m)^    case (\w+) = "', read(D + "UnsentInput.swift"))
 uses = lambda t: set(re.findall(r"\.(\w+)", " ".join(re.findall(r"(?:LostInputs\.count|UnsentInput\.note|\blose)\(([^\n]*)", t))))
 idle = [c for c in lost if c not in uses(host)] + [c for c in unsent if c not in uses(device)]
 rule(lost and unsent and not idle, f"each of LostInput's {len(lost)} and UnsentInput's {len(unsent)} cases is said somewhere", ", ".join(idle))
+# A case the host says at more than one place is said at each of them: with two, taking one away left it "said somewhere".
+PLACES = {"forwardLate": 2}     # the app that let the question run out its time, and the one that never came to the front
+short = [f"{c} at {n}, not {want}" for c, want in PLACES.items() if (n := len(re.findall(r"(?:LostInputs\.count|\blose)\(\.%s\b" % c, host))) != want]
+rule(not short, f"a case said at several places is said at each ({', '.join(f'{c}: {n}' for c, n in PLACES.items())})", ", ".join(short))
 release = re.sub(r"(?s)#if DEBUG\n.*?#endif", "", read(D + "UnsentInput.swift"))
 rule("print(" not in release and "said" not in masked(release), "a Release build of the app says nothing and keeps nothing (UnsentInput)")
 doc = read("docs/BUILD-AND-RUN.md")

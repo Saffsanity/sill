@@ -101,7 +101,7 @@ M = [
     ("N4 an ordinary window never staged", P, "return stages ? .stage : .window", "return .window"),
     ("N5 every window staged", P, "return stages ? .stage : .window", "return .stage"),
     ("N6 asked nowhere", H, "let way = FullScreenPick.way(fullScreen: catalog.fullScreen[id] != nil, onSills: onSills,\n                                         stages: ", "let way: FullScreenPick.Way = !("),
-    ("N7 taken out of full screen", H, "                if virtualDisplay { await stage.releaseHome() }\n                if comeForward, !shuttingDown, lockAllowed.actsOnWindows { activateAndRaise(window: w) }\n", "                if virtualDisplay { await stage.leaveFullScreenIfNeeded() }\n                if comeForward, !shuttingDown, lockAllowed.actsOnWindows { activateAndRaise(window: w) }\n"),
+    ("N7 taken out of full screen", H, "                if virtualDisplay { await stage.releaseHome() }\n                if comeForward, !shuttingDown, lockAllowed.actsOnWindows { _ = await activateAndRaise(window: w) }\n", "                if virtualDisplay { await stage.leaveFullScreenIfNeeded() }\n                if comeForward, !shuttingDown, lockAllowed.actsOnWindows { _ = await activateAndRaise(window: w) }\n"),
     ("N8 sized by a viewport", H, "        if asItIs != nil { return }\n", ""),
     ("N9 the lights by the list alone (#457)", H, "        if found == nil { found = await catalog.resolveWindow(id: cmd.id) }\n", ""),
     ("N10 the Desktop first for a tapped thumbnail", H, "if let id = listed, catalog.fullScreen[id] != nil {", "if let id = listed, stage.fullScreen {"),
