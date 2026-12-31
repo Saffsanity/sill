@@ -63,6 +63,7 @@ struct RecordingNoteView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .font(.footnote)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)     // as the clipboard's and the files' chips
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
         .background(Capsule(style: .continuous).fill(Palette.bar))
