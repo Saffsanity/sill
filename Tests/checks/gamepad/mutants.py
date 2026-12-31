@@ -387,6 +387,9 @@ MUTANTS += [(K, *m) for m in [
     ("no trackpad beside the middle", "        return stride(from: middle - 48, through: middle + 48, by: 4).reduce(nil)", "        return stride(from: middle, through: middle, by: 4).reduce(nil)"),
     ("the first trackpad that fits kept", "+ lean * h) / 2 } ?? 0", "+ lean * h) / 2 + 999 } ?? 0"),
     ("the trackpad never widened", "        for _ in 0..<10 {", "        for _ in 0..<0 {"),
+    # Costs alone: the same pad, found with many times the work (a hundred times the controls to keep away from: about fifteen times
+    # the instructions). Only the limit on the search's work can tell, by instructions or, where none are counted, by milliseconds.
+    ("every control kept away from a hundred times over", "let stops = controls.map { c -> Stop in", "let stops = (0..<100).flatMap { _ in controls }.map { c -> Stop in"),
     ("a trackpad given up at its top", "                var foot = open.isEmpty ? top : min(lowest, top + highest)", "                var foot = open.count < 2 ? top : min(lowest, top + highest)"),
     ("a tab's ends forgotten", "CGPoint(x: f.minX + half, y: f.midY), to: CGPoint(x: f.maxX - half, y: f.midY), reach: reach)", "CGPoint(x: f.midX, y: f.midY), to: CGPoint(x: f.midX, y: f.midY), reach: reach)"),
     ("the corners bulge inward", "clockwise: !outward)", "clockwise: outward)"),
