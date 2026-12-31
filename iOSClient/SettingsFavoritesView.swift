@@ -755,8 +755,12 @@ enum KeyboardEdge {
     /// Its top edge in the window it is over, from its frame's coming change; nil, none on the screen, or one that floats
     /// (SettingsFavorites.keyboardTop).
     @MainActor static func top(_ note: Notification) -> CGFloat? {
-        guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
-              let window = UIApplication.shared.connectedScenes.flatMap({ ($0 as? UIWindowScene)?.windows ?? [] }).first(where: \.isKeyWindow) else { return nil }
+        (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect).flatMap(top(of:))
+    }
+
+    /// The same of a frame on the screen.
+    @MainActor static func top(of frame: CGRect) -> CGFloat? {
+        guard let window = UIApplication.shared.connectedScenes.flatMap({ ($0 as? UIWindowScene)?.windows ?? [] }).first(where: \.isKeyWindow) else { return nil }
         let here = window.convert(frame, from: window.screen.coordinateSpace)
         return SettingsFavorites.keyboardTop(here, in: window.bounds)
     }

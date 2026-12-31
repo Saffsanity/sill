@@ -271,7 +271,10 @@ struct PortraitStreamScreen: View {
         // know) the Keyboard toggle on the picture's corner (#215).
         let standIn = keyboardStandIn(size, origin: origin, split: split)
         let crease = creasePlace(size, split: split)
+        let underBar = split.controls + metrics.padTop + metrics.barHeight + 8
         let overBend = OwnField.listOverBend(keys: laptopKeyboard, field: ownFields.situation)
+        let overPicture = overBend
+            || listGoesUp(from: underBar, to: size.height - metrics.padBottom, above: half - 4 * DuoPosture.paneInset, origin: origin)
         // What the picture's input view carries of the key row's modifiers: nothing while no key row is on
         // screen to show them (full screen; the toggle, or nothing yet, in the row's place), #268.
         let keys = ModifierLock.keyRowOnScreen(upright: true, controlsHidden: hidden, rowDisplaced: standIn.map { $0.row == nil } ?? false)
@@ -356,9 +359,10 @@ struct PortraitStreamScreen: View {
                     .padding(.leading, 22)
                     // Hangs from just under the window bar, so the button that opened it stays visible. From the strip in the
                     // crease it opens over the bend, where iOS's keyboard, asked for at its search box, covers none of it; and so it
-                    // does wherever Laptop Keyboard's keys are up or its search box has the cursor, which would lie under them.
-                    .padding(.top, overBend ? 2 * DuoPosture.paneInset : split.controls + metrics.padTop + metrics.barHeight + 8)
-                    .padding(.bottom, overBend ? size.height - split.picture + 2 * DuoPosture.paneInset : metrics.padBottom)
+                    // does wherever Laptop Keyboard's keys are up or its search box has the cursor, which would lie under them,
+                    // and wherever iOS's keyboard leaves it less room under the bar than over the picture.
+                    .padding(.top, overPicture ? 2 * DuoPosture.paneInset : underBar)
+                    .padding(.bottom, overPicture ? size.height - split.picture + 2 * DuoPosture.paneInset : metrics.padBottom)
                     .transition(.opacity.lettingGo)
             }
         }
@@ -724,7 +728,7 @@ struct PortraitStreamScreen: View {
         let lift = PhoneKeyboardLift(layout, glass: hidden || preview ? nil : phoneGlass(origin: origin),
                                      tuck: hideThumbnailsWhileTyping)
         let span = lift.layout.trackpadSpan(video: client.videoSize)
-        return phoneStack(layout, lift: lift, span: span)
+        return phoneStack(layout, lift: lift, span: span, origin: origin)
             // The rows go up and come back with the keyboard (its own animation carries the frame's reports;
             // this one too a change that `keyboardShown` makes a moment after it).
             .animation(.easeOut(duration: 0.25), value: [lift.lift, lift.tucked ? 1 : 0])
@@ -757,7 +761,22 @@ struct PortraitStreamScreen: View {
         return frame.minY - origin.y
     }
 
-    private func phoneStack(_ layout: PhonePortraitLayout, lift: PhoneKeyboardLift, span: CGFloat) -> some View {
+    /// Whether the Apps list, hanging from `top` to `foot` in this screen, opens over the picture instead: a keyboard up, its
+    /// own search field's or the person's, covers its foot and leaves it less room than there is `above`.
+    private func listGoesUp(from top: CGFloat, to foot: CGFloat, above: CGFloat, origin: CGPoint) -> Bool {
+        guard let glass = keyboardFrame.frame.flatMap(KeyboardEdge.top(of:)).map({ $0 - origin.y }), glass < foot else { return false }
+        return above > glass - top
+    }
+
+    /// The Apps list on a phone: where the lift has it, or while a keyboard covers that, above row 1 as Larger Picture has it.
+    private func listPlace(_ lift: PhoneKeyboardLift, origin: CGPoint) -> CGRect {
+        let under = lift.drawer
+        let over = CGRect(x: under.minX, y: PhonePortraitLayout.margin, width: min(under.width, lift.room.maxX - under.minX),
+                          height: max(0, lift.row1.minY - PhonePortraitLayout.panelGap - PhonePortraitLayout.margin))
+        return listGoesUp(from: under.minY, to: under.maxY, above: over.height, origin: origin) ? over : under
+    }
+
+    private func phoneStack(_ layout: PhonePortraitLayout, lift: PhoneKeyboardLift, span: CGFloat, origin: CGPoint) -> some View {
         let larger = layout.largerPicture
         // In reading order, which is also top to bottom: the picture, row 1, the strip (none with
         // Larger Picture), the key row, the trackpad. Full screen: the picture alone, at the room; the rows keep
@@ -822,7 +841,7 @@ struct PortraitStreamScreen: View {
                 }
                 drawer
                     .modifier(AfterRow1(active: larger))
-                    .placed(lift.drawer, in: layout.size)
+                    .placed(listPlace(lift, origin: origin), in: layout.size)
                     .transition(.opacity.lettingGo)
             }
         }
@@ -1049,7 +1068,10 @@ struct PortraitStreamScreen: View {
     /// The touch controller shows (StreamClient.touchPadShown, or the harness's `-SillTouchPad 1`).
     private var touchPadOn: Bool { TouchPadDebug.shows(client.touchPadShown) }
 
-    private var drawer: some View { AppDrawer(client: client, drawerOpen: $drawerOpen, searchPending: $drawerSearchPending) }
+    private var drawer: some View {
+        AppDrawer(client: client, drawerOpen: $drawerOpen, searchPending: $drawerSearchPending)
+            .geometryGroup()     // its rows go with its box as the keyboard moves it (`listGoesUp`)
+    }
 
     /// The drawer's dim: a tap on it closes the drawer instead of clicking the Mac.
     private var dim: some View {
