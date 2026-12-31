@@ -27,3 +27,14 @@ time, which is the instrument for it.
 Checks: `capture-restart` (a refusal through a device's own asks, tries and picks; where the three programs read it, as text), `away-copy`
 (when the line shows, its words), `compatibility` (said only while so, kept, skipped by an older device), `wire-registry`; the gate
 `Scripts/capture-check/live.py OUT refused` on a synthetic host. Photos: `Scripts/harness-photos/recording-off.cases` (not taken).
+
+## Its first whole run: three mutants nothing caught, and a test that scripted one refusal too few (2026-12-30, evening)
+
+- capture-restart's new rules read StreamCoordinator.swift from the tree, while the wiring above them reads it by
+  `SILL_CHECK_COORDINATOR`, which is how a mutant of the coordinator reaches the check. So three mutants of the new wiring (a
+  pick macOS refuses not looked at, the devices never told, a stop's refusal not said) changed a copy nobody read. The new
+  rules read it by the same path now: 315 ok, the twelve O mutants caught.
+- `live.py refused`: 10 of 11 verdicts. The one that failed ("still so after the ask macOS refused") was the script's: a start
+  that fails is tried once more by the host ("Trying once more."), and the script refused one start and let the next run, so
+  the retry started the capture 3 ms after the refusal and the Mac rightly took the word back. On a real Mac the retry is
+  refused as well. The script refuses both now. Not run again here: it needs the built host; the board's job runs it.

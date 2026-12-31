@@ -793,7 +793,8 @@ check(!R.recordingOff(refused: false, allowed: true, streams: false), "allowed a
 check(!R.recordingOff(refused: false, allowed: false, streams: true) && !R.recordingOff(refused: true, allowed: true, streams: true), "something streams: on, whatever macOS answers")
 // Where the host, Sill for Mac and the device read it, as text.
 func text(_ path: String) -> String { (try? String(contentsOfFile: path, encoding: .utf8)) ?? "" }
-let host = text("Sources/SillHost/StreamCoordinator.swift")
+// The coordinator by the same path as the wiring above, so that a mutant of it is the one read.
+let host = text(ProcessInfo.processInfo.environment["SILL_CHECK_COORDINATOR"] ?? "Sources/SillHost/StreamCoordinator.swift")
 check(host.contains("restoreFits(keeping: nil); captureDidNotStart(source) }\n"), "a switch that ended with nothing streaming looks at why")
 check(host.contains("captureRestart.startFailed(CaptureRestart.cause(domain: e.domain, code: e.code))"), "…by the capture's own error")
 check(host.contains("            await select(.none, why: .captureStopped)\n            showCaptureNote() "), "…and so does a stop, once nothing streams")

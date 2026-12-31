@@ -176,7 +176,7 @@ def case_person(out):
 def case_refused(out):
     """−3801 (macOS withdraws Screen Recording, #505): the device is told so once nothing streams, and still after an ask of its
     own that macOS refuses the same way; a capture that starts takes it back."""
-    host, client = run_case(out, "refused", "3:-3801,start:-3801,ok", 12, client_extra=("--pick=desktop@5", "--pick=desktop@8"))
+    host, client = run_case(out, "refused", "3:-3801,start:-3801,start:-3801,ok", 12, client_extra=("--pick=desktop@5", "--pick=desktop@8"))
     stop = host.first(STOPPED)
     said = [(client.t0 + float(t), "screenRecordingOff" in rest) for t, rest in re.findall(r"^  settings at ([\d.]+)s (.*)$", client.out, re.M)]
     verdict(stop is not None and bool(said) and not any(off for t, off in said if t < stop - SKEW), f"refused: nothing said while the picture came (stopped at {stop})")
