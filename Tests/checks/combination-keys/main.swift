@@ -198,6 +198,11 @@ eq(pressed(RowTyping.events(for: "Б", row: cmd, language: "ru-RU")!, "US"), "no
 eq(RowTyping.events(for: "с", row: cmd, language: "bg-BG"), [.combination(character: "с", modifiers: cmd.rawValue)], "a Bulgarian keyboard has с on another key: by itself")
 eq(RowTyping.events(for: "с", row: cmd), [.combination(character: "с", modifiers: cmd.rawValue)], "a keyboard iOS does not name")
 for one in ["ї", "ა", "ह", "ำ", "٣"] { check(RowTyping.events(for: one, row: cmd, language: "xx") != nil, "never typed over what is selected: \(one)") }
+// Shift alone makes no shortcut of a letter that goes by itself either (a keyboard iOS does not name, a Bulgarian one): it is
+// text, for the capital to be made of it (`Capitals`). One that is in the table is refused by KeyChord.combination as well, so
+// the cases below could not tell.
+check(RowTyping.events(for: "ψ", row: shift) == nil && RowTyping.events(for: "с", row: shift, language: "bg-BG") == nil,
+      "Shift alone and a letter that goes by itself: text, never a shortcut")
 eq(KeyChord.usPress("б", with: cmd), [], "an older Mac is sent nothing for one")
 eq(KeyChord.usPress("c", with: cmd), KeyChord.press(0x06, with: cmd), "and ⌘C for the one that is C's")
 // As text, as ever: Shift alone, nothing latched, a word, an accent, an emoji, what an input method writes.
