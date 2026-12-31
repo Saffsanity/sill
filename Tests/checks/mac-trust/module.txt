@@ -11,3 +11,4 @@ iOSClient/FilesCopy+Device.swift
 iOSClient/SillDocuments.swift
 iOSClient/CameraPolicy.swift
 iOSClient/UnlockPolicy.swift
+alone: sessions over loopback, each word waited for

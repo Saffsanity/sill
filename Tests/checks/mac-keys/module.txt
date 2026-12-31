@@ -18,3 +18,4 @@ Sources/SillHost/MacKeyPolicy.swift
 Sources/SillHost/MacPanel.swift
 Sources/SillHost/MenuFormat.swift
 iOSClient/MacKeyLink.swift
+alone: commands ended at their time, and the main actor never held

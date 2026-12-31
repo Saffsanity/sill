@@ -7,3 +7,4 @@ iOSClient/FullRateAnimation.swift
 iOSClient/FramePace.swift
 iOSClient/FrameCushion.swift
 iOSClient/CameraCorner.swift
+alone: a run loop's looks, a hundred a second

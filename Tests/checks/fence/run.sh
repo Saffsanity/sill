@@ -15,6 +15,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../common.sh"
 if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py"; exit; fi
 swiftc -O -wmo iOSClient/SessionLink.swift iOSClient/MacTrust.swift Sources/StreamProtocol/*.swift "$here/main.swift" -o "$out/check"
+alone   # sessions over loopback, against the clock
 modes=(microphone ok nofence timeout oldcloses hold holdclosed unhold adoptfence twofences twomoves holdfence holdadopt newsession newsessionhold count remotehome remotedead camera)
 if [ $# -gt 0 ]; then modes=("$@"); fi
 failed=()

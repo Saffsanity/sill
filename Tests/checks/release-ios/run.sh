@@ -14,6 +14,7 @@
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../common.sh"
 if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py"; exit; fi
+alone   # calls stopped at limits of two seconds
 script="$root/Scripts/release-ios.sh"
 nightly="$root/.github/workflows/nightly.yml"
 testflight="$root/.github/workflows/testflight.yml"

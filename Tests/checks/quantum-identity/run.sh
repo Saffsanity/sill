@@ -8,4 +8,5 @@ source "$here/../common.sh"
 if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py" "$root"; exit; fi
 rm -f "$out/check"
 "$here/build.sh" "$root" "$out/check"
+alone   # sessions over loopback
 "$out/check"

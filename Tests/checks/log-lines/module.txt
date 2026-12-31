@@ -9,3 +9,4 @@ Sources/SillHost/CaptureAsks.swift
 Sources/SillHost/TextFocusPolicy.swift
 Sources/SillHost/TextPlacePolicy.swift
 Sources/SillHost/TextFocusWhy.swift
+alone: a line said a second later by itself

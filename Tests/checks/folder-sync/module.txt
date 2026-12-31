@@ -3,3 +3,4 @@
 flags: -package-name sill
 Sources/StreamProtocol/*.swift
 Sources/SillHost/FileStore.swift
+alone: two plans timed against each other

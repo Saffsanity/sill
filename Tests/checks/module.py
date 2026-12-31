@@ -1,6 +1,6 @@
 """Builds and runs a check that compiles the app's files as one module, their `import StreamProtocol`,
 `import SillHostCore` and `import SillAudio` lines dropped, with the check's own main.swift: the files its `module.txt` lists (paths from the
-repository's root, globs allowed; a line `flags: …` adds swiftc flags). Home pairing's checks
+repository's root, globs allowed; a line `flags: …` adds swiftc flags, a line `alone: WHY` has the check run by itself: `alone` below). Home pairing's checks
 (door-policy, cable-link, ask-limits, home-records, home-device, home-txt, home-model) came with this
 from the branch's own scratch folder (docs/home-pairing-plan.md, Results), where it was `lib.py`.
 
@@ -39,6 +39,8 @@ def module(check):
             continue
         if line.startswith("flags:"):
             flags += line[len("flags:"):].split()
+        elif line.startswith("alone:"):
+            continue
         else:
             files.append(line)
     return files, flags
@@ -74,14 +76,35 @@ def build(check, root, exe, overrides=None):
         return r.returncode == 0, r.stdout + r.stderr
 
 
+def alone(check):
+    """common.sh's `alone`, for a check whose module.txt says `alone: WHY` (it waits on real time, or answers on loopback):
+    under run-all.sh --jobs it waits here, compiled, until nothing else runs; anywhere else, nothing."""
+    turn = os.environ.pop("SILL_CHECK_TURN", None)
+    if not turn or not any(l.startswith("alone:") for l in open(os.path.join(HERE, check, "module.txt"))):
+        return
+    fifo = os.open(turn, os.O_RDWR)     # held open from before the question, so the answer is never lost
+    with open(os.path.join(os.path.dirname(turn), "events"), "a") as events:
+        events.write(f"waits {os.path.basename(turn)}\n")
+    os.read(fifo, 1)
+    os.close(fifo)
+
+
 def remove_tree(path):
-    """`path` and everything in it, whatever a check left read-only; never follows a link out of it."""
-    def retry(func, p, _exc):
+    """`path` and everything in it, whatever a check left read-only or closed to everybody; never follows a link out of it."""
+    tried = set()
+    def retry(_func, p, _exc):
+        # What failed may be the removing, or the opening of a folder nobody may open (a fault in device-files leaves one):
+        # after the modes are mended the same answer serves both, once for each path.
+        if p in tried:
+            return
+        tried.add(p)
         try:
             os.chmod(os.path.dirname(p), stat.S_IRWXU)
             if not os.path.islink(p) and os.path.isdir(p):
                 os.chmod(p, stat.S_IRWXU)
-            func(p)
+                shutil.rmtree(p, onerror=retry)
+            else:
+                os.unlink(p)
         except OSError:
             pass
     if os.path.lexists(path):
@@ -163,6 +186,7 @@ if __name__ == "__main__":
     if not ok:
         print(log)
         sys.exit(2)
+    alone(check)
     code, out = run(exe, check, root)
     print(out, end="")
     sys.exit(code)

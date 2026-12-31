@@ -8,4 +8,5 @@ here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../common.sh"
 if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py"; exit; fi
 swiftc -O iOSClient/MessageReader.swift Sources/StreamProtocol/StreamMessage.swift "$here/main.swift" -o "$out/check"
+alone   # messages over loopback, against the clock
 "$out/check" "$@"

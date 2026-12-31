@@ -10,4 +10,5 @@ source "$here/../common.sh"
 if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py" "${@:2}"; exit; fi
 rm -f "$out/check"
 swiftc -O Sources/SillHost/CaptureRestart.swift Sources/SillHost/AnswerWithin.swift Sources/SillHost/CaptureStart.swift "$here/main.swift" -o "$out/check"
+alone   # waits of a few tenths of a second, given up in time
 "$out/check"

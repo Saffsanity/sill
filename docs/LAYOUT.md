@@ -3070,7 +3070,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   cancels its older commit's run, waiting or going, and nothing cancels a run of main
   (`repo-rules` holds both); five Macs side by side since 2026-12-28 (`check-shards`): `mac` (`swift build -c release`,
   the app bundle, and the CLI's paths that exit before the host starts: `--internet` alone, exit 2;
-  `--print-reachability`), `checks` (three, `Tests/checks/run-all.sh --shard I/3`) and `ios` (the iOS app
+  `--print-reachability`), `checks` (three, `Tests/checks/run-all.sh --jobs 3 --shard I/3`) and `ios` (the iOS app
   for the generic simulator, Debug and Release, arm64, `CODE_SIGNING_ALLOWED=NO`; with Xcode 27.1, its beta while
   the image has no 27.1 release), then `build`, "Build and check", green only when all of them passed; by hand
   with "mutants", each check's mutants in a job of its own (up to 120 minutes), the checks read
@@ -3138,7 +3138,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   signal), and at the next run any such folder whose process is gone; a check that writes files writes
   only there (file-store, file-hub, device-files). `list.sh` prints every check with what it checks (no table is kept by hand); `run-all.sh
   [--mutants] [-v] [name…]` runs them and exits with the number that failed (a folder whose `run.sh`
-  is not executable fails), `--shard I/N` a part of them (`shards.py`, by the times in `shard-seconds.tsv`: a new check needs no line there); `common.sh` is sourced by each `run.sh`; `mutants_once.py` (every `--mutants` run goes
+  is not executable fails), `--shard I/N` a part of them (`shards.py`, by the times in `shard-seconds.tsv`: a new check needs no line there), `--jobs N` N at a time, those that say `alone` by themselves at the end; `common.sh` is sourced by each `run.sh`; `mutants_once.py` (every `--mutants` run goes
   through it) compiles the mutants that can be a switch in one build, chosen by `SILL_CHECK_MUTANT` as it starts, and
   leaves the others and every verdict to the check's own `mutants.py`, `swift_bodies.py` finds the places in Swift source
   that can hold a switch, and `mutants-once` checks both, with a toy check run both ways; `mutant-checks.py` gives CI the

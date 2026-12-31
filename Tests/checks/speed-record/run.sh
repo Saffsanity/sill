@@ -7,4 +7,5 @@ here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../common.sh"
 if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py" "$root"; exit; fi
 python3 "$here/check.py" "$root/Scripts/speed-record"
+alone   # a stand-in host on loopback, a second at a time
 python3 "$here/whole.py" "$root" "$out"

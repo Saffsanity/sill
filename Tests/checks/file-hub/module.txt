@@ -7,3 +7,4 @@ Sources/SillHost/FileStore.swift
 Sources/SillHost/LockPolicy.swift
 Sources/SillHost/RefusalSummary.swift
 Sources/SillHost/Stats.swift
+alone: the hub's own spacings, slept through

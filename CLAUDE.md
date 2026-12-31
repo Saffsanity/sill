@@ -65,7 +65,7 @@ What every piece of work runs:
 
 ```
 swift build -c release                  # the Mac side
-Tests/checks/run-all.sh                 # every pure check, as CI runs them (~5 min; or name some)
+Tests/checks/run-all.sh                 # every pure check, as CI runs them (over an hour; or name some)
 Scripts/steps.sh new | list | find 349  # this branch's step file, the newest, a pull request's
 ```
 

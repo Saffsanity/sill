@@ -7,4 +7,5 @@
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../common.sh"
 if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py" "$root"; exit; fi
+# Beside others: its clock only stops a run that never ends, after 60 s.
 python3 "$here/../module.py" "$name" "$root" "$out/check"

@@ -6,3 +6,4 @@ Sources/StreamProtocol/*.swift
 iOSClient/CameraCorner.swift
 iOSClient/CameraIsland.swift
 Sources/SillHost/MacBatteryWatch.swift
+alone: the battery's watch is given 0.6 s to say its eight steps

@@ -5,3 +5,4 @@ Sources/SillHost/ReopenCount.swift
 Sources/SillHost/CrashReopenPolicy.swift
 Sources/SillHost/CrashCatch.swift
 Sources/SillHost/CrashReopen.swift
+alone: processes that crash, and how long each end is waited for

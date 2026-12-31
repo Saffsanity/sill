@@ -19,6 +19,7 @@ this file kept until 2026-11-12, with its counts and their history, is in `HISTO
 Tests/checks/run-all.sh                   # every check, over an hour since late 2026
 Tests/checks/run-all.sh policy fence      # only these
 Tests/checks/run-all.sh --shard 1/3       # the first of three parts that take about as long, as CI runs them
+Tests/checks/run-all.sh --jobs 4          # four at a time instead of one; one while a device is connected to this Mac's Sill
 Tests/checks/policy/run.sh                # one check, with its whole output
 Tests/checks/run-all.sh --mutants         # also the mutants: well over an hour
 Tests/checks/list.sh                      # every check and what it checks, from its README.md
@@ -28,7 +29,16 @@ Tests/checks/list.sh                      # every check and what it checks, from
 exit status is the number of checks that failed. Binaries, data and logs go to
 `.build/checks/<name>/`. A check prints `ok` or `FAIL` per case and exits non-zero on any failure.
 
-CI runs the checks on three Macs side by side, a part each. `shards.py` splits them by how long each took
+After each check stands how long it compiled and how long the rest of it took; `.build/checks/times.tsv` has all of them, with
+the processor's seconds.
+
+**Side by side.** `--jobs N` runs N checks at once, the longest first; what each says, the summary and its order are those of
+a run one by one. A check that sleeps, reads a clock or answers on loopback would judge a busy machine, so it says `alone`:
+a line `alone   # why` in its `run.sh` once it has compiled, or `alone: why` in its `module.txt`. It compiles beside the others
+and then waits for its turn; those run by themselves, one after another, when all else is done. `check-shards` fails a check
+that has a clock and does not say it (or `# Beside others: why` in its `run.sh`, where the clock judges nothing).
+
+CI runs the checks on three Macs side by side, a part each, three checks at a time on each. `shards.py` splits them by how long each took
 on GitHub's Mac (`shard-seconds.tsv`, which `shards.py --from-log` writes from a run's logs, never a hand):
 the same split each time, and refused when a check is in no part or in two. A new check goes to the lightest part by
 itself, and nothing has to be measured or edited for it. When the parts no longer end together, measure
@@ -113,7 +123,7 @@ hands it to `run_mutants`. CI's
 mutants matrix finds it by itself: `mutant-checks.py` lists every folder with a `mutants.py`, and
 the run fails before any mutant starts if that list leaves one out. `run-all.sh` picks up every
 folder with a `run.sh`, and fails a check whose `run.sh` is not executable (`chmod +x`; git keeps
-the bit) rather than skip it. Only pure files: nothing that needs a permission, a device or the
+the bit) rather than skip it. One that waits on real time or answers on loopback says `alone` (Side by side, above). Only pure files: nothing that needs a permission, a device or the
 network, and never anything that links VideoToolbox.
 
 ## Checks that belong to open branches
