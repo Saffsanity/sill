@@ -88,14 +88,14 @@ M = [
 ]
 P, O, E, H = "iOSClient/PortraitStreamScreen.swift", "iOSClient/KeyRowOwn.swift", "iOSClient/KeyRowEditor.swift", "iOSClient/HostSettingsPanel.swift"
 R = [
-    ("a key held as the row is covered", P, "if now { heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions(); stopOwn() } }", "if now { heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions() } }"),
+    ("a key held as the row is covered", P, "if now { releaseCaps(); stopHolds(); stopFunctions(); stopOwn() } }", "if now { releaseCaps(); stopHolds(); stopFunctions() } }"),
     ("Sill's Own kept as a layout", E, "guard preset.id != KeyRowPreset.own else { return change(to: nil) }\n", ""),
     ("Sound Key turns Sill's own row alone", H, "Toggle(isOn: rowSwitch($soundKey, KeyRowKeys.soundKey))", "Toggle(isOn: $soundKey)"),
     ("the row draws what this Mac cannot do", O, "hidden: here.hides)", "hidden: { _ in false })"),
     ("the row by what the Mac said once", O, "macDoes: KeyRowMac.does(mac.offered))", "macDoes: KeyRowMac.does(MacKey.allCases.map(\\.rawValue)))"),
     ("a tap on Sleep sleeps", O, "if key == .sleep { sleepActivated(entry.id) } else { pressMac(key, entry) }", "pressMac(key, entry)"),
     ("a key pressed twice asks twice", O, "        guard !macAsked.contains(entry.id) else { return }\n", ""),
-    ("a held key as the Mac's keys go", P, "if own != nil { heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions(); stopOwn() } }", "if own != nil { stopHolds() } }"),
+    ("a held key as the Mac's keys go", P, "if own != nil { releaseCaps(); stopHolds(); stopFunctions(); stopOwn() } }", "if own != nil { stopHolds() } }"),
     ("a tap that leaves the hint", E, "        tapped = true\n", ""),
     ("a tapped key's menu without what the key does", E, 'does: KeyRowKeys.byID[entry.key]?.does ?? "", choices: choices)', 'does: "", choices: choices)'),
     ("an empty Pinned draws three spots at the most", E, "        let slots = Int(room.rounded(.down))\n", "        let slots = min(Int(room.rounded(.down)), 3)\n"),

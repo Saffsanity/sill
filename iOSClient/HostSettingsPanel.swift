@@ -125,6 +125,8 @@ struct HostSettingsPanel: View {
     /// This device's Hold to Lock Modifiers (#268; ModifierLock.switchKey): off unless turned on, read by the
     /// key row's modifier caps (a hold locks), never sent; turned off, the stream screen lets every lock go.
     @AppStorage(ModifierLock.switchKey) private var holdToLock = ModifierLock.defaultOn
+    /// Slide to Move the Cursor, for the full key row's arrows and the software keyboard's space bar.
+    @AppStorage(ArrowScrub.switchKey) private var arrowScrubOn = ArrowScrub.defaultOn
     /// Bring Windows to the Desktop and Fill the Desktop (DesktopPick; Noah, 2026-12-15): this device's own, both on unless
     /// turned off; StreamClient reads them at each pick.
     @AppStorage(DesktopPick.switchKey) private var bringWindows = DesktopPick.defaultOn
@@ -1882,6 +1884,7 @@ struct HostSettingsPanel: View {
         case .functionKeys: return AnyView(functionKeysControl)
         case .standardFunctionKeys: return AnyView(standardFunctionKeysControl)
         case .appsKeyboard: return AnyView(appsKeyboardControl)
+        case .arrowScrub: return AnyView(arrowScrubControl)
         case .holdToLock: return AnyView(holdToLockControl)
         case .dictatedLineBreaks: return AnyView(dictatedLineBreaksControl)
         case .macKeyCommands: return AnyView(macKeyCommandsControl)
@@ -2580,6 +2583,13 @@ struct HostSettingsPanel: View {
         .rowFrame()
     }
 
+    @ViewBuilder private var arrowScrubControl: some View {
+        Toggle(isOn: $arrowScrubOn) {
+            RowName(ArrowScrub.Copy.title).foregroundStyle(Palette.text)
+        }
+        .rowFrame()
+    }
+
     @ViewBuilder private var holdToLockControl: some View {
         Toggle(isOn: $holdToLock) {
             RowName(ModifierLock.Copy.title).foregroundStyle(Palette.text)
@@ -2959,6 +2969,7 @@ struct HostSettingsPanel: View {
         case .functionKeys: return FunctionKey.Copy.title
         case .standardFunctionKeys: return FunctionKey.Copy.standardTitle
         case .appsKeyboard: return AppsKeyboard.Copy.title
+        case .arrowScrub: return ArrowScrub.Copy.title
         case .holdToLock: return ModifierLock.Copy.title
         case .dictatedLineBreaks: return SoftNewlines.Copy.title
         case .macKeyCommands: return MacKeyCommands.Copy.title(mac: mac)
@@ -3080,6 +3091,7 @@ struct HostSettingsPanel: View {
         case .functionKeys: return on(rowSwitch($functionKeys, KeyRowKeys.functionKeys).wrappedValue)
         case .standardFunctionKeys: return on(standardFunctionKeys)
         case .appsKeyboard: return on(appsKeyboard)
+        case .arrowScrub: return on(arrowScrubOn)
         case .holdToLock: return on(holdToLock)
         case .dictatedLineBreaks: return on(dictatedLineBreaks)
         case .macKeyCommands: return on(macKeyCommands)
@@ -3170,6 +3182,7 @@ struct HostSettingsPanel: View {
         case .arrowKeys: return [PhoneKeyRow.Copy.footnote]
         case .functionKeys: return [functionKeysNote]
         case .appsKeyboard: return [AppsKeyboard.Copy.footnote]
+        case .arrowScrub: return [ArrowScrub.Copy.footnote]
         case .holdToLock: return [ModifierLock.Copy.footnote]
         case .dictatedLineBreaks: return [SoftNewlines.Copy.footnote]
         case .macKeyCommands: return [MacKeyCommands.Copy.footnote(mac: mac)]
@@ -4110,8 +4123,9 @@ struct HostSettingsPanel: View {
 
     /// Keys, the switches of this device's key row: on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
     /// what it does under it (PhoneKeyRow.Copy), nothing of it on an iPad, whose key row has the arrows; on every
-    /// device, Function Keys (#297, `functionKeyRows`), off unless turned on, Sound Key (SoundKey), on unless turned off, and
-    /// Hold to Lock Modifiers (#268, ModifierLock), off unless turned on. For every Mac: the row is this device's own, and the
+    /// device, Function Keys (#297, `functionKeyRows`), off unless turned on, Sound Key (SoundKey) and
+    /// Slide to Move the Cursor (#441, ArrowScrub), on unless turned off, and Hold to Lock Modifiers (#268, ModifierLock),
+    /// off unless turned on. For every Mac: the row is this device's own, and the
     /// Mac sees only the keys it sends.
     @ViewBuilder private var rowKeys: some View {
         keysHeading
@@ -4127,6 +4141,10 @@ struct HostSettingsPanel: View {
             one(.soundKey)
         }
         Footnote(text: SoundKey.Copy.footnote(device: device))
+        Rows {
+            one(.arrowScrub)
+        }
+        Footnote(text: ArrowScrub.Copy.footnote)
         Rows {
             one(.holdToLock)
         }

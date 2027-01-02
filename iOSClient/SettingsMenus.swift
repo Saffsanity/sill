@@ -159,7 +159,7 @@ enum SettingsMenus {
         case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, gestures, pinch
         // Bar and Keys.
         /// Key Row, which opens its editor (KeyRowEditor); then the row's switches: Arrow Keys, Function Keys and Standard Function
-        /// Keys, Sound Key, Hold to Lock Modifiers.
+        /// Keys, Sound Key, Slide to Move the Cursor, Hold to Lock Modifiers.
         case keyRow, rowKeys
         /// Hide Aa When It Can’t Be Used (AaButton; Noah, 2026-12-23), every device's.
         case hideAa

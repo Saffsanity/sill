@@ -27,8 +27,8 @@ extension SettingsMenus {
         case sendAudio, mute, camera, cameraPosition, cameraMirror, microphone
         // Touch and Trackpad.
         case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, gestures, pinch, rotate
-        // Bar and Keys. All but Key Row were on other pages before it (Noah, 2026-12-27), by these names.
-        case keyRow, arrowKeys, functionKeys, standardFunctionKeys, soundKey, holdToLock
+        // Bar and Keys. All but Key Row and Slide to Move the Cursor were on other pages before it (Noah, 2026-12-27), by these names.
+        case keyRow, arrowKeys, functionKeys, standardFunctionKeys, soundKey, arrowScrub, holdToLock
         case hideAa, thumbnailHold, hideThumbnails
         // Keyboard and Dictation.
         case textFields, suggestions, clipboard, pasteRightAway, clipboardImages, paste
@@ -80,7 +80,7 @@ extension SettingsMenus {
             case .hideThumbnails: return .hideThumbnails
             case .clipboard, .pasteRightAway, .clipboardImages, .paste: return .clipboard
             case .keyRow: return .keyRow
-            case .arrowKeys, .functionKeys, .standardFunctionKeys, .soundKey, .holdToLock: return .rowKeys
+            case .arrowKeys, .functionKeys, .standardFunctionKeys, .soundKey, .arrowScrub, .holdToLock: return .rowKeys
             case .laptopKeyboard, .laptopFlat, .creaseStrip, .swipeToType, .wordSuggestions: return .laptopKeys
             case .appsKeyboard, .dictatedLineBreaks, .macKeyCommands, .optionAsCommand, .capsLock: return .keys
             case .gameController, .touchController, .controllerTrackpad, .combineControllers: return .gameController

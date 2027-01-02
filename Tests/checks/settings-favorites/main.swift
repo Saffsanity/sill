@@ -27,7 +27,7 @@ let names: Set<String> = [
     "sendAudio", "mute", "camera", "cameraPosition", "cameraMirror", "microphone",
     "touchMode", "trackpadSpeed", "holdThenDrag", "reverseScrolling", "followPointer", "thumbnailHold", "gestures", "pinch", "rotate",
     "textFields", "suggestions", "hideThumbnails", "clipboard", "pasteRightAway", "clipboardImages", "paste", "laptopKeyboard", "laptopFlat", "creaseStrip", "swipeToType", "wordSuggestions", "arrowKeys", "functionKeys",
-    "standardFunctionKeys", "soundKey", "appsKeyboard", "holdToLock", "dictatedLineBreaks", "macKeyCommands", "optionAsCommand", "capsLock",
+    "standardFunctionKeys", "soundKey", "arrowScrub", "appsKeyboard", "holdToLock", "dictatedLineBreaks", "macKeyCommands", "optionAsCommand", "capsLock",
     "gameController", "touchController", "controllerTrackpad", "combineControllers", "pencil", "pencilIgnoresFingers", "pencilSmoothing", "pencilOutline",
     "sendFiles", "sendPhotos", "getFiles", "askBeforeReceiving", "savePhotos", "syncFolder", "syncNotices", "syncOwnNotices",
     "recording", "recordSound", "connectionTest", "directWireless", "pairDevice", "highFrameRateAway", "name", "keepInBackground",
@@ -61,7 +61,8 @@ check("three betas", Setting.allCases.filter(\.beta) == [.sendAudio, .camera, .m
 // Start in Full Screen and Shake to Show Controls went back to Picture and Display the same day (Noah).
 let moved = "arrowKeys,functionKeys,standardFunctionKeys,soundKey,holdToLock,hideAa,thumbnailHold,hideThumbnails"
 check("favorites kept before Bar and Keys: every one still there, each on it", List(stored: moved).shown { _ in true }.map(\.rawValue) == List(stored: moved).names
-      && List(stored: moved).shown { _ in true }.allSatisfy { $0.menu == .bar } && Setting.allCases.filter { $0.menu == .bar }.count == 9)
+      && List(stored: moved).shown { _ in true }.allSatisfy { $0.menu == .bar } && Setting.allCases.filter { $0.menu == .bar }.count == 10)
+check("Slide to Move the Cursor is in Keys on Bar and Keys", Setting.arrowScrub.row == .rowKeys && Setting.arrowScrub.menu == .bar)
 check("Start in Full Screen and Shake to Show Controls: Picture and Display's, a favorite kept before too",
       List(stored: "startInFullScreen,shake").shown { _ in true } == [.startInFullScreen, .shake] && [Setting.startInFullScreen, .shake].allSatisfy { $0.menu == .picture })
 check("Laptop Keyboard, Use When Open Flat, Controls in the Crease, Swipe to Type and Word Suggestions stay with the keyboard, together",

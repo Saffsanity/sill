@@ -13,7 +13,10 @@ def failures(read):
     rule("without a layout the row is Sill's own code, asked first and alone",
          "            if let own {\n" in row and "                ownRow(own)\n            } else if keys == .phone && PhoneKeyRow.scrolls(" in row and row.count("ownRow(own)") == 1)
     rule("the row reads this screen's layout", "return kept.layouts[slot]" in row and "keys == .phone ? .phone : .halves" in row)
-    rule("whatever is held comes up as the row changes, goes or is covered", row.count("stopFunctions(); stopOwn() }") == 5 and "onChange(of: mac.offered) { _, _ in if own != nil { heldCap.releaseAll()" in row)
+    rule("whatever is held comes up as the row changes, goes or is covered",
+         row.count("releaseCaps(); stopHolds(); stopFunctions(); stopOwn() }") == 5
+         and "onChange(of: mac.offered) { _, _ in if own != nil { releaseCaps()" in row
+         and "func releaseCaps() {\n        cancelArrowScrub()\n        heldCap.releaseAll().forEach(send)" in row)
     rule("both rows of keys can bring Finder forward and save the picture", row.count("launch: { client.launch(bundleID: $0) }, savePicture: { client.savePicture($0) },\n               pictureNow: { client.pictureNow($0) }") == 2)
     rule("Sill's Own keeps nothing", "guard preset.id != KeyRowPreset.own else { return change(to: nil) }" in editor)
     rule("Reset keeps nothing", "store.set(nil, for: slot)" in editor)

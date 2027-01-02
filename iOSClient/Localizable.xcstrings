@@ -77554,6 +77554,110 @@
         }
       }
     },
+    "Slide across the arrow keys in the full key row, or hold the space bar and slide to move the Mac’s text cursor." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Streiche in der vollständigen Tastenreihe über die Pfeiltasten oder halte die Leertaste gedrückt und streiche, um die Einfügemarke auf dem Mac zu bewegen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Desliza el dedo sobre las flechas de la fila de teclas completa o mantén pulsada la barra espaciadora y desliza el dedo para mover el cursor de texto del Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pour déplacer le curseur de texte du Mac, faites glisser le doigt sur les touches fléchées de la rangée complète ou maintenez la barre d’espace enfoncée et faites glisser le doigt."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "すべてのキーが並ぶ列の矢印キーの上で指をスライドするか、スペースバーを長押ししてから指をスライドすると、Macのテキストカーソルが移動します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "전체 키 줄의 화살표 키 위에서 손가락을 밀거나 스페이스 바를 길게 누른 채 손가락을 밀어 Mac의 텍스트 커서를 이동합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Deslize o dedo sobre as setas na fileira completa de teclas ou mantenha a barra de espaço pressionada e deslize o dedo para mover o cursor de texto do Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在完整按键行的方向键上滑动，或按住空格键后滑动，即可移动 Mac 上的文本光标。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在完整按鍵列的方向鍵上滑動，或按住空白鍵後滑動，即可移動 Mac 上的文字游標。"
+          }
+        }
+      }
+    },
+    "Slide to Move the Cursor" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Zum Bewegen des Cursors streichen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Deslizar para mover el cursor"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Faire glisser pour déplacer le curseur"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "スライドしてカーソルを移動"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "밀어서 커서 이동"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Deslizar para Mover o Cursor"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "滑动以移动光标"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "滑動來移動游標"
+          }
+        }
+      }
+    },
     "Slides" : {
       "localizations" : {
         "de" : {
