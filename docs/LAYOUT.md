@@ -2313,7 +2313,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   when the window is gone, for good; what a window nobody sees dials and searches: nothing; `Life`, one
   window over time; pure, `Tests/checks/window-session`; pbxproj A359/F359; carried out by
   `StreamClient+Window`, from the window's own scene, which `WindowSessionObserver` names; A35A/F35A) and `PictureInPicture` (AVKit's
-  controller on the display layer, its delegates, `PictureInPictureHub`; A29A/F29A),
+  stock video-call window anchored to `PiPSourceAnchorView`, its delegate and `PictureInPictureHub`; A29A/F29A),
   `PinchRouting` (who a two-finger pinch belongs to, PR #261 and its review: the picture's
   zoom, the Mac's own pinch or nobody's, from fingers on the picture, a trackpad of Sill's
   own or one connected to an iPad; the Settings panel's Pinch, Zoom Picture or Zoom on
