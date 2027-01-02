@@ -9,6 +9,8 @@ struct FilesShared: Equatable {
     let sources: [DeviceFiles.Source]
     /// When it came (systemUptime).
     let at: Double
+    /// Still in the group until Send or Cancel. A quit or a change of session leaves it there.
+    var batch: ShareHandoff.Batch?
     var names: [String] { sources.map { FileNames.clean($0.name) } }
     /// How long a shared file waits for a session that takes files.
     static let wait = 600.0
@@ -311,6 +313,7 @@ extension StreamClient {
             return
         }
         updateFilesContext()
+        filesStarting = true
         deviceFiles.send(sources, on: c)
         noteAction()
         #if DEBUG
@@ -340,6 +343,8 @@ extension StreamClient {
     /// A pick that never became a transfer (the session no longer took files, or one of this device's had
     /// just started): the Photos picker's own "getting ready" goes, so nothing waits for it.
     func filesDropped() {
+        filesStarting = false
+        if filesShared == nil { releaseShareWindow() }
         guard let out = fileOut, out.serial == OutgoingFiles.localSerial, !out.isOver else { return }
         fileOut = nil
         endFilesBackgroundTaskIfIdle()
@@ -350,6 +355,7 @@ extension StreamClient {
     /// VoiceOver hears at its start and end, the background task while it runs, the auto-lock hold, and at
     /// its end the moves it held.
     func fileSnapshot(_ s: OutgoingFiles) {
+        filesStarting = false
         let was = fileOut
         fileOut = s
         fileOutExpiry?.cancel()
@@ -364,6 +370,7 @@ extension StreamClient {
                 UINotificationFeedbackGenerator().notificationOccurred(DeviceFilesCopy.warns(s) ? .warning : .success)
             }
             holdFileOutResult(s.serial)
+            if filesShared == nil { releaseShareWindow() }
             if OutgoingFiles.holdsMoves(was), !IncomingFiles.holdsMoves(fileIn) { filesMovesResume() }
             #if DEBUG
             print("files: \(DeviceFilesCopy.title(s, mac: "the Mac", device: Self.deviceWord))")
@@ -420,6 +427,59 @@ extension StreamClient {
         lastFileProgressAt = nil
     }
 
+    // MARK: Shares from the extension
+
+    private static var inbox: ShareHandoff? {
+        guard let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: QuickOpen.group) else { return nil }
+        return try? ShareHandoff(container: group)
+    }
+
+    static func watchShareInbox() {
+        DispatchQueue.global(qos: .utility).async { try? inbox?.cleanStaging() }
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), nil, { _, _, _, _, _ in
+            DispatchQueue.main.async { NotificationCenter.default.post(name: .init(ShareHandoff.changed), object: nil) }
+        }, ShareHandoff.changed as CFString, nil, .deliverImmediately)
+    }
+
+    /// Wait for both transfers and their result chips, and never replace a file opened directly in Sill.
+    var canTakeShare: Bool {
+        filesOffering == .yes && connection != nil && fileOut == nil && fileIn == nil && !filesStarting
+            && (filesShared == nil || filesShared?.batch != nil)
+    }
+
+    /// One question across iPad windows. If this window leaves, another may show the same pending share.
+    func shareWindowChanged(_ ready: Bool) {
+        shareWindowActive = ready
+        if ready { lookForShare(); return }
+        if filesShared?.batch != nil { filesShared = nil }
+        if !filesStarting && fileOut?.isOver != false { releaseShareWindow() }
+    }
+
+    private func releaseShareWindow() {
+        guard Self.shareWindow === self else { return }
+        Self.shareWindow = nil
+        NotificationCenter.default.post(name: .init(ShareHandoff.changed), object: nil)
+    }
+
+    func lookForShare() {
+        guard shareWindowActive, canTakeShare, filesShared == nil, Self.shareWindow == nil else { return }
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            guard let batch = try? Self.inbox?.first() else { return }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.shareWindowActive, self.canTakeShare, self.filesShared == nil,
+                      Self.shareWindow == nil, batch.isPending else { return }
+                Self.shareWindow = self
+                self.filesShared = FilesShared(sources: Self.sharedFiles(batch.urls, owned: false),
+                                               at: ProcessInfo.processInfo.systemUptime, batch: batch)
+            }
+        }
+    }
+
+    private static func sharedFiles(_ urls: [URL], owned: Bool) -> [DeviceFiles.Source] {
+        urls.map { DeviceFiles.Source(url: $0, name: $0.lastPathComponent, ownCopy: owned,
+                                       type: UTType(filenameExtension: $0.pathExtension)?.identifier) }
+    }
+
     // MARK: A file shared into Sill
 
     /// A file another app opened in Sill (the share sheet's Sill, Open In): its own copy when iOS made one
@@ -460,21 +520,44 @@ extension StreamClient {
     }
 
     /// The share question's Send.
-    func sendShared() {
-        guard let shared = filesShared else { return }
-        filesShared = nil
-        filesSharedExpiry?.cancel()
-        filesSharedExpiry = nil
-        sendFiles(shared.sources)
+    func sendShared(_ shared: FilesShared) {
+        guard shared == filesShared, filesOffering == .yes, !filesStarting else { return }
+        if let batch = shared.batch {
+            guard shareWindowActive, canTakeShare, let inbox = Self.inbox else { return }
+            filesShared = nil
+            do {
+                let urls = try inbox.claim(batch, into: DeviceFiles.outbox)
+                sendFiles(Self.sharedFiles(urls, owned: true))
+            } catch {
+                showFilesLocally(.stopped(reason: FileReason.cantRead.rawValue, message: nil, byPeer: false, name: nil),
+                                 names: shared.names)
+            }
+        } else {
+            filesShared = nil
+            filesSharedExpiry?.cancel()
+            filesSharedExpiry = nil
+            sendFiles(shared.sources)
+        }
     }
 
     /// The share question's Cancel.
-    func cancelShared() {
-        guard let shared = filesShared else { return }
+    func cancelShared(_ shared: FilesShared) {
+        guard shared == filesShared else { return }
         filesShared = nil
         filesSharedExpiry?.cancel()
         filesSharedExpiry = nil
-        dropShared(shared)
+        if let batch = shared.batch {
+            do {
+                guard let inbox = Self.inbox else { throw ShareHandoff.Failure.invalid }
+                try inbox.discard(batch)
+                releaseShareWindow()
+            } catch {
+                showFilesLocally(.stopped(reason: FileReason.cantRead.rawValue, message: nil, byPeer: false, name: nil),
+                                 names: shared.names)
+            }
+        } else {
+            dropShared(shared)
+        }
     }
 
     private func dropShared(_ shared: FilesShared) {

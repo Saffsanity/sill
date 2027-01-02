@@ -293,6 +293,13 @@
 		A10000010000000000005728 /* OpenMacControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000005708 /* OpenMacControl.swift */; };
 		A10000010000000000005729 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000570B /* PrivacyInfo.xcprivacy */; };
 		A1000001000000000000572A /* SillWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A1000001000000000000570C /* SillWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A10000010000000000004625 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000004605 /* ShareViewController.swift */; };
+		A10000010000000000004629 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000460B /* PrivacyInfo.xcprivacy */; };
+		A1000001000000000000462A /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A1000001000000000000460C /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A1000001000000000000462D /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000460D /* Localizable.xcstrings */; };
+		A1000001000000000000462E /* ShareHandoff.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000460E /* ShareHandoff.swift */; };
+		A1000001000000000000462F /* QuickOpen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F400 /* QuickOpen.swift */; };
+		A10000010000000000004630 /* ShareHandoff.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000460E /* ShareHandoff.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -302,6 +309,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = A10000010000000000005751;
 			remoteInfo = SillWidgets;
+		};
+		A10000010000000000004661 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000010000000000008001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000010000000000004651;
+			remoteInfo = ShareExtension;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -313,6 +327,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				A1000001000000000000572A /* SillWidgets.appex in Embed Foundation Extensions */,
+				A1000001000000000000462A /* ShareExtension.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -602,6 +617,13 @@
 		A1000001000000000000570A /* SillWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SillWidgets.entitlements; sourceTree = "<group>"; };
 		A1000001000000000000570B /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		A1000001000000000000570C /* SillWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SillWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000010000000000004605 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
+		A10000010000000000004609 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A1000001000000000000460A /* SillShareExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SillShareExtension.entitlements; sourceTree = "<group>"; };
+		A1000001000000000000460B /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		A1000001000000000000460C /* ShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1000001000000000000460D /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		A1000001000000000000460E /* ShareHandoff.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ShareHandoff.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -615,6 +637,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A10000010000000000005742 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000010000000000004642 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -635,6 +664,7 @@
 				A1000001000000000000F404 /* StreamClient+QuickOpen.swift */,
 				A1000001000000000000F403 /* QuickOpenPolicy.swift */,
 				A1000001000000000000F400 /* QuickOpen.swift */,
+				A1000001000000000000460E /* ShareHandoff.swift */,
 				A1000001000000000000F405 /* QuickWidget.swift */,
 				A1000001000000000000F406 /* QuickWidgetViews.swift */,
 				A1000001000000000000F410 /* LiveActivityPolicy.swift */,
@@ -647,6 +677,7 @@
 				A1000001000000000000F407 /* OpenMacIntent.swift */,
 				A10000010000000000005704 /* Sill.entitlements */,
 				A10000010000000000005731 /* SillWidgets */,
+				A10000010000000000004631 /* ShareExtension */,
 				A1000001000000000000F091 /* StreamFrameRate.swift */,
 				A1000001000000000000F092 /* RemoteRoute.swift */,
 				A1000001000000000000F010 /* DiagnosticsHUD.swift */,
@@ -916,6 +947,7 @@
 			children = (
 				A1000001000000000000F007 /* Sill.app */,
 				A1000001000000000000570C /* SillWidgets.appex */,
+				A1000001000000000000460C /* ShareExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -936,6 +968,18 @@
 			path = SillWidgets;
 			sourceTree = "<group>";
 		};
+		A10000010000000000004631 /* ShareExtension */ = {
+			isa = PBXGroup;
+			children = (
+				A10000010000000000004605 /* ShareViewController.swift */,
+				A10000010000000000004609 /* Info.plist */,
+				A1000001000000000000460A /* SillShareExtension.entitlements */,
+				A1000001000000000000460B /* PrivacyInfo.xcprivacy */,
+				A1000001000000000000460D /* Localizable.xcstrings */,
+			);
+			path = ShareExtension;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -952,6 +996,7 @@
 			);
 			dependencies = (
 				A10000010000000000005762 /* PBXTargetDependency */,
+				A10000010000000000004662 /* PBXTargetDependency */,
 			);
 			name = Sill;
 			packageProductDependencies = (
@@ -979,6 +1024,23 @@
 			productReference = A1000001000000000000570C /* SillWidgets.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		A10000010000000000004651 /* ShareExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000010000000000004673 /* Build configuration list for PBXNativeTarget "ShareExtension" */;
+			buildPhases = (
+				A10000010000000000004641 /* Sources */,
+				A10000010000000000004642 /* Frameworks */,
+				A10000010000000000004643 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ShareExtension;
+			productName = ShareExtension;
+			productReference = A1000001000000000000460C /* ShareExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -990,6 +1052,9 @@
 				LastUpgradeCheck = 2700;
 				TargetAttributes = {
 					A10000010000000000005751 = {
+						CreatedOnToolsVersion = 27.1;
+					};
+					A10000010000000000004651 = {
 						CreatedOnToolsVersion = 27.1;
 					};
 					A1000001000000000000E001 = {
@@ -1023,6 +1088,7 @@
 			targets = (
 				A1000001000000000000E001 /* Sill */,
 				A10000010000000000005751 /* SillWidgets */,
+				A10000010000000000004651 /* ShareExtension */,
 			);
 		};
 /* End PBXProject section */
@@ -1060,6 +1126,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000010000000000004643 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000010000000000004629 /* PrivacyInfo.xcprivacy in Resources */,
+				A1000001000000000000462D /* Localizable.xcstrings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -1075,6 +1150,7 @@
 				A1000001000000000000A404 /* StreamClient+QuickOpen.swift in Sources */,
 				A1000001000000000000A403 /* QuickOpenPolicy.swift in Sources */,
 				A1000001000000000000A400 /* QuickOpen.swift in Sources */,
+				A10000010000000000004630 /* ShareHandoff.swift in Sources */,
 				A1000001000000000000A405 /* QuickWidget.swift in Sources */,
 				A1000001000000000000A406 /* QuickWidgetViews.swift in Sources */,
 				A1000001000000000000A410 /* LiveActivityPolicy.swift in Sources */,
@@ -1342,6 +1418,16 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000010000000000004641 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000010000000000004625 /* ShareViewController.swift in Sources */,
+				A1000001000000000000462E /* ShareHandoff.swift in Sources */,
+				A1000001000000000000462F /* QuickOpen.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -1349,6 +1435,11 @@
 			isa = PBXTargetDependency;
 			target = A10000010000000000005751 /* SillWidgets */;
 			targetProxy = A10000010000000000005761 /* PBXContainerItemProxy */;
+		};
+		A10000010000000000004662 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000010000000000004651 /* ShareExtension */;
+			targetProxy = A10000010000000000004661 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1604,6 +1695,58 @@
 			};
 			name = Release;
 		};
+		A10000010000000000004671 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ShareExtension/SillShareExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 4;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ShareExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Sill;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.8.0;
+				PRODUCT_BUNDLE_IDENTIFIER = me.saffer.sill.share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A10000010000000000004672 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ShareExtension/SillShareExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 4;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ShareExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Sill;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.8.0;
+				PRODUCT_BUNDLE_IDENTIFIER = me.saffer.sill.share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1630,6 +1773,15 @@
 			buildConfigurations = (
 				A10000010000000000005771 /* Debug */,
 				A10000010000000000005772 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000010000000000004673 /* Build configuration list for PBXNativeTarget "ShareExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000010000000000004671 /* Debug */,
+				A10000010000000000004672 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

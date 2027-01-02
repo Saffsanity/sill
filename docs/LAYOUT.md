@@ -2804,7 +2804,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `StreamClient+Files` (the window list's `files` and kind 16's pairing to
   the rows, the sources to DeviceFiles, its snapshots to the chip, VoiceOver,
   the background task, auto-lock and the moves a transfer holds; a file
-  shared into Sill and its question; A18A/F18A), `FilePickers` (the Files
+  shared into Sill and its question; A18A/F18A). The share sheet's `ShareExtension`
+  (`iOSClient/ShareExtension/`, me.saffer.sill.share) copies each selection into the widgets' App Group.
+  `ShareHandoff.swift` (Foundation, `Tests/checks/share-handoff`) names the files and publishes a complete
+  `ShareInbox` batch. The oldest waits for the question's Send (move to the outbox) or Cancel (discard).
+  `FilePickers` (the Files
   picker's URLs as sources, `PhotosPickerSheet`, PHPicker's originals copied
   into the outbox; A18B/F18B) and `FileChip` (the chip over the stream, in
   the clipboard chip's corner, which waits while it shows, and a transfer from

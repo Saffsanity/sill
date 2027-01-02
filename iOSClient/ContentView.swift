@@ -84,6 +84,13 @@ struct ContentView: View {
             QuickOpenRecorder.note("Sill is in front, " + (client.connected ? "connected" : "not connected"))
             #endif
         }
+        .onChange(of: scenePhase == .active && client.canTakeShare, initial: true) { _, ready in
+            client.shareWindowChanged(ready)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .init(ShareHandoff.changed))) { _ in
+            client.lookForShare()
+        }
+        .onDisappear { client.shareWindowChanged(false) }
         .onChange(of: setup.holdsSearch) { _, holds in if !holds { client.startBrowsing() } }
         // sill://pair from the Camera, Messages or `xcrun simctl openurl`: a confirmation first. The setup on screen gives way
         // to whatever came, and shows at the next opening (SetupPolicy.gaveWay).
@@ -1901,7 +1908,7 @@ struct ConnectScreen: View {
                     .foregroundStyle(Palette.text)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
-                Button(DeviceFilesCopy.cancel) { client.cancelShared() }
+                Button(DeviceFilesCopy.cancel) { client.cancelShared(shared) }
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Palette.accent)
                     .accessibilityLabel("Don’t send \(DeviceFilesCopy.what(shared.names))")

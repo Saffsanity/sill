@@ -18,6 +18,7 @@ struct SillApp: App {
         // What a quit left of the files waiting to go to a Mac (Sill's own copies: DeviceFiles.outbox), and of
         // files from a Mac that never came whole (SillDocuments.incoming).
         DeviceFiles.cleanOutbox()
+        StreamClient.watchShareInbox()
         DeviceFiles.cleanIncoming()
         DeviceFiles.protectOwed()
         _ = LiveActivityKeeper.shared       // a card an earlier run left goes, and its button works with no window up

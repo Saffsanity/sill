@@ -1431,6 +1431,10 @@ final class StreamClient: ObservableObject {
     @Published var filesUp = false
     /// A file shared into Sill from another app, waiting for the person's Send (StreamClient+Files).
     @Published var filesShared: FilesShared?
+    /// Between dispatch to DeviceFiles and its first snapshot, no second share may take the chip.
+    @Published var filesStarting = false
+    var shareWindowActive = false
+    static weak var shareWindow: StreamClient?
     var fileOutExpiry: DispatchWorkItem?
     var filesSharedExpiry: DispatchWorkItem?
     /// Files on their way after Sill has left (StreamClient+LiveActivities): iOS's own task and card for them, which transfers it
