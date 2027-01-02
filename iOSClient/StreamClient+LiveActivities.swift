@@ -80,21 +80,35 @@ extension StreamClient {
     /// A transfer's end waits on the chip until Sill is seen again, its moment beginning then; and so does what needs the
     /// device unlocked.
     func filesSeenAgain() {
-        if let s = fileOut, s.isOver { holdFileOutResult(s.serial) }
+        if let s = fileOut, s.isOver { holdFileOutResult(s) }
         if let s = fileIn, s.isOver { holdFileInResult(s.serial) }
         guard photosSaveOwed else { return }
         photosSaveOwed = false
         if let s = fileIn, case .done = s.phase, Self.photosAutoSaveOn { saveToPhotos(removing: true) }
     }
 
-    func holdFileOutResult(_ serial: Int) {
+    /// Also called on returning from the background. A collapsed chip keeps its original deadline.
+    func holdFileOutResult(_ out: OutgoingFiles) {
         fileOutExpiry?.cancel()
+        fileOutExpiry = nil
+        let lifetime: Double
+        if filePathCopied?.serial == out.serial {
+            lifetime = DeviceFilesCopy.copiedFlashLifetime
+        } else if filePathCollapsedSerial == out.serial {
+            lifetime = DeviceFilesCopy.plainResultRemaining(out, now: ProcessInfo.processInfo.systemUptime)
+        } else {
+            let copyable = copyButtonShown(out)
+            if copyable && HostSettingsPanel.voiceOverRunning { return }
+            lifetime = DeviceFilesCopy.resultLifetime(copyable: copyable)
+        }
+        guard lifetime > 0 else { clearFileResult(); return }
+        let serial = out.serial
         let work = DispatchWorkItem { [weak self] in
             guard let self, !self.appInBackground, self.fileOut?.serial == serial, self.fileOut?.isOver == true else { return }
-            self.fileOut = nil
+            self.clearFileResult()
         }
         fileOutExpiry = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + DeviceFilesCopy.resultLifetime, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + lifetime, execute: work)
     }
 
     func holdFileInResult(_ serial: Int) {

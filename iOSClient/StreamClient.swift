@@ -474,6 +474,7 @@ final class StreamClient: ObservableObject {
     private(set) var lastActionAt: Double?
     func noteAction() {
         lastActionAt = ProcessInfo.processInfo.systemUptime
+        collapseFileResult()
         DeviceIdleTimer.shared.used()
         PictureInPictureHub.shared.used(self)     // with several windows, the one used last offers it (#291)
         MicrophoneHub.shared.used(self)           // …and sends the microphone
@@ -1416,8 +1417,7 @@ final class StreamClient: ObservableObject {
     /// The harness's (`-SillSyncNotice`): its notice stays, whatever the board says.
     var syncNoticeHeld = false
     #endif
-    /// This device's transfer to the Mac as the chip and the Files rows show it (DeviceFiles), kept for
-    /// `DeviceFilesCopy.resultLifetime` after it ends.
+    /// This device's transfer to the Mac as the chip and the Files rows show it (DeviceFiles).
     @Published var fileOut: OutgoingFiles?
     /// A transfer from the Mac to this device (or this device's Get Files waiting for the Mac's panel), as the chip
     /// and the rows show it, kept for `DeviceFilesCopy.incomingResultLifetime` after it ends.
@@ -1429,6 +1429,10 @@ final class StreamClient: ObservableObject {
     /// while which the notice waits and a hardware keyboard's keys stay from the Mac.
     @Published var filesAsk: FilesAsk?
     @Published var filesUp = false
+    /// Serial and confirmation line of the completed transfer whose saved path was just copied via `FileChip`.
+    @Published var filePathCopied: (serial: Int, text: String)?
+    /// The person tapped elsewhere, leaving just this transfer's saved line.
+    @Published var filePathCollapsedSerial: Int?
     /// A file shared into Sill from another app, waiting for the person's Send (StreamClient+Files).
     @Published var filesShared: FilesShared?
     var fileOutExpiry: DispatchWorkItem?
@@ -1796,6 +1800,7 @@ final class StreamClient: ObservableObject {
         observeClipboardActivation()
         // Files and photos (StreamClient+Files): the sender exists before any connection reads a kind 49.
         _ = deviceFiles
+        observeFilesAccessibility()
         // Share Camera follows Sill's scene and the pairing scanner (StreamClient+Camera).
         observeCameraActivation()
         sound.setMuted(soundMuted)
@@ -5559,6 +5564,11 @@ final class StreamClient: ObservableObject {
         lastInputAt = ProcessInfo.processInfo.systemUptime
         if byPerson {
             lastPersonInputAt = lastInputAt
+            // A pointer hovering on its way to Copy Path must leave the button in place.
+            switch event {
+            case .pointer(.move, _, _): break
+            default: collapseFileResult()
+            }
             DeviceIdleTimer.shared.used()      // the person is at the device: auto-lock held off again (PR #230)
             PictureInPictureHub.shared.used(self)   // with several windows, the one used last offers it (#291)
             MicrophoneHub.shared.used(self)         // …and sends the microphone

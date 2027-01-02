@@ -144,6 +144,7 @@ build does not know is ignored, one TEST ONLY line), every other field optional 
 | `sha256` | String | end | base64url of the file's SHA-256; the sender's last word for `file` |
 | `kept` | [String] | done | each file's name as kept, in offer order |
 | `place` | String | done | where they are, in the receiver's words ("Downloads › Sill", "Files › Sill › From Mac mini") |
+| `folder` | String | done, Mac → device | absolute POSIX path of the destination folder on the Mac (for `Copy Path`) |
 | `droppedInto` | String | done, Mac → device | the app that took the drop |
 | `dropRefused` | String | done, Mac → device | why the files were saved but not dropped (`FileDropPolicy`'s reason) |
 | `reason` | String | answer, cancel | `off`, `notPaired`, `locked`, `busy`, `tooMany`, `tooBig`, `noRoom`, `rate`, `declined`, `noAnswer`, `stalled`, `damaged`, `lost`, `cantSave`, `cantRead`, `nothingChosen`, `background`; a reason the reader does not know is shown with `message`, else generic words |
