@@ -87,6 +87,30 @@ extension StreamClient {
         if let s = fileIn, case .done = s.phase, Self.photosAutoSaveOn { saveToPhotos(removing: true) }
     }
 
+    /// Also called on returning from the background. A collapsed chip keeps its original deadline.
+    func holdFileOutResult(_ out: OutgoingFiles) {
+        fileOutExpiry?.cancel()
+        fileOutExpiry = nil
+        let lifetime: Double
+        if filePathCopied?.serial == out.serial {
+            lifetime = DeviceFilesCopy.copiedFlashLifetime
+        } else if filePathCollapsedSerial == out.serial {
+            lifetime = DeviceFilesCopy.plainResultRemaining(out, now: ProcessInfo.processInfo.systemUptime)
+        } else {
+            let copyable = copyButtonShown(out)
+            if copyable && HostSettingsPanel.voiceOverRunning { return }
+            lifetime = DeviceFilesCopy.resultLifetime(copyable: copyable)
+        }
+        guard lifetime > 0 else { clearFileResult(); return }
+        let serial = out.serial
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, !self.appInBackground, self.fileOut?.serial == serial, self.fileOut?.isOver == true else { return }
+            self.clearFileResult()
+        }
+        fileOutExpiry = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + lifetime, execute: work)
+    }
+
     func holdFileInResult(_ serial: Int) {
         fileInExpiry?.cancel()
         let work = DispatchWorkItem { [weak self] in

@@ -152,6 +152,7 @@ do {
     check(acks.count == 6 && acks.last.map { $0.file == 3 && $0.offset == 3 } == true, "an ack for each part, the last at the last byte: \(acks.count)")
     check(last.map { $0.knownOp == .done && $0.kept == ["File..-report-final.pdf", "empty", "File.hidden"] && $0.place == "Downloads › Sill" } == true,
           "done, with the names as kept and the place: \(String(describing: last))")
+    eq(last?.folder, rig.folder.path, "done reports the Mac's actual destination for Copy Path")
     check(listing(rig.folder) == ["File..-report-final.pdf", "File.hidden", "empty"], "three files kept: \(listing(rig.folder))")
     check((try? Data(contentsOf: rig.folder.appendingPathComponent("File..-report-final.pdf"))) == big, "byte for byte")
     check(staged(rig.folder).isEmpty, "nothing left in the staging folder")

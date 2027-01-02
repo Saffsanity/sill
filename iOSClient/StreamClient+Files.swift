@@ -380,21 +380,6 @@ extension StreamClient {
         carryFiles()
     }
 
-    /// Also called on returning from the background. A collapsed chip keeps its original deadline.
-    func holdFileOutResult(_ out: OutgoingFiles) {
-        let lifetime: Double
-        if filePathCopied?.serial == out.serial {
-            lifetime = DeviceFilesCopy.copiedFlashLifetime
-        } else if filePathCollapsedSerial == out.serial {
-            lifetime = DeviceFilesCopy.plainResultRemaining(out, now: ProcessInfo.processInfo.systemUptime)
-        } else {
-            let copyable = copyButtonShown(out)
-            if copyable && HostSettingsPanel.voiceOverRunning { return }
-            lifetime = DeviceFilesCopy.resultLifetime(copyable: copyable)
-        }
-        scheduleFileOutExpiry(serial: out.serial, after: lifetime)
-    }
-
     func copyButtonShown(_ out: OutgoingFiles) -> Bool {
         DeviceFilesCopy.copyButtonShown(out, collapsedSerial: filePathCollapsedSerial, copiedSerial: filePathCopied?.serial)
     }
@@ -406,7 +391,7 @@ extension StreamClient {
         holdFileOutResult(out)
     }
 
-    private func clearFileResult() {
+    func clearFileResult() {
         fileOutExpiry?.cancel()
         fileOutExpiry = nil
         fileOut = nil
@@ -414,27 +399,11 @@ extension StreamClient {
         filePathCollapsedSerial = nil
     }
 
-    private func scheduleFileOutExpiry(serial: Int, after seconds: Double) {
-        guard seconds > 0 else { clearFileResult(); return }
-        fileOutExpiry?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            guard let self, !self.appInBackground, self.fileOut?.serial == serial, self.fileOut?.isOver == true else { return }
-            self.clearFileResult()
-        }
-        fileOutExpiry = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
-    }
-
     func observeFilesAccessibility() {
         NotificationCenter.default.addObserver(forName: UIAccessibility.voiceOverStatusDidChangeNotification,
                                                object: nil, queue: .main) { [weak self] _ in
             guard let self, let out = self.fileOut, self.copyButtonShown(out) else { return }
-            if HostSettingsPanel.voiceOverRunning {
-                self.fileOutExpiry?.cancel()
-                self.fileOutExpiry = nil
-            } else if self.fileOutExpiry == nil {
-                self.scheduleFileOutExpiry(serial: out.serial, after: DeviceFilesCopy.copyableResultLifetime)
-            }
+            self.holdFileOutResult(out)
         }
     }
 

@@ -236,7 +236,7 @@ M = [
     ("embedded single quote not escaped in shell path", P, 'out.append(contentsOf: "\'\\\\\'\'".unicodeScalars)', 'out.append(scalar)'),
     ("copyablePaths offered after app drop", DW, "t.droppedInto == nil,", "true,"),
     ("copyablePaths fabricates path without folder", DW, 'let dir = t.folder, dir.hasPrefix("/"),', 'let dir = Optional(t.folder ?? "/tmp"), dir.hasPrefix("/"),'),
-    ("copyablePaths allows slash in kept filename", DW, 'kept.allSatisfy({ !$0.isEmpty && !$0.contains("/") })', 'kept.allSatisfy({ !$0.isEmpty })'),
+    ("copyablePaths allows slash in kept filename", DW, ' && !$0.unicodeScalars.contains("/")', ''),
     ("plain chip lasts twelve seconds", DW, "copyable ? copyableResultLifetime : resultLifetime", "copyableResultLifetime"),
     ("Copy Path lasts only six seconds", DW, "copyable ? copyableResultLifetime : resultLifetime", "resultLifetime"),
     ("a tap elsewhere leaves Copy Path up", DW, "out.serial != collapsedSerial && ", ""),

@@ -149,9 +149,9 @@ enum DeviceFilesCopy {
               t.droppedInto == nil,
               let dir = t.folder, dir.hasPrefix("/"),
               let kept = t.kept, !kept.isEmpty,
-              kept.allSatisfy({ !$0.isEmpty && !$0.contains("/") }) else { return nil }
-        let full = kept.map { (dir as NSString).appendingPathComponent($0) }
-        return FilePolicy.shellFormatPaths(full)
+              kept.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." && !$0.unicodeScalars.contains("/") }) else { return nil }
+        let prefix = dir.hasSuffix("/") ? dir : dir + "/"
+        return FilePolicy.shellFormatPaths(kept.map { prefix + $0 })
     }
 
     /// The Settings panel's line under the Files rows while a transfer runs or just ended: the chip's words

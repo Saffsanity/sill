@@ -1091,10 +1091,23 @@ eq(FilePolicy.shellFormatPaths(["/Users/me/Downloads/Sill/Q^2.pdf"]),
 eq(FilePolicy.shellFormatPaths(["/Users/me/Line\nDir/a.txt"]),
    "'/Users/me/Line\nDir/a.txt'", "newline in folder path is preserved inside POSIX single quotes")
 eq(FilePolicy.shellFormatPaths(["relative/path"]), nil, "non-absolute path rejected")
+eq(DC.copyPathLabel(count: 1), "Copy Path", "single path button")
+eq(DC.copyPathLabel(count: 2), "Copy Paths", "multiple paths button")
+eq(DC.pathCopiedLine(count: 1, mac: nil), "Path copied.", "local confirmation")
+eq(DC.pathCopiedLine(count: 2, mac: nil), "Paths copied.", "local confirmation for several paths")
+eq(DC.pathCopiedLine(count: 1, mac: "Mac mini"), "Path copied to Mac mini.", "Mac confirmation")
+eq(DC.pathCopiedLine(count: 2, mac: "Mac mini"), "Paths copied to Mac mini.", "Mac confirmation for several paths")
+eq(DC.copiedFlashLifetime, 1.5, "copied confirmation duration")
 var savedPath = shot(.done(.done(transfer: 1, kept: ["a.pdf"], place: "Inbox", folder: "/Users/me/Inbox")))
 savedPath.since = 100
 let noFolder = shot(.done(.done(transfer: 1, kept: ["a.pdf"], place: "Downloads › Sill")))
 eq(DC.copyablePaths(savedPath), "/Users/me/Inbox/a.pdf", "copyablePaths joins custom folder and kept name")
+for name in ["", ".", "..", "dir/\u{301}file", "a\0b"] {
+    let bad = FileTransfer.done(transfer: 1, kept: [name], place: "Inbox", folder: "/Users/me/Inbox")
+    eq(DC.copyablePaths(shot(.done(bad))), nil, "invalid saved name: \(name.debugDescription)")
+}
+let several = FileTransfer.done(transfer: 1, kept: ["a.pdf", "a 2.pdf"], place: "Inbox", folder: "/Inbox/")
+eq(DC.copyablePaths(shot(.done(several))), "/Inbox/a.pdf '/Inbox/a 2.pdf'", "use the names as kept, in order")
 eq(DC.copyablePaths(shot(.done(.done(transfer: 1, kept: ["../a.pdf"], place: "Inbox", folder: "/Users/me/Inbox")))),
    nil, "kept name with slash rejected")
 eq(DC.copyablePaths(noFolder), nil, "legacy done without folder does not fabricate one")
