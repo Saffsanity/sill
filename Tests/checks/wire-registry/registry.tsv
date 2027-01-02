@@ -713,6 +713,7 @@ key	Sill.creaseStripTrial	CreaseStrip.swift	claimed	#754 crease-strip
 key	Sill.customDeviceName	HostSettingsPanel.swift, Names.swift	main	main	
 key	Sill.dictatedLineBreaks	HostSettingsPanel.swift, SoftNewlines.swift	main	main	
 key	Sill.directWirelessMacs	StreamClient.swift	0.3.0	main	
+key	Sill.dropIntoApps	HostSettingsPanel.swift, PictureDrop.swift	claimed	#468 files-picture-drop	skipped
 key	Sill.evenMotion	FrameCushion.swift, HostSettingsPanel.swift	main	main	
 key	Sill.favoriteApps	AppsList.swift, AppsSortButton.swift	main	main	
 key	Sill.followPointer	HostSettingsPanel.swift, StreamZoom.swift	0.7.0	main	
@@ -843,6 +844,7 @@ mackey	directHintAnswered	HostSettings.swift	main	main
 mackey	directUnusedSince	HostSettings.swift	main	main	
 mackey	directWireless	HostSettings.swift	0.3.0	main	
 mackey	displayMakeStops	DisplayMakeGuard.swift	0.7.0	main	
+mackey	dropFilesIntoApps	HostSettings.swift	claimed	#468 files-picture-drop	skipped
 mackey	filesFolder	HostSettings.swift	0.7.0	main	
 mackey	fillPicture	HostSettings.swift	main	main	
 mackey	followsFullScreenApps	HostSettings.swift	claimed	#668 fs-follow-app	

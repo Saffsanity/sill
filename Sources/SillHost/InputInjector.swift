@@ -67,7 +67,7 @@ final class InputInjector {
     private var penButton = ButtonState()
 
     /// Whether any injected mouse button is currently held down.
-    var anyButtonHeld: Bool { left.isDown || right.isDown }
+    var anyButtonHeld: Bool { left.isDown || right.isDown || penButton.isDown }
 
     /// The Mac's pointer (docs/pointer-visibility-plan.md §4.5): told just before each post of a
     /// pointer or scroll event, never after. The network queue reads the pointer while this posts,

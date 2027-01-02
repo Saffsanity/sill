@@ -29,6 +29,7 @@ arguments: it advertises itself on the local network and reads the Mac's windows
   --no-clipboard                  share nothing of the clipboard
   --no-clipboard-images           share the clipboard's text alone
   --no-files                      take no files from devices
+  --drop-files-into-apps          let paired devices drop files into apps
   --let-devices-unlock            let paired devices unlock this Mac
   --no-device-shortcuts           run none of this Mac's shortcuts for a device's key row
   --off-console-view              show this account while another user is on the screen

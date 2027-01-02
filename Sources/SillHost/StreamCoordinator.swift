@@ -10627,7 +10627,7 @@ package final class StreamCoordinator {
                     // As a click it waits for a window on its way forward, as Direct Touch's does (`deliver`).
                     if choice.way == .click, titleBarLanded(choice, at: top?.at ?? .zero, from: id, stroke: TitleBarStroke(f, at: now)) { return }
                 }
-                if away || fileDropHoldingInput || !heldInput.isEmpty || now < holdUntil {
+                if away || holdingInput {
                     if landsElsewhere() {
                         LostInputs.count(.away, from: id)
                     } else {
@@ -10859,6 +10859,7 @@ package final class StreamCoordinator {
         switch mode {
         case .off: return
         case .warp:
+            guard !fileDropHoldingInput else { return }
             pointer.sillMoved()
             CGWarpMouseCursorPosition(CGPoint(x: rect.minX + CGFloat(InputLanding.unit(x)) * rect.width, y: rect.minY + CGFloat(InputLanding.unit(y)) * rect.height))
         case .move:

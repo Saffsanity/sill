@@ -268,6 +268,7 @@ struct SettingsSearch {
         .pencil: "stylus draw tablet", .pencilIgnoresFingers: "stylus palm rejection", .pencilSmoothing: "stylus draw stabilize",
         .pencilOutline: "stylus hover cursor",
         .sendFiles: "upload transfer share document", .sendPhotos: "upload transfer pictures images videos",
+        .dropIntoApps: "drag transfer upload pointer",
         .getFiles: "download transfer document", .askBeforeReceiving: "download transfer", .savePhotos: "pictures images library",
         .syncFolder: "files share", .syncNotices: "notifications folder files", .syncOwnNotices: "notifications folder files",
         .recording: "record screen video capture", .recordSound: "audio video capture",

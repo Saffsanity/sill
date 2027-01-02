@@ -41,12 +41,13 @@ for event in b.events { deliver(event, in: rect, from: device) } | return  ## de
 default: | break  ## counted at its top, in.locked or lock.refused
 
 @ StreamCoordinator.swift @ private func deliver(_ event: InputEvent
-if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { heldInput.append(.input(event, rect, device)); return }  ## held until the app is in front, then releaseHeldInput
+if holdingInput { heldInput.append(.input(event, rect, device)); return }  ## held until activation, a checked edit or a file drag ends, then releaseHeldInput
 
 @ StreamCoordinator.swift @ private func deliver(pen: PenInput
-if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { heldInput.append(.pen(pen, rect, device)); return }  ## held until the app is in front, then releaseHeldInput
+if holdingInput { heldInput.append(.pen(pen, rect, device)); return }  ## held until activation, a checked edit or a file drag ends, then releaseHeldInput
 
 @ StreamCoordinator.swift @ private func releaseHeldInput(
+guard !fileDropHoldingInput, CFAbsoluteTimeGetCurrent() >= holdUntil else { return }  ## still queued until the last hold ends
 if nowhere || gone(ObjectIdentifier(connection)) || lockReading.locked || currentSourceRect() == nil { dropChecked(connection); continue }  ## counted there, in.correction.dropped, and the device is told: its letters stay as they were
 return lookThenType(b, from: connection)  ## handed on; the rest is held anew behind it until its look is over
 2× else { Stats.shared.bump(gone(device) ? "in.revoked" : lockReading.locked ? "in.locked" : "in.away") } | continue  ## counted there
