@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import os
 import UniformTypeIdentifiers
 import StreamProtocol
 
@@ -19,21 +20,20 @@ enum PictureDrop {
     }
 
     enum Copy {
-        static let title = "Drop Files Into Apps"
+        static let title = String(localized: "Drop Files Into Apps")
 
         static func footnote(mac: String) -> String {
-            "Also turn on “Let devices drop files into apps” in Sill’s Settings on \(mac). Its pointer moves for each drop."
+            String(localized: "Also turn on “Let devices drop files into apps” in Sill’s Settings on \(mac). Its pointer moves for each drop.")
         }
     }
 
-    private static let copyQueue = DispatchQueue(label: "sill.picture.drop.copy", qos: .userInitiated, attributes: .concurrent)
     private static let copySlots = DispatchSemaphore(value: 4)
 
     /// Claims every dragged item's file representation synchronously inside `performDrop` (as UIKit's
     /// `UIDropSession` contract requires for 5+ items), copies them into Sill's outbox, and starts one transfer.
     static func send(items: [UIDragItem], drop: FileTransfer.Point?, client: StreamClient) {
         guard !items.isEmpty else { return }
-        let names = items.map { ($0.itemProvider.suggestedName).flatMap { $0.isEmpty ? nil : $0 } ?? "File" }
+        let names = items.map { ($0.itemProvider.suggestedName).flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "File") }
         guard items.count <= FilePolicy.maxFiles else {
             client.showFilesLocally(.stopped(reason: FileReason.tooMany.rawValue, message: nil, byPeer: false, name: nil),
                                     names: Array(names.prefix(3)))
@@ -47,15 +47,11 @@ enum PictureDrop {
         let progresses = load(items, isCancelled: { [weak client] in
             client?.filesLocalToken != token
         }) { [weak client] sources, failedReason, failedName in
-            guard let client else {
+            guard let client, client.filesLocalToken == token else {
                 for s in sources { DeviceFiles.deleteOwnCopy(s.url) }
                 return
             }
             client.filesLoadingProgress = []
-            guard client.filesLocalToken == token else {
-                for s in sources { DeviceFiles.deleteOwnCopy(s.url) }
-                return
-            }
             if let reason = failedReason {
                 for s in sources { DeviceFiles.deleteOwnCopy(s.url) }
                 client.showFilesLocally(.stopped(reason: reason, message: nil, byPeer: false,
@@ -100,22 +96,25 @@ enum PictureDrop {
         let folder = DeviceFiles.outbox.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
 
-        let lock = NSLock()
-        var slots = [DeviceFiles.Source?](repeating: nil, count: items.count)
-        var taken = Set<String>()
-        var firstFailure: (reason: String, name: String)?
-        var remaining = items.count
+        struct Batch {
+            var slots: [DeviceFiles.Source?]
+            var taken = Set<String>()
+            var firstFailure: (reason: String, name: String)?
+            var remaining: Int
+        }
+        let batch = OSAllocatedUnfairLock(initialState: Batch(slots: Array(repeating: nil, count: items.count), remaining: items.count))
         var progresses: [Progress] = []
 
         let completeOne: @Sendable (Int, DeviceFiles.Source?, (String, String)?) -> Void = { index, src, err in
-            let (allDone, fail, collected) = lock.withLock { () -> (Bool, (reason: String, name: String)?, [DeviceFiles.Source]) in
-                if let src { slots[index] = src }
-                if let err, firstFailure == nil { firstFailure = err }
-                remaining -= 1
-                guard remaining == 0 else { return (false, nil, []) }
-                return (true, firstFailure, slots.compactMap { $0 })
+            let finished = batch.withLock { state -> Batch? in
+                state.slots[index] = src
+                if state.firstFailure == nil { state.firstFailure = err }
+                state.remaining -= 1
+                return state.remaining == 0 ? state : nil
             }
-            guard allDone else { return }
+            guard let finished else { return }
+            let collected = finished.slots.compactMap { $0 }
+            let fail = finished.firstFailure
             DispatchQueue.main.async {
                 if collected.isEmpty { try? FileManager.default.removeItem(at: folder) }
                 done(collected, fail?.reason, fail?.name)
@@ -153,10 +152,10 @@ enum PictureDrop {
                 let base = rawSuggested ?? (urlStem.isEmpty ? fallbackBase : urlStem)
                 let ext = preferredExt ?? (url.pathExtension.isEmpty ? nil : url.pathExtension)
                 let composed = composeFilename(base: base, preferredExtension: ext, loadedType: loadedUT)
-                let name = lock.withLock { () -> String in
+                let name = batch.withLock { state in
                     let wanted = FileNames.clean(composed)
-                    let unique = FileNames.unique(wanted) { taken.contains($0.lowercased()) } ?? UUID().uuidString
-                    taken.insert(unique.lowercased())
+                    let unique = FileNames.unique(wanted) { state.taken.contains($0.lowercased()) } ?? UUID().uuidString
+                    state.taken.insert(unique.lowercased())
                     return unique
                 }
                 let copy = folder.appendingPathComponent(name)

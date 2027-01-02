@@ -26430,6 +26430,58 @@
         }
       }
     },
+    "Let devices drop files into apps" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Geräten erlauben, Dateien in Apps abzulegen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Permitir que los dispositivos suelten archivos en apps"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Autoriser les appareils à déposer des fichiers dans les apps"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "デバイスからアプリにファイルをドロップすることを許可"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "기기에서 앱으로 파일 드롭 허용"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Permitir que dispositivos soltem arquivos em apps"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "允许设备将文件拖入 App"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "允許裝置將檔案拖入 App"
+          }
+        }
+      }
+    },
     "Let devices unlock this Mac" : {
       "localizations" : {
         "de" : {
@@ -55733,6 +55785,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "請在 %2$@ 上 Sill 的設定中開啟「%1$@」。"
+          }
+        }
+      }
+    },
+    "Turn on Drop Files Into Apps on your iPhone or iPad too. Sill moves this Mac’s pointer to drop the file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Aktiviere auch „Dateien in Apps ablegen“ auf deinem iPhone oder iPad. Sill bewegt den Zeiger dieses Mac, um die Datei abzulegen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Activa también «Soltar archivos en apps» en el iPhone o iPad. Sill mueve el puntero de este Mac para soltar el archivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Activez aussi « Déposer des fichiers dans les apps » sur votre iPhone ou iPad. Sill déplace le pointeur de ce Mac pour déposer le fichier."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPhoneまたはiPadでも「アプリにファイルをドロップ」をオンにしてください。SillはこのMacのポインタを動かしてファイルをドロップします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPhone 또는 iPad에서도 ‘앱에 파일 드롭’을 켜세요. Sill이 이 Mac의 포인터를 움직여 파일을 드롭합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ative também “Soltar Arquivos em Apps” no iPhone ou iPad. O Sill move o cursor deste Mac para soltar o arquivo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "也请在 iPhone 或 iPad 上打开“将文件拖入 App”。Sill 会移动这台 Mac 的指针来放下文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "也請在 iPhone 或 iPad 上開啟「將檔案拖入 App」。Sill 會移動這部 Mac 的指標來放下檔案。"
           }
         }
       }

@@ -3,6 +3,7 @@ import Foundation
 import Network
 import QuartzCore
 import UIKit
+import os
 import StreamProtocol
 
 /// A Mac on the connect screen: one the network browser lists, one seen only over peer-to-peer
@@ -1458,8 +1459,12 @@ final class StreamClient: ObservableObject {
     /// While a transfer runs: the background task that lets it go on for a while after Sill leaves the screen.
     var filesBackgroundTask: UIBackgroundTaskIdentifier = .invalid
     /// Bumped by the chip's Cancel while the Photos picker's items still load (`showFilesLocally`): the send
-    /// they would lead to is dropped.
-    var filesLocalToken = 0
+    /// they would lead to is dropped. Only the main thread writes it, but drop providers read it on their own queues.
+    private let filesToken = OSAllocatedUnfairLock(initialState: 0)
+    var filesLocalToken: Int {
+        get { filesToken.withLock { $0 } }
+        set { filesToken.withLock { $0 = newValue } }
+    }
     /// Active `NSItemProvider` progress handles while dropped items are loading into the outbox.
     var filesLoadingProgress: [Progress] = []
     /// When this session's transfer last moved (systemUptime): the device's auto-lock stays off meanwhile
