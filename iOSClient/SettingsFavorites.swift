@@ -38,7 +38,7 @@ extension SettingsMenus {
         case gameController, touchController, controllerTrackpad, combineControllers
         case pencil, pencilIgnoresFingers, pencilSmoothing, pencilOutline
         // Files and Photos, Recording.
-        case sendFiles, sendPhotos, getFiles, askBeforeReceiving, savePhotos, syncFolder, syncNotices, syncOwnNotices
+        case sendFiles, sendPhotos, dropIntoApps, getFiles, askBeforeReceiving, savePhotos, syncFolder, syncNotices, syncOwnNotices
         case recording, recordSound
         // Connection and Security.
         case connectionTest, directWireless, pairDevice, highFrameRateAway, name, keepInBackground, liveActivities, unlock
@@ -85,7 +85,7 @@ extension SettingsMenus {
             case .appsKeyboard, .dictatedLineBreaks, .macKeyCommands, .optionAsCommand, .capsLock: return .keys
             case .gameController, .touchController, .controllerTrackpad, .combineControllers: return .gameController
             case .pencil, .pencilIgnoresFingers, .pencilSmoothing, .pencilOutline: return .pencil
-            case .sendFiles, .sendPhotos: return .sendFiles
+            case .sendFiles, .sendPhotos, .dropIntoApps: return .sendFiles
             case .getFiles, .askBeforeReceiving, .savePhotos: return .getFiles
             case .syncFolder, .syncNotices, .syncOwnNotices: return .syncFolder
             case .recording, .recordSound: return .recording

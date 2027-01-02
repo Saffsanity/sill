@@ -953,7 +953,8 @@ struct PortraitStreamScreen: View {
                          macSwitching: { client.macSwitching },
                          readZoom: { [zoom] in zoom.zoom },
                          writeZoom: { [zoom] in zoom.set($0) },
-                         native: client.nativeTouchLink)
+                         native: client.nativeTouchLink,
+                         dropDelegate: client.pictureDrop)
             // Trackpad mode (TouchMode, #178): the whole picture is the Mac's trackpad, as StreamScreen's is, over
             // the one below it in the halves and on a phone upright. Its clicks carry the key row's latch and lock
             // as the input view's touches do, only while the row shows them (`keys`, #268); and it takes this
@@ -972,7 +973,12 @@ struct PortraitStreamScreen: View {
                              overPicture: true,
                              pointerTouch: { [overlay] in overlay.view?.takePointerTouch($0, $1, with: $2) },
                              // A palm resting here while the Pencil draws on the picture under it (PenStrokes.Palm, #175) says nothing.
-                             fingersSilent: { client.fingersSilent(strokeBeganAt: $0) })
+                             fingersSilent: { client.fingersSilent(strokeBeganAt: $0) },
+                             dropDelegate: client.pictureDrop,
+                             dropPoint: { [overlay] surface, point in
+                                 guard let target = overlay.view else { return nil }
+                                 return target.normalizedDropPoint(surface.convert(point, to: target))
+                             })
             }
             // The touch controller, upright in the trackpad's place, leaves the picture its touches; in Full Screen, where
             // the picture runs under it, it takes none (TouchPadRoom.pictureTakesTouches).

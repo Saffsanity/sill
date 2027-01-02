@@ -134,6 +134,8 @@ struct TrackpadView: UIViewRepresentable {
     var pointerTouch: (UITouch.Phase, UITouch, UIEvent?) -> Void = { _, _, _ in }
     var fingersSilent: (TimeInterval) -> Bool = { _ in false }
     var hands: TypingHands? = nil
+    var dropDelegate: UIDropInteractionDelegate? = nil
+    var dropPoint: ((UIView, CGPoint) -> FileTransfer.Point?)? = nil
 
     func makeUIView(context: Context) -> TrackpadSurface { surface() }
 
@@ -147,6 +149,8 @@ struct TrackpadView: UIViewRepresentable {
         view.setPointer = setPointer
         view.feed = feed
         view.onFingers = onFingers
+        view.dropPoint = dropPoint
+        view.setDropDelegate(dropDelegate)
         return view
     }
 
@@ -164,6 +168,8 @@ struct TrackpadView: UIViewRepresentable {
         uiView.sendGesture = sendGesture
         uiView.pointerTouch = pointerTouch
         uiView.fingersSilent = fingersSilent
+        uiView.dropPoint = dropPoint
+        uiView.setDropDelegate(dropDelegate)
         // Called from a gesture callback, never from inside a SwiftUI update, so the binding write
         // it performs needs no hop to the next runloop turn.
         uiView.onModifiersConsumed = onModifiersConsumed
@@ -261,6 +267,24 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     /// Over the picture: the picture's input view, which takes the Pencil's touches and the pointer's clicks where
     /// they point (`InputOverlayView.takePointerTouch`). Each touch with the phase it is in.
     var pointerTouch: (UITouch.Phase, UITouch, UIEvent?) -> Void = { _, _, _ in }
+    /// Over the picture: converts a drop location on this surface into a frame fraction on the input view underneath.
+    var dropPoint: ((UIView, CGPoint) -> FileTransfer.Point?)?
+    private var attachedDropInteraction: UIDropInteraction?
+    private weak var attachedDropDelegate: UIDropInteractionDelegate?
+
+    func setDropDelegate(_ delegate: UIDropInteractionDelegate?) {
+        guard attachedDropDelegate !== delegate else { return }
+        if let old = attachedDropInteraction {
+            removeInteraction(old)
+            attachedDropInteraction = nil
+        }
+        attachedDropDelegate = delegate
+        if let delegate {
+            let interaction = UIDropInteraction(delegate: delegate)
+            addInteraction(interaction)
+            attachedDropInteraction = interaction
+        }
+    }
     /// Every direct touch, for three-finger strokes: from the moment three fingers are down, nothing
     /// of the stroke reaches the Mac but its gesture (`strokes.silent`, each finger handler's first
     /// line).

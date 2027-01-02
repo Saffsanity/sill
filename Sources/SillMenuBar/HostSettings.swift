@@ -85,6 +85,7 @@ final class HostSettings {
         /// Share files with devices (docs/files-plan.md §9) and where they are kept (a folder's path; none for
         /// Downloads › Sill).
         static let shareFiles = "shareFiles"
+        static let dropFilesIntoApps = "dropFilesIntoApps"
         static let unlockByDevices = "unlockByDevices"
         static let shortcutsByDevices = "shortcutsByDevices"
         static let filesFolder = "filesFolder"
@@ -397,6 +398,7 @@ final class HostSettings {
             Key.hdr: base.hdr.rawValue,
             // On, like the CLI with an identity: a paired device's files, kept in Downloads › Sill.
             Key.shareFiles: base.shareFiles,
+            Key.dropFilesIntoApps: base.dropFilesIntoApps,
             Key.unlockByDevices: base.unlockByDevices,
             // On, like the CLI: a paired device can use the whole Mac, its Shortcuts app too; a saved key wins.
             Key.shortcutsByDevices: base.shortcutsByDevices,
@@ -466,6 +468,7 @@ final class HostSettings {
                             darkenHidesPointer: defaults.bool(forKey: Key.darkenHidesPointer),
                             virtualDesktopApps: defaults.bool(forKey: Key.virtualDesktopApps),
                             shareFiles: defaults.bool(forKey: Key.shareFiles),
+                            dropFilesIntoApps: defaults.bool(forKey: Key.dropFilesIntoApps),
                             filesFolder: defaults.string(forKey: Key.filesFolder).flatMap { $0.isEmpty ? nil : $0 },
                             darkenCoversDrops: defaults.bool(forKey: Key.darkenCoversDrops),
                             darkenVoiceOverLocks: defaults.bool(forKey: Key.darkenVoiceOverLocks),
@@ -556,6 +559,7 @@ final class HostSettings {
             defaults.set(config.followsFullScreenApps, forKey: Key.followsFullScreenApps)
         }
         if config.shareFiles != old.shareFiles { defaults.set(config.shareFiles, forKey: Key.shareFiles) }
+        if config.dropFilesIntoApps != old.dropFilesIntoApps { defaults.set(config.dropFilesIntoApps, forKey: Key.dropFilesIntoApps) }
         if config.syncFolder != old.syncFolder { defaults.set(config.syncFolder, forKey: Key.syncFolder) }
         if config.unlockByDevices != old.unlockByDevices { defaults.set(config.unlockByDevices, forKey: Key.unlockByDevices) }
         if config.shortcutsByDevices != old.shortcutsByDevices { defaults.set(config.shortcutsByDevices, forKey: Key.shortcutsByDevices) }

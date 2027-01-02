@@ -81,11 +81,53 @@ enum DeviceFilesCopy {
         return "\(Int((f * 100).rounded(.down)))%"
     }
 
-    /// The Mac's `done`: "Saved in Downloads › Sill on Mac mini.", in the Mac's own words for where.
+    /// The Mac's `done`: "Dropped into ‹App› on ‹Mac›." when a drop succeeded, or "Saved in Downloads › Sill on ‹Mac›."
+    /// (with why the drop did not happen, if offered as a drop).
     static func saved(_ t: FileTransfer, count: Int, mac: String) -> String {
+        if let appRaw = t.droppedInto {
+            let app = appRaw == "the app" ? String(localized: "the app") : SafeText.label(appRaw, limit: 80)
+            if !app.isEmpty {
+                return count == 1 ? String(localized: "Dropped into \(app) on \(mac).")
+                                  : String(localized: "Dropped \(count) files into \(app) on \(mac).")
+            }
+        }
         let place = SafeText.label(t.place ?? "", limit: 120)
         let where_ = place.isEmpty ? FilesCopy.defaultPlace : place
-        return count == 1 ? String(localized: "Saved in \(where_) on \(mac).") : String(localized: "Saved \(count) files in \(where_) on \(mac).")
+        let base = count == 1 ? String(localized: "Saved in \(where_) on \(mac).") : String(localized: "Saved \(count) files in \(where_) on \(mac).")
+        if let whyRaw = t.dropRefused {
+            // Leave room for the switch's name and the Mac's full name (up to 63 bytes).
+            var why = SafeText.label(whyRaw, limit: 128)
+            while why.hasSuffix(".") { why.removeLast() }
+            if !why.isEmpty {
+                return base + sentenceGap + dropRefusal(why, mac: mac)
+            }
+        }
+        return base
+    }
+
+    private static var sentenceGap: String {
+        String(localized: "SentenceGap", defaultValue: " ", comment: "Between two sentences joined into one footnote: a space in English; empty in Chinese.")
+    }
+
+    /// The Mac sends English. Translate known refusals here and keep a newer Mac's own explanation.
+    private static func dropRefusal(_ why: String, mac: String) -> String {
+        switch why {
+        case "\(mac) was locked": return String(localized: "It wasn’t dropped: \(mac) was locked.")
+        case "“Let devices drop files into apps” is off in Sill’s Settings on \(mac)":
+            return String(localized: "It wasn’t dropped: “Let devices drop files into apps” is off in Sill’s Settings on \(mac).")
+        case "“Share files with devices” was turned off on \(mac)":
+            return String(localized: "It wasn’t dropped: “Share files with devices” was turned off on \(mac).")
+        case "\(mac) can’t click for Sill yet": return String(localized: "It wasn’t dropped: \(mac) can’t click for Sill yet.")
+        case "a mouse button was held": return String(localized: "It wasn’t dropped: a mouse button was held.")
+        case "nothing was on screen": return String(localized: "It wasn’t dropped: nothing was on screen.")
+        case "another window was chosen while it sent": return String(localized: "It wasn’t dropped: another window was chosen while it sent.")
+        case "it landed outside the window": return String(localized: "It wasn’t dropped: it landed outside the window.")
+        case "the Dock was there": return String(localized: "It wasn’t dropped: the Dock was there.")
+        case "macOS controls were there": return String(localized: "It wasn’t dropped: macOS controls were there.")
+        case "another window covers that spot": return String(localized: "It wasn’t dropped: another window covers that spot.")
+        case "the window there didn’t take it": return String(localized: "It wasn’t dropped: the window there didn’t take it.")
+        default: return String(localized: "It wasn’t dropped: \(why).")
+        }
     }
 
     /// A stopped transfer's line: the person's own Cancel, a folder, or the reason both ends share

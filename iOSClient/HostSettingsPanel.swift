@@ -174,6 +174,8 @@ struct HostSettingsPanel: View {
     @AppStorage(CreaseStrip.switchKey) private var creaseStrip = CreaseStrip.defaultOn
     /// Use When Open Flat under it (LaptopFlat): off unless turned on, read by the stream screen, never sent.
     @AppStorage(LaptopFlat.switchKey) private var laptopFlat = LaptopFlat.defaultOn
+    /// Drops dragged files into the Mac window under the finger when on, or saves to Downloads › Sill only (`PictureDrop`).
+    @AppStorage(PictureDrop.dropIntoAppsKey) private var dropIntoApps = PictureDrop.defaultOn
     /// Shake to Show Controls (full screen, docs/full-screen-plan.md): on unless turned off, never sent.
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
     @AppStorage(FullScreenPolicy.startKey) private var startInFullScreen = false
@@ -1897,6 +1899,7 @@ struct HostSettingsPanel: View {
         case .pencilOutline: return AnyView(pencilSwitch(PencilSettings.brushOutlineTitle, $pencilOutline))
         case .sendFiles: return AnyView(sendFilesControl)
         case .sendPhotos: return AnyView(sendPhotosControl)
+        case .dropIntoApps: return AnyView(dropIntoAppsControl)
         case .getFiles: return AnyView(getFilesControl)
         case .askBeforeReceiving: return AnyView(askBeforeReceivingControl)
         case .savePhotos: return AnyView(savePhotosControl)
@@ -2626,6 +2629,15 @@ struct HostSettingsPanel: View {
         filesButton(DeviceFilesCopy.sendPhotos(mac: mac), systemImage: "photo.on.rectangle", enabled: rows.enabled) { photosPickerShown = true }
     }
 
+    @ViewBuilder private var dropIntoAppsControl: some View {
+        let rows = DeviceFilesCopy.rows(client.filesOffering)
+        Toggle(isOn: $dropIntoApps) {
+            RowName(PictureDrop.Copy.title).foregroundStyle(rows.enabled ? Palette.text : Palette.muted)
+        }
+        .disabled(!rows.enabled)
+        .rowFrame()
+    }
+
     @ViewBuilder private var getFilesControl: some View {
         let getting = client.filesGetting
         filesButton(DeviceFilesCopy.getFiles(mac: mac), systemImage: "arrow.down.doc", enabled: getting == .yes) { client.getFiles(); close() }
@@ -2974,6 +2986,7 @@ struct HostSettingsPanel: View {
         case .pencilOutline: return PencilSettings.brushOutlineTitle
         case .sendFiles: return DeviceFilesCopy.sendFiles(mac: mac)
         case .sendPhotos: return DeviceFilesCopy.sendPhotos(mac: mac)
+        case .dropIntoApps: return PictureDrop.Copy.title
         case .getFiles: return DeviceFilesCopy.getFiles(mac: mac)
         case .askBeforeReceiving: return DeviceFilesCopy.askBeforeTitle
         case .savePhotos: return DeviceFilesCopy.photosTitle
@@ -3093,6 +3106,7 @@ struct HostSettingsPanel: View {
         case .pencilIgnoresFingers: return on(pencilIgnoresFingers)
         case .pencilSmoothing: return on(pencilSmooths)
         case .pencilOutline: return on(pencilOutline)
+        case .dropIntoApps: return on(dropIntoApps)
         case .askBeforeReceiving: return on(askBeforeReceiving)
         case .savePhotos: return on(photosAutoSave)
         case .syncFolder: return on(syncFolder)
@@ -3189,6 +3203,7 @@ struct HostSettingsPanel: View {
         case .pencilSmoothing: return [PencilSettings.smoothingFootnote]
         case .pencilOutline: return [PencilSettings.brushOutlineFootnote]
         case .sendFiles: return DeviceFilesCopy.footnote(client.filesOffering, mac: mac, device: device).map { [$0] } ?? []
+        case .dropIntoApps: return [PictureDrop.Copy.footnote(mac: mac)]
         case .getFiles: return [DeviceFilesCopy.receiveFootnote(askBefore: askBeforeReceiving, photos: photosAutoSave, mac: mac, device: device)]
         case .syncFolder: return client.syncState.map { [SyncCopy.deviceLine($0, mac: mac)] } ?? []
         case .syncNotices: return [SyncNotices.footnote(on: syncNotices, own: syncOwnNotices, mac: mac, device: device)]
@@ -4273,6 +4288,9 @@ struct HostSettingsPanel: View {
                 one(.sendFiles)
                 RowDivider()
                 one(.sendPhotos)
+                RowDivider()
+                one(.dropIntoApps)
+                Footnote(text: PictureDrop.Copy.footnote(mac: mac), top: 0)
                 if OutgoingFiles.holdsMoves(client.fileOut) {
                     RowDivider()
                     filesButton(DeviceFilesCopy.stopSending, systemImage: "xmark.circle", enabled: true) { client.cancelFiles() }
