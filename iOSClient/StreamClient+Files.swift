@@ -193,6 +193,7 @@ extension StreamClient {
     /// Photos and Videos to Photos on, the photos and videos to Photos.
     func incomingSnapshot(_ s: IncomingFiles) {
         let was = fileIn
+        if was?.serial != s.serial { photosResult = nil }
         fileIn = s
         fileInExpiry?.cancel()
         fileInExpiry = nil
@@ -287,8 +288,9 @@ extension StreamClient {
             guard let self else { return }
             if removing, case .saved = result {
                 for url in urls { try? FileManager.default.removeItem(at: url) }
-                self.lookAtKept()
             }
+            guard self.fileIn?.serial == s.serial else { return }
+            if removing, case .saved = result { self.lookAtKept() }
             self.photosResult = result
             UIAccessibility.post(notification: .announcement, argument: DeviceFilesCopy.photosLine(result))
         }
