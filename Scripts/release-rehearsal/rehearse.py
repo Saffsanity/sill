@@ -205,11 +205,17 @@ def bundles(tree):
 
 def entitlements(tree):
     found, count = [], 0
-    for path in ["iOSClient/Sill.entitlements"] + ["%s/%s.entitlements" % (f, os.path.basename(f)) for f in extensions(tree)]:
+    paths = ["iOSClient/Sill.entitlements"]
+    for folder in extensions(tree):
+        name = os.path.basename(folder)
+        if name == "ShareExtension":
+            name = "SillShareExtension"
+        paths.append("%s/%s.entitlements" % (folder, name))
+    for path in paths:
         held = plist(tree, path)
         count += 1
         if extensions(tree) and GROUP not in ((held or {}).get("com.apple.security.application-groups") or []):
-            found.append((BLOCKER, "%s lacks the App Group %s: the widgets would know no Mac" % (path, GROUP)))
+            found.append((BLOCKER, "%s lacks the App Group %s" % (path, GROUP)))
     if extensions(tree):
         for s in configurations(tree):
             if not s.get("CODE_SIGN_ENTITLEMENTS"):

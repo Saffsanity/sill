@@ -669,7 +669,7 @@ check_app() {
         || fail "$app was built with the iOS ${value:-(unknown)} SDK, and the iPhone Duo's layouts need the iOS $xcode_minimum SDK (Xcode $xcode_minimum; docs/iphone-duo-plan.md)."
     check_extensions "$app" "$version" "$build"
     if [ "$quiet" = 0 ]; then
-        say "Checked its Sill.app: $version ($build), $bundle_id, the iOS $value SDK, ITSAppUsesNonExemptEncryption NO, the Local Network, Bonjour (_sill._tcp) and camera entries, the Files keys, PrivacyInfo.xcprivacy, and its widgets (SillWidgets.appex)"
+        say "Checked its Sill.app: $version ($build), $bundle_id, the iOS $value SDK, ITSAppUsesNonExemptEncryption NO, the Local Network, Bonjour (_sill._tcp) and camera entries, the Files keys, PrivacyInfo.xcprivacy, and both extensions (SillWidgets.appex, ShareExtension.appex)"
     fi
 }
 
@@ -681,7 +681,7 @@ group_problems() {
     for part in "$app" "$app"/PlugIns/*.appex; do
         [ -d "$part" ] || continue
         held="$(codesign -d --entitlements - --xml "$part" 2>/dev/null | plutil -extract 'com\.apple\.security\.application-groups' json -o - - 2>/dev/null)" || held=""
-        [[ "$held" == *"\"$app_group\""* ]] || printf '\n%s' "${part##*/} is signed without the App Group $app_group, so the widgets would know no Mac (docs/release-checklist.md, The widgets' App Group)"
+        [[ "$held" == *"\"$app_group\""* ]] || printf '\n%s' "${part##*/} is signed without the App Group $app_group (docs/release-checklist.md, The widgets' App Group)"
     done
 }
 
@@ -689,20 +689,24 @@ group_problems() {
 # name: the app and its extensions are signed here with nobody's identity, for their entitlements alone. The export signs
 # them again, and `group_problems` looks at what came of it.
 name_entitlements() {
-    local app="$1" ext
+    local app="$1" ext target name
     for ext in "$app"/PlugIns/*.appex; do
         [ -d "$ext" ] || continue
-        codesign --force --sign - --entitlements "iOSClient/$(basename "$ext" .appex)/$(basename "$ext" .appex).entitlements" "$ext" 2>/dev/null \
+        target="$(basename "$ext" .appex)"
+        name="$target"
+        if [ "$target" = ShareExtension ]; then name=SillShareExtension; fi
+        codesign --force --sign - --entitlements "iOSClient/$target/$name.entitlements" "$ext" 2>/dev/null \
             || fail "codesign can't put the entitlements of ${ext##*/} into the archive."
     done
     codesign --force --sign - --entitlements iOSClient/Sill.entitlements "$app" 2>/dev/null || fail "codesign can't put Sill's entitlements into the archive."
 }
 
-# The app's extensions (PlugIns/*.appex): the widgets and the control (SillWidgets, iOSClient/SillWidgets) must be
+# The app's extensions (PlugIns/*.appex): both the widgets and the share sheet must be
 # there, each under the app's bundle ID, at the app's version and build (App Store Connect refuses a mismatch), with
 # its own privacy manifest.
 check_extensions() {
     local app="$1" version="$2" build="$3" ext plist value
+    [ -d "$app/PlugIns/ShareExtension.appex" ] || fail "$app has no PlugIns/ShareExtension.appex."
     [ -d "$app/PlugIns/SillWidgets.appex" ] || fail "$app has no PlugIns/SillWidgets.appex: the widgets and the Control Center control would be missing."
     for ext in "$app"/PlugIns/*.appex; do
         [ -d "$ext" ] || continue
@@ -710,9 +714,9 @@ check_extensions() {
         value="$(plist_value CFBundleIdentifier "$plist")" || value=""
         [[ "$value" == "$bundle_id".* ]] || fail "$ext has the bundle ID '$value', not one under $bundle_id."
         value="$(plist_value CFBundleShortVersionString "$plist")" || value=""
-        [ "$value" = "$version" ] || fail "$ext is version '$value', but the app is $version: give the SillWidgets target the app's MARKETING_VERSION."
+        [ "$value" = "$version" ] || fail "$ext is version '$value', but the app is $version: give the extension the app's MARKETING_VERSION."
         value="$(plist_value CFBundleVersion "$plist")" || value=""
-        [ "$value" = "$build" ] || fail "$ext is build '$value', but the app is $build: give the SillWidgets target the app's CURRENT_PROJECT_VERSION."
+        [ "$value" = "$build" ] || fail "$ext is build '$value', but the app is $build: give the extension the app's CURRENT_PROJECT_VERSION."
         [ -f "$ext/PrivacyInfo.xcprivacy" ] || fail "$ext has no PrivacyInfo.xcprivacy (ITMS-91053)."
         plutil -lint -s "$ext/PrivacyInfo.xcprivacy" || fail "$ext/PrivacyInfo.xcprivacy is not a valid property list."
     done

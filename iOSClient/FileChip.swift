@@ -446,7 +446,7 @@ struct FileChip: View {
                 .foregroundStyle(Palette.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .layoutPriority(-1)
-            Button(action: { client.cancelShared() }) {
+            Button(action: { client.cancelShared(shared) }) {
                 Image(systemName: "xmark")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Palette.muted)
@@ -464,7 +464,8 @@ struct FileChip: View {
     }
 
     private func question(_ shared: FilesShared) -> some View {
-        HStack(spacing: 10) {
+        let session = client.connection
+        return HStack(spacing: 10) {
             Image(systemName: "square.and.arrow.up")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Palette.muted)
@@ -475,12 +476,14 @@ struct FileChip: View {
                 .lineLimit(2)
                 .truncationMode(.middle)
                 .layoutPriority(-1)
-            Button(DeviceFilesCopy.send) { client.sendShared() }
+            Button(DeviceFilesCopy.send) {
+                if session === client.connection { client.sendShared(shared) }
+            }
                 .font(.footnote.weight(.semibold))
                 .buttonStyle(.borderedProminent)
                 .buttonBorderShape(.capsule)
                 .tint(Palette.accent)
-            Button(action: { client.cancelShared() }) {
+            Button(action: { client.cancelShared(shared) }) {
                 Image(systemName: "xmark")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Palette.muted)

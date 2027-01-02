@@ -94,7 +94,7 @@ rule(plistlib.load(open(os.path.join(base, "SillWidgets/Info.plist"), "rb")) == 
 rule(plistlib.load(open(os.path.join(base, "SillWidgets/PrivacyInfo.xcprivacy"), "rb")) == {"NSPrivacyAccessedAPITypes": [], "NSPrivacyCollectedDataTypes": [], "NSPrivacyTracking": False, "NSPrivacyTrackingDomains": []},
      "its privacy manifest: nothing collected, no API that needs a reason")
 versions = {k: re.findall(rf"\b{k} = ([^;]+);", project) for k in ("MARKETING_VERSION", "CURRENT_PROJECT_VERSION")}
-rule(all(len(v) == 4 and len(set(v)) == 1 for v in versions.values()), f"the extension has the app's version and build: {versions}")
+rule(all(len(v) == 6 and len(set(v)) == 1 for v in versions.values()), f"the extension has the app's version and build: {versions}")
 rule(project.count("CODE_SIGN_ENTITLEMENTS = Sill.entitlements;") == 2 and project.count("CODE_SIGN_ENTITLEMENTS = SillWidgets/SillWidgets.entitlements;") == 2, "both are signed with it")
 print(f"rules: {sum(rules)} passed, {len(rules) - sum(rules)} failed")
 sys.exit(0 if all(rules) else 1)
